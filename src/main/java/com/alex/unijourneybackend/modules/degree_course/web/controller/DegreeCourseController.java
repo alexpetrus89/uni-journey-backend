@@ -1,4 +1,4 @@
-package com.alex.unijourneybackend.modules.degree_course.web;
+package com.alex.unijourneybackend.modules.degree_course.web.controller;
 
 import java.util.List;
 

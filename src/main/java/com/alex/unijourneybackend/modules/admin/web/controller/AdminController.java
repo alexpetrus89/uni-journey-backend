@@ -1,4 +1,4 @@
-package com.alex.unijourneybackend.modules.admin.web;
+package com.alex.unijourneybackend.modules.admin.web.controller;
 
 
 import org.springframework.http.ResponseEntity;

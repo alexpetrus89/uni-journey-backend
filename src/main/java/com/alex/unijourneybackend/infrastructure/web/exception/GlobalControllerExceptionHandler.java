@@ -21,7 +21,7 @@ import com.alex.unijourneybackend.common.domain.exception.DataAccessServiceExcep
 import com.alex.unijourneybackend.common.domain.exception.DuplicateFiscalCodeException;
 import com.alex.unijourneybackend.common.domain.exception.DuplicateUsernameException;
 import com.alex.unijourneybackend.common.domain.exception.InvalidDomainStateException;
-import com.fasterxml.jackson.annotation.JsonInclude;
+import com.alex.unijourneybackend.infrastructure.web.dto.ErrorResponse;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
@@ -74,19 +74,6 @@ import jakarta.validation.ConstraintViolationException;
 public class GlobalControllerExceptionHandler {
 
     public static final String VALIDATION_FAILED = "Validation failed";
-
-    // =========================
-    // Error response record
-    // =========================
-    public record ErrorResponse(
-        int status,
-        String error,
-        String message,
-        String path,
-        Instant timestamp,
-        @JsonInclude(JsonInclude.Include.NON_EMPTY)
-        Map<String, String> errors
-    ) {}
 
 
     // =========================
@@ -266,19 +253,6 @@ public class GlobalControllerExceptionHandler {
 
 
     // =========================
-    // 503 — Service Unavailable
-    // =========================
-    @ExceptionHandler(DataAccessServiceException.class)
-    public ResponseEntity<ErrorResponse> handleDataAccess(
-        DataAccessServiceException ex,
-        HttpServletRequest req
-    ) {
-        // Non esporre dettagli interni del DB al client
-        return build(HttpStatus.SERVICE_UNAVAILABLE, "Database error, please try again later", req, Map.of());
-    }
-
-
-    // =========================
     // 500 — Fallback generico
     // =========================
     @ExceptionHandler(Exception.class)
@@ -288,6 +262,19 @@ public class GlobalControllerExceptionHandler {
     ) {
         // Mai esporre ex.getMessage() in produzione
         return build(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred", req, Map.of());
+    }
+
+
+    // =========================
+    // 503 — Service Unavailable
+    // =========================
+    @ExceptionHandler(DataAccessServiceException.class)
+    public ResponseEntity<ErrorResponse> handleDataAccess(
+        DataAccessServiceException ex,
+        HttpServletRequest req
+    ) {
+        // Non esporre dettagli interni del DB al client
+        return build(HttpStatus.SERVICE_UNAVAILABLE, "Database error, please try again later", req, Map.of());
     }
 
 

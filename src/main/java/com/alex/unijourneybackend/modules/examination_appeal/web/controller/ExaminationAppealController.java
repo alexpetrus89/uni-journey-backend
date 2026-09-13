@@ -1,4 +1,4 @@
-package com.alex.unijourneybackend.modules.examination_appeal.web;
+package com.alex.unijourneybackend.modules.examination_appeal.web.controller;
 
 import java.security.Principal;
 import java.util.List;

@@ -1,4 +1,4 @@
-package com.alex.unijourneybackend.modules.student.web;
+package com.alex.unijourneybackend.modules.student.web.controller;
 
 import java.net.URI;
 

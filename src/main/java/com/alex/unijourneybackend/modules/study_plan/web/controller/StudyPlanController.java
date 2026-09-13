@@ -1,4 +1,4 @@
-package com.alex.unijourneybackend.modules.study_plan.web;
+package com.alex.unijourneybackend.modules.study_plan.web.controller;
 
 import java.security.Principal;
 import java.util.List;

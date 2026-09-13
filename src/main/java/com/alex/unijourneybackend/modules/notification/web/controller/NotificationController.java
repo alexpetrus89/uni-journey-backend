@@ -1,4 +1,4 @@
-package com.alex.unijourneybackend.modules.notification.web;
+package com.alex.unijourneybackend.modules.notification.web.controller;
 
 import java.security.Principal;
 import java.util.List;
