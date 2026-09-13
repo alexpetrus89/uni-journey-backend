@@ -1,4 +1,4 @@
-package com.alex.unijourneybackend.modules.examination_outcome.application.query.getstudentoutcomes;
+package com.alex.unijourneybackend.modules.examination_outcome.application.query.getall;
 
 import java.util.List;
 import java.util.Objects;
@@ -13,26 +13,25 @@ import com.alex.unijourneybackend.modules.student.domain.model.Student;
 import com.alex.unijourneybackend.modules.student.domain.service.StudentResolver;
 
 @Service
-public class GetStudentOutcomesHandler {
+public class GetOutcomesHandler {
 
     private final ExaminationOutcomeRepositoryPort port;
-    private final StudentResolver resolver;
+    private final StudentResolver studentResolver;
 
-    public GetStudentOutcomesHandler(ExaminationOutcomeRepositoryPort port, StudentResolver resolver) {
+    public GetOutcomesHandler(ExaminationOutcomeRepositoryPort port, StudentResolver studentResolver) {
         this.port = port;
-        this.resolver = resolver;
+        this.studentResolver = studentResolver;
     }
 
     @Transactional(readOnly = true)
-    public List<ExaminationOutcomeDto> handle(GetStudentOutcomesQuery query) {
-        Student student = resolver.resolveByUsername(query.username());
+    public List<ExaminationOutcomeDto> handle(GetOutcomesQuery query) {
+        Student student = studentResolver.resolveByUsername(query.username());
 
         return port
             .findByRegister(Objects.requireNonNull(student.getRegister().toString(), "Student register must not be null"))
             .stream()
+            .filter(outcome -> outcome.isGraded() && !outcome.isAccepted())
             .map(ExaminationOutcomeMapper::toDto)
             .toList();
     }
-
-
 }

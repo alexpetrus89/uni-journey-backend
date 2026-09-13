@@ -31,6 +31,12 @@ public class ExaminationOutcomeRepositoryAdapter implements ExaminationOutcomeRe
 
     @Override
     @SuppressWarnings("null")
+    public ExaminationOutcome save(ExaminationOutcome outcome) {
+        return repository.save(outcome);
+    }
+
+    @Override
+    @SuppressWarnings("null")
     public void delete(ExaminationOutcome outcome) {
         repository.delete(outcome);
     }

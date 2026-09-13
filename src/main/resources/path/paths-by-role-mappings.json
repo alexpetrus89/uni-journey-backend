@@ -42,7 +42,14 @@
     ],
     "studentUrls": [
         "/user_student/**",
-        "/api/v1/study-plan/**"
+        "/api/v1/study-plan/**",
+        "/api/v1/examination/booklet",
+        "/api/v1/examination/from-outcome/**",
+        "/api/v1/examination-appeal/available",
+        "/api/v1/examination-appeal/booked",
+        "/api/v1/examination-appeal/*/booking",
+        "/api/v1/examination-outcome",
+        "/api/v1/examination-outcome/**"
     ],
     "professorUrls": [
         "/user_professor/**",

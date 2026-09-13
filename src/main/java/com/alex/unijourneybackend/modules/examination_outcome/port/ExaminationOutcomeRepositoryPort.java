@@ -30,6 +30,13 @@ public interface ExaminationOutcomeRepositoryPort {
     @NonNull List<ExaminationOutcome> findByRegister(@NonNull String register);
 
     /**
+     * Saves an examination outcome.
+     * @param outcome the outcome to save
+     * @return the saved outcome
+     */
+    @NonNull ExaminationOutcome save(@NonNull ExaminationOutcome outcome);
+
+    /**
      * Deletes an examination outcome.
      * @param outcome the outcome to delete
      */

@@ -3,9 +3,11 @@ package com.alex.unijourneybackend.infrastructure.web.exception;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.NoSuchElementException;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.LockedException;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -174,12 +176,37 @@ public class GlobalControllerExceptionHandler {
     }
 
 
+    /**
+     * IMPORTANTE: questo handler deve restare in questa classe (non basta
+     * affidarsi al comportamento di default di Spring Security) perché il
+     * catch-all @ExceptionHandler(Exception.class) qui sotto intercetta
+     * AccessDeniedException PRIMA che possa raggiungere
+     * ExceptionTranslationFilter — altrimenti verrebbe mappata (erroneamente)
+     * a 500 invece che 403.
+     */
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ErrorResponse> handleAccessDenied(
+        AccessDeniedException ex,
+        HttpServletRequest req
+    ) {
+        return build(HttpStatus.FORBIDDEN, ex.getMessage(), req, Map.of());
+    }
+
+
     // =========================
     // 404 — Not Found
     // =========================
     @ExceptionHandler(UsernameNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleUserNotFound(
         UsernameNotFoundException ex,
+        HttpServletRequest req
+    ) {
+        return build(HttpStatus.NOT_FOUND, ex.getMessage(), req, Map.of());
+    }
+
+    @ExceptionHandler(NoSuchElementException.class)
+    public ResponseEntity<ErrorResponse> handleNotFound(
+        NoSuchElementException ex,
         HttpServletRequest req
     ) {
         return build(HttpStatus.NOT_FOUND, ex.getMessage(), req, Map.of());

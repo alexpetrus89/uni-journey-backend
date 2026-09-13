@@ -1,4 +1,4 @@
-package com.alex.unijourneybackend.modules.examination_outcome.application.query.getoutcomebyid;
+package com.alex.unijourneybackend.modules.examination_outcome.application.query.getbyid;
 
 import java.util.NoSuchElementException;
 import java.util.Objects;
@@ -18,18 +18,18 @@ import com.alex.unijourneybackend.modules.student.domain.service.StudentResolver
 public class GetOutcomeByIdHandler {
 
     private final ExaminationOutcomeRepositoryPort port;
-    private final StudentResolver resolver;
+    private final StudentResolver studentResolver;
 
-    public GetOutcomeByIdHandler(ExaminationOutcomeRepositoryPort port, StudentResolver resolver) {
+    public GetOutcomeByIdHandler(ExaminationOutcomeRepositoryPort port, StudentResolver studentResolver) {
         this.port = port;
-        this.resolver = resolver;
+        this.studentResolver = studentResolver;
     }
 
     @Transactional(readOnly = true)
     public ExaminationOutcomeDto handle(GetOutcomeByIdQuery query) {
         Objects.requireNonNull(query.id(), "id must not be null");
 
-        Student student = resolver.resolveByUsername(query.username());
+        Student student = studentResolver.resolveByUsername(query.username());
 
         ExaminationOutcome outcome = port
             .findById(Objects.requireNonNull(query.id(), "id must not be null"))
@@ -44,6 +44,4 @@ public class GetOutcomeByIdHandler {
         if (!outcome.getRegister().equals(student.getRegister().toString()))
             throw new AccessDeniedException("This outcome does not belong to the authenticated student");
     }
-
-
 }

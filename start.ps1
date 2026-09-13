@@ -7,21 +7,14 @@ $scriptDir = $PSScriptRoot
 $maxRetries = 10
 $retryDelaySeconds = 2
 
-# 🔹 Carica le variabili dal .env nella sessione corrente
-#    (necessario sia per i controlli PowerShell qui sotto, sia perché Maven/Spring
-#     le legga correttamente all'avvio dell'app)
+# 🔐 I segreti applicativi vengono forniti da HashiCorp Vault.
+# Il file .env non viene caricato nell'ambiente del processo Spring.
 $envFile = "$scriptDir\.env"
+
 if (Test-Path $envFile) {
-    Get-Content $envFile | ForEach-Object {
-        if ($_ -match '^\s*([^#][^=]*)=(.*)$') {
-            $name = $matches[1].Trim()
-            $value = $matches[2].Trim()
-            [System.Environment]::SetEnvironmentVariable($name, $value, "Process")
-        }
-    }
-    Write-Host "✅ Loaded environment variables from .env"
+    Write-Host "ℹ️ .env found. Application secrets are managed by HashiCorp Vault."
 } else {
-    Write-Host "⚠️  .env file not found at $envFile"
+    Write-Host "ℹ️ .env not found. Application secrets are managed by HashiCorp Vault."
 }
 
 function Ensure-ContainerRunning {
@@ -78,6 +71,7 @@ Ensure-ContainerRunning -ContainerName "unijourney-redis" -ComposeFile "$scriptD
 Ensure-ContainerRunning -ContainerName "unijourney-kafka" -ComposeFile "$scriptDir\docker\kafka\docker-compose.yml" -ServiceName "kafka"
 Ensure-ContainerRunning -ContainerName "kafka-kafka-ui-1" -ComposeFile "$scriptDir\docker\kafka\docker-compose.yml" -ServiceName "kafka-ui"
 Ensure-ContainerRunning -ContainerName "unijourney-nginx" -ComposeFile "$scriptDir\docker\nginx\docker-compose.yml" -ServiceName "nginx"
+Ensure-ContainerRunning -ContainerName "unijourney-vault-proxy" -ComposeFile "$scriptDir\docker\vault\docker-compose.yml" -ServiceName "vault-proxy"
 
 Write-Host ""
 Write-Host "🚀 Checking observability containers..."
@@ -94,7 +88,7 @@ Write-Host ""
 Write-Host "🔎 Running health checks..."
 
 $postgresOk = Wait-ForHealthy -Label "Postgres" -Check {
-    $status = docker exec unijourney-postgres pg_isready -U $env:DB_USERNAME 2>$null
+    $status = docker exec unijourney-postgres pg_isready 2>$null
     return $status -match "accepting connections"
 }
 
@@ -160,7 +154,20 @@ $promtailOk = Wait-ForHealthy -Label "Promtail" -Check {
     return $running -eq "unijourney-promtail"
 }
 
-if (-not ($postgresOk -and $redisOk -and $kafkaOk -and $nginxOk -and $lokiOk -and $prometheusOk -and $cadvisorOk -and $grafanaOk -and $promtailOk)) {
+$vaultProxyOk = Wait-ForHealthy -Label "Vault Proxy" -Check {
+    try {
+        $response = Invoke-WebRequest `
+            -Uri "http://localhost:8100/v1/sys/health" `
+            -UseBasicParsing `
+            -TimeoutSec 3
+
+        return $response.StatusCode -eq 200
+    } catch {
+        return $false
+    }
+}
+
+if (-not ($postgresOk -and $redisOk -and $kafkaOk -and $nginxOk -and $lokiOk -and $prometheusOk -and $cadvisorOk -and $grafanaOk -and $promtailOk -and $vaultProxyOk)) {
     Write-Host ""
     Write-Host "🛑 One or more services are not healthy. Aborting before starting Spring Boot."
     exit 1
