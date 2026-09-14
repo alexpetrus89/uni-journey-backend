@@ -37,3 +37,7 @@ build/
 node_modules
 
 docker/vault/backend-secrets.json
+
+# Temporary PostgreSQL secrets generated from HashiCorp Vault
+docker/postgres/postgres_username
+docker/postgres/postgres_password

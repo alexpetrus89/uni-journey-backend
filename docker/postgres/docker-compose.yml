@@ -6,15 +6,25 @@ services:
       - "5433:5432"
     environment:
       POSTGRES_DB: ${DB_NAME:-uni_journey}
-      POSTGRES_USER: ${DB_USERNAME}
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_USER_FILE: /run/secrets/postgres_username
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets:
+      - postgres_username
+      - postgres_password
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME} -d ${DB_NAME:-uni_journey}"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ${DB_NAME:-uni_journey}"]
       interval: 5s
       timeout: 5s
       retries: 10
+
+secrets:
+  postgres_username:
+    file: ./postgres_username
+
+  postgres_password:
+    file: ./postgres_password
 
 volumes:
   postgres_data:

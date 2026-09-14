@@ -3,6 +3,7 @@ package com.alex.unijourneybackend.modules.examination_appeal.domain.model;
 import java.io.Serial;
 import java.io.Serializable;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.HashSet;
 import java.util.Objects;
@@ -146,7 +147,7 @@ public class ExaminationAppeal implements Serializable {
     // =========================
     /** Vero se l'appello è scaduto e nessuno studente si è iscritto */
     public boolean deleteIfExpiredAndNoRegisters() {
-        return LocalDate.now().isAfter(getDate()) && getRegisters().isEmpty();
+        return LocalDate.now(ZoneId.systemDefault()).isAfter(getDate()) && getRegisters().isEmpty();
     }
 
 

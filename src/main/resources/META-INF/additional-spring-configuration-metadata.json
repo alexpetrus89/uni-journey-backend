@@ -1,5 +1,12 @@
-{"properties": [{
-    "name": "app.frontend.base-url",
-    "type": "java.lang.String",
-    "description": "A description for 'app.frontend.base-url'"
-}]}
+{"properties": [
+    {
+        "name": "app.frontend.base-url",
+        "type": "java.lang.String",
+        "description": "A description for 'app.frontend.base-url'"
+    },
+    {
+        "name": "app.frontend.allowed-origins",
+        "type": "java.lang.String",
+        "description": "A description for 'app.frontend.allowed-origins'"
+    }
+]}

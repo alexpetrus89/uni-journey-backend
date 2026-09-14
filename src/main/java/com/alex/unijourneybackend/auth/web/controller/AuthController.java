@@ -91,9 +91,9 @@ public class AuthController {
 
 
     @Operation(summary = "Login with username and password")
-    @ApiResponse(responseCode = "200", description = "Login successful")
+    @ApiResponse(responseCode = "200", description = "Invalid username or password")
     @ApiResponse(responseCode = "401", description = "Invalid username or password")
-    @ApiResponse(responseCode = "429", description = "Too many attempts")
+    @ApiResponse(responseCode = "429", description = "Invalid username or password")
     @PostMapping("/login")
     public ResponseEntity<LoginResponse> login(
         @Valid @RequestBody LoginRequest request,

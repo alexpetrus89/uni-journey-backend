@@ -33,7 +33,7 @@ public class PasswordResetToken {
     @Column(name = "expiry_date", nullable = false)
     private LocalDateTime expiryDate;
 
-    @Column(name = "used", nullable = false, unique = true)
+    @Column(name = "used", nullable = false)
     private boolean used = false;
 
     // constructors

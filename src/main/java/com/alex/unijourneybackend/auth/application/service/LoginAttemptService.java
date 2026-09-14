@@ -17,6 +17,18 @@ public class LoginAttemptService {
 
     private final UserRepositoryPort port;
 
+    static final class AttemptRecord {
+        private final int count;
+
+        AttemptRecord() { this(0); }
+
+        AttemptRecord(int count) { this.count = count; }
+
+        AttemptRecord increment() { return new AttemptRecord(count + 1); }
+
+        int getCount() { return count; }
+    }
+
     public LoginAttemptService(UserRepositoryPort port) {
         this.port = port;
     }
@@ -31,7 +43,7 @@ public class LoginAttemptService {
         Objects.requireNonNull(username);
         // 1. incrementa tentativi per IP
         AttemptRecord attRecord = attemptCache.get(ip, k -> new AttemptRecord());
-        attRecord.increment();
+        attRecord = attRecord.increment();
         attemptCache.put(ip, attRecord);
 
         // 2. se username esiste, blocca anche l'account
@@ -53,12 +65,6 @@ public class LoginAttemptService {
             user.resetLoginAttempts();
             port.create(user);
         });
-    }
-
-    record AttemptRecord(int count) {
-        AttemptRecord() { this(0); }
-        AttemptRecord increment() { return new AttemptRecord(count + 1); }
-        int getCount() { return count; }
     }
 
 
