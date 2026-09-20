@@ -17,18 +17,6 @@ public class LoginAttemptService {
 
     private final UserRepositoryPort port;
 
-    static final class AttemptRecord {
-        private final int count;
-
-        AttemptRecord() { this(0); }
-
-        AttemptRecord(int count) { this.count = count; }
-
-        AttemptRecord increment() { return new AttemptRecord(count + 1); }
-
-        int getCount() { return count; }
-    }
-
     public LoginAttemptService(UserRepositoryPort port) {
         this.port = port;
     }
@@ -41,10 +29,12 @@ public class LoginAttemptService {
 
     public void onLoginFailure(String ip, String username) {
         Objects.requireNonNull(username);
-        // 1. incrementa tentativi per IP
-        AttemptRecord attRecord = attemptCache.get(ip, k -> new AttemptRecord());
-        attRecord = attRecord.increment();
-        attemptCache.put(ip, attRecord);
+        // 1. incrementa tentativi per IP — atomico: compute() sulla mappa
+        // di Caffeine evita la race tra get-e-put separati, fondamentale
+        // proprio nello scenario che questo codice deve difendere
+        // (richieste concorrenti dallo stesso IP).
+        attemptCache.asMap().compute(ip, (key, existing) ->
+            existing == null ? new AttemptRecord(1) : existing.increment());
 
         // 2. se username esiste, blocca anche l'account
         port.findByUsername(username).ifPresent(user -> {
@@ -55,7 +45,7 @@ public class LoginAttemptService {
 
     public boolean isIpBlocked(String ip) {
         AttemptRecord attRecord = attemptCache.getIfPresent(ip);
-        return attRecord != null && attRecord.getCount() >= MAX_ATTEMPTS;
+        return attRecord != null && attRecord.count() >= MAX_ATTEMPTS;
     }
 
     public void onLoginSuccess(String ip, String username) {
@@ -65,6 +55,11 @@ public class LoginAttemptService {
             user.resetLoginAttempts();
             port.create(user);
         });
+    }
+
+
+    record AttemptRecord(int count) {
+        AttemptRecord increment() { return new AttemptRecord(count + 1); }
     }
 
 

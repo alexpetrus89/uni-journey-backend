@@ -27,6 +27,20 @@ public abstract class AuditableEntity<I extends Serializable>
 
     @PreUpdate
     protected void onUpdate() { updatedAt = Instant.now(); }
+
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj) return true;
+        if (!(obj instanceof AuditableEntity<?> other)) return false;
+        if (getId() == null || other.getId() == null) return false;
+        return getId().equals(other.getId());
+    }
+
+    @Override
+    public int hashCode() {
+        return getId() != null ? getId().hashCode() : 31;
+    }
+
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 

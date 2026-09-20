@@ -60,5 +60,18 @@ public class Admin extends User {
         return adminCode;
     }
 
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        if (!super.equals(o)) return false;
+        Admin admin = (Admin) o;
+        return Objects.equals(adminCode, admin.adminCode);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(super.hashCode(), adminCode);
+    }
 
 }

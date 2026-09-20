@@ -25,5 +25,18 @@ public abstract class SoftDeletableEntity<I extends Serializable>
         this.deleted = false;
     }
 
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj) return true;
+        if (obj == null || getClass() != obj.getClass()) return false;
+        SoftDeletableEntity<?> other = (SoftDeletableEntity<?>) obj;
+        return getId() != null && getId().equals(other.getId());
+    }
+
+    @Override
+    public int hashCode() {
+        return 31 * getClass().hashCode() + (getId() != null ? getId().hashCode() : 0);
+    }
+
 
 }

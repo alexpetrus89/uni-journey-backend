@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Objects;
 
 import com.alex.unijourneybackend.common.events.domain.model.DomainEvent;
+import com.alex.unijourneybackend.modules.notification.domain.event.AccountLockedEvent;
 import com.alex.unijourneybackend.modules.notification.domain.event.PasswordChangedEvent;
 import com.alex.unijourneybackend.modules.password.domain.PasswordHistory;
 import com.alex.unijourneybackend.modules.password.domain.policy.PasswordRuleEngine;
@@ -144,8 +145,19 @@ public class Credentials implements Serializable {
     public void registerFailedLogin() {
         failedLoginAttempts++;
         lastFailedLogin = Instant.now();
-        if (failedLoginAttempts >= 5)
+
+        if (failedLoginAttempts >= 5 && !accountState.isLocked()) {
             accountState = accountState.lock();
+
+            registerEvent(
+                new AccountLockedEvent(
+                    user.getUsername(),
+                    "Account locked due to too many failed login attempts",
+                    "ACCOUNT_LOCKED",
+                    Instant.now()
+                )
+            );
+        }
     }
 
     public void unlock() {

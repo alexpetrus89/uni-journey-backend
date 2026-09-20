@@ -18,7 +18,6 @@ import com.alex.unijourneybackend.common.domain.exception.InvalidDomainStateExce
 import com.alex.unijourneybackend.common.domain.model.SoftDeletableEntity;
 import com.alex.unijourneybackend.common.events.domain.model.DomainEvent;
 import com.alex.unijourneybackend.common.events.domain.model.HasDomainEvents;
-import com.alex.unijourneybackend.modules.notification.domain.event.PasswordChangedEvent;
 import com.alex.unijourneybackend.modules.password.domain.policy.PasswordRuleEngine;
 import com.alex.unijourneybackend.modules.user.domain.port.out.PasswordEncoderPort;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.Address;
@@ -161,7 +160,6 @@ public abstract class User extends SoftDeletableEntity<UserId>
 
     public void changePassword(PasswordEncoderPort encoder, PasswordRuleEngine ruleEngine, String rawPassword) {
         credentials.changePassword(encoder, ruleEngine, rawPassword);
-        registerEvent(new PasswordChangedEvent(id, username, "Password changed", "PASSWORD_CHANGED", Instant.now()));
     }
 
     public void encodePassword(PasswordEncoderPort encoder, PasswordRuleEngine ruleEngine, String rawPassword) {
@@ -197,6 +195,18 @@ public abstract class User extends SoftDeletableEntity<UserId>
      */
     public String getEncodedPasswordForAuth() { return credentials.getPassword(); }
 
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof User user)) return false;
+        return id != null && Objects.equals(id, user.id);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(id);
+    }
 
     // =========================
     // Getters
