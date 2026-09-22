@@ -3,7 +3,7 @@ package com.alex.unijourneybackend.modules.student.application.query.getbyid;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
@@ -12,7 +12,7 @@ import com.alex.unijourneybackend.modules.student.web.dto.response.StudentRespon
 import com.alex.unijourneybackend.modules.student.web.mapper.StudentMapper;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 
-@Component
+@Service
 public class GetStudentByIdHandler {
     private final StudentRepositoryPort port;
     private final StudentMapper mapper;

@@ -46,7 +46,7 @@ public class Student extends User {
     private Register register;
 
     // owning side
-    @ManyToOne(fetch = FetchType.EAGER, optional = true)
+    @ManyToOne(fetch = FetchType.LAZY, optional = true)
     @JoinColumn(
         name = "degree_course_id",
         foreignKey = @ForeignKey(name = "fk_student_degreeCourse")
@@ -94,6 +94,20 @@ public class Student extends User {
     public void setRegister(Register register) { this.register = register; }
     public void setDegreeCourse(DegreeCourse degreeCourse) { this.degreeCourse = degreeCourse; }
     public void setStudyPlan(StudyPlan studyPlan) { this.studyPlan = studyPlan; }
+
+    @Override
+    public boolean equals(Object object) {
+        if (this == object) return true;
+        if (object == null || getClass() != object.getClass()) return false;
+        if (!super.equals(object)) return false;
+        Student student = (Student) object;
+        return Objects.equals(register, student.register);
+    }
+
+    @Override
+    public int hashCode() {
+        return super.hashCode();
+    }
 
 
 }

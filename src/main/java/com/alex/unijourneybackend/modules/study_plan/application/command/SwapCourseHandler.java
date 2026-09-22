@@ -2,7 +2,7 @@ package com.alex.unijourneybackend.modules.study_plan.application.command;
 
 import java.util.Objects;
 
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.alex.unijourneybackend.infrastructure.events.DomainEventPublisher;
@@ -18,7 +18,7 @@ import com.alex.unijourneybackend.modules.study_plan.web.mapper.StudyPlanMapper;
 import com.alex.unijourneybackend.modules.user.application.bus.CommandHandler;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 
-@Component
+@Service
 public class SwapCourseHandler
     extends AbstractUpdatedApplicationService
     implements CommandHandler<SwapCourseCommand, SwapCourseResponse> {

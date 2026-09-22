@@ -46,6 +46,19 @@ public class Professor extends User {
         return professorCode;
     }
 
+    @Override
+    public boolean equals(Object object) {
+        if (this == object) return true;
+        if (!(object instanceof Professor)) return false;
+        if (!super.equals(object)) return false;
+        Professor professor = (Professor) object;
+        return Objects.equals(professorCode, professor.professorCode);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(super.hashCode(), professorCode);
+    }
 
 }
 

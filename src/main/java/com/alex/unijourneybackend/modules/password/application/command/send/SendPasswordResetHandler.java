@@ -25,11 +25,13 @@ public class SendPasswordResetHandler {
     public SendPasswordResetHandler(
         EmailService emailService,
         CustomUserDetailsService userService,
-        PasswordResetTokenWriter tokenWriter
+        PasswordResetTokenWriter tokenWriter,
+        @Value("${app.frontend.base-url}") String frontendBaseUrl
     ) {
         this.emailService = emailService;
         this.userService = userService;
         this.tokenWriter = tokenWriter;
+        this.frontendBaseUrl = frontendBaseUrl;
     }
 
 

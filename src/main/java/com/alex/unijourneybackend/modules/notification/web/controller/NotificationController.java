@@ -41,13 +41,15 @@ public class NotificationController {
 
 
     /**
-     * This method is used to mark a notification as read
-     * @param id
+     * This method is used to mark a notification as read.
+     * Only the owner of the notification can mark it as read.
+     * @param id the notification id
+     * @param principal the authenticated caller
      * @return a ResponseEntity
      */
     @PostMapping("/{id}/read")
-    public ResponseEntity<Void> markAsRead(@PathVariable Long id) {
-        service.markAsRead(id);
+    public ResponseEntity<Void> markAsRead(@PathVariable Long id, Principal principal) {
+        service.markAsRead(id, principal.getName());
         return ResponseEntity.ok().build();
     }
 

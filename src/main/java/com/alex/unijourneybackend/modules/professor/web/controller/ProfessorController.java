@@ -17,7 +17,6 @@ import com.alex.unijourneybackend.common.domain.pagination.PageQuery;
 import com.alex.unijourneybackend.common.domain.pagination.PageResult;
 import com.alex.unijourneybackend.modules.professor.application.command.delete.DeleteProfessorCommand;
 import com.alex.unijourneybackend.modules.professor.application.command.delete.DeleteProfessorHandler;
-import com.alex.unijourneybackend.modules.professor.application.command.register.RegisterProfessorCommand;
 import com.alex.unijourneybackend.modules.professor.application.command.register.RegisterProfessorHandler;
 import com.alex.unijourneybackend.modules.professor.application.query.getadmins.GetProfessorsHandler;
 import com.alex.unijourneybackend.modules.professor.application.query.getadmins.GetProfessorsQuery;
@@ -25,7 +24,9 @@ import com.alex.unijourneybackend.modules.professor.application.query.getbyid.Ge
 import com.alex.unijourneybackend.modules.professor.application.query.getbyid.GetProfessorByIdQuery;
 import com.alex.unijourneybackend.modules.professor.web.dto.ProfessorResponse;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
+import com.alex.unijourneybackend.modules.user.web.dto.request.RegistrationRequest;
 import com.alex.unijourneybackend.modules.user.web.dto.response.RegistrationResponse;
+import com.alex.unijourneybackend.modules.user.web.mapper.RegistrationMapper;
 
 import jakarta.validation.Valid;
 
@@ -37,17 +38,20 @@ public class ProfessorController {
     private final DeleteProfessorHandler deleteHandler;
     private final GetProfessorsHandler getProfessorsHandler;
     private final GetProfessorByIdHandler getByIdHandler;
+    private final RegistrationMapper mapper;
 
     public ProfessorController(
         RegisterProfessorHandler registerHandler,
         DeleteProfessorHandler deleteHandler,
         GetProfessorsHandler getProfessorsHandler,
-        GetProfessorByIdHandler getByIdHandler
+        GetProfessorByIdHandler getByIdHandler,
+        RegistrationMapper mapper
     ) {
         this.registerHandler = registerHandler;
         this.deleteHandler = deleteHandler;
         this.getProfessorsHandler = getProfessorsHandler;
         this.getByIdHandler = getByIdHandler;
+        this.mapper = mapper;
     }
 
     @GetMapping
@@ -66,9 +70,9 @@ public class ProfessorController {
 
     @PostMapping
     public ResponseEntity<RegistrationResponse> register(
-        @Valid @RequestBody RegisterProfessorCommand command
+        @Valid @RequestBody RegistrationRequest request
     ) {
-        RegistrationResponse response = registerHandler.handle(command);
+        RegistrationResponse response = registerHandler.handle(mapper.toProfessorCommand(request));
         URI location = ServletUriComponentsBuilder
             .fromCurrentRequest()
             .path("/{id}")

@@ -3,7 +3,7 @@ package com.alex.unijourneybackend.modules.student.application.command.delete;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.alex.unijourneybackend.infrastructure.events.DomainEventPublisher;
@@ -15,7 +15,7 @@ import com.alex.unijourneybackend.modules.user.application.command.support.Delet
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 import com.alex.unijourneybackend.modules.user.web.dto.response.DeletionResponse;
 
-@Component
+@Service
 public class DeleteStudentHandler
     extends AbstractDeletionApplicationService
     implements CommandHandler<DeleteStudentCommand, DeletionResponse>{

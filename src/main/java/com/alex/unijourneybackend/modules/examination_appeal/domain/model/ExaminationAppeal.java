@@ -116,7 +116,6 @@ public class ExaminationAppeal implements Serializable {
     // =========================
     // Setters (domain commands)
     // =========================
-    public void setId(Long id) { this.id = id; }
     public void setCourse(Course course) { this.course = course; }
     public void setProfessorCode(ProfessorCode professorCode) { this.professorCode = professorCode; }
     public void setDescription(String description) { this.description = description; }

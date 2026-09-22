@@ -95,7 +95,6 @@ public class Notification implements Serializable {
     // =========================
     // Setters (domain command)
     // =========================
-    public void setId(Long id) { this.id = id; }
     public void setUser(User user) { this.user = user; }
     public void setType(String type) { this.type = type; }
     public void setMessage(String message) { this.message = message; }

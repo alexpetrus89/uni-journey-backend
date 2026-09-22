@@ -25,13 +25,15 @@ public interface NotificationService {
 
 
     /**
-     * Marks a notification as read.
+     * Marks a notification as read, only if it belongs to the given user.
      * @param notificationId the ID of the notification to mark as read
+     * @param username the username of the authenticated caller — enforced as owner
+     * @throws java.util.NoSuchElementException if the notification does not exist or does not belong to the caller
      * @throws DataAccessServiceException if there is an error accessing the database.
      */
     @Transactional
     @Retryable(retryFor = PersistenceException.class, maxAttempts = 3, backoff = @Backoff(delay = 1000))
-    void markAsRead(Long notificationId) throws DataAccessServiceException;
+    void markAsRead(Long notificationId, String username) throws DataAccessServiceException;
 
 
     /**

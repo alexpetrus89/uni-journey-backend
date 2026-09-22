@@ -17,7 +17,6 @@ import com.alex.unijourneybackend.common.domain.pagination.PageQuery;
 import com.alex.unijourneybackend.common.domain.pagination.PageResult;
 import com.alex.unijourneybackend.modules.student.application.command.delete.DeleteStudentCommand;
 import com.alex.unijourneybackend.modules.student.application.command.delete.DeleteStudentHandler;
-import com.alex.unijourneybackend.modules.student.application.command.register.RegisterStudentCommand;
 import com.alex.unijourneybackend.modules.student.application.command.register.RegisterStudentHandler;
 import com.alex.unijourneybackend.modules.student.application.query.getbyid.GetStudentByIdHandler;
 import com.alex.unijourneybackend.modules.student.application.query.getbyid.GetStudentByIdQuery;
@@ -25,7 +24,9 @@ import com.alex.unijourneybackend.modules.student.application.query.getstudents.
 import com.alex.unijourneybackend.modules.student.application.query.getstudents.GetStudentsQuery;
 import com.alex.unijourneybackend.modules.student.web.dto.response.StudentResponse;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
+import com.alex.unijourneybackend.modules.user.web.dto.request.RegistrationRequest;
 import com.alex.unijourneybackend.modules.user.web.dto.response.RegistrationResponse;
+import com.alex.unijourneybackend.modules.user.web.mapper.RegistrationMapper;
 
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
@@ -36,20 +37,23 @@ import jakarta.validation.Valid;
 public class StudentController {
 
     private final RegisterStudentHandler registerHandler;
-    private final DeleteStudentHandler deleteHandler;
     private final GetStudentsHandler getStudentsHandler;
     private final GetStudentByIdHandler getByIdHandler;
+    private final DeleteStudentHandler deleteHandler;
+    private final RegistrationMapper mapper;
 
     public StudentController(
         RegisterStudentHandler registerHandler,
-        DeleteStudentHandler deleteHandler,
         GetStudentsHandler getStudentsHandler,
-        GetStudentByIdHandler getByIdHandler
+        GetStudentByIdHandler getByIdHandler,
+        DeleteStudentHandler deleteHandler,
+        RegistrationMapper mapper
     ) {
         this.registerHandler = registerHandler;
-        this.deleteHandler = deleteHandler;
         this.getStudentsHandler = getStudentsHandler;
         this.getByIdHandler = getByIdHandler;
+        this.deleteHandler = deleteHandler;
+        this.mapper = mapper;
     }
 
     @Operation(summary = "Retrieve all students")
@@ -69,9 +73,9 @@ public class StudentController {
 
     @PostMapping
     public ResponseEntity<RegistrationResponse> register(
-        @Valid @RequestBody RegisterStudentCommand command
+        @Valid @RequestBody RegistrationRequest request
     ) {
-        RegistrationResponse response = registerHandler.handle(command);
+        RegistrationResponse response = registerHandler.handle(mapper.toStudentCommand(request));
         URI location = ServletUriComponentsBuilder
             .fromCurrentRequest()
             .path("/{id}")
