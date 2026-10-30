@@ -4,7 +4,6 @@ import java.time.LocalDate;
 import java.util.Set;
 
 import com.alex.unijourneybackend.common.validation.annotation.ValidProfessorCode;
-import com.alex.unijourneybackend.modules.student.web.dto.request.StudentRequest;
 
 import jakarta.validation.constraints.FutureOrPresent;
 import jakarta.validation.constraints.NotBlank;
@@ -37,7 +36,7 @@ public class ExaminationAppealDto {
     @FutureOrPresent(message = "Date must be in the present or future")
     private LocalDate date;
 
-    private Set<StudentRequest> students;
+    private Set<AppealStudentDto> students = Set.of();
 
     // Getters
     public Long getId() { return id; }
@@ -48,7 +47,7 @@ public class ExaminationAppealDto {
     public String getProfessorFullName() { return professorFullName; }
     public String getDescription() { return description; }
     public LocalDate getDate() { return date; }
-    public Set<StudentRequest> getStudents() { return students; }
+    public Set<AppealStudentDto> getStudents() { return students; }
 
     // Setters
     public void setId(Long id) { this.id = id; }
@@ -59,7 +58,10 @@ public class ExaminationAppealDto {
     public void setProfessorFullName(String professorFullName) { this.professorFullName = professorFullName; }
     public void setDescription(String description) { this.description = description; }
     public void setDate(LocalDate date) { this.date = date; }
-    public void setStudents(Set<StudentRequest> students) { this.students = students; }
+    public void setStudents(Set<AppealStudentDto> students) { this.students = students; }
+
+
+    public record AppealStudentDto(String register, String firstName, String lastName) {}
 
 
 }

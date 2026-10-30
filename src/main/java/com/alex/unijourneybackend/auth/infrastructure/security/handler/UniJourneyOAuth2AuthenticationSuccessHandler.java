@@ -1,18 +1,20 @@
 package com.alex.unijourneybackend.auth.infrastructure.security.handler;
 
 import java.io.IOException;
-import java.util.List;
 
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.web.authentication.SimpleUrlAuthenticationSuccessHandler;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.stereotype.Component;
 
 import com.alex.unijourneybackend.auth.application.service.RedirectLoginService;
-import com.alex.unijourneybackend.auth.infrastructure.security.RoleConstants;
-import com.alex.unijourneybackend.auth.infrastructure.security.oauth2.resolver.FederatedUserResolver;
+import com.alex.unijourneybackend.auth.infrastructure.security.oauth2.user.FederatedUser;
+import com.alex.unijourneybackend.auth.web.support.RoleConstants;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -62,44 +64,39 @@ public class UniJourneyOAuth2AuthenticationSuccessHandler extends SimpleUrlAuthe
 
     // instance variables
     private final RedirectLoginService redirectLoginService;
-    private final List<FederatedUserResolver> resolvers;
+    private final SecurityContextRepository securityContextRepository = new HttpSessionSecurityContextRepository();
 
-    public UniJourneyOAuth2AuthenticationSuccessHandler(
-        RedirectLoginService redirectLoginService,
-        List<FederatedUserResolver> resolvers
-    ) {
+    // constructor
+    public UniJourneyOAuth2AuthenticationSuccessHandler(RedirectLoginService redirectLoginService) {
         this.redirectLoginService = redirectLoginService;
-        this.resolvers = resolvers;
     }
 
     @Override
     public void onAuthenticationSuccess(
-            HttpServletRequest request,
-            HttpServletResponse response,
-            Authentication authentication
+        HttpServletRequest request,
+        HttpServletResponse response,
+        Authentication authentication
     ) throws IOException, ServletException {
 
-        // Recupera il FederatedUser
-        Object principal = authentication.getPrincipal();
+        if (!(authentication.getPrincipal() instanceof FederatedUser federated)) {
+            // unexpected principal: no authentication, return to login
+            SecurityContextHolder.clearContext();
+            response.sendRedirect(redirectLoginService.resolveRedirectUrlByRole("ROLE_GUEST"));
+            return;
+        }
 
-        // Risolve il FederatedUser
-        UserDetails userDetails = resolvers
-            .stream()
-            .filter(r -> r.supports(principal))
-            .findFirst()
-            .map(r -> r.resolve(principal))
-            .orElseThrow(() -> new IllegalStateException("Unsupported principal: " + principal.getClass()))
-            .getUserDetails();
+        UserDetails userDetails = federated.getUserDetails();
 
-        // Ricrea il token con l’utente DB
-        Authentication authToken =
-            new UsernamePasswordAuthenticationToken(
-                userDetails,
-                null,
-                userDetails.getAuthorities()
-            );
+        Authentication authToken = new UsernamePasswordAuthenticationToken(
+            userDetails,
+            null,
+            userDetails.getAuthorities()
+        );
 
-        SecurityContextHolder.getContext().setAuthentication(authToken);
+        SecurityContext context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(authToken);
+        SecurityContextHolder.setContext(context);
+        securityContextRepository.saveContext(context, request, response);   // salvataggio esplicito
 
         String role = RoleConstants.extractHighestRole(userDetails.getAuthorities());
         response.sendRedirect(redirectLoginService.resolveRedirectUrlByRole(role));

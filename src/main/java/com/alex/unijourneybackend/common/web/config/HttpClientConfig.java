@@ -1,6 +1,7 @@
 package com.alex.unijourneybackend.common.web.config;
 
 import java.net.http.HttpClient;
+import java.time.Duration;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -9,13 +10,17 @@ import org.springframework.context.annotation.Configuration;
 public class HttpClientConfig {
 
     /**
-	 * Provides an HttpClient bean for making HTTP requests.
-	 * @return HttpClient
-	 */
+     * Provides an HttpClient bean for making HTTP requests.
+     * The connect timeout avoids blocking threads when a remote provider is unreachable.
+     * @return HttpClient
+     */
     @Bean
     @SuppressWarnings("unused")
     HttpClient httpClient() {
-        return HttpClient.newHttpClient();
+        return HttpClient
+            .newBuilder()
+            .connectTimeout(Duration.ofSeconds(5))
+            .build();
     }
 
 }

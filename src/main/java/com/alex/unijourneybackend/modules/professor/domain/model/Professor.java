@@ -3,63 +3,59 @@ package com.alex.unijourneybackend.modules.professor.domain.model;
 import java.time.LocalDate;
 import java.util.Objects;
 
+import com.alex.unijourneybackend.common.domain.exception.InvalidDomainStateException;
 import com.alex.unijourneybackend.modules.professor.domain.valueobject.ProfessorCode;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
+import com.alex.unijourneybackend.modules.user.domain.model.UserSnapshot;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.Address;
-import com.alex.unijourneybackend.modules.user.domain.valueobject.FiscalCode;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.TaxCode;
 
-import jakarta.persistence.Access;
-import jakarta.persistence.AccessType;
-import jakarta.persistence.Embedded;
-import jakarta.persistence.Entity;
-import jakarta.persistence.PrimaryKeyJoinColumn;
-import jakarta.persistence.Table;
-
-@Entity
-@Table(name = "PROFESSORS", schema = "people")
-@Access(AccessType.FIELD)
-@PrimaryKeyJoinColumn(name = "id")
 public class Professor extends User {
 
-    // instance variables
-    @Embedded
-    private ProfessorCode professorCode;
-
-    protected Professor() { }
+    private final ProfessorCode professorCode;
 
     public Professor(
         String username,
         String firstName,
         String lastName,
         LocalDate dob,
-        FiscalCode fiscalCode,
-        RoleType role,
+        TaxCode taxCode,
         Address address,
         ProfessorCode professorCode
     ) {
-        super(username, firstName, lastName, dob, fiscalCode, role, address);
-        this.professorCode = Objects.requireNonNull(professorCode);
+        super(username, firstName, lastName, dob, taxCode, RoleType.PROFESSOR, address);
+        this.professorCode = Objects.requireNonNull(professorCode, "professorCode must not be null");
     }
 
-    public ProfessorCode getProfessorCode() {
-        return professorCode;
+    private Professor(UserSnapshot snapshot, ProfessorCode professorCode) {
+        super(requireProfessorRole(snapshot));
+        this.professorCode = Objects.requireNonNull(professorCode, "professorCode must not be null");
     }
 
-    @Override
-    public boolean equals(Object object) {
-        if (this == object) return true;
-        if (!(object instanceof Professor)) return false;
-        if (!super.equals(object)) return false;
-        Professor professor = (Professor) object;
-        return Objects.equals(professorCode, professor.professorCode);
+    private static UserSnapshot requireProfessorRole(UserSnapshot snapshot) {
+        if (snapshot.role() != RoleType.PROFESSOR)
+            throw new InvalidDomainStateException("User [%s] is stored as professor but has role %s".formatted(snapshot.username(), snapshot.role()));
+        return snapshot;
     }
 
-    @Override
-    public int hashCode() {
+    public static Professor restore(UserSnapshot snapshot, ProfessorCode professorCode) {
+        return new Professor(snapshot, professorCode);
+    }
+
+    public ProfessorCode getProfessorCode() { return professorCode; }
+
+    @Override public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        if (!super.equals(o)) return false;
+        Professor professor = (Professor) o;
+        return professorCode.equals(professor.professorCode);
+    }
+
+    @Override public int hashCode() {
         return Objects.hash(super.hashCode(), professorCode);
     }
 
+
 }
-
-

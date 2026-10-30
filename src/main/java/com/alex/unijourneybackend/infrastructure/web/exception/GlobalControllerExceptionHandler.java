@@ -4,23 +4,34 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.LockedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.client.HttpClientErrorException.MethodNotAllowed;
 import org.springframework.web.client.HttpClientErrorException.Unauthorized;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import com.alex.unijourneybackend.common.domain.exception.BusinessException;
 import com.alex.unijourneybackend.common.domain.exception.DataAccessServiceException;
-import com.alex.unijourneybackend.common.domain.exception.DuplicateFiscalCodeException;
+import com.alex.unijourneybackend.common.domain.exception.DuplicateTaxCodeException;
 import com.alex.unijourneybackend.common.domain.exception.DuplicateUsernameException;
 import com.alex.unijourneybackend.common.domain.exception.InvalidDomainStateException;
+import com.alex.unijourneybackend.common.domain.exception.PasswordAlreadyUsedException;
+import com.alex.unijourneybackend.common.domain.exception.ResourceOwnershipException;
+import com.alex.unijourneybackend.common.domain.exception.StateConflictException;
 import com.alex.unijourneybackend.infrastructure.web.dto.ErrorResponse;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -73,6 +84,7 @@ import jakarta.validation.ConstraintViolationException;
 @RestControllerAdvice
 public class GlobalControllerExceptionHandler {
 
+    private static final Logger log = LoggerFactory.getLogger(GlobalControllerExceptionHandler.class);
     public static final String VALIDATION_FAILED = "Validation failed";
 
 
@@ -80,19 +92,13 @@ public class GlobalControllerExceptionHandler {
     // 400 — Bad Request
     // =========================
     @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<ErrorResponse> handleIllegalArgument(
-        IllegalArgumentException ex,
-        HttpServletRequest req
-    ) {
+    public ResponseEntity<ErrorResponse> handleIllegalArgument(IllegalArgumentException ex, HttpServletRequest req) {
         return build(HttpStatus.BAD_REQUEST, ex.getMessage(), req, Map.of());
     }
 
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ErrorResponse> handleValidation(
-        MethodArgumentNotValidException ex,
-        HttpServletRequest req
-    ) {
+    public ResponseEntity<ErrorResponse> handleValidation(MethodArgumentNotValidException ex, HttpServletRequest req) {
         LinkedHashMap<String, String> errors = new LinkedHashMap<>();
 
         ex.getBindingResult().getFieldErrors().forEach(fe ->
@@ -112,10 +118,7 @@ public class GlobalControllerExceptionHandler {
 
 
     @ExceptionHandler(ConstraintViolationException.class)
-    public ResponseEntity<ErrorResponse> handleConstraintViolation(
-        ConstraintViolationException ex,
-        HttpServletRequest req
-    ) {
+    public ResponseEntity<ErrorResponse> handleConstraintViolation(ConstraintViolationException ex, HttpServletRequest req) {
         LinkedHashMap<String, String> errors = new LinkedHashMap<>();
 
         ex.getConstraintViolations().forEach(cv -> {
@@ -131,34 +134,60 @@ public class GlobalControllerExceptionHandler {
 
 
     @ExceptionHandler(BusinessException.class)
-    public ResponseEntity<ErrorResponse> handleBusiness(
-        BusinessException ex,
-        HttpServletRequest req
-    ) {
+    public ResponseEntity<ErrorResponse> handleBusiness(BusinessException ex, HttpServletRequest req) {
         return build(HttpStatus.BAD_REQUEST, ex.getMessage(), req, Map.of());
     }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ErrorResponse> handleUnreadable(HttpMessageNotReadableException ex, HttpServletRequest req) {
+        return build(HttpStatus.BAD_REQUEST, "Malformed request body", req, Map.of());
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ErrorResponse> handleMissingParam(MissingServletRequestParameterException ex, HttpServletRequest req) {
+        return build(HttpStatus.BAD_REQUEST, "Missing parameter: " + ex.getParameterName(), req, Map.of());
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex, HttpServletRequest req) {
+        return build(HttpStatus.BAD_REQUEST, "Invalid value for parameter '" + ex.getName() + "'", req, Map.of());
+    }
+
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ResponseEntity<ErrorResponse> handleMethodValidation(HandlerMethodValidationException ex, HttpServletRequest req) {
+        String message = ex.getAllErrors()
+            .stream()
+            .map(error -> error == null ? null : error.getDefaultMessage())
+            .filter(Objects::nonNull)
+            .findFirst()
+            .orElse(VALIDATION_FAILED);
+        return build(HttpStatus.BAD_REQUEST, message, req, Map.of());
+    }
+
 
 
     // =========================
     // 401 — Unauthorized
     // =========================
     @ExceptionHandler(Unauthorized.class)
-    public ResponseEntity<ErrorResponse> handleUnauthorized(
-        Unauthorized ex,
-        HttpServletRequest req
-    ) {
+    public ResponseEntity<ErrorResponse> handleUnauthorized(Unauthorized ex, HttpServletRequest req) {
         return build(HttpStatus.UNAUTHORIZED, ex.getMessage(), req, Map.of());
     }
+
+
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ErrorResponse> handleAuthentication(AuthenticationException ex, HttpServletRequest req) {
+        return build(HttpStatus.UNAUTHORIZED, "Authentication required", req, Map.of());
+    }
+
+
 
 
     // =========================
     // 403 — Forbidden
     // =========================
     @ExceptionHandler(LockedException.class)
-    public ResponseEntity<ErrorResponse> handleLocked(
-        LockedException ex,
-        HttpServletRequest req
-    ) {
+    public ResponseEntity<ErrorResponse> handleLocked(LockedException ex, HttpServletRequest req) {
         return build(HttpStatus.FORBIDDEN, "Account locked", req, Map.of());
     }
 
@@ -172,11 +201,22 @@ public class GlobalControllerExceptionHandler {
      * a 500 invece che 403.
      */
     @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<ErrorResponse> handleAccessDenied(
-        AccessDeniedException ex,
-        HttpServletRequest req
-    ) {
+    public ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException ex, HttpServletRequest req) {
         return build(HttpStatus.FORBIDDEN, ex.getMessage(), req, Map.of());
+    }
+
+
+    /**
+     * IMPORTANTE: questo handler deve restare in questa classe (non basta
+     * affidarsi al comportamento di default di Spring Security) perché il
+     * catch-all @ExceptionHandler(Exception.class) qui sotto intercetta
+     * AccessDeniedException PRIMA che possa raggiungere
+     * ExceptionTranslationFilter — altrimenti verrebbe mappata (erroneamente)
+     * a 500 invece che 403.
+     */
+    @ExceptionHandler(ResourceOwnershipException.class)
+    public ResponseEntity<ErrorResponse> handleOwnership(ResourceOwnershipException ex, HttpServletRequest req) {
+        return build(HttpStatus.FORBIDDEN, "Access denied", req, Map.of());
     }
 
 
@@ -184,82 +224,60 @@ public class GlobalControllerExceptionHandler {
     // 404 — Not Found
     // =========================
     @ExceptionHandler(UsernameNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleUserNotFound(
-        UsernameNotFoundException ex,
-        HttpServletRequest req
-    ) {
+    public ResponseEntity<ErrorResponse> handleUserNotFound(UsernameNotFoundException ex, HttpServletRequest req) {
         return build(HttpStatus.NOT_FOUND, ex.getMessage(), req, Map.of());
     }
 
     @ExceptionHandler(NoSuchElementException.class)
-    public ResponseEntity<ErrorResponse> handleNotFound(
-        NoSuchElementException ex,
-        HttpServletRequest req
-    ) {
+    public ResponseEntity<ErrorResponse> handleNotFound(NoSuchElementException ex, HttpServletRequest req) {
         return build(HttpStatus.NOT_FOUND, ex.getMessage(), req, Map.of());
     }
 
-
-    // =========================
-    // 405 — Method Not Allowed
-    // =========================
-    @ExceptionHandler(MethodNotAllowed.class)
-    public ResponseEntity<ErrorResponse> handleResourceNotFound(
-        MethodNotAllowed ex,
-        HttpServletRequest req
-    ) {
-        return build(HttpStatus.METHOD_NOT_ALLOWED, ex.getMessage(), req, Map.of());
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ErrorResponse> handleNoResource(NoResourceFoundException ex, HttpServletRequest req) {
+        return build(HttpStatus.NOT_FOUND, "Resource not found", req, Map.of());
     }
+
+
+
 
 
     // =========================
     // 409 — Conflict
     // =========================
     @ExceptionHandler(DuplicateUsernameException.class)
-    public ResponseEntity<ErrorResponse> handleDuplicateUsername(
-        DuplicateUsernameException ex,
-        HttpServletRequest req
-    ) {
+    public ResponseEntity<ErrorResponse> handleDuplicateUsername(DuplicateUsernameException ex, HttpServletRequest req) {
         return build(HttpStatus.CONFLICT, ex.getMessage(), req, Map.of());
     }
 
-    @ExceptionHandler(DuplicateFiscalCodeException.class)
-    public ResponseEntity<ErrorResponse> handleDuplicateFiscalCode(
-        DuplicateFiscalCodeException ex,
-        HttpServletRequest req
-    ) {
+    @ExceptionHandler(DuplicateTaxCodeException.class)
+    public ResponseEntity<ErrorResponse> handleDuplicateTaxCode(DuplicateTaxCodeException ex, HttpServletRequest req) {
         return build(HttpStatus.CONFLICT, ex.getMessage(), req, Map.of());
     }
 
-    @ExceptionHandler(IllegalStateException.class)
-    public ResponseEntity<ErrorResponse> handleIllegalState(
-        IllegalStateException ex,
-        HttpServletRequest req
-    ) {
+    @ExceptionHandler(PasswordAlreadyUsedException.class)
+    public ResponseEntity<ErrorResponse> handlePasswordReused(PasswordAlreadyUsedException ex, HttpServletRequest req) {
         return build(HttpStatus.CONFLICT, ex.getMessage(), req, Map.of());
     }
 
-
-    // =========================
-    // 422 — Unprocessable Entity
-    // =========================
-    @ExceptionHandler(InvalidDomainStateException.class)
-    public ResponseEntity<ErrorResponse> handleInvalidDomain(
-        InvalidDomainStateException ex,
-        HttpServletRequest req
-    ) {
-        return build(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage(), req, Map.of());
+    @ExceptionHandler(StateConflictException.class)
+    public ResponseEntity<ErrorResponse> handleStateConflict(StateConflictException ex, HttpServletRequest req) {
+        return build(HttpStatus.CONFLICT, ex.getMessage(), req, Map.of());
     }
+
 
 
     // =========================
     // 500 — Fallback generico
     // =========================
+    @ExceptionHandler(InvalidDomainStateException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidDomain(InvalidDomainStateException ex, HttpServletRequest req) {
+        log.error("Invalid persisted state: {}", ex.getMessage(), ex);
+        return build(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred", req, Map.of());
+    }
+
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ErrorResponse> handleGeneric(
-        Exception ex,
-        HttpServletRequest req
-    ) {
+    public ResponseEntity<ErrorResponse> handleGeneric(Exception ex, HttpServletRequest req) {
         // Mai esporre ex.getMessage() in produzione
         return build(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred", req, Map.of());
     }
@@ -269,10 +287,7 @@ public class GlobalControllerExceptionHandler {
     // 503 — Service Unavailable
     // =========================
     @ExceptionHandler(DataAccessServiceException.class)
-    public ResponseEntity<ErrorResponse> handleDataAccess(
-        DataAccessServiceException ex,
-        HttpServletRequest req
-    ) {
+    public ResponseEntity<ErrorResponse> handleDataAccess(DataAccessServiceException ex, HttpServletRequest req) {
         // Non esporre dettagli interni del DB al client
         return build(HttpStatus.SERVICE_UNAVAILABLE, "Database error, please try again later", req, Map.of());
     }

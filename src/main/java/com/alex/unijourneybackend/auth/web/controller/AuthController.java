@@ -7,6 +7,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.InternalAuthenticationServiceException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
@@ -21,8 +22,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.alex.unijourneybackend.auth.application.service.LoginAttemptService;
 import com.alex.unijourneybackend.auth.application.service.RedirectLoginService;
-import com.alex.unijourneybackend.auth.infrastructure.security.ClientIpResolver;
-import com.alex.unijourneybackend.auth.infrastructure.security.RoleConstants;
+import com.alex.unijourneybackend.auth.web.support.ClientIpResolver;
+import com.alex.unijourneybackend.auth.web.support.RoleConstants;
 import com.alex.unijourneybackend.modules.user.web.dto.request.LoginRequest;
 import com.alex.unijourneybackend.modules.user.web.dto.response.LoginResponse;
 
@@ -77,10 +78,8 @@ public class AuthController {
     @Operation(summary = "Redirect to role-based home page")
     @ApiResponse(responseCode = "302", description = "Redirect to role-based home page")
     @GetMapping("/profile")
-    public void redirectProfile(
-        Authentication authentication,
-        HttpServletResponse response
-    ) throws IOException {
+    public void redirectProfile(Authentication authentication, HttpServletResponse response)
+        throws IOException {
 
         // Case: user not logged or anonymous
         if (isAnonymous(authentication)) {
@@ -124,6 +123,15 @@ public class AuthController {
             String role = RoleConstants.extractHighestRole(authentication.getAuthorities());
             return ResponseEntity.ok(new LoginResponse(authentication.getName(), role, "Login successful"));
 
+            } catch (InternalAuthenticationServiceException ex) {
+                // NUOVO: errore interno (es. DB non raggiungibile in loadUserByUsername).
+                // Non è un tentativo fallito: non va contato, altrimenti un'interruzione
+                // del database potrebbe bloccare IP e account.
+                logger.error("Authentication service failure", ex);
+                return ResponseEntity
+                    .status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(new LoginResponse(null, null, "Service temporarily unavailable."));
+
             } catch (AuthenticationException ex) {
             /*
              * Tutti i fallimenti di autenticazione — credenziali errate,
@@ -155,6 +163,9 @@ public class AuthController {
      * PRIVATE METHODS
      */
     private void saveSecurityContext(Authentication authentication, HttpServletRequest request) {
+        // protezione da session fixation
+        if (request.getSession(false) != null)
+            request.changeSessionId();
         // Salva nel SecurityContext
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(authentication);

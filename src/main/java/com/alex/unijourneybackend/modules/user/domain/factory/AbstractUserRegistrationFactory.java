@@ -3,10 +3,10 @@ package com.alex.unijourneybackend.modules.user.domain.factory;
 
 import com.alex.unijourneybackend.modules.password.domain.policy.PasswordRuleEngine;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
-import com.alex.unijourneybackend.modules.user.domain.port.out.PasswordEncoderPort;
+import com.alex.unijourneybackend.modules.user.domain.port.PasswordEncoderPort;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.Address;
-import com.alex.unijourneybackend.modules.user.domain.valueobject.FiscalCode;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.PhoneNumber;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.TaxCode;
 
 public abstract class AbstractUserRegistrationFactory<U extends User> {
 
@@ -14,8 +14,8 @@ public abstract class AbstractUserRegistrationFactory<U extends User> {
         return new Address(street, city, country, zip);
     }
 
-    protected FiscalCode buildFiscalCode(String fiscalCode) {
-        return new FiscalCode(fiscalCode);
+    protected TaxCode buildTaxCode(String taxCode) {
+        return new TaxCode(taxCode);
     }
 
     protected PhoneNumber buildPhone(String phone) {
@@ -29,7 +29,7 @@ public abstract class AbstractUserRegistrationFactory<U extends User> {
         PasswordRuleEngine ruleEngine,
         String password
     ) {
-        user.setPhone(buildPhone(phone));
+        user.changePhone(buildPhone(phone));
         user.encodePassword(encoder, ruleEngine, password);
         return user;
     }

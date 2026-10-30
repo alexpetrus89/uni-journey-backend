@@ -12,44 +12,49 @@ import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
 import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.kafka.support.ExponentialBackOffWithMaxRetries;
 
-
 @Configuration
 public class KafkaTopicConfig {
+
+    private static final int PARTITIONS = 3;
+    private static final int REPLICAS = 1;
+
+    private static final int MAX_RETRIES = 5;
+    private static final long INITIAL_BACKOFF_MS = 1_000L;
+    private static final double BACKOFF_MULTIPLIER = 2.0;
+    private static final long MAX_BACKOFF_MS = 30_000L;
 
     @Bean
     @SuppressWarnings("unused")
     NewTopic domainEventsTopic() {
         return TopicBuilder.name(KafkaTopics.DOMAIN_EVENTS)
-            .partitions(3)
-            .replicas(1)
+            .partitions(PARTITIONS)
+            .replicas(REPLICAS)
             .build();
     }
 
+    /** Same partition count as the main topic: the recoverer keeps the original partition number. */
     @Bean
     @SuppressWarnings("unused")
     NewTopic domainEventsDltTopic() {
         return TopicBuilder.name(KafkaTopics.DOMAIN_EVENTS_DLT)
-            .partitions(1)
-            .replicas(1)
+            .partitions(PARTITIONS)
+            .replicas(REPLICAS)
             .build();
     }
-
 
     @Bean
     @SuppressWarnings("unused")
     DefaultErrorHandler kafkaErrorHandler(KafkaTemplate<String, String> template) {
-        Objects.requireNonNull(template);
         var recoverer = new DeadLetterPublishingRecoverer(
-            template,
-            (eventRecord, ex) -> new TopicPartition(KafkaTopics.DOMAIN_EVENTS_DLT, eventRecord.partition())
-        );
+            Objects.requireNonNull(template),
+            (failedRecord, ex) -> new TopicPartition(KafkaTopics.DOMAIN_EVENTS_DLT, failedRecord.partition()));
 
-        var backoff = new ExponentialBackOffWithMaxRetries(5);
-        backoff.setInitialInterval(1000L);
-        backoff.setMultiplier(2.0);
-        backoff.setMaxInterval(30000L);
+        var backOff = new ExponentialBackOffWithMaxRetries(MAX_RETRIES);
+        backOff.setInitialInterval(INITIAL_BACKOFF_MS);
+        backOff.setMultiplier(BACKOFF_MULTIPLIER);
+        backOff.setMaxInterval(MAX_BACKOFF_MS);
 
-        return new DefaultErrorHandler(recoverer, backoff);
+        return new DefaultErrorHandler(recoverer, backOff);
     }
 
 

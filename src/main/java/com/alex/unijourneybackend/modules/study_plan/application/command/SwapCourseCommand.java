@@ -1,12 +1,12 @@
 package com.alex.unijourneybackend.modules.study_plan.application.command;
 
+import com.alex.unijourneybackend.common.application.bus.command.Command;
 import com.alex.unijourneybackend.modules.study_plan.web.dto.response.SwapCourseResponse;
-import com.alex.unijourneybackend.modules.user.application.bus.Command;
 
 public record SwapCourseCommand(
     String username,
     String courseToRemove,
-    String degreeCourseOfOldCourse,
+    String degreeCourseOfCourseToRemove,
     String courseToAdd,
-    String degreeCourseOfNewCourse
+    String degreeCourseOfCourseToAdd
 ) implements Command<SwapCourseResponse> {}

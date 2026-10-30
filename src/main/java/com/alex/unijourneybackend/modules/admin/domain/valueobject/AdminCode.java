@@ -1,29 +1,22 @@
 package com.alex.unijourneybackend.modules.admin.domain.valueobject;
 
-import java.io.Serializable;
 import java.util.regex.Pattern;
 
-import org.springframework.util.Assert;
+import com.alex.unijourneybackend.common.validation.guard.Guard;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Embeddable;
-
-@Embeddable
-public record AdminCode(
-    @Column(name = "admin_code", nullable = false, unique = true, length = 11)
-    String value
-) implements Serializable {
+public record AdminCode(String value) {
 
     public static final String PREFIX = "ADM";
+    public static final int SUFFIX_LENGTH = 8;
+    /** PREFIX + SUFFIX_LENGTH. Letterale perché usato dentro @Column (serve una costante di compilazione). */
+    public static final int LENGTH = 11;
+
     public static final Pattern FORMAT =
-        Pattern.compile("^" + PREFIX + "[A-Z0-9]{8}$");
+        Pattern.compile("^" + PREFIX + "[A-Z0-9]{" + SUFFIX_LENGTH + "}$");
 
     public AdminCode {
-        Assert.notNull(value, "admin code must not be null");
-        Assert.isTrue(
-            FORMAT.matcher(value).matches(),
-            "admin code must match pattern ADMXXXXXXXX"
-        );
+        Guard.notNull(value, "admin code must not be null");
+        Guard.isTrue(FORMAT.matcher(value).matches(), "admin code must match pattern ADMXXXXXXXX");
     }
 
     public static boolean isValid(String value) {
@@ -31,9 +24,7 @@ public record AdminCode(
     }
 
     @Override
-    public String toString() {
-        return value;
-    }
+    public String toString() { return value; }
 
 
 }

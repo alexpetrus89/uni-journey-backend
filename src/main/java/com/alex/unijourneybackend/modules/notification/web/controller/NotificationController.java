@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.alex.unijourneybackend.modules.notification.application.service.NotificationService;
 import com.alex.unijourneybackend.modules.notification.web.dto.NotificationDto;
+import com.alex.unijourneybackend.modules.notification.web.mapper.NotificationDtoMapper;
 
 
 @RestController
@@ -35,7 +36,7 @@ public class NotificationController {
         return service
             .getActiveNotifications(principal.getName())
             .stream()
-            .map(NotificationDto::toDto)
+            .map(NotificationDtoMapper::toDto)
             .toList();
     }
 

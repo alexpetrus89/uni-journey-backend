@@ -1,6 +1,5 @@
 package com.alex.unijourneybackend.modules.user.domain.model;
 
-import java.io.Serializable;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.Period;
@@ -11,166 +10,117 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
-import org.hibernate.annotations.SQLDelete;
-import org.hibernate.annotations.SQLRestriction;
-
 import com.alex.unijourneybackend.common.domain.exception.InvalidDomainStateException;
-import com.alex.unijourneybackend.common.domain.model.SoftDeletableEntity;
 import com.alex.unijourneybackend.common.events.domain.model.DomainEvent;
 import com.alex.unijourneybackend.common.events.domain.model.HasDomainEvents;
+import com.alex.unijourneybackend.common.validation.guard.Guard;
+import com.alex.unijourneybackend.modules.password.domain.event.PasswordChangedEvent;
 import com.alex.unijourneybackend.modules.password.domain.policy.PasswordRuleEngine;
-import com.alex.unijourneybackend.modules.user.domain.port.out.PasswordEncoderPort;
+import com.alex.unijourneybackend.modules.user.domain.event.AccountLockedEvent;
+import com.alex.unijourneybackend.modules.user.domain.port.PasswordEncoderPort;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.Address;
-import com.alex.unijourneybackend.modules.user.domain.valueobject.Credentials;
-import com.alex.unijourneybackend.modules.user.domain.valueobject.FiscalCode;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.Permission;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.PhoneNumber;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.TaxCode;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 
-import jakarta.persistence.CascadeType;
-import jakarta.persistence.Column;
-import jakarta.persistence.Embedded;
-import jakarta.persistence.EmbeddedId;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.Inheritance;
-import jakarta.persistence.InheritanceType;
-import jakarta.persistence.OneToOne;
-import jakarta.persistence.PostLoad;
-import jakarta.persistence.Table;
-import jakarta.persistence.Transient;
-import jakarta.persistence.UniqueConstraint;
+public abstract class User implements HasDomainEvents {
 
-@Entity
-@Table(
-    name = "USERS",
-    schema = "auth",
-    uniqueConstraints = {
-        @UniqueConstraint(name = "uq_user_username", columnNames = "username")
-    }
-)
-@Inheritance(strategy = InheritanceType.JOINED)
-@SQLDelete(sql = "UPDATE auth.users SET deleted = true WHERE id = ?")
-@SQLRestriction("deleted = false")
-public abstract class User extends SoftDeletableEntity<UserId>
-    implements HasDomainEvents, Serializable {
+    public static final int USERNAME_MAX_LENGTH = 50;
+    public static final int NAME_MAX_LENGTH = 50;
 
-    // =========================
-    // Primary key
-    // =========================
-    @EmbeddedId
-    private UserId id;
-
-
-    // =========================
-    // Credentials
-    // =========================
-    @Column(name = "username", nullable = false, unique = true, length = 50)
+    private final UserId id;
     private String username;
-
-
-    // =========================
-    // Personal information
-    // =========================
-    @Column(name = "first_name", nullable = false, unique = false, length = 50)
     private String firstName;
-
-    @Column(name = "last_name", nullable = false, unique = false, length = 50)
     private String lastName;
-
-    @Column(name = "dob", nullable = false)
     private LocalDate dob;
-
-    @Embedded
-    private FiscalCode fiscalCode;
-
-    @Embedded
+    private TaxCode taxCode;
     private PhoneNumber phoneNumber;
-
-
-    // =========================
-    // Role
-    // =========================
-    @Enumerated(EnumType.STRING)
-    @Column(name = "role", nullable = false)
     private RoleType role;
-
-
-    // =========================
-    // Permissions
-    // =========================
-    public Set<Permission> getPermissions() { return role.permissions(); }
-
-
-    // =========================
-    // Address
-    // =========================
-    @Embedded
     private Address address;
-
-
-    // =========================
-    // Credentials
-    // =========================
-    @OneToOne(
-        mappedBy = "user",
-        cascade = CascadeType.ALL,
-        fetch = FetchType.EAGER,
-        optional = false
-    )
-    private Credentials credentials;
-
-
-    // =========================
-    // Domain events
-    // =========================
-    @Transient
+    private final Credentials credentials;
+    private boolean deleted;
     private final List<DomainEvent> domainEvents = new ArrayList<>();
-
 
     // =========================
     // Constructors
     // =========================
-    protected User() { } // for JPA
-
     protected User(
         String username,
         String firstName,
         String lastName,
         LocalDate dob,
-        FiscalCode fiscalCode,
+        TaxCode taxCode,
         RoleType role,
         Address address
     ) {
         this.id = UserId.newId();
-        this.username = Objects.requireNonNull(username, "username must not be null");
-        this.firstName = Objects.requireNonNull(firstName, "firstName must not be null");
-        this.lastName = Objects.requireNonNull(lastName, "lastName must not be null");
+        this.username = validateText(username, "username", USERNAME_MAX_LENGTH);
+        this.firstName = validateText(firstName, "firstName", NAME_MAX_LENGTH);
+        this.lastName = validateText(lastName, "lastName", NAME_MAX_LENGTH);
         this.dob = Objects.requireNonNull(dob, "dob must not be null");
-        this.fiscalCode = Objects.requireNonNull(fiscalCode, "fiscalCode must not be null");
+        this.taxCode = Objects.requireNonNull(taxCode, "taxCode must not be null");
         this.role = Objects.requireNonNull(role, "role must not be null");
         this.address = Objects.requireNonNull(address, "address must not be null");
+        this.credentials = Credentials.createNew();
+        validateAdult();
+    }
 
-        validateAdult(); // validazione input utente
+    // Ricostruzione dalla persistenza (sostituisce @PostLoad)
+    protected User(UserSnapshot s) {
+        this.id = s.id();
+        this.username = s.username();
+        this.firstName = s.firstName();
+        this.lastName = s.lastName();
+        this.dob = s.dob();
+        this.taxCode = s.taxCode();
+        this.phoneNumber = s.phoneNumber();
+        this.role = s.role();
+        this.address = s.address();
+        this.credentials = Credentials.restore(s.credentials());
+        this.deleted = s.deleted();
+        if (!isAdult())
+            throw new InvalidDomainStateException("User [%s] has invalid age in persistent store".formatted(username));
+    }
+
+    public UserSnapshot snapshot() {
+        return new UserSnapshot(
+            id,
+            username,
+            firstName,
+            lastName,
+            dob,
+            taxCode,
+            phoneNumber,
+            role,
+            address,
+            credentials.snapshot(),
+            deleted
+        );
     }
 
 
-    public void changePassword(PasswordEncoderPort encoder, PasswordRuleEngine ruleEngine, String rawPassword) {
-        credentials.changePassword(encoder, ruleEngine, rawPassword);
+    // =========================
+    // Password management
+    // =========================
+    public void changePassword(PasswordEncoderPort encoder, PasswordRuleEngine ruleEngine, String raw) {
+        credentials.changePassword(encoder, ruleEngine, raw);
+        registerEvent(new PasswordChangedEvent(id, username, "Password changed", "PASSWORD_CHANGED", Instant.now()));
     }
 
-    public void encodePassword(PasswordEncoderPort encoder, PasswordRuleEngine ruleEngine, String rawPassword) {
-        credentials.encodePassword(encoder, ruleEngine, rawPassword);
+    public void encodePassword(PasswordEncoderPort encoder, PasswordRuleEngine ruleEngine, String raw) {
+        credentials.encodePassword(encoder, ruleEngine, raw);
     }
 
 
     // =========================
     // Login management
     // =========================
-    public void registerFailedLogin() { credentials.registerFailedLogin(); }
+    public void registerFailedLogin() {
+        if (credentials.registerFailedLogin())
+            registerEvent(new AccountLockedEvent(username,"Account locked due to too many failed login attempts", "ACCOUNT_LOCKED", Instant.now()));
+    }
     public void unlock() { credentials.unlock(); }
     public void resetLoginAttempts() { credentials.resetLoginAttempts(); }
 
@@ -181,143 +131,90 @@ public abstract class User extends SoftDeletableEntity<UserId>
     public boolean isLocked() { return credentials.isLocked(); }
     public boolean isActive() { return credentials.isActive(); }
     public boolean hasValidCredentials() { return credentials.hasValidCredentials(); }
-    public Instant getLastFailedLogin() { return credentials.getLastFailedLogin(); }
-    public int getFailedLoginAttempts() { return credentials.getFailedLoginAttempts(); }
+    public Instant getLastFailedLogin() { return credentials.lastFailedLogin(); }
+    public int getFailedLoginAttempts() { return credentials.failedLoginAttempts(); }
+    public Set<Permission> getPermissions() { return role.permissions(); }
 
-
-    // =========================
-    // Exposed for authentication infrastructure
-    // =========================
     /**
      * Exposed exclusively for authentication infrastructure
      * (SecurityUserAdapter).
      * Do not use elsewhere.
      */
-    public String getEncodedPasswordForAuth() { return credentials.getPassword(); }
-
-
-    @Override
-    public boolean equals(Object o) {
-        if (this == o) return true;
-        if (!(o instanceof User user)) return false;
-        return id != null && Objects.equals(id, user.id);
-    }
-
-    @Override
-    public int hashCode() {
-        return Objects.hash(id);
-    }
+    public String getEncodedPasswordForAuth() { return credentials.password(); }
 
     // =========================
     // Getters
     // =========================
-    @Override
     public UserId getId() { return id; }
     public String getUsername() { return username; }
     public String getFirstName() { return firstName; }
     public String getLastName() { return lastName; }
     public LocalDate getDob() { return dob; }
-    public FiscalCode getFiscalCode() { return fiscalCode; }
-    public String getPhone() { return phoneNumber.getValue(); }
+    public TaxCode getTaxCode() { return taxCode; }
+    public PhoneNumber getPhoneNumber() { return phoneNumber; }
     public RoleType getRole() { return role; }
     public Address getAddress() { return address; }
-
-    @Transient
+    public boolean isDeleted() { return deleted; }
     public int getAge() { return Period.between(dob, LocalDate.now(ZoneId.systemDefault())).getYears(); }
 
 
     // =========================
-    // Deletable Management
+    // Commands (ex setters)
     // =========================
-    @Override
-    public void markDeleted() {
-        if(isDeleted()) return;
-        super.markDeleted();
+    public void changeUsername(String username) {
+        this.username = validateText(username, "username", USERNAME_MAX_LENGTH);
     }
-
-    @Override
-    public void markUndeleted() {
-        if(!isDeleted()) return;
-        super.markUndeleted();
+    public void rename(String firstName, String lastName) {
+        this.firstName = validateText(firstName, "firstName", NAME_MAX_LENGTH);
+        this.lastName = validateText(lastName, "lastName", NAME_MAX_LENGTH);
     }
-
-
-    // =========================
-    // Setters
-    // =========================
-    public void setPhone(PhoneNumber phone) {
-        this.phoneNumber = Objects.requireNonNull(phone, "phone must not be null");
-    }
-
-    public void setUsername(String username) {
-        this.username = Objects.requireNonNull(username, "username must not be null");
-    }
-
-    public void setFirstName(String firstName) {
-        this.firstName = Objects.requireNonNull(firstName, "firstName must not be null");
-    }
-
-    public void setLastName(String lastName) {
-        this.lastName = Objects.requireNonNull(lastName, "lastName must not be null");
-    }
-
-    public void setDob(LocalDate dob) {
+    public void changeDob(LocalDate dob) {
         this.dob = Objects.requireNonNull(dob, "dob must not be null");
         validateAdult();
     }
+    public void changeTaxCode(TaxCode taxCode) { this.taxCode = Objects.requireNonNull(taxCode, "taxCode must not be null"); }
+    public void changeRole(RoleType role) { this.role = Objects.requireNonNull(role, "role must not be null"); }
+    public void changeAddress(Address a) { this.address = Objects.requireNonNull(a, "address must not be null"); }
+    public void changePhone(PhoneNumber phoneNumber) { this.phoneNumber = Objects.requireNonNull(phoneNumber, "phone must not be null"); }
 
-    public void setFiscalCode(FiscalCode fiscalCode) {
-        this.fiscalCode = Objects.requireNonNull(fiscalCode, "fiscalCode must not be null");
-    }
 
-    public void setRole(RoleType role) {
-        this.role = Objects.requireNonNull(role, "role must not be null");
-    }
-
-    public void setAddress(Address address) {
-        this.address = Objects.requireNonNull(address, "address must not be null");
-    }
+    // =========================
+    // Deletable management
+    // =========================
+    public void markDeleted() { deleted = true; }
+    public void markUndeleted() { deleted = false; }
 
 
     // =========================
     // Domain events
     // =========================
-    public void registerEvent(DomainEvent event) {
-        domainEvents.add(event);
-    }
-
+    public void registerEvent(DomainEvent event) { domainEvents.add(event); }
     @Override
-    public List<DomainEvent> getDomainEvents() {
-        return Collections.unmodifiableList(domainEvents);
-    }
-
+    public List<DomainEvent> getDomainEvents() { return Collections.unmodifiableList(domainEvents); }
     @Override
-    public void clearEvents() {
-        domainEvents.clear();
-    }
+    public void clearEvents() { domainEvents.clear(); }
 
 
     // =========================
     // Business rules
     // =========================
-    @PostLoad
-    @SuppressWarnings("unused")
-    private void validateState() {
-        if (dob != null && !isAdult()) {
-            // oppure lancia una domain exception custom
-            // che il tuo ExceptionHandler gestisce
-            throw new InvalidDomainStateException("User [%s] has invalid age in persistent store".formatted(username));
-        }
+    private static String validateText(String value, String fieldName, int maxLength) {
+        Objects.requireNonNull(value, fieldName + " must not be null");
+        Guard.isTrue(value.length() <= maxLength,
+            fieldName + " must be at most " + maxLength + " characters");
+        return value;
     }
 
     private void validateAdult() {
-    if (!isAdult())
-        throw new IllegalArgumentException("User [%s] must be adult".formatted(username));
+        if (!isAdult()) throw new IllegalArgumentException("User [%s] must be adult".formatted(username));
     }
 
-    private boolean isAdult() {
-        return Period.between(dob, LocalDate.now(ZoneId.systemDefault())).getYears() >= 18;
-    }
+    private boolean isAdult() { return getAge() >= 18; }
+
+    @Override
+    public boolean equals(Object o) { return this == o || (o instanceof User u && id.equals(u.id)); }
+    @Override
+    public int hashCode() { return id.hashCode(); }
 
 
 }

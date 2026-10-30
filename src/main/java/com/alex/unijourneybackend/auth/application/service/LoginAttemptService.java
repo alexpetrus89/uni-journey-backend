@@ -5,7 +5,7 @@ import java.util.concurrent.TimeUnit;
 
 import org.springframework.stereotype.Service;
 
-import com.alex.unijourneybackend.modules.user.domain.port.out.UserRepositoryPort;
+import com.alex.unijourneybackend.modules.user.application.port.out.UserRepositoryPort;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 
@@ -21,40 +21,43 @@ public class LoginAttemptService {
         this.port = port;
     }
 
-    // cache in memoria: IP → numero tentativi + timestamp
-    private final Cache<String, AttemptRecord> attemptCache = Caffeine.newBuilder()
+    // in-memory cache: IP → number of attempts + timestamp
+    private final Cache<String, AttemptRecord> attemptCache = Caffeine
+        .newBuilder()
         .expireAfterWrite(BLOCK_DURATION_MINUTES, TimeUnit.MINUTES)
         .maximumSize(10_000)
         .build();
 
     public void onLoginFailure(String ip, String username) {
         Objects.requireNonNull(username);
-        // 1. incrementa tentativi per IP — atomico: compute() sulla mappa
-        // di Caffeine evita la race tra get-e-put separati, fondamentale
-        // proprio nello scenario che questo codice deve difendere
-        // (richieste concorrenti dallo stesso IP).
-        attemptCache.asMap().compute(ip, (key, existing) ->
-            existing == null ? new AttemptRecord(1) : existing.increment());
+        // 1. Increment attempts per IP — atomic: the compute() method on the Caffeine map
+        // avoids a race condition between separate get and put operations—crucial
+        // precisely for the scenario this code is intended to guard against
+        // (concurrent requests from the same IP).
+        attemptCache
+            .asMap()
+            .compute(ip, (key, existing) -> existing == null ? new AttemptRecord(1) : existing.increment());
 
-        // 2. se username esiste, blocca anche l'account
+        // 2. if the username exists, also block the account
         port.findByUsername(username).ifPresent(user -> {
             user.registerFailedLogin();
-            port.create(user);
+            port.save(user);
+        });
+    }
+
+    public void onLoginSuccess(String ip, String username) {
+        Objects.requireNonNull(username);
+        // 1. reset attempts
+        attemptCache.invalidate(ip); // reset IP
+        port.findByUsername(username).ifPresent(user -> {
+            user.resetLoginAttempts();
+            port.save(user);
         });
     }
 
     public boolean isIpBlocked(String ip) {
         AttemptRecord attRecord = attemptCache.getIfPresent(ip);
         return attRecord != null && attRecord.count() >= MAX_ATTEMPTS;
-    }
-
-    public void onLoginSuccess(String ip, String username) {
-        Objects.requireNonNull(username);
-        attemptCache.invalidate(ip); // reset IP
-        port.findByUsername(username).ifPresent(user -> {
-            user.resetLoginAttempts();
-            port.create(user);
-        });
     }
 
 

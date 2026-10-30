@@ -11,9 +11,7 @@
         @Version
         private Long version;
 
-        protected Long getVersion() {
-            return version;
-        }
+        protected Long getVersion() { return version; }
 
         public abstract I getId();
 

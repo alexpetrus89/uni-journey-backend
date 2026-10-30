@@ -8,10 +8,14 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.alex.unijourneybackend.common.application.bus.command.CommandHandler;
+import com.alex.unijourneybackend.common.events.application.port.out.DomainEventPublisher;
+import com.alex.unijourneybackend.modules.examination_outcome.application.port.out.ExaminationOutcomeRepositoryPort;
+import com.alex.unijourneybackend.modules.examination_outcome.application.support.AbstractExaminationOutcomeApplicationService;
 import com.alex.unijourneybackend.modules.examination_outcome.domain.model.ExaminationOutcome;
-import com.alex.unijourneybackend.modules.examination_outcome.port.ExaminationOutcomeRepositoryPort;
+import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
-import com.alex.unijourneybackend.modules.student.domain.service.StudentResolver;
+
 
 /**
  * Removes an outcome. Used both to confirm an insufficient/absent/failed
@@ -19,30 +23,41 @@ import com.alex.unijourneybackend.modules.student.domain.service.StudentResolver
  * stops existing and the appeal is no longer pending for the student.
  */
 @Service
-public class DeleteOutcomeHandler {
+public class DeleteOutcomeHandler
+    extends AbstractExaminationOutcomeApplicationService
+    implements CommandHandler<DeleteOutcomeCommand, Void> {
 
     private final ExaminationOutcomeRepositoryPort port;
-    private final StudentResolver resolver;
+    private final StudentRepositoryPort studentPort;
 
-    public DeleteOutcomeHandler(ExaminationOutcomeRepositoryPort port, StudentResolver resolver) {
+    public DeleteOutcomeHandler(
+        ExaminationOutcomeRepositoryPort port,
+        StudentRepositoryPort studentPort,
+        DomainEventPublisher publisher
+    ) {
+        super(publisher);
         this.port = port;
-        this.resolver = resolver;
+        this.studentPort = studentPort;
     }
 
+    @Override
     @Transactional
-    public void handle(DeleteOutcomeCommand command) {
+    public Void handle(DeleteOutcomeCommand command) {
         Objects.requireNonNull(command.id(), "id must not be null");
 
-        Student student = resolver.resolveByUsername(command.username());
+        Student student = studentPort
+            .findByUsername(Objects.requireNonNull(command.username(), "Username must not be null"))
+            .orElseThrow(() -> new IllegalArgumentException("Student not found"));
 
         ExaminationOutcome outcome = port
             .findById(Objects.requireNonNull(command.id(), "id must not be null"))
             .orElseThrow(() -> new NoSuchElementException("Examination outcome with id '%s' not found.".formatted(command.id())));
 
-        if (!outcome.getRegister().equals(student.getRegister().toString()))
+        if (!outcome.getRegister().equals(student.getRegister()))
             throw new AccessDeniedException("This outcome does not belong to the authenticated student");
 
         port.delete(outcome);
+        return null;
     }
 
 

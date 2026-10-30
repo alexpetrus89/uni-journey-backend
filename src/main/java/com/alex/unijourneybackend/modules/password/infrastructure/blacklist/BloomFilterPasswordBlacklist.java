@@ -10,8 +10,8 @@ import org.springframework.core.io.Resource;
 import org.springframework.core.io.ResourceLoader;
 import org.springframework.stereotype.Component;
 
+import com.alex.unijourneybackend.modules.password.application.port.out.PasswordBlacklist;
 import com.alex.unijourneybackend.modules.password.domain.config.PasswordProperties;
-import com.alex.unijourneybackend.modules.password.domain.port.PasswordBlacklist;
 import com.google.common.hash.BloomFilter;
 import com.google.common.hash.Funnels;
 

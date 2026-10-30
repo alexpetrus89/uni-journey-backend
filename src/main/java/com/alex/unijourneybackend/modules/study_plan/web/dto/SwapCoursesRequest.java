@@ -10,13 +10,13 @@ public record SwapCoursesRequest(
     @NotBlank(message = "course to add must not be blank")
     String courseToAdd,
 
-    @NotBlank(message = "degree course of new course must not be blank")
-    String degreeCourseOfNewCourse,
+    @NotBlank(message = "degree course of course to add must not be blank")
+    String degreeCourseOfCourseToAdd,
 
     @NotBlank(message = "course to remove must not be blank")
     String courseToRemove,
 
-    @NotBlank(message = "degree course of old course must not be blank")
-    String degreeCourseOfOldCourse
+    @NotBlank(message = "degree course of course to remove must not be blank")
+    String degreeCourseOfCourseToRemove
 
 ) {}

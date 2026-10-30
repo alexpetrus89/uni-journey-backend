@@ -2,17 +2,15 @@ package com.alex.unijourneybackend.modules.user.application.command.support;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.function.Supplier;
+import java.util.Objects;
 
-import org.springframework.dao.DataAccessException;
-
-import com.alex.unijourneybackend.common.domain.exception.DataAccessServiceException;
-import com.alex.unijourneybackend.infrastructure.events.DomainEventPublisher;
-import com.alex.unijourneybackend.modules.notification.domain.event.UserRegisteredEvent;
+import com.alex.unijourneybackend.common.events.application.port.out.DomainEventPublisher;
+import com.alex.unijourneybackend.modules.user.domain.event.UserRegisteredEvent;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
 import com.alex.unijourneybackend.modules.user.web.dto.response.RegistrationResponse;
+import com.alex.unijourneybackend.modules.user.web.factory.RegistrationResponseFactory;
 
-import jakarta.persistence.PersistenceException;
+
 
 public abstract class AbstractRegistrationApplicationService {
 
@@ -44,7 +42,7 @@ public abstract class AbstractRegistrationApplicationService {
             Instant.now()
         );
 
-        publisher.publish((List.of(event)));
+        publisher.publish(Objects.requireNonNull(List.of(event), "Event list cannot be null"));
     }
 
 
@@ -57,23 +55,6 @@ public abstract class AbstractRegistrationApplicationService {
      */
     protected RegistrationResponse buildRegistrationResponse(User user, String referenceCode) {
         return factory.create(user, referenceCode);
-    }
-
-
-    /**
-     * Handles data access operations with proper exception handling.
-     *
-     * @param <T> the type of the result
-     * @param message the error message
-     * @param action the data access action
-     * @return the result of the action
-     */
-    protected <T> T withDataAccessHandling(String message, Supplier<T> action) {
-        try {
-            return action.get();
-        } catch (DataAccessException | PersistenceException exception) {
-            throw new DataAccessServiceException(message, exception);
-        }
     }
 
 

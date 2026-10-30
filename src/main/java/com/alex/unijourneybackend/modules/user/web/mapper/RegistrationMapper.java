@@ -18,13 +18,12 @@ public class RegistrationMapper {
             r.firstName(),
             r.lastName(),
             r.dob(),
-            r.fiscalCode(),
+            r.taxCode(),
             r.street(),
             r.city(),
             r.country(),
             r.zip(),
-            r.phone(),
-            r.role()
+            r.phone()
         );
     }
 
@@ -37,13 +36,12 @@ public class RegistrationMapper {
             r.firstName(),
             r.lastName(),
             r.dob(),
-            r.fiscalCode(),
+            r.taxCode(),
             r.street(),
             r.city(),
             r.country(),
             r.zip(),
-            r.phone(),
-            r.role()
+            r.phone()
         );
     }
 
@@ -56,15 +54,13 @@ public class RegistrationMapper {
             r.firstName(),
             r.lastName(),
             r.dob(),
-            r.fiscalCode(),
+            r.taxCode(),
             r.street(),
             r.city(),
             r.country(),
             r.zip(),
             r.phone(),
-            r.role(),
             r.degreeCourse(),
-            r.studyPlan(),
             r.ordering()
         );
     }

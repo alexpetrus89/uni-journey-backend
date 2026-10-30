@@ -1,35 +1,15 @@
 package com.alex.unijourneybackend.modules.user.domain.valueobject;
 
-import java.io.Serializable;
 import java.util.UUID;
 
-import org.springframework.util.Assert;
+import com.alex.unijourneybackend.common.validation.guard.Guard;
 
-import jakarta.persistence.Embeddable;
+public record UserId(UUID id) {
 
-@Embeddable
-public record UserId(UUID id) implements Serializable {
-
-    public UserId {
-        Assert.notNull(id, "id must not be null");
-    }
-
-    public static UserId newId() {
-        return new UserId(UUID.randomUUID());
-    }
-
-    public UserId(String id) {
-        this(UUID.fromString(id));
-    }
-
-    @Override
-    public String toString() {
-        return id.toString();
-    }
-
-    public UUID getId() {
-        return id;
-    }
+    public UserId { Guard.notNull(id, "id must not be null"); }
+    public static UserId newId() { return new UserId(UUID.randomUUID()); }
+    public UserId(String id) { this(UUID.fromString(id)); }
+    @Override public String toString() { return id.toString(); }
 
 
 }

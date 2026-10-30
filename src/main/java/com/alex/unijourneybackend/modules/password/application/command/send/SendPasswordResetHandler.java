@@ -1,62 +1,67 @@
 package com.alex.unijourneybackend.modules.password.application.command.send;
 
+import java.util.Objects;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
-import com.alex.unijourneybackend.infrastructure.email.EmailService;
+import com.alex.unijourneybackend.common.application.bus.command.CommandHandler;
+import com.alex.unijourneybackend.common.application.port.out.EmailSenderPort;
 import com.alex.unijourneybackend.modules.password.application.service.PasswordResetTokenWriter;
-import com.alex.unijourneybackend.modules.user.domain.model.User;
-import com.alex.unijourneybackend.modules.user.infrastructure.security.CustomUserDetailsService;
-import com.alex.unijourneybackend.modules.user.infrastructure.security.SecurityUserAdapter;
+import com.alex.unijourneybackend.modules.user.application.port.out.UserRepositoryPort;
+
 
 @Service
-public class SendPasswordResetHandler {
+public class SendPasswordResetHandler
+    implements CommandHandler<SendPasswordResetCommand, Void> {
 
     private static final int TOKEN_EXPIRY_MINUTES = 30;
+    private static final String BODY_MESSAGE = """
+        Click here to reset your password: %s
 
-    private final EmailService emailService;
-    private final CustomUserDetailsService userService;
+        This link expires in %d minutes.
+        If you didn't request this, ignore this email.""";
+    private static final String SUBJECT = "Password reset - UniJourney";
+    private static final String RESET_PASSWORD_URL = "/reset-password?token=";
+
+    private final EmailSenderPort emailSender;
+    private final UserRepositoryPort userPort;
     private final PasswordResetTokenWriter tokenWriter;
     @Value("${app.frontend.base-url}") String frontendBaseUrl;
 
     public SendPasswordResetHandler(
-        EmailService emailService,
-        CustomUserDetailsService userService,
+        EmailSenderPort emailSender,
+        UserRepositoryPort userPort,
         PasswordResetTokenWriter tokenWriter,
         @Value("${app.frontend.base-url}") String frontendBaseUrl
     ) {
-        this.emailService = emailService;
-        this.userService = userService;
+        this.emailSender = emailSender;
+        this.userPort = userPort;
         this.tokenWriter = tokenWriter;
         this.frontendBaseUrl = frontendBaseUrl;
     }
 
 
-    public void handle(SendPasswordResetCommand command) {
-
-        try {
-            SecurityUserAdapter adapter = (SecurityUserAdapter) userService.loadUserByUsername(command.email());
-            User user = adapter.getUser();
+    @Override
+    public Void handle(SendPasswordResetCommand command) {
+        String email = Objects.requireNonNull(command.email(), "email must not be null"); // command.email();
+        // Silenzioso se l'utente non esiste: non riveliamo se l'email è registrata
+        userPort.findByUsername(email).ifPresent(user -> {
             String tokenValue = UUID.randomUUID().toString();
 
-            // transazione reale su bean separato — niente self-invocation
-            tokenWriter.save(user, tokenValue, TOKEN_EXPIRY_MINUTES);
+            // transazione reale su bean separato, niente self-invocation
+            tokenWriter.save(user.getId(), tokenValue, TOKEN_EXPIRY_MINUTES);
 
-            String link = frontendBaseUrl + "/reset-password?token=" + tokenValue;
+            String link = frontendBaseUrl + RESET_PASSWORD_URL + tokenValue;
 
-            emailService.sendEmail(
+            emailSender.sendEmail(
                 user.getUsername(),
-                "Password reset - UniJourney",
-                "Click here to reset your password: " + link
-                + "\n\nThis link expires in " + TOKEN_EXPIRY_MINUTES + " minutes."
-                + "\nIf you didn't request this, ignore this email."
+                SUBJECT,
+                String.format(BODY_MESSAGE, link, TOKEN_EXPIRY_MINUTES)
             );
-        } catch (UsernameNotFoundException _) {
-            // Silenzioso: non riveliamo se l'email esiste o meno
-        }
+        });
+        return null;
     }
 
 

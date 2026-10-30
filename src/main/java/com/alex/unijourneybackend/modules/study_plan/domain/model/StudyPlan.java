@@ -1,152 +1,75 @@
 package com.alex.unijourneybackend.modules.study_plan.domain.model;
 
-import java.io.Serial;
-import java.io.Serializable;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
 
-import org.hibernate.annotations.OnDelete;
-import org.hibernate.annotations.OnDeleteAction;
-
-import com.alex.unijourneybackend.modules.course.domain.model.Course;
-import com.alex.unijourneybackend.modules.student.domain.model.Student;
+import com.alex.unijourneybackend.common.validation.guard.Guard;
+import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
 import com.alex.unijourneybackend.modules.study_plan.domain.valueobject.StudyPlanId;
 
-import jakarta.persistence.Access;
-import jakarta.persistence.AccessType;
-import jakarta.persistence.AttributeOverride;
-import jakarta.persistence.Column;
-import jakarta.persistence.EmbeddedId;
-import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.JoinTable;
-import jakarta.persistence.ManyToMany;
-import jakarta.persistence.OneToOne;
-import jakarta.persistence.Table;
+public final class StudyPlan {
 
-@Entity
-@Table(name = "STUDY_PLANS", schema = "study")
-@Access(AccessType.FIELD)
-public class StudyPlan implements Serializable {
+    public static final int ORDERING_MAX_LENGTH = 255;
+    private static final String COURSE_ID_NOT_NULL = "courseId must not be null";
 
-    // =========================
-    // Constants
-    // =========================
-    private static final String COURSES_NOT_NULL = "course must not be null";
-
-    // =========================
-    // Instance Variables
-    // =========================
-    @Serial
-    private static final long serialVersionUID = 1L;
-
-    @EmbeddedId
-    @AttributeOverride(name = "id", column = @Column(name = "study_plan_id"))
-    private StudyPlanId id;
-
-    @OneToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "student_id", nullable = false, unique = true)
-    @OnDelete(action = OnDeleteAction.CASCADE)
-    private Student student;
-
-    @Column(name = "ordering", length = 255)
+    private final StudyPlanId id;
     private String ordering;
+    private final Set<CourseId> courseIds;
 
-    @ManyToMany(targetEntity = Course.class, fetch = FetchType.LAZY)
-    @JoinTable(
-        name = "study_plan_courses",
-        schema = "academic",
-        joinColumns = @JoinColumn(name = "study_plan_id"),
-        inverseJoinColumns = @JoinColumn(name = "course_id")
-    )
-    @OnDelete(action = OnDeleteAction.CASCADE)
-    @Column(name = "courses")
-    private Set<Course> courses = new HashSet<>();
-
-
-    // =========================
-    // Constructors
-    // =========================
-    protected StudyPlan() {}
-
-    public StudyPlan(Student student, String ordering, Set<Course> courses) {
+    // Creazione
+    public StudyPlan(String ordering, Set<CourseId> courseIds) {
         this.id = StudyPlanId.newId();
-        this.student = student;
-        this.ordering = ordering;
-        this.courses = courses;
+        this.ordering = validateOrdering(ordering);
+        this.courseIds = new HashSet<>(Objects.requireNonNull(courseIds, "courseIds must not be null"));
     }
 
+    private StudyPlan(StudyPlanId id, String ordering, Set<CourseId> courseIds) {
+        this.id = id;
+        this.ordering = ordering;
+        this.courseIds = new HashSet<>(courseIds);
+    }
 
-    // =========================
-    // Getters
-    // =========================
+    // Ricostruzione dalla persistenza
+    public static StudyPlan restore(StudyPlanId id, String ordering, Set<CourseId> courseIds) {
+        return new StudyPlan(id, ordering, courseIds);
+    }
+
     public StudyPlanId getId() { return id; }
-    public Student getStudent() { return student; }
     public String getOrdering() { return ordering; }
-    public Set<Course> getCourses() { return Collections.unmodifiableSet(courses); }
+    public Set<CourseId> getCourseIds() { return Collections.unmodifiableSet(courseIds); }
 
+    public void changeOrdering(String ordering) { this.ordering = validateOrdering(ordering); }
 
-    // =========================
-    // Setters (domain commands)
-    // =========================
-    public void setOrdering(String ordering) {
-        this.ordering = ordering;
+    public void addCourse(CourseId courseId) {
+        Objects.requireNonNull(courseId, COURSE_ID_NOT_NULL);
+        if (!courseIds.add(courseId))
+            throw new IllegalArgumentException("Course already present in study plan: " + courseId);
     }
 
-    public void setCourses(Set<Course> courses) {
-        Objects.requireNonNull(courses, "courses must not be null");
-        this.courses = new HashSet<>(courses); // copia difensiva
+    public void removeCourse(CourseId courseId) {
+        Objects.requireNonNull(courseId, COURSE_ID_NOT_NULL);
+        if (!courseIds.remove(courseId))
+            throw new IllegalArgumentException("Course not found in study plan: " + courseId);
     }
 
-
-    // =========================
-    // Business methods
-    // =========================
-    public void addCourse(Course course) {
-        Objects.requireNonNull(course, COURSES_NOT_NULL);
-        if (!courses.add(course))
-            throw new IllegalArgumentException("Course already present in study plan: " + course.getName());
+    public boolean containsCourse(CourseId courseId) {
+        Objects.requireNonNull(courseId, COURSE_ID_NOT_NULL);
+        return courseIds.contains(courseId);
     }
 
-    public void removeCourse(Course course) {
-        Objects.requireNonNull(course, COURSES_NOT_NULL);
-        if (!courses.remove(course))
-            throw new IllegalArgumentException("Course not found in study plan: " + course.getName());
+    private static String validateOrdering(String ordering) {
+        Guard.hasText(ordering, "ordering must not be blank");
+        String trimmed = ordering.trim();
+        Guard.isTrue(trimmed.length() <= ORDERING_MAX_LENGTH,
+            "ordering must be at most " + ORDERING_MAX_LENGTH + " characters");
+        return trimmed;
     }
 
-    public boolean containsCourse(Course course) {
-        Objects.requireNonNull(course, COURSES_NOT_NULL);
-        return courses.contains(course);
-    }
-
-
-    // =========================
-    // Object methods
-    // =========================
-    @Override
-    public String toString() {
-        return "StudyPlan{" +
-            "id=" + id +
-            ", studentId=" + (student != null ? student.getId() : null) +
-            ", ordering='" + ordering + '\'' +
-            ", coursesCount=" + courses.size() +
-            '}';
-    }
-
-    @Override
-    public boolean equals(Object o) {
-        if (this == o) return true;
-        if (!(o instanceof StudyPlan other)) return false;
-        return Objects.equals(id, other.id);
-    }
-
-    @Override
-    public int hashCode() {
-        return Objects.hash(id);
-    }
+    @Override public boolean equals(Object o) { return this == o || (o instanceof StudyPlan other && id.equals(other.id)); }
+    @Override public int hashCode() { return id.hashCode(); }
+    @Override public String toString() { return "StudyPlan{id=" + id + ", ordering='" + ordering + "', courseIds=" + courseIds + '}'; }
 
 
 }

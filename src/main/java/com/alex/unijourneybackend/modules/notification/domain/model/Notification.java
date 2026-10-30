@@ -1,89 +1,76 @@
 package com.alex.unijourneybackend.modules.notification.domain.model;
 
-import java.io.Serial;
-import java.io.Serializable;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.util.Objects;
 
-import com.alex.unijourneybackend.modules.user.domain.model.User;
+import com.alex.unijourneybackend.common.validation.guard.Guard;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 
-import jakarta.persistence.Access;
-import jakarta.persistence.AccessType;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.Table;
-import jakarta.persistence.UniqueConstraint;
+public final class Notification {
 
-@Entity
-@Table(
-    name = "NOTIFICATIONS",
-    schema = "communication",
-    uniqueConstraints = @UniqueConstraint(
-        name = "uk_notification_event_user",
-        columnNames = {"event_key", "user_id"}
-    )
-)
-@Access(AccessType.FIELD)
-public class Notification implements Serializable {
+    private final Long id; // null finché non è persistita
+    private final UserId userId; // il destinatario, per id: User è un altro aggregato
+    private final String type;
+    private final String message;
+    private final String eventKey; // chiave dell'evento: rende la consegna idempotente per utente
+    private final LocalDateTime createdAt;
+    private final LocalDateTime expiresAt;
+    private boolean read;
 
-    // =========================
-    // Instance Variables
-    // =========================
-    @Serial
-    private static final long serialVersionUID = 1L;
-
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
-
-    @ManyToOne
-    private User user;
-
-    @Column(nullable = false)
-    private String type;
-
-    @Column(nullable = false)
-    private String message;
-
-    @Column(name = "event_key", nullable = false)
-    private String eventKey;
-
-    private LocalDateTime createdAt;
-
-    private LocalDateTime expiresAt;
-
-    private boolean read; // true se lo studente ha già accettato l’esito
-
-
-
-    // =========================
-    // Constructors
-    // =========================
-    protected Notification() { /* no args constructor  */}
-
-    public static Notification create(User user, String type, String message, String eventKey, int expiresInDays) {
-        Notification n = new Notification();
-        n.user = Objects.requireNonNull(user);
-        n.type = Objects.requireNonNull(type);
-        n.message = Objects.requireNonNull(message);
-        n.eventKey = Objects.requireNonNull(eventKey);
-        n.createdAt = LocalDateTime.now(ZoneId.systemDefault());
-        n.expiresAt = LocalDateTime.now(ZoneId.systemDefault()).plusDays(expiresInDays);
-        n.read = false;
-        return n;
+    private Notification(
+        Long id,
+        UserId userId,
+        String type,
+        String message,
+        String eventKey,
+        LocalDateTime createdAt,
+        LocalDateTime expiresAt,
+        boolean read
+    ) {
+        this.id = id;
+        this.userId = Objects.requireNonNull(userId, "userId must not be null");
+        this.type = Objects.requireNonNull(type, "type must not be null");
+        this.message = Objects.requireNonNull(message, "message must not be null");
+        this.eventKey = Objects.requireNonNull(eventKey, "eventKey must not be null");
+        this.createdAt = createdAt;
+        this.expiresAt = expiresAt;
+        this.read = read;
     }
 
+    public static Notification create(
+        UserId userId,
+        String type,
+        String message,
+        String eventKey,
+        int expiresInDays, LocalDateTime now
+    ) {
+        Guard.isTrue(expiresInDays > 0, "expiresInDays must be positive");
+        Objects.requireNonNull(now, "now must not be null");
+        return new Notification(null, userId, type, message, eventKey, now, now.plusDays(expiresInDays), false);
+    }
 
-    // =========================
-    // Getters
-    // =========================
+    public static Notification restore(
+        Long id,
+        UserId userId,
+        String type,
+        String message,
+        String eventKey,
+        LocalDateTime createdAt,
+        LocalDateTime expiresAt,
+        boolean read
+    ) {
+        return new Notification(id, userId, type, message, eventKey, createdAt, expiresAt, read);
+    }
+
+    public boolean belongsTo(UserId user) { return userId.equals(user); }
+    public boolean isExpired(LocalDateTime now) { return expiresAt != null && !expiresAt.isAfter(now); }
+    public boolean isActive(LocalDateTime now) { return !read && !isExpired(now); }
+
+    public void markAsRead() { this.read = true; }
+    public void markAsUnread() { this.read = false; }
+
     public Long getId() { return id; }
-    public User getUser() { return user; }
+    public UserId getUserId() { return userId; }
     public String getType() { return type; }
     public String getMessage() { return message; }
     public String getEventKey() { return eventKey; }
@@ -91,17 +78,10 @@ public class Notification implements Serializable {
     public LocalDateTime getExpiresAt() { return expiresAt; }
     public boolean isRead() { return read; }
 
-
-    // =========================
-    // Setters (domain command)
-    // =========================
-    public void setUser(User user) { this.user = user; }
-    public void setType(String type) { this.type = type; }
-    public void setMessage(String message) { this.message = message; }
-    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
-    public void setExpiresAt(LocalDateTime expiresAt) { this.expiresAt = expiresAt; }
-    public void markAsRead() { this.read = true; }
-    public void markAsUnread() { this.read = false;}
+    @Override public boolean equals(Object o) {
+        return this == o || (o instanceof Notification n && id != null && id.equals(n.id));
+    }
+    @Override public int hashCode() { return Objects.hashCode(id); }
 
 
 }

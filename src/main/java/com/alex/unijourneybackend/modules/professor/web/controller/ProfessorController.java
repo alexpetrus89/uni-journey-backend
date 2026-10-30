@@ -13,15 +13,13 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+import com.alex.unijourneybackend.common.application.bus.command.CommandBus;
+import com.alex.unijourneybackend.common.application.bus.query.QueryBus;
 import com.alex.unijourneybackend.common.domain.pagination.PageQuery;
 import com.alex.unijourneybackend.common.domain.pagination.PageResult;
 import com.alex.unijourneybackend.modules.professor.application.command.delete.DeleteProfessorCommand;
-import com.alex.unijourneybackend.modules.professor.application.command.delete.DeleteProfessorHandler;
-import com.alex.unijourneybackend.modules.professor.application.command.register.RegisterProfessorHandler;
-import com.alex.unijourneybackend.modules.professor.application.query.getadmins.GetProfessorsHandler;
-import com.alex.unijourneybackend.modules.professor.application.query.getadmins.GetProfessorsQuery;
-import com.alex.unijourneybackend.modules.professor.application.query.getbyid.GetProfessorByIdHandler;
 import com.alex.unijourneybackend.modules.professor.application.query.getbyid.GetProfessorByIdQuery;
+import com.alex.unijourneybackend.modules.professor.application.query.getprofessors.GetProfessorsQuery;
 import com.alex.unijourneybackend.modules.professor.web.dto.ProfessorResponse;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 import com.alex.unijourneybackend.modules.user.web.dto.request.RegistrationRequest;
@@ -34,23 +32,17 @@ import jakarta.validation.Valid;
 @RequestMapping(path = "api/v1/professors")
 public class ProfessorController {
 
-    private final RegisterProfessorHandler registerHandler;
-    private final DeleteProfessorHandler deleteHandler;
-    private final GetProfessorsHandler getProfessorsHandler;
-    private final GetProfessorByIdHandler getByIdHandler;
+    private final CommandBus commandBus;
+    private final QueryBus queryBus;
     private final RegistrationMapper mapper;
 
     public ProfessorController(
-        RegisterProfessorHandler registerHandler,
-        DeleteProfessorHandler deleteHandler,
-        GetProfessorsHandler getProfessorsHandler,
-        GetProfessorByIdHandler getByIdHandler,
+        CommandBus commandBus,
+        QueryBus queryBus,
         RegistrationMapper mapper
     ) {
-        this.registerHandler = registerHandler;
-        this.deleteHandler = deleteHandler;
-        this.getProfessorsHandler = getProfessorsHandler;
-        this.getByIdHandler = getByIdHandler;
+        this.commandBus = commandBus;
+        this.queryBus = queryBus;
         this.mapper = mapper;
     }
 
@@ -60,19 +52,19 @@ public class ProfessorController {
         @RequestParam int size
     ) {
         PageQuery query = new PageQuery(page, size);
-        return ResponseEntity.ok(getProfessorsHandler.handle(new GetProfessorsQuery(query)));
+        return ResponseEntity.ok(queryBus.dispatch(new GetProfessorsQuery(query)));
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<ProfessorResponse> getById(@PathVariable UserId id) {
-        return ResponseEntity.ok(getByIdHandler.handle(new GetProfessorByIdQuery(id)));
+        return ResponseEntity.ok(queryBus.dispatch(new GetProfessorByIdQuery(id)));
     }
 
     @PostMapping
     public ResponseEntity<RegistrationResponse> register(
         @Valid @RequestBody RegistrationRequest request
     ) {
-        RegistrationResponse response = registerHandler.handle(mapper.toProfessorCommand(request));
+        RegistrationResponse response = commandBus.dispatch(mapper.toProfessorCommand(request));
         URI location = ServletUriComponentsBuilder
             .fromCurrentRequest()
             .path("/{id}")
@@ -84,7 +76,7 @@ public class ProfessorController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable UserId id) {
-        deleteHandler.handle(new DeleteProfessorCommand(id));
+        commandBus.dispatch(new DeleteProfessorCommand(id));
         return ResponseEntity.noContent().build();
     }
 

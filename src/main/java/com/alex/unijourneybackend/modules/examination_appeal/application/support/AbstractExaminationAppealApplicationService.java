@@ -2,8 +2,9 @@ package com.alex.unijourneybackend.modules.examination_appeal.application.suppor
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 
-import com.alex.unijourneybackend.infrastructure.events.DomainEventPublisher;
+import com.alex.unijourneybackend.common.events.application.port.out.DomainEventPublisher;
 import com.alex.unijourneybackend.modules.notification.domain.event.ExamAppealBookedEvent;
 import com.alex.unijourneybackend.modules.notification.domain.event.ExamAppealBookingCancelledEvent;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
@@ -19,7 +20,7 @@ public abstract class AbstractExaminationAppealApplicationService {
 
     /**
      * Publishes an appeal booked event.
-     * @param student    the student who booked the appeal
+     * @param student the student who booked the appeal
      * @param courseName the course the appeal is for
      */
     protected void publishAppealBookedEvent(Student student, String courseName) {
@@ -33,7 +34,7 @@ public abstract class AbstractExaminationAppealApplicationService {
             Instant.now()
         );
 
-        publisher.publish(List.of(event));
+        publisher.publish(Objects.requireNonNull(List.of(event)));
     }
 
 
@@ -53,7 +54,7 @@ public abstract class AbstractExaminationAppealApplicationService {
             Instant.now()
         );
 
-        publisher.publish(List.of(event));
+        publisher.publish(Objects.requireNonNull(List.of(event)));
     }
 
 

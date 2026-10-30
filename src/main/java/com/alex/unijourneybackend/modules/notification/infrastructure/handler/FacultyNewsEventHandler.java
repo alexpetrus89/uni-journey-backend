@@ -9,12 +9,13 @@ import com.alex.unijourneybackend.common.domain.pagination.PageQuery;
 import com.alex.unijourneybackend.modules.notification.domain.event.FacultyNewsEvent;
 import com.alex.unijourneybackend.modules.notification.infrastructure.delivery.NotificationDeliveryService;
 import com.alex.unijourneybackend.modules.notification.infrastructure.handler.support.AbstractMultiRecipientNotificationEventHandler;
-import com.alex.unijourneybackend.modules.user.domain.port.out.UserRepositoryPort;
+import com.alex.unijourneybackend.modules.user.application.port.out.UserRepositoryPort;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 @Component
-public class FacultyNewsEventHandler extends AbstractMultiRecipientNotificationEventHandler<FacultyNewsEvent> {
+public class FacultyNewsEventHandler
+    extends AbstractMultiRecipientNotificationEventHandler<FacultyNewsEvent> {
 
     private final UserRepositoryPort port;
 
@@ -27,7 +28,7 @@ public class FacultyNewsEventHandler extends AbstractMultiRecipientNotificationE
         this.port = port;
     }
 
-    @Override public String getType() { return "FACULTY_NEWS"; }
+    @Override public String eventType() { return "FACULTY_NEWS"; }
     @Override protected Class<FacultyNewsEvent> eventClass() { return FacultyNewsEvent.class; }
     @Override protected int expiresInDays() { return 14; }
 

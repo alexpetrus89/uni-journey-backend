@@ -1,39 +1,16 @@
 package com.alex.unijourneybackend.modules.examination.domain.valueobject;
 
-import java.io.Serializable;
 import java.util.UUID;
 
-import org.springframework.util.Assert;
+import com.alex.unijourneybackend.common.validation.guard.Guard;
 
-import jakarta.persistence.Embeddable;
+public record ExaminationId(UUID id) {
 
-@Embeddable
-public record ExaminationId(UUID id) implements Serializable {
-
-    public ExaminationId {
-        Assert.notNull(id, "id must not be null");
-    }
-
-    public ExaminationId() {
-        this((UUID) null);
-    }
-
-    public static ExaminationId newId() {
-        return new ExaminationId(UUID.randomUUID());
-    }
-
-    public ExaminationId(String id) {
-        this(UUID.fromString(id));
-    }
-
-    @Override
-    public String toString() {
-        return id.toString();
-    }
-
-    public UUID getId() {
-        return id;
-    }
+    public ExaminationId { Guard.notNull(id, "id must not be null"); }
+    public static ExaminationId newId() { return new ExaminationId(UUID.randomUUID()); }
+    public ExaminationId(String id) { this(UUID.fromString(id)); }
+    public UUID getId() { return id; }
+    @Override public String toString() { return id.toString(); }
 
 
 }

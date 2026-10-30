@@ -118,6 +118,36 @@ function Wait-ForHealthy {
     return $false
 }
 
+function Get-VaultStatus {
+    # sys/seal-status risponde 200 anche se Vault è sealed o non inizializzato:
+    # un'eccezione qui significa davvero che Vault non è raggiungibile.
+    try {
+        $response = Invoke-RestMethod `
+            -Uri "http://localhost:8200/v1/sys/seal-status" `
+            -Method Get `
+            -TimeoutSec 3
+
+        return [pscustomobject]@{
+            Reachable   = $true
+            Initialized = [bool]$response.initialized
+            Sealed      = [bool]$response.sealed
+            Threshold   = $response.t          # chiavi necessarie per lo unseal
+            Shares      = $response.n          # chiavi totali
+            Progress    = $response.progress   # chiavi già inserite
+        }
+    }
+    catch {
+        return [pscustomobject]@{
+            Reachable   = $false
+            Initialized = $false
+            Sealed      = $null
+            Threshold   = $null
+            Shares      = $null
+            Progress    = 0
+        }
+    }
+}
+
 function Test-VaultUnsealed {
     try {
         $response = Invoke-RestMethod `
@@ -166,17 +196,14 @@ Start-ContainerIfNeeded `
     -ServiceName "vault"
 
 $vaultServerOk = Wait-ForHealthy -Label "Vault Server" -Check {
-    try {
-        $response = Invoke-WebRequest `
-            -Uri "http://localhost:8200/v1/sys/health" `
-            -UseBasicParsing `
-            -TimeoutSec 3
+    (Get-VaultStatus).Reachable
+}
 
-        return $true
-    }
-    catch {
-        return $false
-    }
+if (-not $vaultServerOk) {
+    Write-Host ""
+    Write-Host "🛑 Vault Server is not reachable on http://localhost:8200."
+    Write-Host "   Check the container logs: docker logs unijourney-vault"
+    exit 1
 }
 
 if (-not $vaultServerOk) {
@@ -191,21 +218,33 @@ if (-not $vaultServerOk) {
 
 Write-Host "🔎 Checking Vault seal status..."
 
-if (-not (Test-VaultUnsealed)) {
+$vault = Get-VaultStatus
+
+if (-not $vault.Initialized) {
     Write-Host ""
-    Write-Host "🔒 Vault is sealed or not initialized."
+    Write-Host "⚠️ Vault is reachable but NOT initialized."
     Write-Host ""
-    Write-Host "The script will not automatically unseal Vault."
+    Write-Host "If this is a fresh volume, initialize it once (and store the keys and the root token safely):"
     Write-Host ""
-    Write-Host "Run:"
-    Write-Host ""
-    Write-Host "docker exec -e VAULT_ADDR=http://127.0.0.1:8200 unijourney-vault vault operator unseal"
-    Write-Host ""
-    Write-Host "Use 3 of the 5 unseal keys, then restart this script."
+    Write-Host "docker exec -e VAULT_ADDR=http://127.0.0.1:8200 unijourney-vault vault operator init"
     exit 1
 }
 
-Write-Host "✅ Vault Server is initialized and unsealed."
+if ($vault.Sealed) {
+    Write-Host ""
+    Write-Host "🔒 Vault is SEALED (unseal progress: $($vault.Progress)/$($vault.Threshold))."
+    Write-Host ""
+    Write-Host "The script will not automatically unseal Vault."
+    Write-Host ""
+    Write-Host "Run the command below $($vault.Threshold) times, with $($vault.Threshold) different unseal keys (out of $($vault.Shares)):"
+    Write-Host ""
+    Write-Host "docker exec -it -e VAULT_ADDR=http://127.0.0.1:8200 unijourney-vault vault operator unseal"
+    Write-Host ""
+    Write-Host "Then restart this script."
+    exit 1
+}
+
+Write-Host "🔓 Vault is UNSEALED (initialized and ready)."
 
 # ------------------------------------------------------------
 # Vault Proxy

@@ -1,64 +1,52 @@
 package com.alex.unijourneybackend.modules.admin.domain.model;
 
-import java.io.Serial;
 import java.time.LocalDate;
 import java.util.Objects;
 
+import com.alex.unijourneybackend.common.domain.exception.InvalidDomainStateException;
 import com.alex.unijourneybackend.modules.admin.domain.valueobject.AdminCode;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
+import com.alex.unijourneybackend.modules.user.domain.model.UserSnapshot;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.Address;
-import com.alex.unijourneybackend.modules.user.domain.valueobject.FiscalCode;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.TaxCode;
 
-import jakarta.persistence.Access;
-import jakarta.persistence.AccessType;
-import jakarta.persistence.Embedded;
-import jakarta.persistence.Entity;
-import jakarta.persistence.PrimaryKeyJoinColumn;
-import jakarta.persistence.Table;
-
-@Entity
-@Table(name = "ADMINS", schema = "people")
-@Access(AccessType.FIELD)
-@PrimaryKeyJoinColumn(name = "id")
 public class Admin extends User {
 
-    // =========================
-    // Instance Variables
-    // =========================
-    @Serial
-    private static final long serialVersionUID = 1L;
+    private final AdminCode adminCode;
 
-    @Embedded
-    private AdminCode adminCode;
-
-
-    // =========================
-    // Constructors
-    // =========================
-    protected Admin() { }
-
+    // Creazione di un nuovo admin: il ruolo è sempre ADMIN, non si passa dall'esterno
     public Admin(
         String username,
         String firstName,
         String lastName,
         LocalDate dob,
-        FiscalCode fiscalCode,
-        RoleType role,
+        TaxCode taxCode,
         Address address,
         AdminCode adminCode
     ) {
-        super(username, firstName, lastName, dob, fiscalCode, role, address);
-        this.adminCode = Objects.requireNonNull(adminCode);
+        super(username, firstName, lastName, dob, taxCode, RoleType.ADMIN, address);
+        this.adminCode = Objects.requireNonNull(adminCode, "adminCode must not be null");
     }
 
-
-    // =========================
-    // Getters
-    // =========================
-    public AdminCode getAdminCode() {
-        return adminCode;
+    // Ricostruzione dalla persistenza
+    private Admin(UserSnapshot snapshot, AdminCode adminCode) {
+        super(requireAdminSnapshot(snapshot));
+        this.adminCode = Objects.requireNonNull(adminCode, "adminCode must not be null");
     }
+
+    private static UserSnapshot requireAdminSnapshot(UserSnapshot snapshot) {
+        if (snapshot.role() != RoleType.ADMIN)
+            throw new InvalidDomainStateException("User [%s] is stored as admin but has role %s".formatted(snapshot.username(), snapshot.role()));
+        return snapshot;
+    }
+
+    public static Admin restore(UserSnapshot snapshot, AdminCode adminCode) {
+        return new Admin(snapshot, adminCode);
+    }
+
+    public AdminCode getAdminCode() { return adminCode; }
+
 
     @Override
     public boolean equals(Object o) {
@@ -66,7 +54,7 @@ public class Admin extends User {
         if (o == null || getClass() != o.getClass()) return false;
         if (!super.equals(o)) return false;
         Admin admin = (Admin) o;
-        return Objects.equals(adminCode, admin.adminCode);
+        return adminCode.equals(admin.adminCode);
     }
 
     @Override

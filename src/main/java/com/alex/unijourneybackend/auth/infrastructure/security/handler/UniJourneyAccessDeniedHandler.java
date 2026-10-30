@@ -25,13 +25,11 @@ public class UniJourneyAccessDeniedHandler implements AccessDeniedHandler {
         HttpServletResponse response,
         AccessDeniedException ex
     ) throws IOException, ServletException {
-
-        // crea messaggio
+        // create message
         String error = String.format("Access denied for user: %s, URL: %s, reason: %s", request.getUserPrincipal(), request.getRequestURI(), ex.getMessage());
-        // Log dell'evento
+        // event log
         logger.error(error);
-
-        // Reindirizza alla pagina 403 personalizzata
+        // Redirect to the custom 403 page
         response.sendError(HttpServletResponse.SC_FORBIDDEN, error);
     }
 

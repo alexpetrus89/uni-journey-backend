@@ -2,8 +2,9 @@ package com.alex.unijourneybackend.modules.examination_outcome.application.suppo
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 
-import com.alex.unijourneybackend.infrastructure.events.DomainEventPublisher;
+import com.alex.unijourneybackend.common.events.application.port.out.DomainEventPublisher;
 import com.alex.unijourneybackend.modules.notification.domain.event.ExamOutcomeResolvedEvent;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 
@@ -33,7 +34,7 @@ public abstract class AbstractExaminationOutcomeApplicationService {
             Instant.now()
         );
 
-        publisher.publish(List.of(event));
+        publisher.publish(Objects.requireNonNull(List.of(event)));
     }
 
 

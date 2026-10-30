@@ -10,9 +10,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.alex.unijourneybackend.common.application.bus.command.CommandBus;
+import com.alex.unijourneybackend.common.application.bus.query.QueryBus;
 import com.alex.unijourneybackend.modules.examination.application.command.acceptgrade.AcceptGradeCommand;
-import com.alex.unijourneybackend.modules.examination.application.command.acceptgrade.AcceptGradeHandler;
-import com.alex.unijourneybackend.modules.examination.application.query.getstudentbooklet.GetStudentBookletHandler;
 import com.alex.unijourneybackend.modules.examination.application.query.getstudentbooklet.GetStudentBookletQuery;
 import com.alex.unijourneybackend.modules.examination.web.dto.response.ExaminationResponse;
 
@@ -24,24 +24,23 @@ import com.alex.unijourneybackend.modules.examination.web.dto.response.Examinati
 @RequestMapping(path = "/api/v1/examination")
 public class ExaminationController {
 
-    private final GetStudentBookletHandler getStudentBookletHandler;
-    private final AcceptGradeHandler acceptGradeHandler;
+    private final CommandBus commandBus;
+    private final QueryBus queryBus;
 
     public ExaminationController(
-        GetStudentBookletHandler getStudentBookletHandler,
-        AcceptGradeHandler acceptGradeHandler
+        CommandBus commandBus,
+        QueryBus queryBus
     ) {
-        this.getStudentBookletHandler = getStudentBookletHandler;
-        this.acceptGradeHandler = acceptGradeHandler;
+        this.commandBus = commandBus;
+        this.queryBus = queryBus;
     }
-
 
     /**
      * Returns the authenticated student's booklet.
      */
     @GetMapping(path = "/booklet")
     public ResponseEntity<List<ExaminationResponse>> getBooklet(Principal principal) {
-        return ResponseEntity.ok(getStudentBookletHandler.handle(new GetStudentBookletQuery(principal.getName())));
+        return ResponseEntity.ok(queryBus.dispatch(new GetStudentBookletQuery(principal.getName())));
     }
 
 
@@ -52,7 +51,7 @@ public class ExaminationController {
      */
     @PostMapping(path = "/from-outcome/{outcomeId}")
     public ResponseEntity<ExaminationResponse> acceptGrade(Principal principal, @PathVariable Long outcomeId) {
-        return ResponseEntity.ok(acceptGradeHandler.handle(new AcceptGradeCommand(principal.getName(), outcomeId)));
+        return ResponseEntity.ok(commandBus.dispatch(new AcceptGradeCommand(principal.getName(), outcomeId)));
     }
 
 

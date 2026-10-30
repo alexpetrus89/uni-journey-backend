@@ -1,37 +1,25 @@
 package com.alex.unijourneybackend.modules.professor.domain.valueobject;
 
-import java.io.Serializable;
 import java.util.regex.Pattern;
 
-import org.springframework.util.Assert;
+import com.alex.unijourneybackend.common.validation.guard.Guard;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Embeddable;
 
-@Embeddable
-public record ProfessorCode(
-    @Column(name = "professor_code", nullable = false, unique = true, length = 8)
-    String value
-) implements Serializable {
 
-    public static final Pattern FORMAT = Pattern.compile("^[A-Z0-9]{8}$");
+public record ProfessorCode(String value) {
+
+    public static final int LENGTH = 8;
+    public static final Pattern FORMAT = Pattern.compile("^[A-Z0-9]{" + LENGTH + "}$");
 
     public ProfessorCode {
-        Assert.notNull(value, "professor code must not be null");
-        Assert.isTrue(
-            FORMAT.matcher(value).matches(),
-            "professor code must be a string of exactly 8 uppercase letters or digits"
-        );
+        Guard.notNull(value, "professor code must not be null");
+        Guard.isTrue(FORMAT.matcher(value).matches(),
+            "professor code must be a string of exactly 8 uppercase letters or digits");
     }
 
-    public static boolean isValid(String value) {
-        return value != null && FORMAT.matcher(value).matches();
-    }
+    public static boolean isValid(String value) { return value != null && FORMAT.matcher(value).matches(); }
 
-    @Override
-    public String toString() {
-        return value;
-    }
+    @Override public String toString() { return value; }
 
 
 }

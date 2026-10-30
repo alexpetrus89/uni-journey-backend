@@ -3,11 +3,17 @@ package com.alex.unijourneybackend.modules.user.web.dto.request;
 import java.time.LocalDate;
 
 import com.alex.unijourneybackend.common.validation.PasswordCarrier;
+import com.alex.unijourneybackend.common.validation.annotation.UniqueTaxCode;
 import com.alex.unijourneybackend.common.validation.annotation.UniqueUsername;
 import com.alex.unijourneybackend.common.validation.annotation.ValidBirthDate;
-import com.alex.unijourneybackend.common.validation.annotation.ValidFiscalCode;
+import com.alex.unijourneybackend.common.validation.annotation.ValidCountry;
+import com.alex.unijourneybackend.common.validation.annotation.ValidPassword;
+import com.alex.unijourneybackend.common.validation.annotation.ValidTaxCode;
+import com.alex.unijourneybackend.modules.user.domain.model.User;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.Address;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
 
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -15,13 +21,15 @@ import jakarta.validation.constraints.Size;
 
 public record RegistrationRequest(
 
-    @NotBlank(message = "Password is mandatory")
-    @Size(min = 8, max = 30, message = "Password must be between 8 and 30 characters")
+    @NotBlank(message = "Username is mandatory")
+    @Size(min = 4, max = 50, message = "Username must be between {min} and {max} characters")
+    @Email
     @UniqueUsername
     String username,
 
     @NotBlank(message = "Password is mandatory")
     @Size(min = 8, max = 30, message = "Password must be between 8 and 30 characters")
+    @ValidPassword
     String password,
 
     @NotBlank(message = "Password confirmation is mandatory")
@@ -29,31 +37,37 @@ public record RegistrationRequest(
     String confirm,
 
     @NotBlank(message = "First name is mandatory")
-    @Size(min = 2, max = 50, message = "First name must be between 2 and 50 characters")
+    @Size(min = 2, max = User.NAME_MAX_LENGTH, message = "First name must be between {min} and {max} characters")
     String firstName,
 
     @NotBlank(message = "Last name is mandatory")
-    @Size(min = 2, max = 50, message = "Last name must be between 2 and 50 characters")
+    @Size(min = 2, max = User.NAME_MAX_LENGTH, message = "Last name must be between {min} and {max} characters")
     String lastName,
 
     @NotNull(message = "Date of birth is mandatory")
     @ValidBirthDate
     LocalDate dob,
 
-    @NotBlank(message = "Fiscal code is mandatory")
-    @ValidFiscalCode
-    String fiscalCode,
+    @NotBlank(message = "Tax code is mandatory")
+    @UniqueTaxCode
+    @ValidTaxCode
+    String taxCode,
 
     @NotBlank(message = "Street is mandatory")
+    @Size(max = Address.STREET_MAX_LENGTH, message = "Street must be at most {max} characters")
     String street,
 
     @NotBlank(message = "City is mandatory")
+    @Size(max = Address.CITY_MAX_LENGTH, message = "City must be at most {max} characters")
     String city,
 
     @NotBlank(message = "Country is mandatory")
+    @Size(max = Address.COUNTRY_MAX_LENGTH, message = "Country must be at most {max} characters")
+    @ValidCountry
     String country,
 
     @NotBlank(message = "Zip code is mandatory")
+    @Pattern(regexp = "\\d{5}", message = "ZIP code must be 5 digits")
     String zip,
 
     @NotBlank(message = "Phone number is mandatory")
@@ -65,18 +79,9 @@ public record RegistrationRequest(
 
     String degreeCourse,
 
-    String studyPlan,
-
     String ordering
-) implements PasswordCarrier{
+) implements PasswordCarrier {
 
-    @Override
-    public String getPassword() {
-        return password;
-    }
-
-    @Override
-    public String getConfirm() {
-        return confirm;
-    }
+    @Override public String getPassword() { return password; }
+    @Override public String getConfirm() { return confirm; }
 }

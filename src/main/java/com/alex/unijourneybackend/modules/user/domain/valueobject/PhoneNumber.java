@@ -1,28 +1,20 @@
 package com.alex.unijourneybackend.modules.user.domain.valueobject;
 
-import java.io.Serializable;
 import java.util.regex.Pattern;
 
-import org.springframework.util.Assert;
+import com.alex.unijourneybackend.common.validation.guard.Guard;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Embeddable;
+public record PhoneNumber(String value) {
 
-@Embeddable
-public class PhoneNumber implements Serializable {
+    /** '+' opzionale + fino a 15 cifre (E.164). Usata anche per la lunghezza della colonna. */
+    public static final int PHONE_MAX_LENGTH = 16;
 
     private static final Pattern FORMAT = Pattern.compile("^\\+?\\d{7,15}$");
 
-    @Column(name = "phone", nullable = false, length = 15)
-    private String value;
-
-    protected PhoneNumber() {} // ← costruttore no-arg per Hibernate
-
-    public PhoneNumber(String value) {
-        Assert.notNull(value, "phone must not be null");
-        Assert.isTrue(FORMAT.matcher(value).matches(), "invalid phone format");
-        this.value = value;
+    public PhoneNumber {
+        Guard.notNull(value, "phone must not be null");
+        Guard.isTrue(FORMAT.matcher(value).matches(), "invalid phone format");
     }
 
-    public String getValue() { return value; }
+
 }

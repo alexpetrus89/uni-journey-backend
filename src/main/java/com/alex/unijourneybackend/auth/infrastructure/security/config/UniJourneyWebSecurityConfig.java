@@ -11,8 +11,8 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 
-import com.alex.unijourneybackend.auth.domain.port.out.OAuth2UserServiceProvider;
 import com.alex.unijourneybackend.auth.infrastructure.security.handler.UniJourneyOAuth2AuthenticationSuccessHandler;
+import com.alex.unijourneybackend.auth.infrastructure.security.oauth2.provider.OAuth2UserServiceProvider;
 import com.alex.unijourneybackend.infrastructure.web.registry.UniJourneyPathsRegistry;
 
 import jakarta.servlet.http.HttpServletResponse;

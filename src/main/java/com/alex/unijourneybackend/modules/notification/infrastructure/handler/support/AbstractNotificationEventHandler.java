@@ -1,35 +1,34 @@
 package com.alex.unijourneybackend.modules.notification.infrastructure.handler.support;
 
+import java.util.Objects;
+
+import org.springframework.lang.NonNull;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.alex.unijourneybackend.common.events.application.dto.DomainEventEnvelope;
 import com.alex.unijourneybackend.common.events.domain.model.DomainEvent;
 import com.alex.unijourneybackend.modules.notification.infrastructure.delivery.NotificationDeliveryService;
-import com.alex.unijourneybackend.modules.notification.infrastructure.outbox.NotificationOutboxHandler;
+import com.alex.unijourneybackend.modules.user.application.port.out.UserRepositoryPort;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
-import com.alex.unijourneybackend.modules.user.domain.service.UserResolver;
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+/** Sends a notification to a single recipient resolved from the event. */
 public abstract class AbstractNotificationEventHandler<E extends DomainEvent>
-    implements NotificationOutboxHandler<E> {
+    extends JsonDomainEventHandler<E> {
 
-    private static final int DEFAULT_EXPIRES_IN_DAYS = 3;
-
-    protected final ObjectMapper mapper;
     protected final NotificationDeliveryService delivery;
-    protected final UserResolver resolver;
+    protected final UserRepositoryPort userPort;
 
     protected AbstractNotificationEventHandler(
-        ObjectMapper mapper,
+        ObjectMapper objectMapper,
         NotificationDeliveryService delivery,
-        UserResolver resolver
+        UserRepositoryPort userPort
     ) {
-        this.mapper = mapper;
+        super(objectMapper);
         this.delivery = delivery;
-        this.resolver = resolver;
+        this.userPort = userPort;
     }
 
-    protected abstract Class<E> eventClass();
     protected abstract String resolveRecipientUsername(E event);
 
     protected String resolveMessage(E event) {
@@ -37,23 +36,39 @@ public abstract class AbstractNotificationEventHandler<E extends DomainEvent>
     }
 
     protected int expiresInDays() {
-        return DEFAULT_EXPIRES_IN_DAYS;
+        return NotificationDefaults.EXPIRES_IN_DAYS;
     }
 
     protected boolean sendEmail() {
         return true;
     }
 
+    protected boolean sendWebSocket() {
+        return true;
+    }
+
     @Override
     @Transactional
-    public void handle(String payload, String eventKey) {
-        try {
-            E event = mapper.readValue(payload, eventClass());
-            User user = resolver.resolveByUsername(resolveRecipientUsername(event));
-            delivery.deliver(user, getType(), resolveMessage(event), eventKey, expiresInDays(), sendEmail(), true);
-        } catch (JsonProcessingException e) {
-            throw new IllegalStateException("Failed to process event of type " + getType(), e);
-        }
+    public void handle(@NonNull DomainEventEnvelope envelope) {
+        E event = deserialize(envelope);
+        User recipient = findRecipient(event);
+
+        delivery.deliver(
+            recipient,
+            eventType(),
+            resolveMessage(event),
+            envelope.key(),
+            expiresInDays(),
+            sendEmail(),
+            sendWebSocket()
+        );
+    }
+
+    private User findRecipient(E event) {
+        String username = resolveRecipientUsername(event);
+        return userPort
+            .findByUsername(Objects.requireNonNull(username, "Username must not be null"))
+            .orElseThrow(() -> new IllegalStateException("Notification recipient not found: " + username));
     }
 
 

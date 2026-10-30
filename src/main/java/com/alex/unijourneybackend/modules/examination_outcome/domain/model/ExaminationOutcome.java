@@ -1,146 +1,136 @@
 package com.alex.unijourneybackend.modules.examination_outcome.domain.model;
 
-import java.io.Serial;
-import java.io.Serializable;
+import java.util.Objects;
 
-import com.alex.unijourneybackend.modules.examination_appeal.domain.model.ExaminationAppeal;
+import com.alex.unijourneybackend.common.domain.exception.ResourceOwnershipException;
+import com.alex.unijourneybackend.common.domain.exception.StateConflictException;
+import com.alex.unijourneybackend.common.validation.guard.Guard;
+import com.alex.unijourneybackend.modules.examination.domain.model.Examination;
+import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
 
-import jakarta.persistence.Access;
-import jakarta.persistence.AccessType;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.Table;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Size;
+public final class ExaminationOutcome {
 
+    public static final int MESSAGE_MAX_LENGTH = 255;
+    private static final String ALREADY_RESOLVED = "This outcome has already been resolved.";
 
-@Entity
-@Table(name = "EXAMINATION_OUTCOMES", schema = "academic")
-@Access(AccessType.FIELD)
-public class ExaminationOutcome implements Serializable {
-
-    // =========================
-    // Instance Variables
-    // =========================
-    @Serial
-    private static final long serialVersionUID = 1L;
-
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "outcome_id")
-    private Long id;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "examination_appeal_id", nullable = false)
-    private ExaminationAppeal appeal;
-
-    /** Snapshot del registro studente al momento della creazione */
-    @NotBlank
-    @Pattern(regexp = "\\d{6}", message = "Register must be a 6-digit string")
-    @Column(name = "register", nullable = false, length = 6)
-    private String register;
-
-    @Column(name = "present", nullable = false)
+    private final Long id; // null finché l'esito non è persistito
+    private final Long appealId;
+    private final Register register; // snapshot della matricola
     private boolean present;
-
-    @Min(0)
-    @Max(30)
-    @Column(name = "grade", nullable = false)
     private int grade;
-
-    @Column(name = "with_honors", nullable = false)
     private boolean withHonors;
-
-    /** true se l'outcome è stato accettato dallo studente */
-    @Column(name = "accepted", nullable = false)
-    private boolean accepted;
-
-    /** true se il voto è stato assegnato dal professore */
-    @Column(name = "graded", nullable = false)
-    private boolean graded = false;
-
-    @Size(max = 255)
-    @Column(name = "message")
+    private boolean graded; // il professore ha registrato il risultato
+    private boolean resolved; // lo studente ha chiuso la decisione (colonna "accepted")
     private String message;
 
-
-    // =========================
-    // Constructors
-    // =========================
-    protected ExaminationOutcome() {}
-
-    private ExaminationOutcome(ExaminationAppeal appeal, String register, boolean present, int grade, boolean withHonors) {
-        this.appeal = appeal;
-        this.register = register;
+    private ExaminationOutcome(
+        Long id,
+        Long appealId,
+        Register register,
+        boolean present,
+        int grade,
+        boolean withHonors,
+        boolean graded,
+        boolean resolved,
+        String message
+    ) {
+        this.id = id;
+        this.appealId = Objects.requireNonNull(appealId, "appealId must not be null");
+        this.register = Objects.requireNonNull(register, "register must not be null");
         this.present = present;
-        initializeGrade(grade);
-        initializeWithHonors(withHonors);
+        this.grade = grade;
+        this.withHonors = withHonors;
+        this.graded = graded;
+        this.resolved = resolved;
+        this.message = message;
     }
 
-
-    /** Crea un outcome in attesa di valutazione */
-    public static ExaminationOutcome pending(ExaminationAppeal appeal, String register) {
-        return new ExaminationOutcome(appeal, register, false, 0, false);
+    /** Esito in attesa di valutazione. */
+    public static ExaminationOutcome pending(Long appealId, Register register) {
+        return new ExaminationOutcome(null, appealId, register, false, 0, false, false, false, null);
     }
 
-    /** Crea un outcome già valutato */
-    public static ExaminationOutcome graded(ExaminationAppeal appeal, String register, boolean present, int grade, boolean withHonors) {
-        ExaminationOutcome outcome = new ExaminationOutcome(appeal, register, present, grade, withHonors);
-        outcome.graded = true;
+    /** Esito già valutato. */
+    public static ExaminationOutcome graded(Long appealId, Register register, boolean present, int grade, boolean withHonors) {
+        ExaminationOutcome outcome = pending(appealId, register);
+        outcome.recordResult(present, grade, withHonors);
         return outcome;
     }
 
+    public static ExaminationOutcome restore(
+        Long id,
+        Long appealId,
+        Register register,
+        boolean present,
+        int grade,
+        boolean withHonors,
+        boolean graded,
+        boolean resolved,
+        String message
+    ) {
+        return new ExaminationOutcome(id, appealId, register, present, grade, withHonors, graded, resolved, message);
+    }
 
-    // =========================
-    // Getters
-    // =========================
-    public Long getId() { return id;  }
-    public ExaminationAppeal getAppeal() { return appeal; }
-    public String getRegister() { return register; }
+    // ----- comandi
+    /** Il professore registra il risultato: presenza, voto e lode vanno sempre insieme. */
+    public void recordResult(boolean present, int grade, boolean withHonors) {
+        if (resolved) throw new StateConflictException(ALREADY_RESOLVED);
+        Guard.isTrue(grade >= 0 && grade <= Examination.MAX_GRADE, "Grade must be between 0 and 30");
+        Guard.isTrue(present || (grade == 0 && !withHonors), "An absent student cannot have a grade");
+        Guard.isTrue(!withHonors || grade == Examination.MAX_GRADE, "Honors can only be awarded with the maximum grade");
+        this.present = present;
+        this.grade = grade;
+        this.withHonors = withHonors;
+        this.graded = true;
+    }
+
+    /** Lo studente chiude l'esito (accettandolo, rifiutandolo o prendendone atto). */
+    public void resolve(String message) {
+        assertGraded();
+        if (resolved) throw new StateConflictException(ALREADY_RESOLVED);
+        this.message = validateMessage(message);
+        this.resolved = true;
+    }
+
+    // ----- regole
+    public boolean isPassing() { return present && grade >= Examination.MIN_GRADE; }
+
+    public void assertOwnedBy(Register student) {
+        if (!register.equals(student))
+            throw new ResourceOwnershipException("This outcome does not belong to the authenticated student");
+    }
+
+    public void assertCanBeAccepted() {
+        assertGraded();
+        if (resolved) throw new StateConflictException(ALREADY_RESOLVED);
+        if (!isPassing()) throw new StateConflictException("Only a passing grade (>= 18) can be accepted.");
+    }
+
+    private void assertGraded() {
+        if (!graded) throw new StateConflictException("This outcome has not been graded yet.");
+    }
+
+    private static String validateMessage(String message) {
+        if (message == null) return null;
+        String trimmed = message.trim();
+        Guard.isTrue(trimmed.length() <= MESSAGE_MAX_LENGTH, "message must be at most " + MESSAGE_MAX_LENGTH + " characters");
+        return trimmed;
+    }
+
+    public Long getId() { return id; }
+    public Long getAppealId() { return appealId; }
+    public Register getRegister() { return register; }
     public boolean isPresent() { return present; }
     public int getGrade() { return grade; }
     public boolean isWithHonors() { return withHonors; }
-    public boolean isAccepted() { return accepted; }
     public boolean isGraded() { return graded; }
+    public boolean isResolved() { return resolved; }
     public String getMessage() { return message; }
 
-
-    // =========================
-    // Setters (domain commands)
-    // =========================
-    public void setPresent(boolean present) { this.present = present; }
-
-    public void setGrade(int grade) {
-        if (grade < 0 || grade > 30)
-            throw new IllegalArgumentException("Grade must be between 0 and 30");
-        this.grade  = grade;
-        this.graded = grade > 0;
+    @Override public boolean equals(Object o) {
+        return this == o || (o instanceof ExaminationOutcome e && id != null && id.equals(e.id));
     }
-
-    public void setWithHonors(boolean withHonors) { this.withHonors = (grade == 30) && withHonors; }
-    public void setAccepted(boolean accepted) { this.accepted = accepted; }
-    public void setMessage(String message) { this.message = message; }
-
-
-    // =========================
-    // Initializations
-    // =========================
-    private void initializeGrade(int grade) {
-        setGrade(grade);
-    }
-
-    private void initializeWithHonors(boolean withHonors) {
-        setWithHonors(withHonors);
-    }
+    @Override public int hashCode() { return Objects.hashCode(id); }
 
 
 }

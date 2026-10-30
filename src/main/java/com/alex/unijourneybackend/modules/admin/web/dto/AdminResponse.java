@@ -10,7 +10,7 @@ public record AdminResponse(
     String lastName,
     LocalDate dob,
     Integer age,
-    String fiscalCode,
+    String taxCode,
     String phone,
     String adminCode,
     String street,

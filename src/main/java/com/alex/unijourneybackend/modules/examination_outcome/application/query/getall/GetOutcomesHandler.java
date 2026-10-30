@@ -6,32 +6,47 @@ import java.util.Objects;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.alex.unijourneybackend.modules.examination_outcome.port.ExaminationOutcomeRepositoryPort;
+import com.alex.unijourneybackend.common.application.bus.query.QueryHandler;
+import com.alex.unijourneybackend.modules.examination_outcome.application.assembler.ExaminationOutcomeAssembler;
+import com.alex.unijourneybackend.modules.examination_outcome.application.port.out.ExaminationOutcomeRepositoryPort;
+import com.alex.unijourneybackend.modules.examination_outcome.domain.model.ExaminationOutcome;
 import com.alex.unijourneybackend.modules.examination_outcome.web.dto.ExaminationOutcomeDto;
-import com.alex.unijourneybackend.modules.examination_outcome.web.mapper.ExaminationOutcomeMapper;
+import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
-import com.alex.unijourneybackend.modules.student.domain.service.StudentResolver;
 
 @Service
-public class GetOutcomesHandler {
+public class GetOutcomesHandler
+    implements QueryHandler<GetOutcomesQuery, List<ExaminationOutcomeDto>> {
 
     private final ExaminationOutcomeRepositoryPort port;
-    private final StudentResolver studentResolver;
+    private final StudentRepositoryPort studentPort;
+    private final ExaminationOutcomeAssembler assembler;
 
-    public GetOutcomesHandler(ExaminationOutcomeRepositoryPort port, StudentResolver studentResolver) {
+    public GetOutcomesHandler(
+        ExaminationOutcomeRepositoryPort port,
+        StudentRepositoryPort studentPort,
+        ExaminationOutcomeAssembler assembler
+    ) {
         this.port = port;
-        this.studentResolver = studentResolver;
+        this.studentPort = studentPort;
+        this.assembler = assembler;
     }
 
+    @Override
     @Transactional(readOnly = true)
     public List<ExaminationOutcomeDto> handle(GetOutcomesQuery query) {
-        Student student = studentResolver.resolveByUsername(query.username());
+        Student student = studentPort
+            .findByUsername(Objects.requireNonNull(query.username(), "Username must not be null"))
+            .orElseThrow(() -> new IllegalArgumentException("Student not found"));
 
-        return port
-            .findByRegister(Objects.requireNonNull(student.getRegister().toString(), "Student register must not be null"))
+        List<ExaminationOutcome> pending = port
+            .findByRegister(Objects.requireNonNull(student.getRegister(), "Student register must not be null"))
             .stream()
-            .filter(outcome -> outcome.isGraded() && !outcome.isAccepted())
-            .map(ExaminationOutcomeMapper::toDto)
+            .filter(o -> o.isGraded() && !o.isResolved())
             .toList();
+
+        return assembler.assembleAll(pending);
     }
+
+
 }

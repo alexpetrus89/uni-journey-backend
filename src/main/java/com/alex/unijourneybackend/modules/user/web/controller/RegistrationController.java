@@ -9,8 +9,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.alex.unijourneybackend.modules.user.application.bus.Command;
-import com.alex.unijourneybackend.modules.user.application.bus.CommandBus;
+import com.alex.unijourneybackend.common.application.bus.command.Command;
+import com.alex.unijourneybackend.common.application.bus.command.CommandBus;
 import com.alex.unijourneybackend.modules.user.web.dto.request.RegistrationRequest;
 import com.alex.unijourneybackend.modules.user.web.dto.response.RegistrationResponse;
 import com.alex.unijourneybackend.modules.user.web.mapper.RegistrationMapper;
@@ -34,8 +34,8 @@ public class RegistrationController {
         @Valid @RequestBody RegistrationRequest request
     ) {
         Command<RegistrationResponse> command = switch (request.role()) {
-            case ADMIN     -> mapper.toAdminCommand(request);
-            case STUDENT   -> mapper.toStudentCommand(request);
+            case ADMIN -> mapper.toAdminCommand(request);
+            case STUDENT -> mapper.toStudentCommand(request);
             case PROFESSOR -> mapper.toProfessorCommand(request);
         };
 

@@ -3,51 +3,61 @@ package com.alex.unijourneybackend.modules.examination_outcome.application.comma
 import java.util.NoSuchElementException;
 import java.util.Objects;
 
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.alex.unijourneybackend.common.application.bus.command.CommandHandler;
+import com.alex.unijourneybackend.common.events.application.port.out.DomainEventPublisher;
+import com.alex.unijourneybackend.modules.examination_outcome.application.assembler.ExaminationOutcomeAssembler;
+import com.alex.unijourneybackend.modules.examination_outcome.application.port.out.ExaminationOutcomeRepositoryPort;
+import com.alex.unijourneybackend.modules.examination_outcome.application.support.AbstractExaminationOutcomeApplicationService;
 import com.alex.unijourneybackend.modules.examination_outcome.domain.model.ExaminationOutcome;
-import com.alex.unijourneybackend.modules.examination_outcome.port.ExaminationOutcomeRepositoryPort;
 import com.alex.unijourneybackend.modules.examination_outcome.web.dto.ExaminationOutcomeDto;
-import com.alex.unijourneybackend.modules.examination_outcome.web.mapper.ExaminationOutcomeMapper;
+import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
-import com.alex.unijourneybackend.modules.student.domain.service.StudentResolver;
+
 
 @Service
-public class ResolveOutcomeHandler {
+public class ResolveOutcomeHandler
+    extends AbstractExaminationOutcomeApplicationService
+    implements CommandHandler<ResolveOutcomeCommand, ExaminationOutcomeDto> {
 
     private final ExaminationOutcomeRepositoryPort port;
-    private final StudentResolver studentResolver;
+    private final StudentRepositoryPort studentPort;
+    private final ExaminationOutcomeAssembler assembler;
 
-    public ResolveOutcomeHandler(ExaminationOutcomeRepositoryPort port, StudentResolver studentResolver) {
+    public ResolveOutcomeHandler(
+        ExaminationOutcomeRepositoryPort port,
+        StudentRepositoryPort studentPort,
+        ExaminationOutcomeAssembler assembler,
+        DomainEventPublisher publisher
+    ) {
+        super(publisher);
         this.port = port;
-        this.studentResolver = studentResolver;
+        this.studentPort = studentPort;
+        this.assembler = assembler;
     }
 
+    @Override
     @Transactional
     public ExaminationOutcomeDto handle(ResolveOutcomeCommand command) {
         Objects.requireNonNull(command.id(), "id must not be null");
 
-        Student student = studentResolver.resolveByUsername(command.username());
+        Student student = studentPort
+            .findByUsername(Objects.requireNonNull(command.username(), "Username must not be null"))
+            .orElseThrow(() -> new IllegalArgumentException("Student not found"));
 
         ExaminationOutcome outcome = port
             .findById(Objects.requireNonNull(command.id(), "id must not be null"))
             .orElseThrow(() -> new NoSuchElementException("Examination outcome with id '%s' not found.".formatted(command.id())));
 
-        if (!outcome.getRegister().equals(student.getRegister().toString()))
-            throw new AccessDeniedException("This outcome does not belong to the authenticated student");
+        outcome.assertOwnedBy(student.getRegister());
+        outcome.resolve(command.message());
 
-        if (!outcome.isGraded())
-            throw new IllegalStateException("This outcome has not been graded yet.");
-
-        if (outcome.isAccepted())
-            throw new IllegalStateException("This outcome has already been resolved.");
-
-        outcome.setMessage(command.message());
-        outcome.setAccepted(true);
-
-        ExaminationOutcome saved = port.save(outcome);
-        return ExaminationOutcomeMapper.toDto(saved);
+        ExaminationOutcomeDto dto = assembler.assemble(port.save(outcome));
+        publishOutcomeResolvedEvent(student, dto.getAppeal().getCourse(), dto.getMessage());
+        return dto;
     }
+
+
 }

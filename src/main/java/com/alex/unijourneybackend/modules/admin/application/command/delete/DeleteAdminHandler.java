@@ -1,19 +1,18 @@
 package com.alex.unijourneybackend.modules.admin.application.command.delete;
 
-import com.alex.unijourneybackend.modules.user.application.command.support.DeletionResponseFactory;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.alex.unijourneybackend.infrastructure.events.DomainEventPublisher;
+import com.alex.unijourneybackend.common.application.bus.command.CommandHandler;
+import com.alex.unijourneybackend.common.events.application.port.out.DomainEventPublisher;
+import com.alex.unijourneybackend.modules.admin.application.port.out.AdminRepositoryPort;
 import com.alex.unijourneybackend.modules.admin.domain.model.Admin;
-import com.alex.unijourneybackend.modules.admin.port.AdminRepositoryPort;
-import com.alex.unijourneybackend.modules.user.application.bus.CommandHandler;
 import com.alex.unijourneybackend.modules.user.application.command.support.AbstractDeletionApplicationService;
-import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 import com.alex.unijourneybackend.modules.user.web.dto.response.DeletionResponse;
+import com.alex.unijourneybackend.modules.user.web.factory.DeletionResponseFactory;
 
 
 @Service
@@ -35,26 +34,12 @@ public class DeleteAdminHandler
     @Override
     @Transactional
     public DeletionResponse handle(DeleteAdminCommand command) {
+        Admin admin = port
+            .findById(Objects.requireNonNull(command.id(), "id must not be null"))
+            .orElseThrow(() -> new NoSuchElementException("Admin with id '%s' not found.".formatted(command.id())));
 
-        return withDataAccessHandling(
-            "Database error while deleting admin with id '%s'.".formatted(command.toString()),
-            () -> {
-                Admin admin = findAdmin(command.id());
-                Objects.requireNonNull(admin, "admin cannot be null");
-                port.delete(admin);
-                return buildDeletionResponse(admin, admin.getAdminCode().value());
-            }
-        );
-    }
-
-
-    private Admin findAdmin(UserId id) {
-        return withDataAccessHandling(
-            "Database error while fetching admin by id '%s'.".formatted(id.toString()),
-            () -> port
-                .findById(id)
-                .orElseThrow(() -> new NoSuchElementException("Admin with id '%s' not found.".formatted(id.toString())))
-        );
+        port.delete(Objects.requireNonNull(admin, "Admin must not be null"));
+        return buildDeletionResponse(admin, admin.getAdminCode().value());
     }
 
 

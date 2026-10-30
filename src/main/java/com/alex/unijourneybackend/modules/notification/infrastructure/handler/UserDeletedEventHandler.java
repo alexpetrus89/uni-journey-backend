@@ -1,11 +1,13 @@
 package com.alex.unijourneybackend.modules.notification.infrastructure.handler;
 
+import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Component;
 
-import com.alex.unijourneybackend.infrastructure.notification.email.EmailNotificationSender;
-import com.alex.unijourneybackend.modules.notification.domain.event.UserDeletedEvent;
-import com.alex.unijourneybackend.modules.notification.infrastructure.outbox.NotificationOutboxHandler;
-import com.fasterxml.jackson.core.JsonProcessingException;
+import com.alex.unijourneybackend.common.events.application.dto.DomainEventEnvelope;
+import com.alex.unijourneybackend.modules.notification.domain.model.NotificationChannel;
+import com.alex.unijourneybackend.modules.notification.infrastructure.delivery.NotificationDeliveryService;
+import com.alex.unijourneybackend.modules.notification.infrastructure.handler.support.JsonDomainEventHandler;
+import com.alex.unijourneybackend.modules.user.domain.event.UserDeletedEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
@@ -14,27 +16,23 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  * Unico side-effect: email di conferma cancellazione.
  */
 @Component
-public class UserDeletedEventHandler implements NotificationOutboxHandler<UserDeletedEvent> {
+public class UserDeletedEventHandler
+    extends JsonDomainEventHandler<UserDeletedEvent> {
 
-    private final ObjectMapper mapper;
-    private final EmailNotificationSender sender;
+    private final NotificationDeliveryService delivery;
 
-    public UserDeletedEventHandler(ObjectMapper mapper, EmailNotificationSender sender) {
-        this.mapper = mapper;
-        this.sender = sender;
+    public UserDeletedEventHandler(ObjectMapper mapper, NotificationDeliveryService delivery) {
+        super(mapper);
+        this.delivery = delivery;
     }
 
-    @Override
-    public String getType() { return "USER_DELETED"; }
+    @Override public String eventType() { return "USER_DELETED"; }
+    @Override protected Class<UserDeletedEvent> eventClass() { return UserDeletedEvent.class; }
 
     @Override
-    public void handle(String payload, String eventKey) {
-        try {
-            UserDeletedEvent event = mapper.readValue(payload, UserDeletedEvent.class);
-            sender.send(event.username(), getType(), event.payload());
-        } catch (JsonProcessingException e) {
-            throw new IllegalStateException("Failed to process user deleted event", e);
-        }
+    public void handle(@NonNull DomainEventEnvelope envelope) {
+        UserDeletedEvent event = deserialize(envelope);
+        delivery.sendWithoutPersisting(event.username(), NotificationChannel.EMAIL, eventType(), event.getPayload());
     }
 
 

@@ -11,13 +11,11 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.alex.unijourneybackend.common.application.bus.command.CommandBus;
+import com.alex.unijourneybackend.common.application.bus.query.QueryBus;
 import com.alex.unijourneybackend.modules.examination_appeal.application.command.book.BookAppealCommand;
-import com.alex.unijourneybackend.modules.examination_appeal.application.command.book.BookAppealHandler;
 import com.alex.unijourneybackend.modules.examination_appeal.application.command.cancelbooking.CancelAppealBookingCommand;
-import com.alex.unijourneybackend.modules.examination_appeal.application.command.cancelbooking.CancelAppealBookingHandler;
-import com.alex.unijourneybackend.modules.examination_appeal.application.query.getavailable.GetAvailableAppealsHandler;
 import com.alex.unijourneybackend.modules.examination_appeal.application.query.getavailable.GetAvailableAppealsQuery;
-import com.alex.unijourneybackend.modules.examination_appeal.application.query.getbooked.GetBookedAppealsHandler;
 import com.alex.unijourneybackend.modules.examination_appeal.application.query.getbooked.GetBookedAppealsQuery;
 import com.alex.unijourneybackend.modules.examination_appeal.web.dto.ExaminationAppealDto;
 
@@ -29,21 +27,12 @@ import com.alex.unijourneybackend.modules.examination_appeal.web.dto.Examination
 @RequestMapping(path = "/api/v1/examination-appeal")
 public class ExaminationAppealController {
 
-    private final GetAvailableAppealsHandler getAvailableAppealsHandler;
-    private final GetBookedAppealsHandler getBookedAppealsHandler;
-    private final BookAppealHandler bookAppealHandler;
-    private final CancelAppealBookingHandler cancelAppealBookingHandler;
+    private final CommandBus commandBus;
+    private final QueryBus queryBus;
 
-    public ExaminationAppealController(
-        GetAvailableAppealsHandler getAvailableAppealsHandler,
-        GetBookedAppealsHandler getBookedAppealsHandler,
-        BookAppealHandler bookAppealHandler,
-        CancelAppealBookingHandler cancelAppealBookingHandler
-    ) {
-        this.getAvailableAppealsHandler = getAvailableAppealsHandler;
-        this.getBookedAppealsHandler = getBookedAppealsHandler;
-        this.bookAppealHandler = bookAppealHandler;
-        this.cancelAppealBookingHandler = cancelAppealBookingHandler;
+    public ExaminationAppealController(CommandBus commandBus, QueryBus queryBus) {
+        this.commandBus = commandBus;
+        this.queryBus = queryBus;
     }
 
 
@@ -53,7 +42,7 @@ public class ExaminationAppealController {
      */
     @GetMapping(path = "/available")
     public ResponseEntity<List<ExaminationAppealDto>> getAvailableAppeals(Principal principal) {
-        return ResponseEntity.ok(getAvailableAppealsHandler.handle(new GetAvailableAppealsQuery(principal.getName())));
+        return ResponseEntity.ok(queryBus.dispatch(new GetAvailableAppealsQuery(principal.getName())));
     }
 
 
@@ -62,7 +51,7 @@ public class ExaminationAppealController {
      */
     @GetMapping(path = "/booked")
     public ResponseEntity<List<ExaminationAppealDto>> getBookedAppeals(Principal principal) {
-        return ResponseEntity.ok(getBookedAppealsHandler.handle(new GetBookedAppealsQuery(principal.getName())));
+        return ResponseEntity.ok(queryBus.dispatch(new GetBookedAppealsQuery(principal.getName())));
     }
 
 
@@ -71,7 +60,7 @@ public class ExaminationAppealController {
      */
     @PostMapping(path = "/{id}/booking")
     public ResponseEntity<ExaminationAppealDto> bookAppeal(Principal principal, @PathVariable Long id) {
-        return ResponseEntity.ok(bookAppealHandler.handle(new BookAppealCommand(principal.getName(), id)));
+        return ResponseEntity.ok(commandBus.dispatch(new BookAppealCommand(principal.getName(), id)));
     }
 
 
@@ -80,7 +69,9 @@ public class ExaminationAppealController {
      */
     @DeleteMapping(path = "/{id}/booking")
     public ResponseEntity<Void> cancelBooking(Principal principal, @PathVariable Long id) {
-        cancelAppealBookingHandler.handle(new CancelAppealBookingCommand(principal.getName(), id));
+        commandBus.dispatch(new CancelAppealBookingCommand(principal.getName(), id));
         return ResponseEntity.noContent().build();
     }
+
+
 }

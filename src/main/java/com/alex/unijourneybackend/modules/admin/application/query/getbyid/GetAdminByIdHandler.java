@@ -1,20 +1,24 @@
 package com.alex.unijourneybackend.modules.admin.application.query.getbyid;
 
-import java.util.NoSuchElementException;
 import java.util.Objects;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.alex.unijourneybackend.common.application.bus.query.QueryHandler;
+import com.alex.unijourneybackend.common.application.query.getbyid.AbstractGetByIdApplicationService;
+import com.alex.unijourneybackend.modules.admin.application.mapper.AdminMapper;
+import com.alex.unijourneybackend.modules.admin.application.port.out.AdminRepositoryPort;
 import com.alex.unijourneybackend.modules.admin.domain.model.Admin;
-import com.alex.unijourneybackend.modules.admin.port.AdminRepositoryPort;
 import com.alex.unijourneybackend.modules.admin.web.dto.AdminResponse;
-import com.alex.unijourneybackend.modules.admin.web.mapper.AdminMapper;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 
 
 @Service
-public class GetAdminByIdHandler {
+public class GetAdminByIdHandler
+    extends AbstractGetByIdApplicationService<UserId, Admin, AdminResponse>
+    implements QueryHandler<GetAdminByIdQuery, AdminResponse> {
 
     private final AdminRepositoryPort port;
     private final AdminMapper mapper;
@@ -24,17 +28,25 @@ public class GetAdminByIdHandler {
         this.mapper = mapper;
     }
 
+    @Override
     @Transactional(readOnly = true)
     public AdminResponse handle(GetAdminByIdQuery query) {
+        return getById(query.id());
+    }
 
-        UserId id = query.id();
-        Objects.requireNonNull(id, "id cannot be null");
+    @Override
+    protected Optional<Admin> findById(UserId id) {
+        return port.findById(Objects.requireNonNull(id, "id cannot be null"));
+    }
 
-        Admin admin = port
-            .findById(id)
-            .orElseThrow(() -> new NoSuchElementException("Admin not found"));
-
+    @Override
+    protected AdminResponse toResponse(Admin admin) {
         return mapper.toResponse(admin);
+    }
+
+    @Override
+    protected String entityName() {
+        return "Admin";
     }
 
 

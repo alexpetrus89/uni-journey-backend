@@ -7,17 +7,17 @@ import org.springframework.retry.annotation.Retryable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.alex.unijourneybackend.common.application.bus.command.CommandHandler;
 import com.alex.unijourneybackend.common.domain.exception.DataAccessServiceException;
-import com.alex.unijourneybackend.infrastructure.events.DomainEventPublisher;
+import com.alex.unijourneybackend.common.events.application.port.out.DomainEventPublisher;
 import com.alex.unijourneybackend.modules.admin.application.factory.AdminFactory;
+import com.alex.unijourneybackend.modules.admin.application.port.out.AdminRepositoryPort;
 import com.alex.unijourneybackend.modules.admin.domain.model.Admin;
 import com.alex.unijourneybackend.modules.admin.domain.service.AdminCodeGenerator;
 import com.alex.unijourneybackend.modules.admin.domain.valueobject.AdminCode;
-import com.alex.unijourneybackend.modules.admin.port.AdminRepositoryPort;
-import com.alex.unijourneybackend.modules.user.application.bus.CommandHandler;
 import com.alex.unijourneybackend.modules.user.application.command.support.AbstractRegistrationApplicationService;
-import com.alex.unijourneybackend.modules.user.application.command.support.RegistrationResponseFactory;
 import com.alex.unijourneybackend.modules.user.web.dto.response.RegistrationResponse;
+import com.alex.unijourneybackend.modules.user.web.factory.RegistrationResponseFactory;
 
 @Service
 public class RegisterAdminHandler
@@ -54,24 +54,16 @@ public class RegisterAdminHandler
     public RegistrationResponse handle(RegisterAdminCommand command) {
 
         // 1. generazione codice admin univoco
-        AdminCode code = withDataAccessHandling(
-            "Database error while generating admin code",
-            this::generateUniqueAdminCode
-        );
+        AdminCode code = generateUniqueAdminCode();
 
         // 2. creazione entità in memoria — nessun accesso al DB, fuori dal wrapper
         Admin admin = factory.create(command, code);
+        Objects.requireNonNull(admin, "Admin cannot be null");
 
         // 3. persistenza e pubblicazione evento
-        return withDataAccessHandling(
-            "Database error while registering admin '%s'".formatted(command.username()),
-            () -> {
-                Objects.requireNonNull(admin, "admin cannot be null");
-                Admin savedAdmin = port.create(admin);
-                publishUserRegisteredEvent(savedAdmin);
-                return buildRegistrationResponse(savedAdmin, savedAdmin.getAdminCode().value());
-            }
-        );
+        Admin savedAdmin = port.create(admin);
+        publishUserRegisteredEvent(savedAdmin);
+        return buildRegistrationResponse(savedAdmin, savedAdmin.getAdminCode().value());
     }
 
 

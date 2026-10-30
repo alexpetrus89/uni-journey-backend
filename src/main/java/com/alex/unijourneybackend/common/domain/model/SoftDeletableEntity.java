@@ -13,17 +13,11 @@ public abstract class SoftDeletableEntity<I extends Serializable>
     @Column(name = "deleted", nullable = false)
     private boolean deleted = false;
 
-    public boolean isDeleted() {
-        return deleted;
-    }
+    public boolean isDeleted() { return deleted; }
 
-    protected void markDeleted() {
-        this.deleted = true;
-    }
+    protected void markDeleted() { this.deleted = true; }
 
-    protected void markUndeleted() {
-        this.deleted = false;
-    }
+    protected void markUndeleted() { this.deleted = false; }
 
     @Override
     public boolean equals(Object obj) {

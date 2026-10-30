@@ -2,17 +2,13 @@ package com.alex.unijourneybackend.modules.user.application.command.support;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.function.Supplier;
+import java.util.Objects;
 
-import org.springframework.dao.DataAccessException;
-
-import com.alex.unijourneybackend.common.domain.exception.DataAccessServiceException;
-import com.alex.unijourneybackend.infrastructure.events.DomainEventPublisher;
-import com.alex.unijourneybackend.modules.notification.domain.event.UserDeletedEvent;
+import com.alex.unijourneybackend.common.events.application.port.out.DomainEventPublisher;
+import com.alex.unijourneybackend.modules.user.domain.event.UserDeletedEvent;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
 import com.alex.unijourneybackend.modules.user.web.dto.response.DeletionResponse;
-
-import jakarta.persistence.PersistenceException;
+import com.alex.unijourneybackend.modules.user.web.factory.DeletionResponseFactory;
 
 public abstract class AbstractDeletionApplicationService {
 
@@ -44,7 +40,7 @@ public abstract class AbstractDeletionApplicationService {
             Instant.now()
         );
 
-        publisher.publish((List.of(event)));
+        publisher.publish(Objects.requireNonNull(List.of(event), "Event list cannot be null"));
     }
 
 
@@ -57,23 +53,6 @@ public abstract class AbstractDeletionApplicationService {
      */
     protected DeletionResponse buildDeletionResponse(User user, String referenceCode) {
         return factory.create(user, referenceCode);
-    }
-
-
-    /**
-     * Handles data access operations with proper exception handling.
-     *
-     * @param <T> the type of the result
-     * @param message the error message
-     * @param action the data access action
-     * @return the result of the action
-     */
-    protected <T> T withDataAccessHandling(String message, Supplier<T> action) {
-        try {
-            return action.get();
-        } catch (DataAccessException | PersistenceException exception) {
-            throw new DataAccessServiceException(message, exception);
-        }
     }
 
 

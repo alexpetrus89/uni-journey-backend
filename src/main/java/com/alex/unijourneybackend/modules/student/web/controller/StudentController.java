@@ -13,14 +13,12 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+import com.alex.unijourneybackend.common.application.bus.command.CommandBus;
+import com.alex.unijourneybackend.common.application.bus.query.QueryBus;
 import com.alex.unijourneybackend.common.domain.pagination.PageQuery;
 import com.alex.unijourneybackend.common.domain.pagination.PageResult;
 import com.alex.unijourneybackend.modules.student.application.command.delete.DeleteStudentCommand;
-import com.alex.unijourneybackend.modules.student.application.command.delete.DeleteStudentHandler;
-import com.alex.unijourneybackend.modules.student.application.command.register.RegisterStudentHandler;
-import com.alex.unijourneybackend.modules.student.application.query.getbyid.GetStudentByIdHandler;
 import com.alex.unijourneybackend.modules.student.application.query.getbyid.GetStudentByIdQuery;
-import com.alex.unijourneybackend.modules.student.application.query.getstudents.GetStudentsHandler;
 import com.alex.unijourneybackend.modules.student.application.query.getstudents.GetStudentsQuery;
 import com.alex.unijourneybackend.modules.student.web.dto.response.StudentResponse;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
@@ -36,23 +34,17 @@ import jakarta.validation.Valid;
 @RequestMapping(path = "api/v1/students")
 public class StudentController {
 
-    private final RegisterStudentHandler registerHandler;
-    private final GetStudentsHandler getStudentsHandler;
-    private final GetStudentByIdHandler getByIdHandler;
-    private final DeleteStudentHandler deleteHandler;
+    private final CommandBus commandBus;
+    private final QueryBus queryBus;
     private final RegistrationMapper mapper;
 
     public StudentController(
-        RegisterStudentHandler registerHandler,
-        GetStudentsHandler getStudentsHandler,
-        GetStudentByIdHandler getByIdHandler,
-        DeleteStudentHandler deleteHandler,
+        CommandBus commandBus,
+        QueryBus queryBus,
         RegistrationMapper mapper
     ) {
-        this.registerHandler = registerHandler;
-        this.getStudentsHandler = getStudentsHandler;
-        this.getByIdHandler = getByIdHandler;
-        this.deleteHandler = deleteHandler;
+        this.commandBus = commandBus;
+        this.queryBus = queryBus;
         this.mapper = mapper;
     }
 
@@ -63,19 +55,19 @@ public class StudentController {
         @RequestParam int size
     ) {
         PageQuery query = new PageQuery(page, size);
-        return ResponseEntity.ok(getStudentsHandler.handle(new GetStudentsQuery(query)));
+        return ResponseEntity.ok(queryBus.dispatch(new GetStudentsQuery(query)));
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<StudentResponse> getById(@PathVariable UserId id) {
-        return ResponseEntity.ok(getByIdHandler.handle(new GetStudentByIdQuery(id)));
+        return ResponseEntity.ok(queryBus.dispatch(new GetStudentByIdQuery(id)));
     }
 
     @PostMapping
     public ResponseEntity<RegistrationResponse> register(
         @Valid @RequestBody RegistrationRequest request
     ) {
-        RegistrationResponse response = registerHandler.handle(mapper.toStudentCommand(request));
+        RegistrationResponse response = commandBus.dispatch(mapper.toStudentCommand(request));
         URI location = ServletUriComponentsBuilder
             .fromCurrentRequest()
             .path("/{id}")
@@ -87,7 +79,7 @@ public class StudentController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable UserId id) {
-        deleteHandler.handle(new DeleteStudentCommand(id));
+        commandBus.dispatch(new DeleteStudentCommand(id));
         return ResponseEntity.noContent().build();
     }
 

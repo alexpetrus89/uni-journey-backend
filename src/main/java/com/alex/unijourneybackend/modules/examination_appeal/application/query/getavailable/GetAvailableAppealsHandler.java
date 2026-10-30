@@ -1,87 +1,78 @@
 package com.alex.unijourneybackend.modules.examination_appeal.application.query.getavailable;
 
+import java.time.Clock;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Set;
-import java.util.UUID;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.alex.unijourneybackend.modules.examination.port.ExaminationRepositoryPort;
-import com.alex.unijourneybackend.modules.examination_appeal.domain.model.ExaminationAppeal;
-import com.alex.unijourneybackend.modules.examination_appeal.port.ExaminationAppealRepositoryPort;
+import com.alex.unijourneybackend.common.application.bus.query.QueryHandler;
+import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
+import com.alex.unijourneybackend.modules.examination.application.port.out.ExaminationRepositoryPort;
+import com.alex.unijourneybackend.modules.examination_appeal.application.assembler.ExaminationAppealAssembler;
+import com.alex.unijourneybackend.modules.examination_appeal.application.port.out.ExaminationAppealRepositoryPort;
 import com.alex.unijourneybackend.modules.examination_appeal.web.dto.ExaminationAppealDto;
-import com.alex.unijourneybackend.modules.examination_appeal.web.mapper.ExaminationAppealMapper;
-import com.alex.unijourneybackend.modules.professor.domain.model.Professor;
+import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
-import com.alex.unijourneybackend.modules.student.domain.service.StudentResolver;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
-import com.alex.unijourneybackend.modules.student.web.dto.request.StudentRequest;
-import com.alex.unijourneybackend.modules.study_plan.domain.model.StudyPlan;
-import com.alex.unijourneybackend.modules.study_plan.port.StudyPlanRepositoryPort;
+
 
 @Service
-public class GetAvailableAppealsHandler {
+public class GetAvailableAppealsHandler
+    implements QueryHandler<GetAvailableAppealsQuery, List<ExaminationAppealDto>> {
 
     private final ExaminationAppealRepositoryPort appealPort;
     private final ExaminationRepositoryPort examinationPort;
-    private final StudyPlanRepositoryPort studyPlanPort;
-    private final StudentResolver studentResolver;
+    private final StudentRepositoryPort studentPort;
+    private final ExaminationAppealAssembler assembler;
+    private final Clock clock;
 
     public GetAvailableAppealsHandler(
         ExaminationAppealRepositoryPort appealPort,
         ExaminationRepositoryPort examinationPort,
-        StudyPlanRepositoryPort studyPlanPort,
-        StudentResolver studentResolver
+        StudentRepositoryPort studentPort,
+        ExaminationAppealAssembler assembler,
+        Clock clock
     ) {
         this.appealPort = appealPort;
         this.examinationPort = examinationPort;
-        this.studyPlanPort = studyPlanPort;
-        this.studentResolver = studentResolver;
+        this.studentPort = studentPort;
+        this.assembler = assembler;
+        this.clock = clock;
     }
 
+    @Override
     @Transactional(readOnly = true)
     public List<ExaminationAppealDto> handle(GetAvailableAppealsQuery query) {
-        Student student = studentResolver.resolveByUsername(query.username());
-        String register = student.getRegister().toString();
 
-        StudyPlan studyPlan = studyPlanPort
-            .findByStudentId(Objects.requireNonNull(student.getId(), "Student ID must not be null"))
-            .orElseThrow(() -> new NoSuchElementException("Study plan not found for register: " + register));
+        Student student = studentPort
+            .findByUsername(Objects.requireNonNull(query.username(), "username must not be null"))
+            .orElseThrow(() -> new NoSuchElementException("Student with username '%s' not found.".formatted(query.username())));
+        Register register = Objects.requireNonNull(student.getRegister(), "Register must not be null");
 
-        Set<UUID> alreadyExaminedCourseIds = examinationPort
-            .findByRegister(Objects.requireNonNull(register, "Register must not be null"))
+        Set<CourseId> alreadyPassed = examinationPort
+            .findByRegister(register)
             .stream()
-            .map(exam -> exam.getCourse().getId().getId())
+            .map(examination -> Objects.requireNonNull(examination.getCourseId(), "CourseId must not be null"))
             .collect(Collectors.toSet());
 
-        List<UUID> availableCourseIds = studyPlan
-            .getCourses()
+        List<CourseId> candidates = student
+            .getStudyPlan()
+            .getCourseIds()
             .stream()
-            .map(course -> Objects.requireNonNull(course.getId().getId(), "Course ID must not be null"))
-            .filter(id -> !alreadyExaminedCourseIds.contains(id))
+            .filter(id -> !alreadyPassed.contains(id))
             .toList();
 
-        Register studentRegister = new Register(register);
+        Objects.requireNonNull(candidates);
+        LocalDate today = Objects.requireNonNull(LocalDate.now(clock));
 
-        return appealPort
-            .findByCourseIds(Objects.requireNonNull(availableCourseIds, "Available course IDs must not be null"))
-            .stream()
-            .filter(appeal -> !appeal.getRegisters().contains(studentRegister))
-            .filter(appeal -> appeal.getDate().isAfter(LocalDate.now(ZoneId.systemDefault())))
-            .map(this::toDto)
-            .toList();
+        return assembler.assembleAll(appealPort.findAvailableFor(register, candidates, today));
     }
 
-    private ExaminationAppealDto toDto(ExaminationAppeal appeal) {
-        ExaminationAppealDto dto = ExaminationAppealMapper.toDto(appeal, Set.<StudentRequest>of());
-        Professor professor = appeal.getCourse().getProfessor();
-        dto.setProfessorFullName(professor != null ? professor.getFirstName() + " " + professor.getLastName() : null);
-        return dto;
-    }
+
 }

@@ -3,7 +3,6 @@ package com.alex.unijourneybackend.modules.study_plan.web.controller;
 import java.security.Principal;
 import java.util.List;
 
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -12,13 +11,13 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.alex.unijourneybackend.common.application.bus.command.CommandBus;
+import com.alex.unijourneybackend.common.application.bus.query.QueryBus;
 import com.alex.unijourneybackend.modules.study_plan.application.command.SwapCourseCommand;
 import com.alex.unijourneybackend.modules.study_plan.application.query.GetAvailableCoursesQuery;
 import com.alex.unijourneybackend.modules.study_plan.application.query.GetStudyPlanQuery;
-import com.alex.unijourneybackend.modules.study_plan.application.query.StudyPlanQueryService;
-import com.alex.unijourneybackend.modules.study_plan.web.dto.StudyPlanDto;
 import com.alex.unijourneybackend.modules.study_plan.web.dto.SwapCoursesRequest;
-import com.alex.unijourneybackend.modules.user.application.bus.CommandBus;
+import com.alex.unijourneybackend.modules.study_plan.web.dto.response.StudyPlanResponse;
 
 import jakarta.validation.Valid;
 
@@ -26,12 +25,12 @@ import jakarta.validation.Valid;
 @RequestMapping("/api/v1/study-plan")
 public class StudyPlanController {
 
-    private final StudyPlanQueryService queryService;
     private final CommandBus commandBus;
+    private final QueryBus queryBus;
 
-    public StudyPlanController(StudyPlanQueryService queryService, CommandBus commandBus) {
-        this.queryService = queryService;
+    public StudyPlanController(CommandBus commandBus, QueryBus queryBus) {
         this.commandBus = commandBus;
+        this.queryBus = queryBus;
     }
 
 
@@ -40,8 +39,8 @@ public class StudyPlanController {
      * Restituisce il piano di studi dello studente autenticato.
      */
     @GetMapping
-    public ResponseEntity<StudyPlanDto> getStudyPlan(Principal principal) {
-        return ResponseEntity.ok(queryService.getStudyPlan(new GetStudyPlanQuery(principal.getName())));
+    public ResponseEntity<StudyPlanResponse> getStudyPlan(Principal principal) {
+        return ResponseEntity.ok(queryBus.dispatch(new GetStudyPlanQuery(principal.getName())));
     }
 
 
@@ -51,12 +50,11 @@ public class StudyPlanController {
      * esclusi quelli già nel piano dello studente.
      */
     @GetMapping("/courses")
-    @Cacheable("courses")
-    public ResponseEntity<List<StudyPlanDto.CourseDto>> getAvailableCourses(
+    public ResponseEntity<List<StudyPlanResponse.CourseDto>> getAvailableCourses(
         @RequestParam String degreeCourse,
         Principal principal
     ) {
-        return ResponseEntity.ok(queryService.getAvailableCourses(new GetAvailableCoursesQuery(principal.getName(), degreeCourse)));
+        return ResponseEntity.ok(queryBus.dispatch(new GetAvailableCoursesQuery(principal.getName(), degreeCourse)));
     }
 
 
@@ -65,18 +63,18 @@ public class StudyPlanController {
      * Sostituisce un corso nel piano dello studente autenticato.
      */
     @PutMapping("/swap")
-    public ResponseEntity<StudyPlanDto> swapCourse(
+    public ResponseEntity<StudyPlanResponse> swapCourse(
         @Valid @RequestBody SwapCoursesRequest request,
         Principal principal
     ) {
         var command = new SwapCourseCommand(
             principal.getName(),
             request.courseToRemove(),
-            request.degreeCourseOfOldCourse(),
+            request.degreeCourseOfCourseToRemove(),
             request.courseToAdd(),
-            request.degreeCourseOfNewCourse()
+            request.degreeCourseOfCourseToAdd()
         );
-        StudyPlanDto result = commandBus.dispatch(command).studyPlan();
+        StudyPlanResponse result = commandBus.dispatch(command).studyPlan();
         return ResponseEntity.ok(result);
     }
 

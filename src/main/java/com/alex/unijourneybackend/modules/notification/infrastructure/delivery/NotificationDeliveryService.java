@@ -1,54 +1,64 @@
 package com.alex.unijourneybackend.modules.notification.infrastructure.delivery;
 
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-import com.alex.unijourneybackend.infrastructure.notification.email.EmailNotificationSender;
-import com.alex.unijourneybackend.infrastructure.notification.websocket.WebSocketNotificationSender;
+import com.alex.unijourneybackend.modules.notification.application.port.out.NotificationRepositoryPort;
+import com.alex.unijourneybackend.modules.notification.application.port.out.NotificationSender;
 import com.alex.unijourneybackend.modules.notification.domain.model.Notification;
-import com.alex.unijourneybackend.modules.notification.port.out.NotificationRepositoryPort;
+import com.alex.unijourneybackend.modules.notification.domain.model.NotificationChannel;
 import com.alex.unijourneybackend.modules.notification.web.dto.NotificationDto;
+import com.alex.unijourneybackend.modules.notification.web.mapper.NotificationDtoMapper;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-/**
- * Punto unico di persistenza + consegna (email/websocket) per le notifiche.
- * Incapsula idempotenza (event_key) e isolamento dei fallimenti di delivery
- * dal commit della notifica.
- */
 @Service
 public class NotificationDeliveryService {
 
     private static final Logger log = LoggerFactory.getLogger(NotificationDeliveryService.class);
 
     private final ObjectMapper mapper;
-    private final EmailNotificationSender emailSender;
-    private final WebSocketNotificationSender webSocketSender;
+    private final Map<NotificationChannel, NotificationSender> senders;
     private final NotificationRepositoryPort port;
+    private final Clock clock;
 
     public NotificationDeliveryService(
         ObjectMapper mapper,
-        EmailNotificationSender emailSender,
-        WebSocketNotificationSender webSocketSender,
-        NotificationRepositoryPort port
+        List<NotificationSender> senders,
+        NotificationRepositoryPort port,
+        Clock clock
     ) {
         this.mapper = mapper;
-        this.emailSender = emailSender;
-        this.webSocketSender = webSocketSender;
+        this.senders = senders
+            .stream()
+            .collect(Collectors.toMap(sender -> sender.channel(), sender -> sender));
         this.port = port;
+        this.clock = clock;
     }
 
     /**
      * Persiste la notifica e, se non è un duplicato, invia i canali richiesti.
      * @return true se la notifica è stata effettivamente creata (non un duplicato)
      */
-    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    @Transactional(propagation = Propagation.MANDATORY)
     public boolean deliver(
         User recipient,
         String type,
@@ -58,38 +68,49 @@ public class NotificationDeliveryService {
         boolean sendEmail,
         boolean sendWebSocket
     ) {
-        Notification notification = Objects.requireNonNull(
-            Notification.create(recipient, type, message, eventKey, expiresInDays));
 
-        Notification saved;
-        try {
-            saved = port.save(notification);
-        } catch (DataIntegrityViolationException _) {
-            log.info("Duplicate event ignored (idempotency): type={} key={} user={}",
-                type, eventKey, recipient.getUsername());
-            return false; // già processato per questo utente, non rimando email/websocket
+        Notification notification = Notification.create(recipient.getId(), type, message, eventKey, expiresInDays, LocalDateTime.now(clock));
+
+        Optional<Notification> saved = port.saveIfNew(Objects.requireNonNull(notification, "Notification cannot be null"));
+        if (saved.isEmpty()) {
+            log.info("Duplicate event ignored (idempotency): type={} key={} user={}", type, eventKey, recipient.getUsername());
+            // già processato per questo utente: niente email né websocket
+            return false;
         }
 
-        if (sendWebSocket) sendWebSocketSafely(recipient.getUsername(), type, saved);
-        if (sendEmail) sendEmailSafely(recipient.getUsername(), type, message);
+        Set<NotificationChannel> channels = NotificationChannel.selected(sendEmail, sendWebSocket);
+
+        if (channels.contains(NotificationChannel.WEB_SOCKET))
+            afterCommit(() -> sendSafely(
+                NotificationChannel.WEB_SOCKET,
+                recipient.getUsername(),
+                type,
+                () -> toJson(NotificationDtoMapper.toDto(saved.get()))
+            ));
+
+        if (channels.contains(NotificationChannel.EMAIL))
+            afterCommit(() -> sendSafely(NotificationChannel.EMAIL, recipient.getUsername(), formatNotificationType(type), () -> message));
+
         return true;
     }
 
-    private void sendWebSocketSafely(String username, String type, Notification saved) {
-        try {
-            webSocketSender.send(username, type, toJson(NotificationDto.toDto(saved)));
-        } catch (Exception e) {
-            log.error("WebSocket delivery failed for type={} user={}: {}", type, username, e.getMessage());
-            // non rilancio: non deve far fallire l'email né il commit della Notification
-        }
+    /** Invio diretto senza persistenza (es. conferma di cancellazione account). */
+    public void sendWithoutPersisting(String username, NotificationChannel channel, String type, String message) {
+        String subject = channel == NotificationChannel.EMAIL ? formatNotificationType(type) : type;
+        sendSafely(channel, username, subject, () -> message);
     }
 
-    private void sendEmailSafely(String username, String type, String message) {
+    private void sendSafely(NotificationChannel channel, String username, String subject, Supplier<String> body) {
+        NotificationSender sender = senders.get(channel);
+        if (sender == null) {
+            log.warn("No sender registered for channel {}", channel);
+            return;
+        }
         try {
-            emailSender.send(username, formatNotificationType(type), message);
+            sender.send(username, subject, body.get());
         } catch (Exception e) {
-            log.error("Email delivery failed for type={} user={}: {}", type, username, e.getMessage());
-            // idem
+            // non rilancio: un canale che fallisce non deve far fallire gli altri né il commit della notifica
+            log.error("{} delivery failed for subject={} user={}: {}", channel, subject, username, e.getMessage());
         }
     }
 
@@ -104,14 +125,25 @@ public class NotificationDeliveryService {
     private String formatNotificationType(String value) {
         if (value == null || value.isBlank()) return value;
 
-        String result = java.util.Arrays.stream(value.split("_"))
+        String result = Arrays.stream(value.split("_"))
             .filter(word -> !word.isBlank())
-            .map(word -> Objects.requireNonNull(word).toLowerCase())
-            .collect(java.util.stream.Collectors.joining(" "));
+            .map(word -> word.toLowerCase(Locale.ROOT))
+            .collect(Collectors.joining(" "));
 
         return result.isEmpty()
             ? result
             : Character.toUpperCase(result.charAt(0)) + result.substring(1) + ".";
+    }
+
+
+    private void afterCommit(Runnable action) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override public void afterCommit() { action.run(); }
+            });
+        } else {
+            action.run();
+        }
     }
 
 

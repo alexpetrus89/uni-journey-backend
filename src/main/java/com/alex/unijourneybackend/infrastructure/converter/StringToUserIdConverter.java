@@ -6,6 +6,7 @@ import org.springframework.stereotype.Component;
 
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 
+
 @Component
 public class StringToUserIdConverter implements Converter<String, UserId> {
 

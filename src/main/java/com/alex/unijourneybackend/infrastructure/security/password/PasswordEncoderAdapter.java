@@ -3,7 +3,7 @@ package com.alex.unijourneybackend.infrastructure.security.password;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
-import com.alex.unijourneybackend.modules.user.domain.port.out.PasswordEncoderPort;
+import com.alex.unijourneybackend.modules.user.domain.port.PasswordEncoderPort;
 
 @Service
 public class PasswordEncoderAdapter implements PasswordEncoderPort {

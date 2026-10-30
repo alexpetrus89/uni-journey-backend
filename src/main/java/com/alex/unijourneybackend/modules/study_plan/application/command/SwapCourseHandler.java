@@ -1,83 +1,105 @@
 package com.alex.unijourneybackend.modules.study_plan.application.command;
 
+
+import java.util.NoSuchElementException;
 import java.util.Objects;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.alex.unijourneybackend.infrastructure.events.DomainEventPublisher;
+import com.alex.unijourneybackend.common.application.bus.command.CommandHandler;
+import com.alex.unijourneybackend.common.events.application.port.out.DomainEventPublisher;
+import com.alex.unijourneybackend.modules.course.application.port.out.CourseRepositoryPort;
 import com.alex.unijourneybackend.modules.course.domain.model.Course;
-import com.alex.unijourneybackend.modules.course.port.CourseRepositoryPort;
+import com.alex.unijourneybackend.modules.degree_course.application.port.out.DegreeCourseRepositoryPort;
+import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.DegreeCourseId;
+import com.alex.unijourneybackend.modules.examination_appeal.application.service.AppealBookingService;
+import com.alex.unijourneybackend.modules.student.application.assembler.StudyPlanResponseAssembler;
+import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
-import com.alex.unijourneybackend.modules.student.domain.service.StudentResolver;
 import com.alex.unijourneybackend.modules.study_plan.application.support.AbstractUpdatedApplicationService;
 import com.alex.unijourneybackend.modules.study_plan.domain.model.StudyPlan;
-import com.alex.unijourneybackend.modules.study_plan.port.StudyPlanRepositoryPort;
 import com.alex.unijourneybackend.modules.study_plan.web.dto.response.SwapCourseResponse;
-import com.alex.unijourneybackend.modules.study_plan.web.mapper.StudyPlanMapper;
-import com.alex.unijourneybackend.modules.user.application.bus.CommandHandler;
-import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 
 @Service
 public class SwapCourseHandler
     extends AbstractUpdatedApplicationService
     implements CommandHandler<SwapCourseCommand, SwapCourseResponse> {
 
-    private static final String STUDY_PLAN_NOT_FOUND = "Study plan not found for student: ";
-    private static final String ID_NOT_NULL = "id must not be null";
 
-    private final StudyPlanRepositoryPort studyPlanPort;
     private final CourseRepositoryPort coursePort;
-    private final StudentResolver resolver;
+    private final DegreeCourseRepositoryPort degreeCoursePort;
+    private final StudentRepositoryPort studentPort;
+    private final StudyPlanResponseAssembler assembler;
+    private final AppealBookingService appealBookingService;
 
     public SwapCourseHandler(
-        StudyPlanRepositoryPort studyPlanPort,
         CourseRepositoryPort coursePort,
-        StudentResolver resolver,
+        DegreeCourseRepositoryPort degreeCoursePort,
+        StudentRepositoryPort studentPort,
+        StudyPlanResponseAssembler assembler,
+        AppealBookingService appealBookingService,
         DomainEventPublisher publisher
     ) {
         super(publisher);
-        this.studyPlanPort = studyPlanPort;
         this.coursePort = coursePort;
-        this.resolver = resolver;
+        this.degreeCoursePort = degreeCoursePort;
+        this.studentPort = studentPort;
+        this.assembler = assembler;
+        this.appealBookingService = appealBookingService;
     }
 
     @Override
     @Transactional
     public SwapCourseResponse handle(SwapCourseCommand command) {
-        Student student = resolver.resolveByUsername(command.username());
-        UserId id = Objects.requireNonNull(student.getId(), ID_NOT_NULL);
-        StudyPlan studyPlan = studyPlanPort
-            .findByStudentId(id)
-            .orElseThrow(() -> new IllegalStateException(STUDY_PLAN_NOT_FOUND + command.username()));
 
-        Course courseToRemove = studyPlan
-            .getCourses()
-            .stream()
-            .filter(c -> c.getName().equals(command.courseToRemove()))
-            .findFirst()
-            .orElseThrow(() -> new IllegalArgumentException("Course to remove not found in study plan: " + command.courseToRemove()));
+        Student student= studentPort
+            .findByUsername(Objects.requireNonNull(command.username(), "Username cannot be null"))
+            .orElseThrow(() -> new NoSuchElementException("Student not found: " + command.username()));
+
+        Course courseToRemove = findCourseInPlan(student.getStudyPlan(), command.courseToRemove(), command.degreeCourseOfCourseToRemove());
 
         if (courseToRemove.isMandatoryCourse())
-            throw new IllegalArgumentException("Course '" + courseToRemove.getName() + "' is mandatory and cannot be replaced.");
+            throw new IllegalStateException("Course '" + courseToRemove.getName() + "' is mandatory and cannot be replaced.");
+
+        DegreeCourseId degreeCourseId = degreeCoursePort
+            .findByName(Objects.requireNonNull(command.degreeCourseOfCourseToAdd(), "Degree course name cannot be null"))
+            .orElseThrow(() -> new NoSuchElementException("Degree course not found: " + command.degreeCourseOfCourseToAdd()))
+            .getId();
 
         Course courseToAdd = coursePort
-            .findByNameAndDegreeCourseName(
-                Objects.requireNonNull(command.courseToAdd()),
-                Objects.requireNonNull(command.degreeCourseOfNewCourse()))
-            .orElseThrow(() -> new IllegalArgumentException("Course to add not found: " + command.courseToAdd()));
+            .findByNameAndDegreeCourseId(
+                Objects.requireNonNull(command.courseToAdd(), "Course name cannot be null"),
+                Objects.requireNonNull(degreeCourseId, "Degree course id cannot be null"))
+            .orElseThrow(() -> new NoSuchElementException("Course not found: " + command.courseToAdd()));
 
-        studyPlan.removeCourse(courseToRemove);
-        studyPlan.addCourse(courseToAdd);
+        student.removeCourseFromStudyPlan(courseToRemove.getId());
+        student.addCourseToStudyPlan(courseToAdd.getId());
+        studentPort.save(student);
+        studentPort.save(student);
 
-        StudyPlan saved = withDataAccessHandling(
-            "Failed to persist study plan after course swap",
-            () -> studyPlanPort.save(studyPlan)
-        );
-
+        appealBookingService.cancelOpenBookings(student, courseToRemove);
         publishStudyPlanUpdatedEvent(student, courseToRemove.getName(), courseToAdd.getName());
 
-        return new SwapCourseResponse(StudyPlanMapper.toDto(saved));
+        return new SwapCourseResponse(assembler.assemble(student.getStudyPlan()));
+    }
+
+
+    private Course findCourseInPlan(StudyPlan plan, String courseName, String degreeCourseName) {
+        Objects.requireNonNull(courseName, "Course to remove name cannot be null");
+        return plan.getCourseIds()
+            .stream()
+            .flatMap(id -> coursePort
+                .findById(Objects.requireNonNull(id, "Course id cannot be null"))
+                .stream())
+            .filter(c -> c.getName().equals(courseName))
+            .filter(c -> degreeCourseName == null || degreeCoursePort
+                .findById(Objects.requireNonNull(c.getDegreeCourseId(), "Degree course not found"))
+                .map(degreeCourse -> Objects.requireNonNull(degreeCourse.getName(), "Degree course name cannot be null"))
+                .filter(degreeCourseName::equals)
+                .isPresent())
+            .findFirst()
+            .orElseThrow(() -> new NoSuchElementException("Course to remove not found in study plan: " + courseName));
     }
 
 

@@ -1,112 +1,98 @@
 package com.alex.unijourneybackend.modules.student.domain.model;
 
-
-import java.io.Serial;
 import java.time.LocalDate;
 import java.util.Objects;
 
-import org.hibernate.annotations.OnDelete;
-import org.hibernate.annotations.OnDeleteAction;
-
-import com.alex.unijourneybackend.modules.degree_course.domain.model.DegreeCourse;
+import com.alex.unijourneybackend.common.domain.exception.InvalidDomainStateException;
+import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
+import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.DegreeCourseId;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
 import com.alex.unijourneybackend.modules.study_plan.domain.model.StudyPlan;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
+import com.alex.unijourneybackend.modules.user.domain.model.UserSnapshot;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.Address;
-import com.alex.unijourneybackend.modules.user.domain.valueobject.FiscalCode;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.TaxCode;
 
-import jakarta.persistence.Access;
-import jakarta.persistence.AccessType;
-import jakarta.persistence.CascadeType;
-import jakarta.persistence.Embedded;
-import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.ForeignKey;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.OneToOne;
-import jakarta.persistence.PrimaryKeyJoinColumn;
-import jakarta.persistence.Table;
-
-
-@Entity
-@Table(name = "STUDENTS", schema = "people")
-@Access(AccessType.FIELD)
-@PrimaryKeyJoinColumn(name = "id")
 public class Student extends User {
 
-    // =========================
-    // Instance Variables
-    // =========================
-    @Serial
-    private static final long serialVersionUID = 1L;
+    private static final String REGISTER_NULL_MESSAGE = "register must not be null";
+    private static final String DEGREE_COURSE_ID_NULL_MESSAGE = "degreeCourseId must not be null";
 
-    @Embedded
     private Register register;
+    private DegreeCourseId degreeCourseId;
+    private final StudyPlan studyPlan;
 
-    // owning side
-    @ManyToOne(fetch = FetchType.LAZY, optional = true)
-    @JoinColumn(
-        name = "degree_course_id",
-        foreignKey = @ForeignKey(name = "fk_student_degreeCourse")
-    )
-    @OnDelete(action = OnDeleteAction.SET_NULL)
-    private DegreeCourse degreeCourse;
-
-    @OneToOne(mappedBy = "student", cascade = CascadeType.ALL, orphanRemoval = true)
-    private StudyPlan studyPlan;
-
-
-    // =========================
-    // Constructors
-    // =========================
-    protected Student() { }
-
+    // Creazione di un nuovo studente: il ruolo è sempre STUDENT
     public Student(
         String username,
         String firstName,
         String lastName,
         LocalDate dob,
-        FiscalCode fiscalCode,
-        Address address,
-        RoleType role,
+        TaxCode taxCode, Address address,
         Register register,
-        DegreeCourse degreeCourse
+        DegreeCourseId degreeCourseId,
+        StudyPlan studyPlan
     ) {
-        super(username, firstName, lastName, dob, fiscalCode, role, address);
-        this.register = Objects.requireNonNull(register);
-        this.degreeCourse = degreeCourse;
+        super(username, firstName, lastName, dob, taxCode, RoleType.STUDENT, address);
+        this.register = Objects.requireNonNull(register, REGISTER_NULL_MESSAGE);
+        this.degreeCourseId = Objects.requireNonNull(degreeCourseId, DEGREE_COURSE_ID_NULL_MESSAGE);
+        this.studyPlan = Objects.requireNonNull(studyPlan, "studyPlan must not be null");
     }
 
+    // Ricostruzione dalla persistenza
+    private Student(UserSnapshot snapshot, Register register, DegreeCourseId degreeCourseId, StudyPlan studyPlan) {
+        super(validateStudentSnapshot(snapshot));
+        this.register = Objects.requireNonNull(register, REGISTER_NULL_MESSAGE);
+        this.degreeCourseId = Objects.requireNonNull(degreeCourseId, DEGREE_COURSE_ID_NULL_MESSAGE);
+        this.studyPlan = Objects.requireNonNull(studyPlan, "studyPlan must not be null");
+    }
 
-    // =========================
-    // Getters
-    // =========================
+    private static UserSnapshot validateStudentSnapshot(UserSnapshot snapshot) {
+        if (snapshot.role() != RoleType.STUDENT)
+            throw new InvalidDomainStateException("User [%s] is stored as student but has role %s".formatted(snapshot.username(), snapshot.role()));
+        return snapshot;
+    }
+
+    public static Student restore(
+        UserSnapshot snapshot,
+        Register register,
+        DegreeCourseId degreeCourseId,
+        StudyPlan studyPlan
+    ) {
+        return new Student(snapshot, register, degreeCourseId, studyPlan);
+    }
+
     public Register getRegister() { return register; }
-    public DegreeCourse getDegreeCourse() { return degreeCourse; }
+    public DegreeCourseId getDegreeCourseId() { return degreeCourseId; }
     public StudyPlan getStudyPlan() { return studyPlan; }
 
+    public void changeRegister(Register register) {
+        this.register = Objects.requireNonNull(register, REGISTER_NULL_MESSAGE);
+    }
 
-    // =========================
-    // Setters (domain command)
-    // =========================
-    public void setRegister(Register register) { this.register = register; }
-    public void setDegreeCourse(DegreeCourse degreeCourse) { this.degreeCourse = degreeCourse; }
-    public void setStudyPlan(StudyPlan studyPlan) { this.studyPlan = studyPlan; }
+    public void changeDegreeCourse(DegreeCourseId degreeCourseId) {
+        this.degreeCourseId = Objects.requireNonNull(degreeCourseId, DEGREE_COURSE_ID_NULL_MESSAGE);
+    }
+
+    public void changeStudyPlanOrdering(String ordering) { studyPlan.changeOrdering(ordering); }
+    public void addCourseToStudyPlan(CourseId courseId) { studyPlan.addCourse(courseId); }
+    public void removeCourseFromStudyPlan(CourseId courseId) { studyPlan.removeCourse(courseId); }
+    public boolean hasCourseInStudyPlan(CourseId courseId) { return studyPlan.containsCourse(courseId); }
 
     @Override
     public boolean equals(Object object) {
         if (this == object) return true;
-        if (object == null || getClass() != object.getClass()) return false;
-        if (!super.equals(object)) return false;
-        Student student = (Student) object;
-        return Objects.equals(register, student.register);
+        if (!(object instanceof Student student)) return false;
+        return super.equals(object)
+            && Objects.equals(register, student.register)
+            && Objects.equals(degreeCourseId, student.degreeCourseId)
+            && Objects.equals(studyPlan, student.studyPlan);
     }
 
     @Override
     public int hashCode() {
-        return super.hashCode();
+        return Objects.hash(super.hashCode(), register, degreeCourseId, studyPlan);
     }
 
 

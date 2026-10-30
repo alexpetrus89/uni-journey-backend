@@ -10,13 +10,13 @@ import org.springframework.security.oauth2.core.user.OAuth2User;
 
 
 /**
- * CustomOAuth2User
- * Conservano il UserDetails del DB (utente reale).
- * Delegano al provider (OAuth2User) per attributi
- * e autorità. Inoltre conservano le autorità del provider.
- * Permettono di accedere sia ai dati del provider sia ai dati
- * dell’utente locale.
- */
+* CustomOAuth2User
+* Stores the UserDetails from the database (the actual user).
+* Delegates to the provider (OAuth2User) for attributes
+* and authorities. Also stores the authorities from the provider.
+* Allows access to both the provider's data and the
+* local user's data.
+*/
 public class CustomOAuth2User
     implements OAuth2User, FederatedUser {
 
@@ -65,7 +65,7 @@ public class CustomOAuth2User
 
     @Override
     public String getName() {
-        return userDetails.getUsername(); // email reale dal DB
+        return userDetails.getUsername(); // actual email from the DB
     }
 
 

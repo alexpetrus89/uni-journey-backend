@@ -1,13 +1,13 @@
 package com.alex.unijourneybackend.modules.password.application.service;
 
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.alex.unijourneybackend.modules.password.domain.PasswordResetToken;
-import com.alex.unijourneybackend.modules.password.domain.port.PasswordResetTokenRepositoryPort;
-import com.alex.unijourneybackend.modules.user.domain.model.User;
+import com.alex.unijourneybackend.modules.password.application.port.out.PasswordResetTokenRepositoryPort;
+import com.alex.unijourneybackend.modules.password.domain.model.PasswordResetToken;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 
-@Component
+@Service
 public class PasswordResetTokenWriter {
 
     private final PasswordResetTokenRepositoryPort port;
@@ -17,8 +17,8 @@ public class PasswordResetTokenWriter {
     }
 
     @Transactional
-    public void save(User user, String tokenValue, int expiryMinutes) {
-        port.create(new PasswordResetToken(tokenValue, user, expiryMinutes));
+    public void save(UserId userId, String tokenValue, int expiryMinutes) {
+        port.save(new PasswordResetToken(tokenValue, userId, expiryMinutes));
     }
 
 

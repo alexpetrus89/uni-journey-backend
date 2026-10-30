@@ -1,5 +1,5 @@
 package com.alex.unijourneybackend.modules.password.application.command.send;
 
-public record SendPasswordResetCommand(
-    String email
-) {}
+import com.alex.unijourneybackend.common.application.bus.command.Command;
+
+public record SendPasswordResetCommand(String email) implements Command<Void> {}

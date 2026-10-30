@@ -5,56 +5,71 @@ import java.util.Objects;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.alex.unijourneybackend.modules.password.domain.PasswordResetToken;
+import com.alex.unijourneybackend.common.application.bus.command.CommandHandler;
+import com.alex.unijourneybackend.modules.password.application.port.out.PasswordResetTokenRepositoryPort;
+import com.alex.unijourneybackend.modules.password.domain.model.PasswordResetToken;
 import com.alex.unijourneybackend.modules.password.domain.policy.PasswordRuleEngine;
-import com.alex.unijourneybackend.modules.password.domain.port.PasswordResetTokenRepositoryPort;
+import com.alex.unijourneybackend.modules.user.application.port.out.UserRepositoryPort;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
-import com.alex.unijourneybackend.modules.user.domain.port.out.PasswordEncoderPort;
+import com.alex.unijourneybackend.modules.user.domain.port.PasswordEncoderPort;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 
 @Service
-public class ResetPasswordHandler {
+public class ResetPasswordHandler
+    implements CommandHandler<ResetPasswordCommand, Void> {
 
-    private final PasswordResetTokenRepositoryPort port;
+    private final PasswordResetTokenRepositoryPort tokenPort;
+    private final UserRepositoryPort userPort;
     private final PasswordEncoderPort encoder;
     private final PasswordRuleEngine ruleEngine;
 
     public ResetPasswordHandler(
-        PasswordResetTokenRepositoryPort port,
+        PasswordResetTokenRepositoryPort tokenPort,
+        UserRepositoryPort userPort,
         PasswordEncoderPort encoder,
         PasswordRuleEngine ruleEngine
     ) {
-        this.port = port;
+        this.tokenPort = tokenPort;
+        this.userPort = userPort;
         this.encoder = encoder;
         this.ruleEngine = ruleEngine;
     }
 
+    @Override
     @Transactional
-    public void handle(ResetPasswordCommand command) {
+    public Void handle(ResetPasswordCommand command) {
+        String tokenValue = Objects.requireNonNull(command.token());
 
-        String stringToken = Objects.requireNonNull(command.token());
-
-        PasswordResetToken token = port
-            .findByToken(stringToken)
+        PasswordResetToken token = tokenPort
+            .findByToken(tokenValue)
             .orElseThrow(() -> new IllegalArgumentException("Invalid token"));
 
-        if (token.isUsed() || token.isExpired())
+        if (!token.isUsable())
             throw new IllegalArgumentException("Token expired or already used");
 
-        User user = token.getUser();
+        UserId userId = Objects.requireNonNull(token.userId(), "userId must not be null");
 
-        // domain
+        User user = userPort
+            .findById(userId)
+            .orElseThrow(() -> new IllegalStateException("User not found for password reset token"));
+
         user.changePassword(encoder, ruleEngine, command.newPassword());
+        userPort.save(user); // senza questo la modifica andrebbe persa
 
-        token.setUsed(true);
+        token.markUsed();
+        tokenPort.save(token);
 
-        invalidateOtherTokens(user);
-
-        port.create(token);
+        invalidateOtherTokens(token.userId());
+        return null;
     }
 
-    private void invalidateOtherTokens(User user) {
-        Objects.requireNonNull(user);
-        port.findAllByUserAndUsedFalse(user).forEach(t -> t.setUsed(true));
+    private void invalidateOtherTokens(UserId userId) {
+        Objects.requireNonNull(userId, "userId must not be null");
+        tokenPort.findAllByUserIdAndUsedFalse(userId)
+            .forEach(t -> {
+            t.markUsed();
+            tokenPort.save(t);
+        });
     }
 
 

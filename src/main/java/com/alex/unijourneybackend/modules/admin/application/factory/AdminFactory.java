@@ -1,16 +1,16 @@
 package com.alex.unijourneybackend.modules.admin.application.factory;
 
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 import com.alex.unijourneybackend.modules.admin.application.command.register.RegisterAdminCommand;
 import com.alex.unijourneybackend.modules.admin.domain.model.Admin;
 import com.alex.unijourneybackend.modules.admin.domain.valueobject.AdminCode;
 import com.alex.unijourneybackend.modules.password.domain.policy.PasswordRuleEngine;
 import com.alex.unijourneybackend.modules.user.domain.factory.AbstractUserRegistrationFactory;
-import com.alex.unijourneybackend.modules.user.domain.port.out.PasswordEncoderPort;
-import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
+import com.alex.unijourneybackend.modules.user.domain.port.PasswordEncoderPort;
 
-@Component
+
+@Service
 public class AdminFactory
     extends AbstractUserRegistrationFactory<Admin> {
 
@@ -28,8 +28,7 @@ public class AdminFactory
             command.firstName(),
             command.lastName(),
             command.dob(),
-            buildFiscalCode(command.fiscalCode()),
-            RoleType.ADMIN,
+            buildTaxCode(command.taxCode()),
             buildAddress(command.street(), command.city(), command.country(), command.zip()),
             adminCode
         );

@@ -7,7 +7,7 @@ import org.springframework.util.StringUtils;
 
 import com.alex.unijourneybackend.common.domain.exception.DataAccessServiceException;
 import com.alex.unijourneybackend.common.validation.annotation.UniqueUsername;
-import com.alex.unijourneybackend.modules.user.port.in.UserAvailabilityService;
+import com.alex.unijourneybackend.modules.user.application.port.in.UserAvailabilityService;
 
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;

@@ -3,7 +3,7 @@ package com.alex.unijourneybackend.modules.student.web.dto.response;
 import java.time.LocalDate;
 
 import com.alex.unijourneybackend.modules.degree_course.web.dto.DegreeCourseDto;
-import com.alex.unijourneybackend.modules.study_plan.web.dto.StudyPlanDto;
+import com.alex.unijourneybackend.modules.study_plan.web.dto.response.StudyPlanResponse;
 
 public record StudentResponse(
     String id,
@@ -20,6 +20,6 @@ public record StudentResponse(
     String country,
     String zip,
     DegreeCourseDto degreeCourse,
-    StudyPlanDto studyPlan
+    StudyPlanResponse studyPlan
 ) {}
 

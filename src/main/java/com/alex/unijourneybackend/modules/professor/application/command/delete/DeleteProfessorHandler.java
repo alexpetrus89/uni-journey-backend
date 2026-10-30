@@ -6,14 +6,13 @@ import java.util.Objects;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.alex.unijourneybackend.infrastructure.events.DomainEventPublisher;
+import com.alex.unijourneybackend.common.application.bus.command.CommandHandler;
+import com.alex.unijourneybackend.common.events.application.port.out.DomainEventPublisher;
+import com.alex.unijourneybackend.modules.professor.application.port.out.ProfessorRepositoryPort;
 import com.alex.unijourneybackend.modules.professor.domain.model.Professor;
-import com.alex.unijourneybackend.modules.professor.port.ProfessorRepositoryPort;
-import com.alex.unijourneybackend.modules.user.application.bus.CommandHandler;
 import com.alex.unijourneybackend.modules.user.application.command.support.AbstractDeletionApplicationService;
-import com.alex.unijourneybackend.modules.user.application.command.support.DeletionResponseFactory;
-import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 import com.alex.unijourneybackend.modules.user.web.dto.response.DeletionResponse;
+import com.alex.unijourneybackend.modules.user.web.factory.DeletionResponseFactory;
 
 @Service
 public class DeleteProfessorHandler
@@ -34,26 +33,12 @@ public class DeleteProfessorHandler
     @Override
     @Transactional
     public DeletionResponse handle(DeleteProfessorCommand command) {
+        Professor professor = port
+            .findById(Objects.requireNonNull(command.id(), "id must not be null"))
+            .orElseThrow(() -> new NoSuchElementException("Professor with id '%s' not found.".formatted(command.id())));
 
-        return withDataAccessHandling(
-            "Database error while deleting professor with id '%s'.".formatted(command.toString()),
-            () -> {
-                Professor professor = findProfessor(command.id());
-                Objects.requireNonNull(professor, "Professor cannot be null");
-                port.delete(professor);
-                return buildDeletionResponse(professor, professor.getProfessorCode().value());
-            }
-        );
-    }
-
-
-    private Professor findProfessor(UserId id) {
-        return withDataAccessHandling(
-            "Database error while fetching professor by id '%s'.".formatted(id.toString()),
-            () -> port
-                .findById(id)
-                .orElseThrow(() -> new NoSuchElementException("Professor with id '%s' not found.".formatted(id.toString())))
-        );
+        port.delete(Objects.requireNonNull(professor, "Professor must not be null"));
+        return buildDeletionResponse(professor, professor.getProfessorCode().value());
     }
 
 

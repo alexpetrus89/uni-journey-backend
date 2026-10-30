@@ -5,8 +5,10 @@ import java.util.Objects;
 import org.springframework.stereotype.Component;
 
 import com.alex.unijourneybackend.common.validation.annotation.SwapCoursesConstraint;
+import com.alex.unijourneybackend.modules.course.application.port.out.CourseRepositoryPort;
 import com.alex.unijourneybackend.modules.course.domain.model.Course;
-import com.alex.unijourneybackend.modules.course.port.CourseRepositoryPort;
+import com.alex.unijourneybackend.modules.degree_course.application.port.out.DegreeCourseRepositoryPort;
+import com.alex.unijourneybackend.modules.degree_course.domain.model.DegreeCourse;
 import com.alex.unijourneybackend.modules.study_plan.web.dto.SwapCoursesRequest;
 
 import jakarta.validation.ConstraintValidator;
@@ -19,9 +21,11 @@ public class SwapCoursesValidator implements ConstraintValidator<SwapCoursesCons
     private static final String COURSE_TO_REMOVE = "courseToRemove";
 
     private final CourseRepositoryPort port;
+    private final DegreeCourseRepositoryPort degreeCourseRepositoryPort;
 
-    public SwapCoursesValidator(CourseRepositoryPort port) {
+    public SwapCoursesValidator(CourseRepositoryPort port, DegreeCourseRepositoryPort degreeCourseRepositoryPort) {
         this.port = port;
+        this.degreeCourseRepositoryPort = degreeCourseRepositoryPort;
     }
 
     @Override
@@ -57,17 +61,32 @@ public class SwapCoursesValidator implements ConstraintValidator<SwapCoursesCons
 
     private boolean checkCoursesExist(SwapCoursesRequest request, ConstraintValidatorContext context) {
         if (request.courseToAdd() == null || request.courseToRemove() == null ||
-            request.degreeCourseOfNewCourse() == null || request.degreeCourseOfOldCourse() == null)
+            request.degreeCourseOfCourseToAdd() == null || request.degreeCourseOfCourseToRemove() == null)
             return false; // skip further checks if data is incomplete
 
-        String courseToRemoveName = Objects.requireNonNull(request.courseToRemove(), "courseToRemove must not be null");
-        String courseToAddName = Objects.requireNonNull(request.courseToAdd(), "courseToAdd must not be null");
-        String degreeCourseOfOldCourse = Objects.requireNonNull(request.degreeCourseOfOldCourse(), "Degree Course of old course must not be null");
-        String degreeCourseOfNewCourse = Objects.requireNonNull(request.degreeCourseOfNewCourse(), "Degree Course of new course must not be null");
+        String courseToRemoveName = Objects.requireNonNull(request.courseToRemove(), "course to remove must not be null");
+        String courseToAddName = Objects.requireNonNull(request.courseToAdd(), "course to add must not be null");
+        String degreeCourseOfOldCourse = Objects.requireNonNull(request.degreeCourseOfCourseToRemove(), "Degree Course of old course must not be null");
+        String degreeCourseOfNewCourse = Objects.requireNonNull(request.degreeCourseOfCourseToAdd(), "Degree Course of new course must not be null");
 
+        DegreeCourse oldDegreeCourse = degreeCourseRepositoryPort
+            .findByName(degreeCourseOfOldCourse)
+            .orElse(null);
+        DegreeCourse newDegreeCourse = degreeCourseRepositoryPort
+            .findByName(degreeCourseOfNewCourse)
+            .orElse(null);
 
-        var courseToAddOpt = port.findByNameAndDegreeCourseName(courseToAddName, degreeCourseOfNewCourse);
-        var courseToRemoveOpt = port.findByNameAndDegreeCourseName(courseToRemoveName, degreeCourseOfOldCourse);
+        if (oldDegreeCourse == null || newDegreeCourse == null) {
+            context
+                .buildConstraintViolationWithTemplate("Degree course not found")
+                .addPropertyNode("degreeCourseOfCourseToRemove")
+                .addPropertyNode("degreeCourseOfCourseToAdd")
+                .addConstraintViolation();
+            return false;
+        }
+
+        var courseToRemoveOpt = port.findByNameAndDegreeCourseId(courseToRemoveName, Objects.requireNonNull(oldDegreeCourse.getId()));
+        var courseToAddOpt = port.findByNameAndDegreeCourseId(courseToAddName, Objects.requireNonNull(newDegreeCourse.getId()));
 
         boolean valid = true;
 

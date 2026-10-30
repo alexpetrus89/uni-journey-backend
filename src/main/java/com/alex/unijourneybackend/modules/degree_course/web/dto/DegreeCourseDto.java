@@ -75,6 +75,6 @@ public class DegreeCourseDto {
         Comparator.comparingInt((DegreeCourseDto dto) -> dto.getGraduationClass().getLevel());
 
     public static final Comparator<DegreeCourseDto> BY_NAME =
-        Comparator.comparing((DegreeCourseDto dto) -> dto.getName(), String.CASE_INSENSITIVE_ORDER);
+        Comparator.nullsLast(Comparator.comparing(dto -> dto.getName(), String.CASE_INSENSITIVE_ORDER));
 
 }

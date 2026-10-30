@@ -3,71 +3,44 @@ package com.alex.unijourneybackend.modules.examination_appeal.application.query.
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Objects;
-import java.util.Set;
-import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.alex.unijourneybackend.modules.examination_appeal.domain.model.ExaminationAppeal;
-import com.alex.unijourneybackend.modules.examination_appeal.port.ExaminationAppealRepositoryPort;
+import com.alex.unijourneybackend.common.application.bus.query.QueryHandler;
+import com.alex.unijourneybackend.modules.examination_appeal.application.assembler.ExaminationAppealAssembler;
+import com.alex.unijourneybackend.modules.examination_appeal.application.port.out.ExaminationAppealRepositoryPort;
 import com.alex.unijourneybackend.modules.examination_appeal.web.dto.ExaminationAppealDto;
-import com.alex.unijourneybackend.modules.examination_appeal.web.mapper.ExaminationAppealMapper;
-import com.alex.unijourneybackend.modules.professor.domain.model.Professor;
+import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
-import com.alex.unijourneybackend.modules.student.domain.service.StudentResolver;
-import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
-import com.alex.unijourneybackend.modules.student.web.dto.request.StudentRequest;
-import com.alex.unijourneybackend.modules.study_plan.domain.model.StudyPlan;
-import com.alex.unijourneybackend.modules.study_plan.port.StudyPlanRepositoryPort;
 
 @Service
-public class GetBookedAppealsHandler {
+public class GetBookedAppealsHandler
+    implements QueryHandler<GetBookedAppealsQuery, List<ExaminationAppealDto>> {
 
     private final ExaminationAppealRepositoryPort appealPort;
-    private final StudyPlanRepositoryPort studyPlanPort;
-    private final StudentResolver studentResolver;
+    private final StudentRepositoryPort studentPort;
+    private final ExaminationAppealAssembler assembler;
 
     public GetBookedAppealsHandler(
         ExaminationAppealRepositoryPort appealPort,
-        StudyPlanRepositoryPort studyPlanPort,
-        StudentResolver studentResolver
+        StudentRepositoryPort studentPort,
+        ExaminationAppealAssembler assembler
     ) {
         this.appealPort = appealPort;
-        this.studyPlanPort = studyPlanPort;
-        this.studentResolver = studentResolver;
+        this.studentPort = studentPort;
+        this.assembler = assembler;
     }
 
+    @Override
     @Transactional(readOnly = true)
     public List<ExaminationAppealDto> handle(GetBookedAppealsQuery query) {
-        Student student = studentResolver.resolveByUsername(query.username());
-        String register = student.getRegister().toString();
+        Student student = studentPort
+            .findByUsername(Objects.requireNonNull(query.username(), "Username must not be null"))
+            .orElseThrow(() -> new NoSuchElementException("Student not found: " + query.username()));
 
-        StudyPlan studyPlan = studyPlanPort
-            .findByStudentId(Objects.requireNonNull(student.getId(), "Student ID must not be null"))
-            .orElseThrow(() -> new NoSuchElementException("Study plan not found for register: " + register));
-
-        List<UUID> courseIds = studyPlan
-            .getCourses()
-            .stream()
-            .map(course -> Objects.requireNonNull(course.getId().getId(), "Course ID must not be null"))
-            .toList();
-
-
-        Register studentRegister = new Register(register);
-
-        return appealPort
-            .findByCourseIds(Objects.requireNonNull(courseIds, "Course IDs must not be null"))
-            .stream()
-            .filter(appeal -> appeal.getRegisters().contains(studentRegister))
-            .map(this::toDto)
-            .toList();
+        return assembler.assembleAll(appealPort.findBookedBy(Objects.requireNonNull(student.getRegister(), "Register must not be null")));
     }
 
-    private ExaminationAppealDto toDto(ExaminationAppeal appeal) {
-        ExaminationAppealDto dto = ExaminationAppealMapper.toDto(appeal, Set.<StudentRequest>of());
-        Professor professor = appeal.getCourse().getProfessor();
-        dto.setProfessorFullName(professor != null ? professor.getFirstName() + " " + professor.getLastName() : null);
-        return dto;
-    }
+
 }

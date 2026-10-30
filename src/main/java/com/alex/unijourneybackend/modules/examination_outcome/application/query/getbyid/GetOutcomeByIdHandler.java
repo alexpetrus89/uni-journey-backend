@@ -3,45 +3,51 @@ package com.alex.unijourneybackend.modules.examination_outcome.application.query
 import java.util.NoSuchElementException;
 import java.util.Objects;
 
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.alex.unijourneybackend.common.application.bus.query.QueryHandler;
+import com.alex.unijourneybackend.modules.examination_outcome.application.assembler.ExaminationOutcomeAssembler;
+import com.alex.unijourneybackend.modules.examination_outcome.application.port.out.ExaminationOutcomeRepositoryPort;
 import com.alex.unijourneybackend.modules.examination_outcome.domain.model.ExaminationOutcome;
-import com.alex.unijourneybackend.modules.examination_outcome.port.ExaminationOutcomeRepositoryPort;
 import com.alex.unijourneybackend.modules.examination_outcome.web.dto.ExaminationOutcomeDto;
-import com.alex.unijourneybackend.modules.examination_outcome.web.mapper.ExaminationOutcomeMapper;
+import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
-import com.alex.unijourneybackend.modules.student.domain.service.StudentResolver;
 
 @Service
-public class GetOutcomeByIdHandler {
+public class GetOutcomeByIdHandler
+    implements QueryHandler<GetOutcomeByIdQuery, ExaminationOutcomeDto> {
 
     private final ExaminationOutcomeRepositoryPort port;
-    private final StudentResolver studentResolver;
+    private final StudentRepositoryPort studentPort;
+    private final ExaminationOutcomeAssembler assembler;
 
-    public GetOutcomeByIdHandler(ExaminationOutcomeRepositoryPort port, StudentResolver studentResolver) {
+    public GetOutcomeByIdHandler(
+        ExaminationOutcomeRepositoryPort port,
+        StudentRepositoryPort studentPort,
+        ExaminationOutcomeAssembler assembler
+    ) {
         this.port = port;
-        this.studentResolver = studentResolver;
+        this.studentPort = studentPort;
+        this.assembler = assembler;
     }
 
+    @Override
     @Transactional(readOnly = true)
     public ExaminationOutcomeDto handle(GetOutcomeByIdQuery query) {
         Objects.requireNonNull(query.id(), "id must not be null");
 
-        Student student = studentResolver.resolveByUsername(query.username());
+        Student student = studentPort
+            .findByUsername(Objects.requireNonNull(query.username(), "Username must not be null"))
+            .orElseThrow(() -> new IllegalArgumentException("Student not found"));
 
         ExaminationOutcome outcome = port
             .findById(Objects.requireNonNull(query.id(), "id must not be null"))
             .orElseThrow(() -> new NoSuchElementException("Examination outcome with id '%s' not found.".formatted(query.id())));
 
-        assertOwnedByStudent(outcome, student);
-
-        return ExaminationOutcomeMapper.toDto(outcome);
+        outcome.assertOwnedBy(student.getRegister());
+        return assembler.assemble(outcome);
     }
 
-    private void assertOwnedByStudent(ExaminationOutcome outcome, Student student) {
-        if (!outcome.getRegister().equals(student.getRegister().toString()))
-            throw new AccessDeniedException("This outcome does not belong to the authenticated student");
-    }
+
 }

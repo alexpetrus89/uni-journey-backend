@@ -3,16 +3,17 @@ package com.alex.unijourneybackend.infrastructure.notification.email;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.stereotype.Component;
 
-import com.alex.unijourneybackend.infrastructure.email.EmailService;
-import com.alex.unijourneybackend.modules.notification.port.out.NotificationSender;
+import com.alex.unijourneybackend.common.application.port.out.EmailSenderPort;
+import com.alex.unijourneybackend.modules.notification.application.port.out.NotificationSender;
+import com.alex.unijourneybackend.modules.notification.domain.model.NotificationChannel;
 
 @Component
 public class EmailNotificationSender implements NotificationSender {
 
-    private final EmailService service;
+    private final EmailSenderPort emailSender;
 
-    public EmailNotificationSender(EmailService service) {
-        this.service = service;
+    public EmailNotificationSender(EmailSenderPort emailSender) {
+        this.emailSender = emailSender;
     }
 
     /**
@@ -24,8 +25,11 @@ public class EmailNotificationSender implements NotificationSender {
      */
     @Override
     public void send(String username, String subject, String message) {
-        service.sendEmail(username, subject, message);
+        emailSender.sendEmail(username, subject, message);
     }
+
+    @Override
+    public NotificationChannel channel() { return NotificationChannel.EMAIL; }
 
 
 }

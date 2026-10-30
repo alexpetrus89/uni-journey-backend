@@ -3,19 +3,21 @@ package com.alex.unijourneybackend.common.validation.validator;
 
 
 
+import java.util.Objects;
+
 import com.alex.unijourneybackend.common.validation.CourseValidatable;
 import com.alex.unijourneybackend.common.validation.annotation.ValidYearOfStudy;
-import com.alex.unijourneybackend.modules.degree_course.infrastructure.persistence.DegreeCourseRepository;
+import com.alex.unijourneybackend.modules.degree_course.application.port.out.DegreeCourseRepositoryPort;
 
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
 
 public class YearOfStudyValidator implements ConstraintValidator<ValidYearOfStudy, CourseValidatable> {
 
-    private final DegreeCourseRepository degreeCourseRepository;
+    private final DegreeCourseRepositoryPort port;
 
-    public YearOfStudyValidator(DegreeCourseRepository degreeCourseRepository) {
-        this.degreeCourseRepository = degreeCourseRepository;
+    public YearOfStudyValidator(DegreeCourseRepositoryPort degreeCourseRepository) {
+        this.port = degreeCourseRepository;
     }
 
     @Override
@@ -27,7 +29,7 @@ public class YearOfStudyValidator implements ConstraintValidator<ValidYearOfStud
             return false;
         }
 
-        return degreeCourseRepository.findByName(course.getDegreeCourseName())
+        return port.findByName(Objects.requireNonNull(course.getDegreeCourseName(), "Degree course name is required"))
             .map(dc -> dc.getGraduationClass())
             .map(type -> switch (type) {
                 case BACHELOR -> course.getYearOfStudy() >= 1 && course.getYearOfStudy() <= 3;

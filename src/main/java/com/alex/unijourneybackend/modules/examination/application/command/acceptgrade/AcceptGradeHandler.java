@@ -3,74 +3,99 @@ package com.alex.unijourneybackend.modules.examination.application.command.accep
 import java.util.NoSuchElementException;
 import java.util.Objects;
 
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.alex.unijourneybackend.common.application.bus.command.CommandHandler;
+import com.alex.unijourneybackend.common.domain.exception.StateConflictException;
+import com.alex.unijourneybackend.common.events.application.port.out.DomainEventPublisher;
+import com.alex.unijourneybackend.modules.course.application.port.out.CourseRepositoryPort;
+import com.alex.unijourneybackend.modules.course.domain.model.Course;
+import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
+import com.alex.unijourneybackend.modules.examination.application.assembler.ExaminationResponseAssembler;
+import com.alex.unijourneybackend.modules.examination.application.port.out.ExaminationRepositoryPort;
+import com.alex.unijourneybackend.modules.examination.application.support.AbstractExaminationApplicationService;
 import com.alex.unijourneybackend.modules.examination.domain.model.Examination;
-import com.alex.unijourneybackend.modules.examination.port.ExaminationRepositoryPort;
 import com.alex.unijourneybackend.modules.examination.web.dto.response.ExaminationResponse;
-import com.alex.unijourneybackend.modules.examination.web.mapper.ExaminationMapper;
+import com.alex.unijourneybackend.modules.examination_appeal.application.port.out.ExaminationAppealRepositoryPort;
+import com.alex.unijourneybackend.modules.examination_appeal.domain.model.ExaminationAppeal;
+import com.alex.unijourneybackend.modules.examination_outcome.application.port.out.ExaminationOutcomeRepositoryPort;
 import com.alex.unijourneybackend.modules.examination_outcome.domain.model.ExaminationOutcome;
-import com.alex.unijourneybackend.modules.examination_outcome.port.ExaminationOutcomeRepositoryPort;
+import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
-import com.alex.unijourneybackend.modules.student.domain.service.StudentResolver;
+import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
 
 @Service
-public class AcceptGradeHandler {
+public class AcceptGradeHandler
+    extends AbstractExaminationApplicationService
+    implements CommandHandler<AcceptGradeCommand, ExaminationResponse> {
 
-    private static final String ALREADY_RESOLVED = "This outcome has already been resolved.";
+    private static final String BOOKLET_MESSAGE = "Grade registered in the booklet.";
 
     private final ExaminationRepositoryPort examinationPort;
     private final ExaminationOutcomeRepositoryPort outcomePort;
-    private final StudentResolver resolver;
+    private final ExaminationAppealRepositoryPort appealPort;
+    private final CourseRepositoryPort coursePort;
+    private final StudentRepositoryPort studentPort;
+    private final ExaminationResponseAssembler assembler;
 
     public AcceptGradeHandler(
         ExaminationRepositoryPort examinationPort,
         ExaminationOutcomeRepositoryPort outcomePort,
-        StudentResolver resolver
+        ExaminationAppealRepositoryPort appealPort,
+        CourseRepositoryPort coursePort,
+        StudentRepositoryPort studentPort,
+        ExaminationResponseAssembler assembler,
+        DomainEventPublisher publisher
     ) {
+        super(publisher);
         this.examinationPort = examinationPort;
         this.outcomePort = outcomePort;
-        this.resolver = resolver;
+        this.appealPort = appealPort;
+        this.coursePort = coursePort;
+        this.studentPort = studentPort;
+        this.assembler = assembler;
     }
 
+    @Override
     @Transactional
     public ExaminationResponse handle(AcceptGradeCommand command) {
         Objects.requireNonNull(command.outcomeId(), "outcomeId must not be null");
 
-        Student student = resolver.resolveByUsername(command.username());
+        Student student = studentPort
+            .findByUsername(Objects.requireNonNull(command.username(), "username must not be null"))
+            .orElseThrow(() -> new NoSuchElementException("Student with username '%s' not found.".formatted(command.username())));
+        Register register = Objects.requireNonNull(student.getRegister(), "Student register must not be null");
 
         ExaminationOutcome outcome = outcomePort
             .findById(Objects.requireNonNull(command.outcomeId(), "outcomeId must not be null"))
-            .orElseThrow(() -> new NoSuchElementException(
-                "Examination outcome with id '%s' not found.".formatted(command.outcomeId())));
+            .orElseThrow(() -> new NoSuchElementException("Examination outcome with id '%s' not found.".formatted(command.outcomeId())));
 
-        if (!outcome.getRegister().equals(student.getRegister().toString()))
-            throw new AccessDeniedException("This outcome does not belong to the authenticated student");
+        outcome.assertOwnedBy(register);
+        outcome.assertCanBeAccepted();
 
-        if (!outcome.isGraded())
-            throw new IllegalStateException("This outcome has not been graded yet.");
+        ExaminationAppeal appeal = appealPort
+            .findById(Objects.requireNonNull(outcome.getAppealId(), "Appeal ID cannot be null for outcome " + outcome.getId()))
+            .orElseThrow(() -> new NoSuchElementException("Examination appeal with id '%s' not found.".formatted(outcome.getAppealId())));
 
-        if (outcome.isAccepted())
-            throw new IllegalStateException(ALREADY_RESOLVED);
+        CourseId courseId = Objects.requireNonNull(appeal.getCourseId(), "Course ID cannot be null for appeal " + appeal.getId());
 
-        if (!outcome.isPresent() || outcome.getGrade() < 18)
-            throw new IllegalStateException("Only a passing grade (>= 18) can be accepted.");
+        Course course = coursePort
+            .findById(courseId)
+            .orElseThrow(() -> new NoSuchElementException("Course not found for appeal " + appeal.getId()));
 
-        Examination examination = Examination.of(
-            outcome.getAppeal().getCourse(),
-            student,
-            outcome.getGrade(),
-            outcome.isWithHonors(),
-            outcome.getAppeal().getDate()
-        );
-        Examination saved = examinationPort.save(Objects.requireNonNull(examination, "examination must not be null"));
+        if (examinationPort.existsByRegisterAndCourseId(register, courseId))
+            throw new StateConflictException("This course is already registered in the booklet.");
 
-        outcome.setMessage("Grade registered in the booklet.");
-        outcome.setAccepted(true);
+        Examination examination = Objects.requireNonNull(Examination.of(course, student, outcome.getGrade(), outcome.isWithHonors(), appeal.getDate()), "Examination could not be created.");
+        examinationPort.save(examination);
+
+        outcome.resolve(BOOKLET_MESSAGE);
         outcomePort.save(outcome);
 
-        return ExaminationMapper.toResponse(saved);
+        publishExaminationAcceptedEvent(student, examination.getCourseNameSnapshot(), examination.getGrade());
+        return assembler.assemble(examination, course);
     }
+
+
 }

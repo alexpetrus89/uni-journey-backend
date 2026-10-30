@@ -3,7 +3,7 @@ package com.alex.unijourneybackend.modules.student.web.dto.request;
 import java.time.LocalDate;
 
 import com.alex.unijourneybackend.common.validation.annotation.ValidBirthDate;
-import com.alex.unijourneybackend.common.validation.annotation.ValidFiscalCode;
+import com.alex.unijourneybackend.common.validation.annotation.ValidTaxCode;
 import com.alex.unijourneybackend.modules.user.web.dto.AddressDto;
 
 import jakarta.validation.Valid;
@@ -31,9 +31,9 @@ public record StudentRequest(
     @ValidBirthDate
     LocalDate dob,
 
-    @NotBlank(message = "Fiscal code is mandatory")
-    @ValidFiscalCode
-    String fiscalCode,
+    @NotBlank(message = "Tax code is mandatory")
+    @ValidTaxCode
+    String taxCode,
 
     @NotBlank(message = "Phone number is mandatory")
     @Pattern(regexp = "^\\+?[0-9. ()-]{7,25}$", message = "Invalid phone number format")
