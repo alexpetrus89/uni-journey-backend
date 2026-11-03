@@ -3,11 +3,22 @@
 -- =========================
 
 INSERT INTO auth.users (
-    id, username,
-    first_name, last_name, dob,
-    fiscal_code, phone, role,
-    street, city, country, zip_code,
-    deleted, created_at, updated_at, version
+    id,
+    username,
+    first_name,
+    last_name,
+    dob,
+    tax_code,
+    phone,
+    role,
+    street,
+    city,
+    country,
+    zip_code,
+    deleted,
+    created_at,
+    updated_at,
+    version
 ) VALUES (
     '11111111-1111-1111-1111-111111111111',
     'anacleto@gmail.com',

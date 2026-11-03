@@ -20,7 +20,7 @@ WITH data AS (
     UNION ALL SELECT 'metodi di rappresentazione tecnica',      'DISEGNO',      6,  1, true,  'AB12CD34', 'INGEGNERIA GESTIONALE', 'ING'
     UNION ALL SELECT 'inglese tecnico',                         'LINGUA_STRANIERA',3,1,true,  'EF56GH78', 'INGEGNERIA GESTIONALE', 'LET'
     UNION ALL SELECT 'fisica tecnica e sistemi energetici',     'FISICA',      12,  2, true,  'EF56GH78', 'INGEGNERIA GESTIONALE', 'ING'
-    UNION ALL SELECT 'ricerca operativa',                       'MATEMATICA',   6,  2, true,  'AB12CD34', 'INGEGNERIA GESTIONALE', 'MAT's
+    UNION ALL SELECT 'ricerca operativa',                       'MATEMATICA',   6,  2, true,  'AB12CD34', 'INGEGNERIA GESTIONALE', 'MAT'
     UNION ALL SELECT 'gestione aziendale',                      'ECONOMIA',     6,  2, true,  'EF56GH78', 'INGEGNERIA GESTIONALE', 'ECO'
     UNION ALL SELECT 'scienza delle costruzioni',               'ING_MECCANICA',6,  2, true,  'EF56GH78', 'INGEGNERIA GESTIONALE', 'ING'
     UNION ALL SELECT 'meccanica dei fluidi',                    'IDRAULICA',    6,  2, true,  'EF56GH78', 'INGEGNERIA GESTIONALE', 'FIS'
@@ -70,7 +70,7 @@ WITH data AS (
     -- ==========================================
     -- INGEGNERIA MECCANICA (BACHELOR)
     -- ==========================================
-    UNION ALL SELECT 'analisi matematica 1',                    'MATEMATICA',   6, 1, true,  'EF56GH78', 'INGEGNERIA MECCANICA', 'MAT'
+    UNION ALL SELECT 'analisi matematica 1',                    'MATEMATICA',   6,  1, true,  'EF56GH78', 'INGEGNERIA MECCANICA', 'MAT'
     UNION ALL SELECT 'analisi matematica 2',                    'MATEMATICA',   6,  2, true,  'EF56GH78', 'INGEGNERIA MECCANICA', 'MAT'
     UNION ALL SELECT 'geometria e algebra lineare',             'MATEMATICA',   6,  1, true,  'AB12CD34', 'INGEGNERIA MECCANICA', 'MAT'
     UNION ALL SELECT 'fisica generale 1',                       'FISICA',       6,  1, true,  'EF56GH78', 'INGEGNERIA MECCANICA', 'FIS'
@@ -101,7 +101,7 @@ WITH data AS (
     -- ==========================================
     -- INGEGNERIA CIVILE (BACHELOR)
     -- ==========================================
-    UNION ALL SELECT 'analisi matematica 1',                    'MATEMATICA',   6, 1, true,  'AB12CD34', 'INGEGNERIA CIVILE', 'MAT'
+    UNION ALL SELECT 'analisi matematica 1',                    'MATEMATICA',   6,  1, true,  'AB12CD34', 'INGEGNERIA CIVILE', 'MAT'
     UNION ALL SELECT 'analisi matematica 2',                    'MATEMATICA',   6,  2, true,  'AB12CD34', 'INGEGNERIA CIVILE', 'MAT'
     UNION ALL SELECT 'geometria e algebra lineare',             'MATEMATICA',   6,  1, true,  'AB12CD34', 'INGEGNERIA CIVILE', 'MAT'
     UNION ALL SELECT 'fisica generale 1',                       'FISICA',       6,  1, true,  'EF56GH78', 'INGEGNERIA CIVILE', 'FIS'
@@ -131,7 +131,7 @@ WITH data AS (
     -- ==========================================
     -- INGEGNERIA ELETTRICA (BACHELOR)
     -- ==========================================
-    UNION ALL SELECT 'analisi matematica 1',                    'MATEMATICA',   6, 1, true,  'AB12CD34', 'INGEGNERIA ELETTRICA', 'MAT'
+    UNION ALL SELECT 'analisi matematica 1',                    'MATEMATICA',   6,  1, true,  'AB12CD34', 'INGEGNERIA ELETTRICA', 'MAT'
     UNION ALL SELECT 'analisi matematica 2',                    'MATEMATICA',   6,  2, true,  'AB12CD34', 'INGEGNERIA ELETTRICA', 'MAT'
     UNION ALL SELECT 'geometria e algebra lineare',             'MATEMATICA',   6,  1, true,  'AB12CD34', 'INGEGNERIA ELETTRICA', 'MAT'
     UNION ALL SELECT 'fisica generale 1',                       'FISICA',       6,  1, true,  'EF56GH78', 'INGEGNERIA ELETTRICA', 'FIS'
@@ -159,7 +159,7 @@ WITH data AS (
     -- ==========================================
     -- INGEGNERIA ELETTRONICA (BACHELOR)
     -- ==========================================
-    UNION ALL SELECT 'analisi matematica 1',                    'MATEMATICA',   6, 1, true,  'AB12CD34', 'INGEGNERIA ELETTRONICA', 'MAT'
+    UNION ALL SELECT 'analisi matematica 1',                    'MATEMATICA',   6,  1, true,  'AB12CD34', 'INGEGNERIA ELETTRONICA', 'MAT'
     UNION ALL SELECT 'analisi matematica 2',                    'MATEMATICA',   6,  2, true,  'AB12CD34', 'INGEGNERIA ELETTRONICA', 'MAT'
     UNION ALL SELECT 'geometria e algebra lineare',             'MATEMATICA',   6,  1, true,  'AB12CD34', 'INGEGNERIA ELETTRONICA', 'MAT'
     UNION ALL SELECT 'fisica generale 1',                       'FISICA',       6,  1, true,  'EF56GH78', 'INGEGNERIA ELETTRONICA', 'FIS'
@@ -215,7 +215,7 @@ WITH data AS (
     -- ==========================================
     -- INGEGNERIA EDILE (BACHELOR)
     -- ==========================================
-    UNION ALL SELECT 'analisi matematica 1',                    'MATEMATICA',   6, 1, true,  'AB12CD34', 'INGEGNERIA EDILE', 'MAT'
+    UNION ALL SELECT 'analisi matematica 1',                    'MATEMATICA',   6,  1, true,  'AB12CD34', 'INGEGNERIA EDILE', 'MAT'
     UNION ALL SELECT 'analisi matematica 2',                    'MATEMATICA',   6,  2, true,  'AB12CD34', 'INGEGNERIA EDILE', 'MAT'
     UNION ALL SELECT 'geometria e algebra lineare',             'MATEMATICA',   6,  1, true,  'AB12CD34', 'INGEGNERIA EDILE', 'MAT'
     UNION ALL SELECT 'fisica generale 1',                       'FISICA',       6,  1, true,  'EF56GH78', 'INGEGNERIA EDILE', 'FIS'
@@ -260,7 +260,7 @@ WITH data AS (
     UNION ALL SELECT 'reti di calcolatori industriali',         'ING_INFORMATICA',6,3, false, 'EF56GH78', 'INGEGNERIA DELL''AUTOMAZIONE', 'ING'
     UNION ALL SELECT 'azionamenti elettrici',                   'ING_ELETTRICA',6,  3, false, 'EF56GH78', 'INGEGNERIA DELL''AUTOMAZIONE', 'ING'
     UNION ALL SELECT 'statistica e probabilità',                'MATEMATICA',   6,  2, true,  'AB12CD34', 'INGEGNERIA DELL''AUTOMAZIONE', 'MAT'
-    UNION ALL SELECT 'automazione industriale',                 'ING_GESTIONALE',6, 3, false, 'EF56GH78', 'INGEGNERIA GESTIONALE', 'ING'
+    UNION ALL SELECT 'automazione industriale',                 'ING_GESTIONALE',6, 3, false, 'EF56GH78', 'INGEGNERIA DELL''AUTOMAZIONE', 'ING'
     UNION ALL SELECT 'misure e strumentazione',                 'ING_INFORMATICA',6,2,true,   'AB12CD34', 'INGEGNERIA DELL''AUTOMAZIONE', 'ING'
     UNION ALL SELECT 'inglese tecnico',                         'LINGUA_STRANIERA',3,1,true,  'EF56GH78', 'INGEGNERIA DELL''AUTOMAZIONE', 'LET'
     UNION ALL SELECT 'economia e organizzazione aziendale',     'ECONOMIA',     6,  3, false, 'AB12CD34', 'INGEGNERIA DELL''AUTOMAZIONE', 'ECO'
@@ -571,7 +571,7 @@ INSERT INTO academic.courses (
     cfu,
     year_of_study,
     mandatory_course,
-    professor_id,
+    professor_code,
     degree_course_id
 )
 SELECT
@@ -582,7 +582,7 @@ SELECT
     d.cfu,
     d.year_of_study,
     d.mandatory_course,
-    p.id,
+    p.professor_code,
     dc.id
 FROM data d
 JOIN people.professors p

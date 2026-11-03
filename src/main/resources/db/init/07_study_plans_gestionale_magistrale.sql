@@ -12,7 +12,7 @@ WITH new_plan AS (
     )
     RETURNING study_plan_id
 )
-INSERT INTO academic.study_plan_courses (study_plan_id, course_id)
+INSERT INTO study.study_plan_courses (study_plan_id, course_id)
 SELECT np.study_plan_id, c.id
 FROM new_plan np
 JOIN academic.courses c ON true
