@@ -2,8 +2,8 @@ package com.alex.unijourneybackend.infrastructure.events.outbox;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 
-import org.apache.commons.codec.digest.DigestUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.lang.NonNull;
@@ -41,26 +41,32 @@ public class OutboxDomainEventPublisher implements DomainEventPublisher {
     }
 
     private void appendToOutbox(DomainEvent event) {
-        String payload = serialize(event);
-        String eventKey = generateEventKey(event.getType(), payload);
 
-        if (repository.existsByEventKey(eventKey)) {
-            log.debug("Duplicate event ignored: type={} key={}", event.getType(), eventKey);
+        if (event.eventType().isBlank())
+            throw new IllegalArgumentException("eventType must not be blank");
+
+        String payload = serialize(event);
+        UUID eventId = generateEventIdUuid(event);
+
+        if (repository.existsByEventId(eventId)) {
+            if (log.isDebugEnabled()) {
+                log.debug("Duplicate event ignored: type={} key={}", event.eventType(), eventId);
+            }
             return;
         }
-        repository.save(Objects.requireNonNull(OutboxMessage.create(event.getType(), payload, eventKey)));
+        repository.save(Objects.requireNonNull(OutboxMessage.create(event.eventType(), payload, eventId)));
     }
 
     private String serialize(DomainEvent event) {
         try {
             return mapper.writeValueAsString(event);
         } catch (JsonProcessingException e) {
-            throw new IllegalStateException("Event serialization failed: " + event.getType(), e);
+            throw new IllegalStateException("Event serialization failed: " + event.eventType(), e);
         }
     }
 
-    private static String generateEventKey(String eventType, String payload) {
-        return eventType + ":" + DigestUtils.sha256Hex(payload);
+    private static UUID generateEventIdUuid(DomainEvent event) {
+        return event.eventId();
     }
 
 

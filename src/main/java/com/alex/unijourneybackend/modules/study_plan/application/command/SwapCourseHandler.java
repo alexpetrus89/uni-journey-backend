@@ -8,7 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.alex.unijourneybackend.common.application.bus.command.CommandHandler;
-import com.alex.unijourneybackend.common.events.application.port.out.DomainEventPublisher;
+import com.alex.unijourneybackend.common.application.events.PendingDomainEventsPublisher;
 import com.alex.unijourneybackend.modules.course.application.port.out.CourseRepositoryPort;
 import com.alex.unijourneybackend.modules.course.domain.model.Course;
 import com.alex.unijourneybackend.modules.degree_course.application.port.out.DegreeCourseRepositoryPort;
@@ -39,7 +39,7 @@ public class SwapCourseHandler
         StudentRepositoryPort studentPort,
         StudyPlanResponseAssembler assembler,
         AppealBookingService appealBookingService,
-        DomainEventPublisher publisher
+        PendingDomainEventsPublisher publisher
     ) {
         super(publisher);
         this.coursePort = coursePort;

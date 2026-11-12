@@ -1,6 +1,5 @@
 package com.alex.unijourneybackend.modules.examination.application.support;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 
@@ -13,30 +12,31 @@ public abstract class AbstractExaminationApplicationService {
     private final DomainEventPublisher publisher;
 
     protected AbstractExaminationApplicationService(DomainEventPublisher publisher) {
-        this.publisher = publisher;
+        this.publisher = Objects.requireNonNull(publisher);
     }
 
-
     /**
-     * Publishes an examination accepted event (grade registered in the booklet).
-     * @param student    the student who accepted the grade
+     * Publishes an examination accepted event.
+     *
+     * @param student the student who accepted the grade
      * @param courseName the course the grade is for
-     * @param grade      the accepted grade
+     * @param grade the accepted grade
      */
-    protected void publishExaminationAcceptedEvent(Student student, String courseName, int grade) {
+    protected void publishExaminationAcceptedEvent(
+        Student student,
+        String courseName,
+        int grade
+    ) {
+        Objects.requireNonNull(student, "Student must not be null");
 
-        ExamOutcomeAcceptedEvent event = new ExamOutcomeAcceptedEvent(
+        ExamOutcomeAcceptedEvent event = ExamOutcomeAcceptedEvent.create(
             student.getUsername(),
             student.getId().toString(),
             courseName,
             grade,
-            "Grade " + grade + " for \"" + courseName + "\" registered in your booklet.",
-            "EXAMINATION_ACCEPTED",
-            Instant.now()
+            "Grade " + grade + " for \"" + courseName + "\" registered in your booklet."
         );
 
         publisher.publish(Objects.requireNonNull(List.of(event)));
     }
-
-
 }

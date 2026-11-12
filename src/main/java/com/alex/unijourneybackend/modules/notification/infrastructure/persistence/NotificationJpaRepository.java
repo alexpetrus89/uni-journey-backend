@@ -20,5 +20,5 @@ public interface NotificationJpaRepository extends JpaRepository<NotificationJpa
     @Query("delete from NotificationJpaEntity n where n.expiresAt < :now")
     int deleteExpired(@Param("now") LocalDateTime now); // un solo DELETE, non uno per riga
 
-    
+
 }

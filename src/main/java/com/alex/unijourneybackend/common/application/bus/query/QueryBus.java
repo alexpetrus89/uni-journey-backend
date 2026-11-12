@@ -10,4 +10,6 @@ public interface QueryBus {
      * @return the result of dispatching the query
      */
     <R> R dispatch(Query<R> query);
+
+
 }

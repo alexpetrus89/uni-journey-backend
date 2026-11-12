@@ -1,22 +1,37 @@
 package com.alex.unijourneybackend.modules.user.domain.event;
 
 import java.time.Instant;
+import java.util.Objects;
+import java.util.UUID;
 
 import com.alex.unijourneybackend.common.events.domain.model.DomainEvent;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
 
 public record AccountLockedEvent(
+    UUID eventId,
+    String userId,
     String username,
-    String payload,
-    String type,
+    RoleType role,
     Instant occurredAt
 ) implements DomainEvent {
 
-    @Override
-    public String getType() { return type; }
+    public static final String EVENT_TYPE = "ACCOUNT_LOCKED";
+
+    public AccountLockedEvent {
+        Objects.requireNonNull(userId);
+        Objects.requireNonNull(username);
+        Objects.requireNonNull(role);
+    }
+
+    public static AccountLockedEvent create(String userId, String username, RoleType role) {
+        return new AccountLockedEvent(UUID.randomUUID(), userId, username, role, Instant.now());
+    }
 
     @Override
-    public String getPayload() { return payload; }
+    public String eventType() { return EVENT_TYPE; }
 
     @Override
     public Instant occurredAt() { return occurredAt; }
+
+
 }

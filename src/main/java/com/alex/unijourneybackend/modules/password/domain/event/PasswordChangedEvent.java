@@ -1,29 +1,36 @@
 package com.alex.unijourneybackend.modules.password.domain.event;
 
 import java.time.Instant;
+import java.util.Objects;
+import java.util.UUID;
 
 import com.alex.unijourneybackend.common.events.domain.model.DomainEvent;
-import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
 
 
 public record PasswordChangedEvent(
-    UserId userId,
+    UUID eventId,
+    String userId,
     String username,
-    String payload,
-    String type,
+    RoleType role,
     Instant occurredAt
 ) implements DomainEvent {
 
-    public UserId getUserId() { return userId; }
+    public static final String EVENT_TYPE = "PASSWORD_CHANGED";
 
-    @Override
-    public String getType() {
-        return type;
+    public PasswordChangedEvent {
+        Objects.requireNonNull(userId);
+        Objects.requireNonNull(username);
+        Objects.requireNonNull(role);
+    }
+
+    public static PasswordChangedEvent create(String userId, String username, RoleType role) {
+        return new PasswordChangedEvent(UUID.randomUUID(), userId, username, role, Instant.now());
     }
 
     @Override
-    public String getPayload() {
-        return payload;
+    public String eventType() {
+        return EVENT_TYPE;
     }
 
     @Override

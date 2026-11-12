@@ -7,7 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.alex.unijourneybackend.common.application.bus.command.CommandHandler;
-import com.alex.unijourneybackend.common.events.application.port.out.DomainEventPublisher;
+import com.alex.unijourneybackend.common.application.events.PendingDomainEventsPublisher;
 import com.alex.unijourneybackend.modules.professor.application.port.out.ProfessorRepositoryPort;
 import com.alex.unijourneybackend.modules.professor.domain.model.Professor;
 import com.alex.unijourneybackend.modules.user.application.command.support.AbstractDeletionApplicationService;
@@ -23,7 +23,7 @@ public class DeleteProfessorHandler
 
     public DeleteProfessorHandler(
         ProfessorRepositoryPort port,
-        DomainEventPublisher publisher,
+        PendingDomainEventsPublisher publisher,
         DeletionResponseFactory factory
     ) {
         super(publisher, factory);
@@ -38,6 +38,7 @@ public class DeleteProfessorHandler
             .orElseThrow(() -> new NoSuchElementException("Professor with id '%s' not found.".formatted(command.id())));
 
         port.delete(Objects.requireNonNull(professor, "Professor must not be null"));
+        publishPendingDomainEvents(professor);
         return buildDeletionResponse(professor, professor.getProfessorCode().value());
     }
 

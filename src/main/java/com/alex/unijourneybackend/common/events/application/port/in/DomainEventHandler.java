@@ -4,16 +4,33 @@ import org.springframework.lang.NonNull;
 
 import com.alex.unijourneybackend.common.events.application.dto.DomainEventEnvelope;
 
+
 /**
  * Inbound port implemented by every consumer interested in a domain event.
+ *
  * Multiple handlers may be registered for the same event type.
- * Delivery is at-least-once: implementations must be idempotent (see {@link DomainEventEnvelope#key()}).
+ *
+ * Event delivery is at-least-once. Implementations must guarantee
+ * idempotent processing using the event ID.
  */
 public interface DomainEventHandler {
 
-    /** The event type this handler is interested in. */
+    /**
+     * Stable identifier of this handler.
+     */
+    String consumerName();
+
+    /**
+     * The event type this handler is interested in.
+     * @return event type
+     */
     String eventType();
 
+    /**
+     * Handles the event.
+     *
+     * @param event envelope containing the event type, ID and payload
+     */
     void handle(@NonNull DomainEventEnvelope event);
 
 

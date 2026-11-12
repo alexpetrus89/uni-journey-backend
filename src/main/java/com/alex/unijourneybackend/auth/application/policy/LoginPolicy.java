@@ -14,10 +14,12 @@ public record LoginPolicy(
     @DefaultValue("5")   int passwordHistorySize
 ) {
     public LoginPolicy {
-        if (maxAttempts < 1) throw new IllegalArgumentException("maxAttempts must be >= 1");
-        if (passwordHistorySize < 1) throw new IllegalArgumentException("passwordHistorySize must be >= 1");
+        if (maxAttempts < 1)
+            throw new IllegalArgumentException("max attempts must be >= 1");
+        if (passwordHistorySize < 1)
+            throw new IllegalArgumentException("password history size must be >= 1");
         if (lockDuration.isNegative() || lockDuration.isZero())
-            throw new IllegalArgumentException("lockDuration must be positive");
+            throw new IllegalArgumentException("lock duration must be positive");
     }
 
 

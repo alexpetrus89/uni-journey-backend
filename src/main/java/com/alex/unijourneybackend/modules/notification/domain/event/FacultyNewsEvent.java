@@ -2,27 +2,51 @@ package com.alex.unijourneybackend.modules.notification.domain.event;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
 
-import com.alex.unijourneybackend.common.events.domain.model.DomainEvent;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
 
 public record FacultyNewsEvent(
+    UUID eventId,
     String title,
-    String payload,
-    String type,
-    List<RoleType> targetRoles,       // es. [STUDENT] oppure [STUDENT, PROFESSOR]
-    String degreeCourseName,          // nullable: null = tutti gli utenti con quei ruoli
+    String message,
+    List<RoleType> targetRoles,
+    String degreeCourseName,
     Instant occurredAt
-) implements DomainEvent {
+) implements NotificationMessageEvent {
+
+    public static final String EVENT_TYPE = "FACULTY_NEWS";
+
+    public FacultyNewsEvent {
+        Objects.requireNonNull(eventId, "eventId must not be null");
+        Objects.requireNonNull(title, "title must not be null");
+        Objects.requireNonNull(message, "message must not be null");
+        Objects.requireNonNull(occurredAt, "occurredAt must not be null");
+
+        targetRoles = targetRoles == null ? null : List.copyOf(targetRoles);
+    }
+
+    public static FacultyNewsEvent create(
+        String title,
+        String message,
+        List<RoleType> targetRoles,
+        String degreeCourseName
+    ) {
+        return new FacultyNewsEvent(
+            UUID.randomUUID(),
+            title,
+            message,
+            targetRoles,
+            degreeCourseName,
+            Instant.now()
+        );
+    }
 
     @Override
-    public String getType() { return type; }
-
-    @Override
-    public String getPayload() { return payload; }
-
-    @Override
-    public Instant occurredAt() { return occurredAt; }
+    public String eventType() {
+        return EVENT_TYPE;
+    }
 
 
 }

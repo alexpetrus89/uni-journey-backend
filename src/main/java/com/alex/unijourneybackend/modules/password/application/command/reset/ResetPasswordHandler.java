@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.alex.unijourneybackend.common.application.bus.command.CommandHandler;
+import com.alex.unijourneybackend.common.application.events.PendingDomainEventsPublisher;
 import com.alex.unijourneybackend.modules.password.application.port.out.PasswordResetTokenRepositoryPort;
 import com.alex.unijourneybackend.modules.password.domain.model.PasswordResetToken;
 import com.alex.unijourneybackend.modules.password.domain.policy.PasswordRuleEngine;
@@ -22,17 +23,20 @@ public class ResetPasswordHandler
     private final UserRepositoryPort userPort;
     private final PasswordEncoderPort encoder;
     private final PasswordRuleEngine ruleEngine;
+    private final PendingDomainEventsPublisher publisher;
 
     public ResetPasswordHandler(
         PasswordResetTokenRepositoryPort tokenPort,
         UserRepositoryPort userPort,
         PasswordEncoderPort encoder,
-        PasswordRuleEngine ruleEngine
+        PasswordRuleEngine ruleEngine,
+        PendingDomainEventsPublisher publisher
     ) {
         this.tokenPort = tokenPort;
         this.userPort = userPort;
         this.encoder = encoder;
         this.ruleEngine = ruleEngine;
+        this.publisher = publisher;
     }
 
     @Override
@@ -55,6 +59,7 @@ public class ResetPasswordHandler
 
         user.changePassword(encoder, ruleEngine, command.newPassword());
         userPort.save(user); // senza questo la modifica andrebbe persa
+        publisher.publish(user);
 
         token.markUsed();
         tokenPort.save(token);

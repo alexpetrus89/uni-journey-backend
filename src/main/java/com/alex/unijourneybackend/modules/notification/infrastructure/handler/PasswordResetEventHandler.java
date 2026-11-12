@@ -2,7 +2,7 @@ package com.alex.unijourneybackend.modules.notification.infrastructure.handler;
 
 import org.springframework.stereotype.Component;
 
-import com.alex.unijourneybackend.modules.notification.infrastructure.delivery.NotificationDeliveryService;
+import com.alex.unijourneybackend.modules.notification.application.port.in.CreateNotificationUseCase;
 import com.alex.unijourneybackend.modules.notification.infrastructure.handler.support.AbstractNotificationEventHandler;
 import com.alex.unijourneybackend.modules.password.domain.event.PasswordResetEvent;
 import com.alex.unijourneybackend.modules.user.application.port.out.UserRepositoryPort;
@@ -14,15 +14,38 @@ public class PasswordResetEventHandler
 
     public PasswordResetEventHandler(
         ObjectMapper mapper,
-        NotificationDeliveryService delivery,
+        CreateNotificationUseCase createNotification,
         UserRepositoryPort port
     ) {
-        super(mapper, delivery, port);
+        super(mapper, createNotification, port);
     }
 
-    @Override public String eventType() { return "PASSWORD_RESET"; }
-    @Override protected Class<PasswordResetEvent> eventClass() { return PasswordResetEvent.class; }
-    @Override protected String resolveRecipientUsername(PasswordResetEvent event) { return event.username(); }
+    @Override
+    public String consumerName() {
+        return "notification.password-reset";
+    }
+
+    @Override
+    public String eventType() {
+        return PasswordResetEvent.EVENT_TYPE;
+    }
+
+    @Override
+    protected Class<PasswordResetEvent> eventClass() {
+        return PasswordResetEvent.class;
+    }
+
+    @Override
+    protected String resolveRecipientUsername(PasswordResetEvent event) {
+        return event.username();
+    }
+
+    @Override
+    protected String resolveMessage(PasswordResetEvent event) {
+        return "Your password has been successfully reset.";
+    }
+
+
 
 
 }

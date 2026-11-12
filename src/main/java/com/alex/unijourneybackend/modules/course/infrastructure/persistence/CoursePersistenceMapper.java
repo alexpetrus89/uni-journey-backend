@@ -31,7 +31,8 @@ public class CoursePersistenceMapper {
     }
 
     public void copyInto(Course c, CourseJpaEntity e) {
-        if (e.getId() == null) { // id, codice MIUR e corso di laurea non cambiano dopo la creazione
+        // id, codice MIUR e corso di laurea non cambiano dopo la creazione
+        if (e.getId() == null) {
             e.setId(new CourseIdEmbeddable(c.getId().id()));
             e.setCode(new MiurCourseCodeEmbeddable(c.getCode().value()));
             e.setDegreeCourseId(new DegreeCourseIdEmbeddable(c.getDegreeCourseId().id()));

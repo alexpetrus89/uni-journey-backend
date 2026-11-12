@@ -8,8 +8,8 @@ import org.springframework.validation.annotation.Validated;
 import jakarta.validation.constraints.NotEmpty;
 
 
-@ConfigurationProperties
 @Validated
+@ConfigurationProperties
 public record PathsByRoleMappings(
     @NotEmpty List<String> publicUrls,
     @NotEmpty List<String> adminUrls,

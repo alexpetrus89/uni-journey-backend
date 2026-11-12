@@ -10,8 +10,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.alex.unijourneybackend.common.application.bus.command.CommandHandler;
+import com.alex.unijourneybackend.common.application.events.PendingDomainEventsPublisher;
 import com.alex.unijourneybackend.common.domain.exception.DataAccessServiceException;
-import com.alex.unijourneybackend.common.events.application.port.out.DomainEventPublisher;
 import com.alex.unijourneybackend.modules.course.application.port.out.CourseRepositoryPort;
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
 import com.alex.unijourneybackend.modules.degree_course.application.port.out.DegreeCourseRepositoryPort;
@@ -45,7 +45,7 @@ public class RegisterStudentHandler
         CourseRepositoryPort coursePort,
         StudentFactory factory,
         RegisterGenerator generator,
-        DomainEventPublisher publisher,
+        PendingDomainEventsPublisher publisher,
         RegistrationResponseFactory responseFactory
     ) {
         super(publisher, responseFactory);
@@ -76,9 +76,9 @@ public class RegisterStudentHandler
         Register register = generateUniqueRegister();
         Student student = factory.create(command, degreeCourseId, courseIds, register);
         Objects.requireNonNull(student, "Created student cannot be null");
-        Student saved = port.create(student);
-        publishUserRegisteredEvent(saved);
-        return buildRegistrationResponse(saved, saved.getRegister().value());
+        Student savedStudent = port.create(student);
+        publishPendingDomainEvents(savedStudent);
+        return buildRegistrationResponse(savedStudent, savedStudent.getRegister().value());
     }
 
 

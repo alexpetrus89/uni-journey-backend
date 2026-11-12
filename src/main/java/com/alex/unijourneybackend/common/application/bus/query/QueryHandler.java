@@ -10,4 +10,6 @@ public interface QueryHandler<Q extends Query<R>, R> {
      * @return the result of handling the query
      */
     R handle(Q query);
+
+
 }

@@ -17,6 +17,7 @@ import com.alex.unijourneybackend.common.validation.guard.Guard;
 import com.alex.unijourneybackend.modules.password.domain.event.PasswordChangedEvent;
 import com.alex.unijourneybackend.modules.password.domain.policy.PasswordRuleEngine;
 import com.alex.unijourneybackend.modules.user.domain.event.AccountLockedEvent;
+import com.alex.unijourneybackend.modules.user.domain.event.UserRegisteredEvent;
 import com.alex.unijourneybackend.modules.user.domain.port.PasswordEncoderPort;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.Address;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.Permission;
@@ -65,6 +66,8 @@ public abstract class User implements HasDomainEvents {
         this.address = Objects.requireNonNull(address, "address must not be null");
         this.credentials = Credentials.createNew();
         validateAdult();
+
+        registerEvent(UserRegisteredEvent.create(id.toString(), username, role));
     }
 
     // Ricostruzione dalla persistenza (sostituisce @PostLoad)
@@ -106,7 +109,7 @@ public abstract class User implements HasDomainEvents {
     // =========================
     public void changePassword(PasswordEncoderPort encoder, PasswordRuleEngine ruleEngine, String raw) {
         credentials.changePassword(encoder, ruleEngine, raw);
-        registerEvent(new PasswordChangedEvent(id, username, "Password changed", "PASSWORD_CHANGED", Instant.now()));
+        registerEvent(PasswordChangedEvent.create(id.toString(), username, role));
     }
 
     public void encodePassword(PasswordEncoderPort encoder, PasswordRuleEngine ruleEngine, String raw) {
@@ -119,7 +122,7 @@ public abstract class User implements HasDomainEvents {
     // =========================
     public void registerFailedLogin() {
         if (credentials.registerFailedLogin())
-            registerEvent(new AccountLockedEvent(username,"Account locked due to too many failed login attempts", "ACCOUNT_LOCKED", Instant.now()));
+            registerEvent(AccountLockedEvent.create(id.toString(), username, role));
     }
     public void unlock() { credentials.unlock(); }
     public void resetLoginAttempts() { credentials.resetLoginAttempts(); }
@@ -188,7 +191,7 @@ public abstract class User implements HasDomainEvents {
     // =========================
     // Domain events
     // =========================
-    public void registerEvent(DomainEvent event) { domainEvents.add(event); }
+    protected final void registerEvent(DomainEvent event) { domainEvents.add(Objects.requireNonNull(event)); }
     @Override
     public List<DomainEvent> getDomainEvents() { return Collections.unmodifiableList(domainEvents); }
     @Override

@@ -4,16 +4,16 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 
-import com.alex.unijourneybackend.common.events.application.port.out.DomainEventPublisher;
+import com.alex.unijourneybackend.common.application.events.PendingDomainEventsPublisher;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 import com.alex.unijourneybackend.modules.study_plan.domain.event.StudyPlanUpdatedEvent;
 
 
 public abstract class AbstractUpdatedApplicationService {
 
-    private final DomainEventPublisher publisher;
+    private final PendingDomainEventsPublisher publisher;
 
-    protected AbstractUpdatedApplicationService(DomainEventPublisher publisher) {
+    protected AbstractUpdatedApplicationService(PendingDomainEventsPublisher publisher) {
         this.publisher = publisher;
     }
 
@@ -30,8 +30,6 @@ public abstract class AbstractUpdatedApplicationService {
             student.getId().toString(),
             courseRemoved,
             courseAdded,
-            "Study plan updated successfully",
-            "STUDY_PLAN_UPDATED",
             Instant.now()
         );
 

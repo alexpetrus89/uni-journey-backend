@@ -1,6 +1,5 @@
 package com.alex.unijourneybackend.modules.examination_appeal.application.support;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 
@@ -14,45 +13,38 @@ public abstract class AbstractExaminationAppealApplicationService {
     private final DomainEventPublisher publisher;
 
     protected AbstractExaminationAppealApplicationService(DomainEventPublisher publisher) {
-        this.publisher = publisher;
+        this.publisher = Objects.requireNonNull(publisher);
     }
-
 
     /**
      * Publishes an appeal booked event.
-     * @param student the student who booked the appeal
-     * @param courseName the course the appeal is for
      */
     protected void publishAppealBookedEvent(Student student, String courseName) {
+        Objects.requireNonNull(student, "Student must not be null");
 
-        ExamAppealBookedEvent event = new ExamAppealBookedEvent(
+        ExamAppealBookedEvent event = ExamAppealBookedEvent.create(
             student.getUsername(),
             student.getId().toString(),
             courseName,
-            "Appeal for \"" + courseName + "\" booked successfully.",
-            "EXAM_APPEAL_BOOKED",
-            Instant.now()
+            "Appeal for \"" + courseName + "\" booked successfully."
         );
 
         publisher.publish(Objects.requireNonNull(List.of(event)));
     }
 
-
     /**
      * Publishes an appeal booking cancelled event.
-     * @param student    the student who cancelled the booking
-     * @param courseName the course the appeal is for
      */
     protected void publishAppealBookingCancelledEvent(Student student, String courseName) {
+        Objects.requireNonNull(student, "Student must not be null");
 
-        ExamAppealBookingCancelledEvent event = new ExamAppealBookingCancelledEvent(
-            student.getUsername(),
-            student.getId().toString(),
-            courseName,
-            "Booking for \"" + courseName + "\" cancelled.",
-            "EXAM_APPEAL_BOOKING_CANCELLED",
-            Instant.now()
-        );
+        ExamAppealBookingCancelledEvent event =
+            ExamAppealBookingCancelledEvent.create(
+                student.getUsername(),
+                student.getId().toString(),
+                courseName,
+                "Booking for \"" + courseName + "\" cancelled."
+            );
 
         publisher.publish(Objects.requireNonNull(List.of(event)));
     }

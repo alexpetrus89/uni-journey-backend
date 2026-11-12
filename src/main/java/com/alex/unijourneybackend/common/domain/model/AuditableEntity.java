@@ -10,7 +10,7 @@ import jakarta.persistence.PreUpdate;
 
 @MappedSuperclass
 public abstract class AuditableEntity<I extends Serializable>
-        extends BaseEntity<I> {
+    extends BaseEntity<I> {
 
     @Column(nullable = false, updatable = false)
     private Instant createdAt;

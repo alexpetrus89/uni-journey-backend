@@ -59,7 +59,8 @@ public class UniJourneyRedisCacheConfig {
 
         // 🔹 TTL personalizzati per cache specifiche
         Map<String, RedisCacheConfiguration> cacheConfigs = new HashMap<>();
-        cacheConfigs.put("degreeCourses", defaultConfig.entryTtl(Objects.requireNonNull(Duration.ofMinutes(30)))); // cache dei corsi di laurea dura 30 min
+        // cache dei corsi di laurea dura 30 minuti
+        cacheConfigs.put("degreeCourses", defaultConfig.entryTtl(Objects.requireNonNull(Duration.ofMinutes(30))));
 
         // 🔹 Creazione del CacheManager
         return RedisCacheManager

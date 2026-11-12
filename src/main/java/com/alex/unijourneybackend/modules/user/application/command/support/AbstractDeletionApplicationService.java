@@ -1,48 +1,31 @@
 package com.alex.unijourneybackend.modules.user.application.command.support;
 
-import java.time.Instant;
-import java.util.List;
-import java.util.Objects;
-
-import com.alex.unijourneybackend.common.events.application.port.out.DomainEventPublisher;
-import com.alex.unijourneybackend.modules.user.domain.event.UserDeletedEvent;
+import com.alex.unijourneybackend.common.application.events.PendingDomainEventsPublisher;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
 import com.alex.unijourneybackend.modules.user.web.dto.response.DeletionResponse;
 import com.alex.unijourneybackend.modules.user.web.factory.DeletionResponseFactory;
 
 public abstract class AbstractDeletionApplicationService {
 
-    private final DomainEventPublisher publisher;
+    private final PendingDomainEventsPublisher publisher;
     private final DeletionResponseFactory factory;
 
     protected AbstractDeletionApplicationService(
-        DomainEventPublisher publisher,
+        PendingDomainEventsPublisher publisher,
         DeletionResponseFactory factory
     ) {
         this.publisher = publisher;
         this.factory = factory;
     }
 
-
     /**
-     * Publishes a user deleted event.
+     * Publishes a user registered event.
      *
-     * @param user the user who was deleted
+     * @param user the user who registered
      */
-    protected void publishUserDeletedEvent(User user) {
-
-        UserDeletedEvent event = new UserDeletedEvent(
-            user.getId().toString(),
-            user.getUsername(),
-            user.getRole(),
-            "User deleted successfully",
-            "USER_DELETED",
-            Instant.now()
-        );
-
-        publisher.publish(Objects.requireNonNull(List.of(event), "Event list cannot be null"));
+    protected void publishPendingDomainEvents(User user) {
+        publisher.publish(user);
     }
-
 
     /**
      * Builds a user deletion response.

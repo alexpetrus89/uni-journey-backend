@@ -1,28 +1,32 @@
 package com.alex.unijourneybackend.modules.notification.infrastructure.handler.support;
 
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 
 import org.springframework.lang.NonNull;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.alex.unijourneybackend.common.events.application.dto.DomainEventEnvelope;
 import com.alex.unijourneybackend.common.events.domain.model.DomainEvent;
-import com.alex.unijourneybackend.modules.notification.infrastructure.delivery.NotificationDeliveryService;
+import com.alex.unijourneybackend.modules.notification.application.command.CreateNotificationCommand;
+import com.alex.unijourneybackend.modules.notification.application.command.NotificationRecipient;
+import com.alex.unijourneybackend.modules.notification.application.port.in.CreateNotificationUseCase;
+import com.alex.unijourneybackend.modules.notification.domain.model.NotificationChannel;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-/** Sends a notification to each recipient resolved from the event. */
 public abstract class AbstractMultiRecipientNotificationEventHandler<E extends DomainEvent>
-    extends JsonDomainEventHandler<E> {
+        extends JsonDomainEventHandler<E> {
 
-    protected final NotificationDeliveryService delivery;
+    protected final CreateNotificationUseCase createNotification;
 
     protected AbstractMultiRecipientNotificationEventHandler(
         ObjectMapper objectMapper,
-        NotificationDeliveryService delivery
+        CreateNotificationUseCase createNotification
     ) {
         super(objectMapper);
-        this.delivery = delivery;
+        this.createNotification = Objects.requireNonNull(createNotification);
     }
 
     protected abstract List<Recipient> resolveRecipients(E event);
@@ -31,33 +35,73 @@ public abstract class AbstractMultiRecipientNotificationEventHandler<E extends D
         return NotificationDefaults.EXPIRES_IN_DAYS;
     }
 
+    protected static NotificationRecipient resolveRecipient(User user) {
+        return NotificationRecipient.from(user);
+    }
+
     @Override
     @Transactional
     public void handle(@NonNull DomainEventEnvelope envelope) {
         E event = deserialize(envelope);
 
-        resolveRecipients(event).forEach(recipient -> delivery.deliver(
-            recipient.user(),
-            eventType(),
-            recipient.message(),
-            envelope.key(),
-            expiresInDays(),
-            recipient.sendEmail(),
-            recipient.sendWebSocket()));
+        List<Recipient> recipients = Objects.requireNonNull(
+            resolveRecipients(event),
+            "Resolved recipients must not be null"
+        );
+
+        for (Recipient recipient : recipients) {
+            Objects.requireNonNull(recipient, "Recipient entry must not be null");
+
+            createNotification.create(
+                new CreateNotificationCommand(
+                    recipient.recipient(),
+                    event.eventType(),
+                    recipient.message(),
+                    event.eventId(),
+                    expiresInDays(),
+                    recipient.channels()
+                )
+            );
+        }
     }
 
-    public record Recipient(User user, String message, boolean sendEmail, boolean sendWebSocket) {
+    public record Recipient(
+        NotificationRecipient recipient,
+        String message,
+        Set<NotificationChannel> channels
+    ) {
+        public Recipient {
+            Objects.requireNonNull(recipient, "recipient must not be null");
+
+            if (message == null || message.isBlank())
+                throw new IllegalArgumentException("message must not be blank");
+
+            Objects.requireNonNull(channels, "channels must not be null");
+            channels = Set.copyOf(channels);
+        }
 
         public static Recipient of(User user, String message) {
-            return new Recipient(user, message, true, true);
+            return new Recipient(
+                NotificationRecipient.from(user),
+                message,
+                Set.of(NotificationChannel.EMAIL, NotificationChannel.WEB_SOCKET)
+            );
         }
 
         public static Recipient emailOnly(User user, String message) {
-            return new Recipient(user, message, true, false);
+            return new Recipient(
+                NotificationRecipient.from(user),
+                message,
+                Set.of(NotificationChannel.EMAIL)
+            );
         }
 
         public static Recipient webSocketOnly(User user, String message) {
-            return new Recipient(user, message, false, true);
+            return new Recipient(
+                NotificationRecipient.from(user),
+                message,
+                Set.of(NotificationChannel.WEB_SOCKET)
+            );
         }
     }
 

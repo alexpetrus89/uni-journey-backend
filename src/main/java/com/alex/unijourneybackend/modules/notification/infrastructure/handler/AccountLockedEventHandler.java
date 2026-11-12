@@ -7,7 +7,7 @@ import java.util.Objects;
 import org.springframework.stereotype.Component;
 
 import com.alex.unijourneybackend.common.domain.pagination.PageQuery;
-import com.alex.unijourneybackend.modules.notification.infrastructure.delivery.NotificationDeliveryService;
+import com.alex.unijourneybackend.modules.notification.application.port.in.CreateNotificationUseCase;
 import com.alex.unijourneybackend.modules.notification.infrastructure.handler.support.AbstractMultiRecipientNotificationEventHandler;
 import com.alex.unijourneybackend.modules.user.application.port.out.UserRepositoryPort;
 import com.alex.unijourneybackend.modules.user.domain.event.AccountLockedEvent;
@@ -26,16 +26,32 @@ public class AccountLockedEventHandler
 
     public AccountLockedEventHandler(
         ObjectMapper mapper,
-        NotificationDeliveryService delivery,
+        CreateNotificationUseCase createNotification,
         UserRepositoryPort port
     ) {
-        super(mapper, delivery);
+        super(mapper, createNotification);
         this.port = port;
     }
 
-    @Override public String eventType() { return "ACCOUNT_LOCKED"; }
-    @Override protected Class<AccountLockedEvent> eventClass() { return AccountLockedEvent.class; }
-    @Override protected int expiresInDays() { return 7; }
+    @Override
+    public String consumerName() {
+        return "notification.account-locked";
+    }
+
+    @Override
+    public String eventType() {
+        return AccountLockedEvent.EVENT_TYPE;
+    }
+
+    @Override
+    protected Class<AccountLockedEvent> eventClass() {
+        return AccountLockedEvent.class;
+    }
+
+    @Override
+    protected int expiresInDays() {
+        return 7;
+    }
 
     @Override
     protected List<Recipient> resolveRecipients(AccountLockedEvent event) {

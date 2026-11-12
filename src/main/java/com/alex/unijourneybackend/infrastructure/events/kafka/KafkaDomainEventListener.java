@@ -1,6 +1,8 @@
 package com.alex.unijourneybackend.infrastructure.events.kafka;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Objects;
+import java.util.UUID;
 
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.common.header.Header;
@@ -22,8 +24,14 @@ public class KafkaDomainEventListener {
 
     @KafkaListener(topics = KafkaTopics.DOMAIN_EVENTS, groupId = KafkaTopics.DOMAIN_EVENTS_CONSUMER_GROUP)
     public void onMessage(ConsumerRecord<String, String> consumerRecord, Acknowledgment acknowledgment) {
+
+        Objects.requireNonNull(consumerRecord, "consumerRecord must not be null");
+        Objects.requireNonNull(acknowledgment, "acknowledgment must not be null");
+
         var envelope = new DomainEventEnvelope(
-            extractEventType(consumerRecord), consumerRecord.key(), consumerRecord.value());
+            extractEventType(consumerRecord),
+            extractEventId(consumerRecord),
+            Objects.requireNonNull(consumerRecord.value(), "Kafka message payload must not be null"));
 
         dispatcher.dispatch(envelope);
         acknowledgment.acknowledge();
@@ -31,9 +39,30 @@ public class KafkaDomainEventListener {
 
     private static String extractEventType(ConsumerRecord<String, String> consumerRecord) {
         Header header = consumerRecord.headers().lastHeader(KafkaTopics.HEADER_EVENT_TYPE);
-        if (header == null)
+
+        if (header == null || header.value() == null || header.value().length == 0)
             throw new IllegalArgumentException("Missing header '" + KafkaTopics.HEADER_EVENT_TYPE + "'");
-        return new String(header.value(), StandardCharsets.UTF_8);
+
+        String eventType = new String(header.value(), StandardCharsets.UTF_8);
+
+        if (eventType.isBlank())
+            throw new IllegalArgumentException("Empty event type in Kafka message header");
+
+        return eventType;
+    }
+
+
+    private static UUID extractEventId(ConsumerRecord<String, String> consumerRecord) {
+        String key = consumerRecord.key();
+
+        if (key == null || key.isBlank())
+            throw new IllegalArgumentException("Missing Kafka message key (event ID)");
+
+        try {
+            return UUID.fromString(key);
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalArgumentException("Invalid event ID in Kafka message key: " + key, exception);
+        }
     }
 
 

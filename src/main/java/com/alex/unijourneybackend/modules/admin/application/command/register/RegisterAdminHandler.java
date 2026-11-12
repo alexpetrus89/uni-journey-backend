@@ -8,8 +8,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.alex.unijourneybackend.common.application.bus.command.CommandHandler;
+import com.alex.unijourneybackend.common.application.events.PendingDomainEventsPublisher;
 import com.alex.unijourneybackend.common.domain.exception.DataAccessServiceException;
-import com.alex.unijourneybackend.common.events.application.port.out.DomainEventPublisher;
 import com.alex.unijourneybackend.modules.admin.application.factory.AdminFactory;
 import com.alex.unijourneybackend.modules.admin.application.port.out.AdminRepositoryPort;
 import com.alex.unijourneybackend.modules.admin.domain.model.Admin;
@@ -34,7 +34,7 @@ public class RegisterAdminHandler
         AdminRepositoryPort port,
         AdminFactory factory,
         AdminCodeGenerator generator,
-        DomainEventPublisher publisher,
+        PendingDomainEventsPublisher publisher,
         RegistrationResponseFactory responseFactory
     ) {
         super(publisher, responseFactory);
@@ -58,11 +58,16 @@ public class RegisterAdminHandler
 
         // 2. creazione entità in memoria — nessun accesso al DB, fuori dal wrapper
         Admin admin = factory.create(command, code);
+
         Objects.requireNonNull(admin, "Admin cannot be null");
 
-        // 3. persistenza e pubblicazione evento
+        // 3. persistenza
         Admin savedAdmin = port.create(admin);
-        publishUserRegisteredEvent(savedAdmin);
+
+        // 4. pubblicazione eventi
+        publishPendingDomainEvents(savedAdmin);
+
+        // 5. costruzione response
         return buildRegistrationResponse(savedAdmin, savedAdmin.getAdminCode().value());
     }
 

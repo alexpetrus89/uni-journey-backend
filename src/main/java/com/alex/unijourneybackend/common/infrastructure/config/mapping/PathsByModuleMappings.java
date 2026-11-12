@@ -8,8 +8,8 @@ import org.springframework.validation.annotation.Validated;
 
 import jakarta.validation.constraints.NotEmpty;
 
-@ConfigurationProperties
 @Validated
+@ConfigurationProperties
 public record PathsByModuleMappings(
     @NotEmpty Map<String, List<String>> pathsByModule
 ) {}

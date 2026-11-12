@@ -5,6 +5,7 @@ import java.util.concurrent.TimeUnit;
 
 import org.springframework.stereotype.Service;
 
+import com.alex.unijourneybackend.common.application.events.PendingDomainEventsPublisher;
 import com.alex.unijourneybackend.modules.user.application.port.out.UserRepositoryPort;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
@@ -16,9 +17,11 @@ public class LoginAttemptService {
     private static final int BLOCK_DURATION_MINUTES = 30;
 
     private final UserRepositoryPort port;
+    private final PendingDomainEventsPublisher publisher;
 
-    public LoginAttemptService(UserRepositoryPort port) {
+    public LoginAttemptService(UserRepositoryPort port, PendingDomainEventsPublisher publisher) {
         this.port = port;
+        this.publisher = publisher;
     }
 
     // in-memory cache: IP → number of attempts + timestamp
@@ -42,6 +45,7 @@ public class LoginAttemptService {
         port.findByUsername(username).ifPresent(user -> {
             user.registerFailedLogin();
             port.save(user);
+            publisher.publish(user);
         });
     }
 

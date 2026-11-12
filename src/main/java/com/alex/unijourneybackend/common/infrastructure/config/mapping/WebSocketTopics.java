@@ -7,8 +7,8 @@ import org.springframework.validation.annotation.Validated;
 
 import jakarta.validation.constraints.NotEmpty;
 
-@ConfigurationProperties
 @Validated
+@ConfigurationProperties
 public record WebSocketTopics(
     @NotEmpty Map<String, String> topics
 ) {
@@ -16,9 +16,7 @@ public record WebSocketTopics(
         return topics.getOrDefault(eventType, "/topic/notifications");
     }
 
-    public Map<String, String> getTopics() {
-        return topics;
-    }
+    public Map<String, String> getTopics() { return topics; }
 
 
 }

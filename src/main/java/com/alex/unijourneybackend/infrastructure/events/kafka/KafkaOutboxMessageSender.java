@@ -1,6 +1,7 @@
 package com.alex.unijourneybackend.infrastructure.events.kafka;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 
 import org.apache.kafka.clients.producer.ProducerRecord;
@@ -21,12 +22,15 @@ public class KafkaOutboxMessageSender implements OutboxMessageSender {
 
     @Override
     public CompletableFuture<Void> send(ClaimedMessage message) {
-        var producerRecord = new ProducerRecord<>(KafkaTopics.DOMAIN_EVENTS, message.eventKey(), message.payload());
+
+        Objects.requireNonNull(message, "message must not be null");
+
+        var producerRecord = new ProducerRecord<>(KafkaTopics.DOMAIN_EVENTS, message.eventId().toString(), message.payload());
         producerRecord
             .headers()
             .add(KafkaTopics.HEADER_EVENT_TYPE, message.eventType().getBytes(StandardCharsets.UTF_8));
 
-        return kafkaTemplate.send(producerRecord).thenAccept(result -> { });
+        return kafkaTemplate.send(producerRecord).thenApply(result -> null);
     }
 
 

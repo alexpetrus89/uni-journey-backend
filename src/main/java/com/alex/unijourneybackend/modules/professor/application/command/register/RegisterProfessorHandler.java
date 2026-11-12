@@ -8,8 +8,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.alex.unijourneybackend.common.application.bus.command.CommandHandler;
+import com.alex.unijourneybackend.common.application.events.PendingDomainEventsPublisher;
 import com.alex.unijourneybackend.common.domain.exception.DataAccessServiceException;
-import com.alex.unijourneybackend.common.events.application.port.out.DomainEventPublisher;
 import com.alex.unijourneybackend.modules.professor.application.factory.ProfessorFactory;
 import com.alex.unijourneybackend.modules.professor.application.port.out.ProfessorRepositoryPort;
 import com.alex.unijourneybackend.modules.professor.domain.model.Professor;
@@ -35,7 +35,7 @@ public class RegisterProfessorHandler
         ProfessorRepositoryPort port,
         ProfessorFactory factory,
         ProfessorCodeGenerator generator,
-        DomainEventPublisher publisher,
+        PendingDomainEventsPublisher publisher,
         RegistrationResponseFactory responseFactory
     ) {
         super(publisher, responseFactory);
@@ -63,9 +63,13 @@ public class RegisterProfessorHandler
         Objects.requireNonNull(professor, "Professor cannot be null");
 
         // 3. persistenza e pubblicazione evento
-        Professor saved = port.create(professor);
-        publishUserRegisteredEvent(saved);
-        return buildRegistrationResponse(saved, saved.getProfessorCode().value());
+        Professor savedProfessor = port.create(professor);
+
+        // 4. pubblicazione eventi pendenti
+        publishPendingDomainEvents(savedProfessor);
+
+        // 5. costruzione response
+        return buildRegistrationResponse(savedProfessor, savedProfessor.getProfessorCode().value());
     }
 
 

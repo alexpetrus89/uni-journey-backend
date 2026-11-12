@@ -28,4 +28,6 @@ public class YamlPropertySourceFactory extends DefaultPropertySourceFactory {
             name != null ? name : resource.getResource().getFilename());
         return new PropertiesPropertySource(sourceName, properties);
     }
+
+
 }

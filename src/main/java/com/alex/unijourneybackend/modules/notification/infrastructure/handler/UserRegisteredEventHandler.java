@@ -2,7 +2,7 @@ package com.alex.unijourneybackend.modules.notification.infrastructure.handler;
 
 import org.springframework.stereotype.Component;
 
-import com.alex.unijourneybackend.modules.notification.infrastructure.delivery.NotificationDeliveryService;
+import com.alex.unijourneybackend.modules.notification.application.port.in.CreateNotificationUseCase;
 import com.alex.unijourneybackend.modules.notification.infrastructure.handler.support.AbstractNotificationEventHandler;
 import com.alex.unijourneybackend.modules.user.application.port.out.UserRepositoryPort;
 import com.alex.unijourneybackend.modules.user.domain.event.UserRegisteredEvent;
@@ -14,17 +14,36 @@ public class UserRegisteredEventHandler
 
     public UserRegisteredEventHandler(
         ObjectMapper mapper,
-        NotificationDeliveryService delivery,
+        CreateNotificationUseCase createNotification,
         UserRepositoryPort port
     ) {
-        super(mapper, delivery, port);
+        super(mapper, createNotification, port);
     }
 
-    @Override public String eventType() { return "USER_REGISTERED"; }
-    @Override protected Class<UserRegisteredEvent> eventClass() { return UserRegisteredEvent.class; }
-    @Override protected String resolveRecipientUsername(UserRegisteredEvent event) { return event.username(); }
+    @Override
+    public String consumerName() {
+        return "notification.user-registered";
+    }
+
+    @Override
+    public String eventType() {
+        return UserRegisteredEvent.EVENT_TYPE;
+    }
+
+    @Override
+    protected Class<UserRegisteredEvent> eventClass() {
+        return UserRegisteredEvent.class;
+    }
+
+    @Override
+    protected String resolveRecipientUsername(UserRegisteredEvent event) {
+        return event.username();
+    }
+
+    @Override
+    protected String resolveMessage(UserRegisteredEvent event) {
+        return "Your account has been successfully registered.";
+    }
 
 
 }
-
-

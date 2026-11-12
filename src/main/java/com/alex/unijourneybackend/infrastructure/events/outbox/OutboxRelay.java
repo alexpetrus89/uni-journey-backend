@@ -36,18 +36,18 @@ public class OutboxRelay {
         try {
             sender.send(message).whenComplete((result, error) -> onSendCompleted(message, error));
         } catch (RuntimeException e) {
-            stateService.recordFailure(message.id(), e.toString());
+            stateService.recordFailure(message.id(), message.claimToken(), e.toString());
         }
     }
 
     private void onSendCompleted(ClaimedMessage message, Throwable error) {
         try {
             if (error == null) {
-                stateService.markSent(message.id());
-                log.info("Outbox message relayed: type={} key={}", message.eventType(), message.eventKey());
+                stateService.markSent(message.id(), message.claimToken());
+                log.info("Outbox message relayed: type={} key={}", message.eventType(), message.eventId());
             } else {
-                log.warn("Outbox relay failed: type={} key={}", message.eventType(), message.eventKey(), error);
-                stateService.recordFailure(message.id(), error.toString());
+                log.warn("Outbox relay failed: type={} key={}", message.eventType(), message.eventId(), error);
+                stateService.recordFailure(message.id(), message.claimToken(), error.toString());
             }
         } catch (RuntimeException e) {
             // il messaggio resta PROCESSING: verrà ripreso dopo STALE_PROCESSING_SECONDS

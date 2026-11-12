@@ -16,4 +16,5 @@ public interface HasDomainEvents {
      */
     void clearEvents();
 
+
 }

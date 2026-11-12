@@ -1,6 +1,5 @@
 package com.alex.unijourneybackend.modules.examination_outcome.application.support;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 
@@ -13,25 +12,24 @@ public abstract class AbstractExaminationOutcomeApplicationService {
     private final DomainEventPublisher publisher;
 
     protected AbstractExaminationOutcomeApplicationService(DomainEventPublisher publisher) {
-        this.publisher = publisher;
+        this.publisher = Objects.requireNonNull(publisher);
     }
 
-
     /**
-     * Publishes an outcome resolved event (refuse / confirm insufficient-absent).
-     * @param student    the student who resolved the outcome
+     * Publishes an outcome resolved event.
+     *
+     * @param student the student who resolved the outcome
      * @param courseName the course the outcome is for
-     * @param message    the resolution message (e.g. "Refused by the student")
+     * @param message the resolution message
      */
     protected void publishOutcomeResolvedEvent(Student student, String courseName, String message) {
+        Objects.requireNonNull(student, "Student must not be null");
 
-        ExamOutcomeResolvedEvent event = new ExamOutcomeResolvedEvent(
+        ExamOutcomeResolvedEvent event = ExamOutcomeResolvedEvent.create(
             student.getUsername(),
             student.getId().toString(),
             courseName,
-            message,
-            "EXAM_OUTCOME_RESOLVED",
-            Instant.now()
+            message
         );
 
         publisher.publish(Objects.requireNonNull(List.of(event)));
