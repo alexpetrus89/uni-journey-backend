@@ -87,6 +87,16 @@ public class NotificationDeliveryPersistenceAdapter
         return repository.findById(id).map(mapper::toDomain);
     }
 
+
+    @Override
+    @SuppressWarnings("null")
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<NotificationDelivery> findByIdForUpdate(UUID id) {
+        return repository
+            .findByIdForUpdate(id)
+            .map(mapper::toDomain);
+    }
+
     @Override
     @SuppressWarnings("null")
     public Optional<NotificationDelivery> findByEventIdAndRecipientKeyAndChannel(

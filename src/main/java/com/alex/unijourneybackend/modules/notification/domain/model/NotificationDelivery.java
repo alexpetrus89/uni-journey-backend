@@ -219,10 +219,17 @@ public final class NotificationDelivery {
 
     public void markReceived(Instant now) {
         requireChannel(NotificationChannel.WEB_SOCKET);
-        requireStatus(NotificationDeliveryStatus.AWAITING_ACK);
+
+        if (status != NotificationDeliveryStatus.PENDING
+                && status != NotificationDeliveryStatus.PROCESSING
+                    && status != NotificationDeliveryStatus.AWAITING_ACK
+                        && status != NotificationDeliveryStatus.FAILED) {
+            throw new IllegalStateException("Cannot mark delivery as received from status: " + status);
+        }
 
         receivedAt = Objects.requireNonNull(now);
         status = NotificationDeliveryStatus.RECEIVED;
+        nextAttemptAt = null;
         lastError = null;
     }
 

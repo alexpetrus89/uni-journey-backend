@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.alex.unijourneybackend.modules.notification.application.dto.NotificationDeliveryResult;
 import com.alex.unijourneybackend.modules.notification.application.port.out.NotificationDeliveryAttemptRepositoryPort;
 import com.alex.unijourneybackend.modules.notification.application.port.out.NotificationDeliveryRepositoryPort;
+import com.alex.unijourneybackend.modules.notification.domain.model.NotificationChannel;
 import com.alex.unijourneybackend.modules.notification.domain.model.NotificationDelivery;
 import com.alex.unijourneybackend.modules.notification.domain.model.NotificationDeliveryAttempt;
 import com.alex.unijourneybackend.modules.notification.domain.valueobject.NotificationDeliveryAttemptStatus;
@@ -60,7 +61,7 @@ public class NotificationDeliveryFinalizationService {
         Objects.requireNonNull(now, "Current time is required");
 
         NotificationDelivery delivery = deliveryRepository
-            .findById(deliveryId)
+            .findByIdForUpdate(deliveryId)
             .orElseThrow(() -> new IllegalStateException("Notification delivery not found: " + deliveryId));
 
         NotificationDeliveryAttempt attempt = attemptRepository
@@ -83,7 +84,14 @@ public class NotificationDeliveryFinalizationService {
 
         switch (delivery.getChannel()) {
             case EMAIL -> delivery.markAccepted(now);
-            case WEB_SOCKET -> delivery.markAwaitingAck(now.plus(acknowledgementTimeout));
+
+            case WEB_SOCKET -> {
+                if (delivery.getStatus() == NotificationDeliveryStatus.PROCESSING) {
+                    delivery.markAwaitingAck(now.plus(acknowledgementTimeout));
+                } else if (delivery.getStatus() != NotificationDeliveryStatus.RECEIVED) {
+                    throw new IllegalStateException("Unexpected notification delivery status: " + delivery.getStatus());
+                }
+            }
             default -> throw new IllegalStateException("Unsupported notification channel: " + delivery.getChannel());
         }
 
@@ -97,6 +105,16 @@ public class NotificationDeliveryFinalizationService {
         NotificationDeliveryResult result,
         Instant now
     ) {
+        if (delivery.getChannel() == NotificationChannel.WEB_SOCKET
+            && delivery.getStatus() == NotificationDeliveryStatus.RECEIVED) {
+            attempt.completeSuccessfully(now, null);
+
+            attemptRepository.save(attempt);
+            deliveryRepository.save(delivery);
+            return;
+        }
+
+
         attempt.markFailed(now, result.errorCode(), result.errorMessage());
 
         if (attempt.getAttemptNumber() >= maxAttempts) {
@@ -113,8 +131,8 @@ public class NotificationDeliveryFinalizationService {
         if (!delivery.getId().equals(attempt.getDeliveryId()))
             throw new IllegalStateException("The attempt does not belong to the specified delivery");
 
-        if (delivery.getStatus() != NotificationDeliveryStatus.PROCESSING)
-            throw new IllegalStateException("Delivery is not in PROCESSING status: " + delivery.getStatus());
+        if (delivery.getStatus() != NotificationDeliveryStatus.PROCESSING && delivery.getStatus() != NotificationDeliveryStatus.RECEIVED)
+            throw new IllegalStateException("Notification delivery is not processing or already received: " + delivery.getId());
 
         if (attempt.getStatus() != NotificationDeliveryAttemptStatus.IN_PROGRESS)
             throw new IllegalStateException("Attempt is not in IN_PROGRESS status: " + attempt.getStatus());

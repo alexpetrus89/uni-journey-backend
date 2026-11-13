@@ -69,6 +69,26 @@ public interface NotificationDeliveryRepositoryPort {
     @NonNull
     List<NotificationDelivery> findPendingBefore(@NonNull Instant now);
 
+
+    /**
+     * Finds and locks pending deliveries eligible for processing.
+     * Must be invoked within an active transaction.
+     */
+    @NonNull
+    List<NotificationDelivery> findPendingForUpdate(@NonNull Instant now, int batchSize);
+
+
+    /**
+     * Finds and locks a notification delivery by its ID.
+     * Must be invoked within an active transaction.
+     *
+     * @param id the ID of the notification delivery
+     * @return an Optional containing the locked delivery if found
+     */
+    @NonNull
+    Optional<NotificationDelivery> findByIdForUpdate(@NonNull UUID id);
+
+
     /**
      * Saves the given notification delivery if it does not already exist.
      *
@@ -77,13 +97,6 @@ public interface NotificationDeliveryRepositoryPort {
      */
     @NonNull
     Optional<NotificationDelivery> saveIfNew(@NonNull NotificationDelivery delivery);
-
-    /**
-     * Finds and locks pending deliveries eligible for processing.
-     * Must be invoked within an active transaction.
-     */
-    @NonNull
-    List<NotificationDelivery> findPendingForUpdate(@NonNull Instant now, int batchSize);
 
 
 }

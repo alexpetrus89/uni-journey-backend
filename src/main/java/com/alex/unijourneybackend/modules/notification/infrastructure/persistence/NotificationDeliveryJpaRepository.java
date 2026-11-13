@@ -7,11 +7,14 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.alex.unijourneybackend.modules.notification.domain.model.NotificationChannel;
+
+import jakarta.persistence.LockModeType;
 
 public interface NotificationDeliveryJpaRepository
     extends JpaRepository<NotificationDeliveryJpaEntity, UUID>,
@@ -110,6 +113,16 @@ public interface NotificationDeliveryJpaRepository
         ORDER BY d.nextAttemptAt ASC, d.id ASC
     """)
     List<NotificationDeliveryJpaEntity> findPendingBefore(@Param("now") Instant now);
+
+
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+        SELECT d
+        FROM NotificationDeliveryJpaEntity d
+        WHERE d.id = :id
+    """)
+    Optional<NotificationDeliveryJpaEntity> findByIdForUpdate(@Param("id") UUID id);
 
 
 }

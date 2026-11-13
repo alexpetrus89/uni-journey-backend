@@ -2,11 +2,13 @@ package com.alex.unijourneybackend.modules.student.domain.model;
 
 import java.time.LocalDate;
 import java.util.Objects;
+import java.util.UUID;
 
 import com.alex.unijourneybackend.common.domain.exception.InvalidDomainStateException;
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
 import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.DegreeCourseId;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
+import com.alex.unijourneybackend.modules.study_plan.domain.event.StudyPlanUpdatedEvent;
 import com.alex.unijourneybackend.modules.study_plan.domain.model.StudyPlan;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
 import com.alex.unijourneybackend.modules.user.domain.model.UserSnapshot;
@@ -79,6 +81,29 @@ public class Student extends User {
     public void addCourseToStudyPlan(CourseId courseId) { studyPlan.addCourse(courseId); }
     public void removeCourseFromStudyPlan(CourseId courseId) { studyPlan.removeCourse(courseId); }
     public boolean hasCourseInStudyPlan(CourseId courseId) { return studyPlan.containsCourse(courseId); }
+
+    public void swapCourseInStudyPlan(
+        CourseId courseToRemove,
+        CourseId courseToAdd,
+        String courseRemoved,
+        String courseAdded
+    ) {
+        Objects.requireNonNull(courseToRemove, "Course to remove cannot be null");
+        Objects.requireNonNull(courseToAdd, "Course to add cannot be null");
+        Objects.requireNonNull(courseRemoved, "Removed course name cannot be null");
+        Objects.requireNonNull(courseAdded, "Added course name cannot be null");
+
+        if (!studyPlan.containsCourse(courseToRemove))
+            throw new IllegalArgumentException("Course to remove does not belong to the study plan.");
+
+        if (studyPlan.containsCourse(courseToAdd))
+            throw new IllegalArgumentException("Course to add already belongs to the study plan.");
+
+        studyPlan.removeCourse(courseToRemove);
+        studyPlan.addCourse(courseToAdd);
+
+        registerEvent(StudyPlanUpdatedEvent.create(UUID.randomUUID() , getUsername(), getId().toString(), courseRemoved, courseAdded));
+    }
 
     @Override
     public boolean equals(Object object) {
