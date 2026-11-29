@@ -1,5 +1,7 @@
 package com.alex.unijourneybackend.modules.student.application.port.out;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.lang.NonNull;
@@ -36,6 +38,12 @@ public interface StudentRepositoryPort {
     Optional<Student> findByUsername(@NonNull String username);
 
     /**
+     * Retrieves all students with the given registers.
+     */
+    @NonNull
+    List<Student> findByRegisters(@NonNull Collection<Register> registers);
+
+    /**
      * Creates a new student.
      * @param student The student to create.
      * @return The created student.
@@ -64,4 +72,4 @@ public interface StudentRepositoryPort {
     boolean existsByRegister(@NonNull Register register);
 
 
-}
+}

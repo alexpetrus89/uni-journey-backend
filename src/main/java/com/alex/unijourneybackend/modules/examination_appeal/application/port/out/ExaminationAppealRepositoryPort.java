@@ -11,6 +11,7 @@ import com.alex.unijourneybackend.common.domain.pagination.PageQuery;
 import com.alex.unijourneybackend.common.domain.pagination.PageResult;
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
 import com.alex.unijourneybackend.modules.examination_appeal.domain.model.ExaminationAppeal;
+import com.alex.unijourneybackend.modules.professor.domain.valueobject.ProfessorCode;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
 
 public interface ExaminationAppealRepositoryPort {
@@ -75,6 +76,14 @@ public interface ExaminationAppealRepositoryPort {
      * @return list of examination appeals
      */
     @NonNull List<ExaminationAppeal> findBookedBy(@NonNull Register register);
+
+
+    /**
+     * Retrieves all examination appeals managed by the given professor, most recent first.
+     * @param professorCode the professor code
+     * @return list of examination appeals
+     */
+    @NonNull List<ExaminationAppeal> findByProfessorCode(@NonNull ProfessorCode professorCode);
 
 
     /**

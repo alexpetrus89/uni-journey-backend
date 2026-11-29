@@ -43,3 +43,7 @@ docker/postgres/postgres_username
 docker/postgres/postgres_password
 # Local HashiCorp Vault keys
 docker/vault/keys
+
+# Backup files
+database-backup/
+*.dump

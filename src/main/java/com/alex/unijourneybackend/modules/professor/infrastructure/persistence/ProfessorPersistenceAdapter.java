@@ -56,6 +56,13 @@ public class ProfessorPersistenceAdapter implements ProfessorRepositoryPort {
     }
 
     @Override
+    @SuppressWarnings("null")
+    public Optional<Professor> findByUsername(String username) {
+        return DataAccessGuard.call(FIND_ERROR, () -> repository.findByUsername(username).map(mapper::toDomain));
+    }
+
+
+    @Override
     @Transactional
     @SuppressWarnings("null")
     public Professor create(Professor professor) {
@@ -85,4 +92,4 @@ public class ProfessorPersistenceAdapter implements ProfessorRepositoryPort {
         return DataAccessGuard.call("Database error while generating professor code",
             () -> repository.existsByProfessorCode_Value(code.value()));
     }
-}
+}

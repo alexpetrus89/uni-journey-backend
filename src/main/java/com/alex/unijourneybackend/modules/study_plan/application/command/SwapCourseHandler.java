@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.alex.unijourneybackend.common.application.bus.command.CommandHandler;
 import com.alex.unijourneybackend.common.application.events.PendingDomainEventsPublisher;
+import com.alex.unijourneybackend.common.domain.exception.StateConflictException;
 import com.alex.unijourneybackend.modules.course.application.port.out.CourseRepositoryPort;
 import com.alex.unijourneybackend.modules.course.domain.model.Course;
 import com.alex.unijourneybackend.modules.degree_course.application.port.out.DegreeCourseRepositoryPort;
@@ -74,7 +75,7 @@ public class SwapCourseHandler
             .orElseThrow(() -> new NoSuchElementException("Course not found: " + command.courseToAdd()));
 
         if (!courseToAdd.getCfu().equals(courseToRemove.getCfu()))
-            throw new IllegalStateException("The new course must have the same number of CFU as the course to be replaced.");
+            throw new StateConflictException("The new course must have the same number of CFU as the course to be replaced.");
 
         student.swapCourseInStudyPlan(courseToRemove.getId(), courseToAdd.getId(), courseToRemove.getName(), courseToAdd.getName());
 

@@ -1,5 +1,6 @@
 package com.alex.unijourneybackend.modules.student.infrastructure.persistence;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -21,6 +22,8 @@ public interface StudentJpaRepository
 
     Optional<StudentJpaEntity> findByRegister_Value(String value);
 
+    List<StudentJpaEntity> findByRegister_ValueIn(Collection<String> values);
+
     Optional<StudentJpaEntity> findByUsername(String username);
 
     List<StudentJpaEntity> findByFirstNameIgnoreCaseAndLastNameIgnoreCase(String firstName, String lastName);
@@ -30,4 +33,4 @@ public interface StudentJpaRepository
     boolean existsByTaxCode_Value(String value);
 
 
-}
+}

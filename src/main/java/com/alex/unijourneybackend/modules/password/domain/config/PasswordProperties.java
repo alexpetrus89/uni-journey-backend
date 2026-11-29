@@ -1,14 +1,9 @@
 package com.alex.unijourneybackend.modules.password.domain.config;
 
-import java.util.List;
 import java.util.Map;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.context.annotation.Bean;
 import org.springframework.stereotype.Component;
-
-import com.alex.unijourneybackend.modules.password.domain.policy.PasswordRule;
-import com.alex.unijourneybackend.modules.password.domain.policy.PasswordRuleEngine;
 
 @Component
 @ConfigurationProperties(prefix = "password")
@@ -49,13 +44,6 @@ public class PasswordProperties {
         public void setExpectedSize(long expectedSize) { this.expectedSize = expectedSize; }
         public void setFalsePositiveRate(double falsePositiveRate) { this.falsePositiveRate = falsePositiveRate; }
 
-    }
-
-
-    @Bean
-    @SuppressWarnings("unused")
-    PasswordRuleEngine passwordRuleEngine(List<PasswordRule> rules) {
-        return new PasswordRuleEngine(rules);
     }
 
 

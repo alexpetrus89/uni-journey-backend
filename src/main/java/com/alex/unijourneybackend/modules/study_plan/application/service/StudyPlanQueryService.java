@@ -1,4 +1,4 @@
-package com.alex.unijourneybackend.modules.study_plan.application.query;
+package com.alex.unijourneybackend.modules.study_plan.application.service;
 
 import java.util.Comparator;
 import java.util.List;
@@ -16,6 +16,8 @@ import com.alex.unijourneybackend.modules.degree_course.domain.model.DegreeCours
 import com.alex.unijourneybackend.modules.student.application.assembler.StudyPlanResponseAssembler;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
+import com.alex.unijourneybackend.modules.study_plan.application.query.GetAvailableCoursesQuery;
+import com.alex.unijourneybackend.modules.study_plan.application.query.GetStudyPlanQuery;
 import com.alex.unijourneybackend.modules.study_plan.web.dto.response.StudyPlanResponse;
 
 

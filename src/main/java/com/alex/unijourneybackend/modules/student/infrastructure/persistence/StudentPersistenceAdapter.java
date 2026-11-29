@@ -1,6 +1,8 @@
 package com.alex.unijourneybackend.modules.student.infrastructure.persistence;
 
 import java.util.NoSuchElementException;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;
@@ -57,6 +59,16 @@ public class StudentPersistenceAdapter implements StudentRepositoryPort {
     }
 
     @Override
+    @SuppressWarnings("null")
+    public List<Student> findByRegisters(Collection<Register> registers) {
+        if (registers.isEmpty()) return List.of();
+        return DataAccessGuard.call(FIND_ERROR, () -> repository
+            .findByRegister_ValueIn(registers.stream().map(Register::value).toList())
+            .stream().map(mapper::toDomain).toList());
+    }
+
+
+    @Override
     @Transactional
     @SuppressWarnings("null")
     public Student create(Student student) {
@@ -104,4 +116,4 @@ public class StudentPersistenceAdapter implements StudentRepositoryPort {
     }
 
 
-}
+}

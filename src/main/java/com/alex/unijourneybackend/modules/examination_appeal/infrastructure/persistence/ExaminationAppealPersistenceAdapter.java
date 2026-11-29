@@ -18,6 +18,7 @@ import com.alex.unijourneybackend.common.infrastructure.persistence.DataAccessGu
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
 import com.alex.unijourneybackend.modules.examination_appeal.application.port.out.ExaminationAppealRepositoryPort;
 import com.alex.unijourneybackend.modules.examination_appeal.domain.model.ExaminationAppeal;
+import com.alex.unijourneybackend.modules.professor.domain.valueobject.ProfessorCode;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
 
 @Repository
@@ -89,6 +90,14 @@ public class ExaminationAppealPersistenceAdapter implements ExaminationAppealRep
 
     @Override
     @SuppressWarnings("null")
+    public List<ExaminationAppeal> findByProfessorCode(ProfessorCode professorCode) {
+        return DataAccessGuard.call(FIND_ERROR, () -> repository
+            .findByProfessorCode_ValueOrderByDateDesc(professorCode.value()).stream().map(mapper::toDomain).toList());
+    }
+
+
+    @Override
+    @SuppressWarnings("null")
     public List<ExaminationAppeal> findByDateBefore(LocalDate date) {
         return DataAccessGuard.call(FIND_ERROR, () -> repository.findByDateBefore(date).stream().map(mapper::toDomain).toList());
     }
@@ -117,4 +126,4 @@ public class ExaminationAppealPersistenceAdapter implements ExaminationAppealRep
     }
 
 
-}
+}

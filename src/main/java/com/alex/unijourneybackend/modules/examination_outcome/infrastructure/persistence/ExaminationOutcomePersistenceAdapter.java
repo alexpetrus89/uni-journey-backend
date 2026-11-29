@@ -39,6 +39,13 @@ public class ExaminationOutcomePersistenceAdapter implements ExaminationOutcomeR
     }
 
     @Override
+    @SuppressWarnings("null")
+    public List<ExaminationOutcome> findByAppealId(Long appealId) {
+        return DataAccessGuard.call(FIND_ERROR, () -> repository.findByAppealId(appealId).stream().map(mapper::toDomain).toList());
+    }
+
+
+    @Override
     @Transactional
     @SuppressWarnings("null")
     public ExaminationOutcome save(ExaminationOutcome outcome) {
@@ -69,4 +76,4 @@ public class ExaminationOutcomePersistenceAdapter implements ExaminationOutcomeR
         DataAccessGuard.run("Database error while deleting examination outcomes.",
             () -> repository.deleteByRegister(register.value()));
     }
-}
+}

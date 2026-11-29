@@ -23,8 +23,7 @@ public class BloomFilterPasswordBlacklist implements PasswordBlacklist {
     public BloomFilterPasswordBlacklist(
         PasswordProperties properties,
         ResourceLoader loader
-    ) throws IOException
-    {
+    ) throws IOException {
 
         var blacklist = properties.getBlacklist();
 
@@ -37,15 +36,14 @@ public class BloomFilterPasswordBlacklist implements PasswordBlacklist {
         if (!blacklist.isEnabled()) return;
 
         String filePath = blacklist.getFile();
+
         if (filePath == null) return;
 
         Resource resource = loader.getResource(filePath);
 
         try (
             InputStream is = resource.getInputStream();
-            BufferedReader reader = new BufferedReader(
-                new InputStreamReader(is, StandardCharsets.UTF_8)
-            )
+            BufferedReader reader = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))
         ) {
 
             String line;

@@ -6,6 +6,7 @@ import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
 
+import com.alex.unijourneybackend.common.domain.exception.ResourceOwnershipException;
 import com.alex.unijourneybackend.common.domain.exception.StateConflictException;
 import com.alex.unijourneybackend.common.validation.guard.Guard;
 import com.alex.unijourneybackend.modules.course.domain.model.Course;
@@ -86,6 +87,31 @@ public final class ExaminationAppeal {
         registers.remove(register);
     }
 
+    // ----- regole lato professore
+    /** Il docente che ha creato l'appello è l'unico a poterlo gestire. */
+    public void assertManagedBy(ProfessorCode professor) {
+        Objects.requireNonNull(professor, "professor must not be null");
+        if (!professorCode.equals(professor))
+            throw new ResourceOwnershipException("This appeal is not managed by the authenticated professor");
+    }
+
+    /** Un appello con studenti prenotati non può essere eliminato (gli esiti dipendono dalle prenotazioni). */
+    public void assertDeletable() {
+        if (!registers.isEmpty())
+            throw new StateConflictException("An appeal with booked students cannot be deleted.");
+    }
+
+    /** I voti si registrano dal giorno dell'appello in poi. */
+    public boolean isGradable(LocalDate today) { return !today.isBefore(date); }
+
+    public void assertGradable(Register register, LocalDate today) {
+        Objects.requireNonNull(register, "register must not be null");
+        if (!isGradable(today))
+            throw new StateConflictException("Results can be recorded only from the date of the appeal.");
+        if (!registers.contains(register))
+            throw new StateConflictException("The student is not booked for this appeal.");
+    }
+
     /** Scaduto e senza prenotati: può essere eliminato da un job di pulizia. */
     public boolean isExpiredAndEmpty(LocalDate today) { return today.isAfter(date) && registers.isEmpty(); }
 
@@ -115,4 +141,4 @@ public final class ExaminationAppeal {
     }
 
 
-}
+}

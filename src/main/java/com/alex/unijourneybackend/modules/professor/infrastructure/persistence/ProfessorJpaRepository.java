@@ -13,6 +13,8 @@ public interface ProfessorJpaRepository
 
     Optional<ProfessorJpaEntity> findByProfessorCode_Value(String value);
 
+    Optional<ProfessorJpaEntity> findByUsername(String username);
+
     Optional<ProfessorJpaEntity> findByTaxCode_Value(String value);
 
     List<ProfessorJpaEntity> findByFirstNameIgnoreCaseAndLastNameIgnoreCase(String firstName, String lastName);

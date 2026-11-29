@@ -19,6 +19,8 @@ public interface ExaminationAppealJpaRepository
 
     List<ExaminationAppealJpaEntity> findByDateBefore(LocalDate date);
 
+    List<ExaminationAppealJpaEntity> findByProfessorCode_ValueOrderByDateDesc(String professorCode);
+
     @Query("""
         select a from ExaminationAppealJpaEntity a
         where a.courseId.id in :courseIds

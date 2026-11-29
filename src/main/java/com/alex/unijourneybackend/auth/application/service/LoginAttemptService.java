@@ -4,6 +4,7 @@ import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.alex.unijourneybackend.common.application.events.PendingDomainEventsPublisher;
 import com.alex.unijourneybackend.modules.user.application.port.out.UserRepositoryPort;
@@ -31,6 +32,7 @@ public class LoginAttemptService {
         .maximumSize(10_000)
         .build();
 
+    @Transactional
     public void onLoginFailure(String ip, String username) {
         Objects.requireNonNull(username);
         // 1. Increment attempts per IP — atomic: the compute() method on the Caffeine map
@@ -49,6 +51,7 @@ public class LoginAttemptService {
         });
     }
 
+    @Transactional
     public void onLoginSuccess(String ip, String username) {
         Objects.requireNonNull(username);
         // 1. reset attempts

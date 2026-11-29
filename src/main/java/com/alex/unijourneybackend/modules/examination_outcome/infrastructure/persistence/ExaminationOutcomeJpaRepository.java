@@ -8,7 +8,9 @@ public interface ExaminationOutcomeJpaRepository extends JpaRepository<Examinati
 
     List<ExaminationOutcomeJpaEntity> findByRegister(String register);
 
+    List<ExaminationOutcomeJpaEntity> findByAppealId(Long appealId);
+
     void deleteByRegister(String register);
 
 
-}
+}

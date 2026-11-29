@@ -20,6 +20,9 @@
     ],
     "adminUrls": [
         "/user_admin/**",
+        "/api/v1/admins/**",
+        "/api/v1/students/**",
+        "/api/v1/professors/**",
         "/api/v1/user/read/all",
         "/api/v1/user/manage",
         "/api/v1/user/delete",
@@ -53,6 +56,7 @@
     ],
     "professorUrls": [
         "/user_professor/**",
+        "/api/v1/teaching/**",
         "/api/v1/user/create/professor",
         "/api/v1/course/read/professor",
         "/api/v1/examination-appeal/read/professor",

@@ -38,6 +38,12 @@ public interface ProfessorRepositoryPort {
     Optional<Professor> findByProfessorCode(@NonNull ProfessorCode code);
 
     /**
+     * Retrieves a professor by username (the authenticated principal name).
+     */
+    @NonNull
+    Optional<Professor> findByUsername(@NonNull String username);
+
+    /**
      * Creates a new professor.
      * @param admin The professor to create.
      * @return The created professor.

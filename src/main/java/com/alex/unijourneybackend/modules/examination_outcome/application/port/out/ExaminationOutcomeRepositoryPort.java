@@ -9,10 +9,8 @@ import com.alex.unijourneybackend.modules.examination_outcome.domain.model.Exami
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
 
 /**
- * Scoperta solo sulle operazioni richieste dai casi d'uso lato studente
- * attualmente implementati (lettura/cancellazione). Se in futuro serviranno
- * handler lato professore (creazione outcome, cleanup schedulato) la porta
- * va estesa di conseguenza.
+ * Operazioni richieste dai casi d'uso lato studente (lettura/chiusura) e lato
+ * professore (registrazione dei risultati di un appello).
  */
 public interface ExaminationOutcomeRepositoryPort {
 
@@ -29,6 +27,13 @@ public interface ExaminationOutcomeRepositoryPort {
      * @return list of outcomes
      */
     @NonNull List<ExaminationOutcome> findByRegister(@NonNull Register register);
+
+    /**
+     * Retrieves all examination outcomes of the given appeal.
+     * @param appealId the appeal id
+     * @return list of outcomes
+     */
+    @NonNull List<ExaminationOutcome> findByAppealId(@NonNull Long appealId);
 
     /**
      * Saves an examination outcome.
@@ -50,4 +55,4 @@ public interface ExaminationOutcomeRepositoryPort {
     void deleteByRegister(@NonNull Register register);
 
 
-}
+}
