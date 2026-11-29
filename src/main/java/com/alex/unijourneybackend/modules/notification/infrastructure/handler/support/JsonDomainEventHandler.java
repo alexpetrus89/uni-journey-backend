@@ -8,8 +8,8 @@ import org.springframework.lang.NonNull;
 import com.alex.unijourneybackend.common.events.application.dto.DomainEventEnvelope;
 import com.alex.unijourneybackend.common.events.application.port.in.DomainEventHandler;
 import com.alex.unijourneybackend.common.events.domain.model.DomainEvent;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 public abstract class JsonDomainEventHandler<E extends DomainEvent>
     implements DomainEventHandler {
@@ -32,7 +32,7 @@ public abstract class JsonDomainEventHandler<E extends DomainEvent>
 
         try {
             event = objectMapper.readValue(envelope.payload(), targetType);
-        } catch (JsonProcessingException ex) {
+        } catch (JacksonException ex) {
             throw new IllegalStateException("Failed to deserialize event: type=%s eventId=%s".formatted(envelope.type(), envelope.eventId()), ex);
         }
 

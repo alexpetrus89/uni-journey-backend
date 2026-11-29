@@ -14,7 +14,7 @@ import com.alex.unijourneybackend.modules.notification.application.command.Notif
 import com.alex.unijourneybackend.modules.notification.application.port.in.CreateNotificationUseCase;
 import com.alex.unijourneybackend.modules.notification.domain.model.NotificationChannel;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 
 public abstract class AbstractMultiRecipientNotificationEventHandler<E extends DomainEvent>
         extends JsonDomainEventHandler<E> {

@@ -13,7 +13,7 @@ import com.alex.unijourneybackend.modules.user.application.port.out.UserReposito
 import com.alex.unijourneybackend.modules.user.domain.event.AccountLockedEvent;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 
 @Component
 public class AccountLockedEventHandler

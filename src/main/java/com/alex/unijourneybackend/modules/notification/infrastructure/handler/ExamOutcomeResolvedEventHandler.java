@@ -6,7 +6,7 @@ import com.alex.unijourneybackend.modules.notification.application.port.in.Creat
 import com.alex.unijourneybackend.modules.notification.domain.event.ExamOutcomeResolvedEvent;
 import com.alex.unijourneybackend.modules.notification.infrastructure.handler.support.AbstractNotificationEventHandler;
 import com.alex.unijourneybackend.modules.user.application.port.out.UserRepositoryPort;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 
 @Component
 public class ExamOutcomeResolvedEventHandler

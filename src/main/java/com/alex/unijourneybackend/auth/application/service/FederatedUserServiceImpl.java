@@ -23,8 +23,9 @@ import com.alex.unijourneybackend.auth.infrastructure.security.oauth2.user.Custo
 import com.alex.unijourneybackend.auth.infrastructure.security.oauth2.user.CustomOidcUser;
 import com.alex.unijourneybackend.auth.infrastructure.security.oauth2.user.FederatedUser;
 import com.alex.unijourneybackend.common.infrastructure.exception.GitHubEmailFetchException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 
 @Service
@@ -86,7 +87,7 @@ public class FederatedUserServiceImpl implements FederatedUserService {
 
             for (JsonNode node : objectMapper.readTree(response.body())) {
                 if (node.path("primary").asBoolean(false) && node.path("verified").asBoolean(false)) {
-                    String email = node.path("email").asText(null);
+                    String email = node.path("email").asString(null);
                     if (StringUtils.hasText(email)) return email;
                 }
             }
@@ -96,8 +97,7 @@ public class FederatedUserServiceImpl implements FederatedUserService {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new GitHubEmailFetchException("Thread interrupted while fetching email from GitHub", e);
-        } catch (IOException e) {
-            // also includes JSON parsing errors
+        } catch (IOException | JacksonException e) {
             throw new GitHubEmailFetchException("Failed to fetch email from GitHub", e);
         }
     }

@@ -16,7 +16,7 @@ import com.alex.unijourneybackend.modules.notification.domain.event.Notification
 import com.alex.unijourneybackend.modules.notification.domain.model.NotificationChannel;
 import com.alex.unijourneybackend.modules.user.application.port.out.UserRepositoryPort;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 
 public abstract class AbstractNotificationEventHandler<E extends DomainEvent>
         extends JsonDomainEventHandler<E> {

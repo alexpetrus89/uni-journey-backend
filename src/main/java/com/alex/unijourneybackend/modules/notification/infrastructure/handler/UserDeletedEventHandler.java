@@ -9,7 +9,7 @@ import com.alex.unijourneybackend.common.events.application.dto.DomainEventEnvel
 import com.alex.unijourneybackend.modules.notification.application.port.in.SendAccountDeletionConfirmationUseCase;
 import com.alex.unijourneybackend.modules.notification.infrastructure.handler.support.JsonDomainEventHandler;
 import com.alex.unijourneybackend.modules.user.domain.event.UserDeletedEvent;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 
 @Component
 public class UserDeletedEventHandler

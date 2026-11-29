@@ -11,7 +11,7 @@ import com.alex.unijourneybackend.modules.notification.domain.event.FacultyNewsE
 import com.alex.unijourneybackend.modules.notification.infrastructure.handler.support.AbstractMultiRecipientNotificationEventHandler;
 import com.alex.unijourneybackend.modules.user.application.port.out.UserRepositoryPort;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 
 @Component
 public class FacultyNewsEventHandler

@@ -13,14 +13,13 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.cache.RedisCacheConfiguration;
 import org.springframework.data.redis.cache.RedisCacheManager;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
-import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer;
+import org.springframework.data.redis.serializer.GenericJacksonJsonRedisSerializer;
 import org.springframework.data.redis.serializer.RedisSerializationContext;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
 
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.PropertyAccessor;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 @Configuration
 @EnableCaching
@@ -38,16 +37,13 @@ public class UniJourneyRedisCacheConfig {
         // 🔹 Serializzatore chiavi (String)
         StringRedisSerializer keySerializer = new StringRedisSerializer();
 
-        // 🔹 Configurazione ObjectMapper per JSON
-        ObjectMapper objectMapper = new ObjectMapper();
-
-        // 🔹 Serializzatore valori (JSON)
-        GenericJackson2JsonRedisSerializer valueSerializer = new GenericJackson2JsonRedisSerializer(
-            Objects.requireNonNull(
-                objectMapper
-                    .setDefaultPropertyInclusion(JsonInclude.Include.NON_NULL)
-                    .setVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.ANY))
-        );
+        // 🔹 Serializzatore valori (JSON, Jackson 3)
+        GenericJacksonJsonRedisSerializer valueSerializer = GenericJacksonJsonRedisSerializer.builder()
+            .customize(builder -> builder
+                .changeDefaultPropertyInclusion(incl -> incl.withValueInclusion(JsonInclude.Include.NON_NULL))
+                .changeDefaultVisibility(vc -> vc.withVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.ANY)))
+            .enableSpringCacheNullValueSupport()
+            .build();
 
         // 🔹 Configurazione base (default)
         RedisCacheConfiguration defaultConfig = RedisCacheConfiguration

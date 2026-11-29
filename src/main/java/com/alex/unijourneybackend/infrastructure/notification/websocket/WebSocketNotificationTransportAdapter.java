@@ -7,8 +7,8 @@ import com.alex.unijourneybackend.infrastructure.web.registry.UniJourneyPathsReg
 import com.alex.unijourneybackend.infrastructure.websocket.WebSocketService;
 import com.alex.unijourneybackend.modules.notification.application.dto.NotificationDeliveryMessage;
 import com.alex.unijourneybackend.modules.notification.application.port.out.WebSocketNotificationTransport;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 @Component
 public class WebSocketNotificationTransportAdapter
@@ -38,7 +38,7 @@ public class WebSocketNotificationTransportAdapter
             String payload = objectMapper.writeValueAsString(message);
 
             webSocketService.sendWebSocketMessage(username, destination, payload);
-        } catch (JsonProcessingException ex) {
+        } catch (JacksonException ex) {
             throw new IllegalStateException("Unable to serialize notification delivery message", ex);
         }
     }

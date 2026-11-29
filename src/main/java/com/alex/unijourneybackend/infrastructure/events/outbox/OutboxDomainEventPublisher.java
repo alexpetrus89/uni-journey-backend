@@ -13,8 +13,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.alex.unijourneybackend.common.events.application.port.out.DomainEventPublisher;
 import com.alex.unijourneybackend.common.events.domain.model.DomainEvent;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * {@link DomainEventPublisher} adapter that stores events in the transactional outbox.
@@ -60,7 +60,7 @@ public class OutboxDomainEventPublisher implements DomainEventPublisher {
     private String serialize(DomainEvent event) {
         try {
             return mapper.writeValueAsString(event);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Event serialization failed: " + event.eventType(), e);
         }
     }
