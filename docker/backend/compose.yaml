@@ -1,0 +1,32 @@
+# Backend as a container, enabled with `--profile app`. The usual dev loop still runs
+# Spring Boot on the host (start.ps1 / mvnw); use this to run the full stack in Docker.
+#
+# Only the endpoints that differ from application.properties (written for a host run)
+# are overridden here. Environment variables take precedence over the values that
+# come from Vault through spring.config.import.
+services:
+  backend:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    image: unijourney-backend:local
+    container_name: unijourney-backend
+    profiles: [app]
+    environment:
+      SPRING_CLOUD_VAULT_URI: http://vault-proxy:8100
+      DB_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-uni_journey}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    ports:
+      # Same port as the host run, so nginx and Prometheus (host.docker.internal:8081) keep working.
+      - "127.0.0.1:8081:8081"
+    depends_on:
+      vault-proxy:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    restart: unless-stopped

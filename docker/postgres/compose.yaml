@@ -1,0 +1,56 @@
+services:
+  # One-shot Vault Agent: reads the bootstrap superuser credentials from Vault
+  # (secret/uni-journey/postgres-admin, AppRole postgres-bootstrap) into the postgres_secrets
+  # volume and exits. Nothing is written on the host.
+  postgres-secrets:
+    image: hashicorp/vault:1.20
+    container_name: unijourney-postgres-secrets
+    # The fresh volume is root-owned: hand it to the `vault` user, then drop privileges
+    # (same su-exec the image entrypoint uses) before running the agent.
+    entrypoint:
+      - sh
+      - -c
+      - chown vault:vault /vault/secrets && exec su-exec vault vault agent -config=/vault/config/postgres-secrets.hcl
+    volumes:
+      - ../vault/agent/postgres-secrets.hcl:/vault/config/postgres-secrets.hcl:ro
+      - postgres_bootstrap_approle:/vault/approle
+      - postgres_secrets:/vault/secrets
+    depends_on:
+      vault:
+        condition: service_healthy
+    restart: "no"
+
+  postgres:
+    image: postgres:16.15-alpine
+    container_name: unijourney-postgres
+    environment:
+      POSTGRES_DB: ${DB_NAME:-uni_journey}
+      POSTGRES_USER_FILE: /run/secrets/postgres/username
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres/password
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - postgres_secrets:/run/secrets/postgres:ro
+      # Run only when the data volume is empty (first start). Roles for the Vault database engine.
+      - ./init:/docker-entrypoint-initdb.d:ro
+    depends_on:
+      postgres-secrets:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$(cat /run/secrets/postgres/username)\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+    name: postgres_postgres_data
+  # Rendered by postgres-secrets; Docker-internal, never on the host filesystem.
+  postgres_secrets:
+  postgres_bootstrap_approle:
+    # Provisioned by docker/vault/setup-postgres-bootstrap.ps1 (role-id / secret-id).
+    name: postgres_bootstrap_approle
+    external: true

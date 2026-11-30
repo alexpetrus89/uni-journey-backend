@@ -1,126 +1,69 @@
-# start-backend.ps1
-# Avvia Vault, Postgres, Redis, Kafka (+ Kafka UI), Nginx e lo stack di observability
-# (Loki, Promtail, Prometheus, cAdvisor, Grafana) via Docker (se non già attivi),
-# verifica che siano davvero pronti, poi avvia Spring Boot con Maven
+# start.ps1
+# Brings up the local stack (single Compose project "unijourney", see docker/compose.yaml),
+# waits for every service to be healthy, then starts Spring Boot on the host.
+#
+#   .\start.ps1                     # Vault, Postgres, Redis, Kafka(+UI), Nginx, observability, Spring Boot
+#   .\start.ps1 -SkipObservability  # same, without Loki/Promtail/Prometheus/cAdvisor/Grafana
+#   .\start.ps1 -InfraOnly          # containers only, don't start Spring Boot
+#
+# Vault is never unsealed automatically: if it's sealed the script tells you how and exits.
+
+param(
+    [switch]$SkipObservability,
+    [switch]$InfraOnly
+)
 
 $scriptDir = $PSScriptRoot
-$maxRetries = 10
-$retryDelaySeconds = 2
-
-# 🔐 I segreti applicativi vengono forniti da HashiCorp Vault.
-# Il file .env non viene caricato nell'ambiente del processo Spring.
+$projectName = "unijourney"
+$composeFile = "$scriptDir\docker\compose.yaml"
 $envFile = "$scriptDir\.env"
-$postgresSecretsDir = "$scriptDir\docker\postgres"
-$postgresUsernameFile = "$postgresSecretsDir\postgres_username"
-$postgresPasswordFile = "$postgresSecretsDir\postgres_password"
+$vaultSecretUrl = "http://localhost:8100/v1/secret/data/uni-journey/backend"
+$waitTimeoutSeconds = 180
 
+# 🔐 Application secrets come from HashiCorp Vault. .env, when present, only feeds
+# Compose variable interpolation (e.g. DB_NAME, GRAFANA_ADMIN_PASSWORD).
+$composeArgs = @("compose", "-f", $composeFile)
 if (Test-Path $envFile) {
-    Write-Host "ℹ️ .env found. Application secrets are managed by HashiCorp Vault."
-} else {
-    Write-Host "ℹ️ .env not found. Application secrets are managed by HashiCorp Vault."
+    $composeArgs += @("--env-file", $envFile)
+}
+if (-not $SkipObservability) {
+    $composeArgs += @("--profile", "observability")
 }
 
-function Get-VaultDatabaseSecrets {
-    Write-Host "🔐 Reading PostgreSQL credentials from Vault..."
+function Invoke-Compose {
+    param([string[]]$Arguments)
 
-    try {
-        $response = Invoke-RestMethod `
-            -Uri "http://localhost:8100/v1/secret/data/uni-journey/backend" `
-            -Method Get `
-            -TimeoutSec 5
-    }
-    catch {
-        Write-Host "❌ Unable to read PostgreSQL credentials from Vault."
-        Write-Host $_.Exception.Message
+    & docker @composeArgs @Arguments
+
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "❌ 'docker compose $($Arguments -join ' ')' failed (exit code $LASTEXITCODE)."
+        Write-Host "   Inspect with: docker compose -f docker\compose.yaml ps -a"
         exit 1
-    }
-
-    $dbUsername = $response.data.data.DB_USERNAME
-    $dbPassword = $response.data.data.DB_PASSWORD
-
-    if ([string]::IsNullOrWhiteSpace($dbUsername)) {
-        Write-Host "❌ DB_USERNAME is missing from Vault."
-        exit 1
-    }
-
-    if ([string]::IsNullOrWhiteSpace($dbPassword)) {
-        Write-Host "❌ DB_PASSWORD is missing from Vault."
-        exit 1
-    }
-
-    Set-Content `
-        -Path $postgresUsernameFile `
-        -Value $dbUsername `
-        -NoNewline
-
-    Set-Content `
-        -Path $postgresPasswordFile `
-        -Value $dbPassword `
-        -NoNewline
-
-    Write-Host "✅ PostgreSQL credentials loaded from Vault."
-}
-
-function Start-ContainerIfNeeded {
-    param(
-        [string]$ContainerName,
-        [string]$ComposeFile,
-        [string]$ServiceName
-    )
-
-    $running = docker ps `
-        --filter "name=^/$ContainerName$" `
-        --filter "status=running" `
-        --format "{{.Names}}"
-
-    if ($running -eq $ContainerName) {
-        Write-Host "✅ $ContainerName is already up and running."
-    } else {
-        if (-not (Test-Path $ComposeFile)) {
-            Write-Host "❌ Compose file not found: $ComposeFile"
-            exit 1
-        }
-
-        Write-Host "🟢 Starting $ContainerName..."
-
-        docker compose `
-            --env-file "$scriptDir\.env" `
-            -f $ComposeFile `
-            up -d $ServiceName
-
-        if ($LASTEXITCODE -ne 0) {
-            Write-Host "❌ docker compose failed for $ContainerName (exit code $LASTEXITCODE)."
-            exit 1
-        }
-
-        Write-Host "✅ $ContainerName started."
     }
 }
 
-function Wait-ForHealthy {
+function Wait-Until {
     param(
         [string]$Label,
-        [scriptblock]$Check
+        [scriptblock]$Check,
+        [int]$Retries = 15,
+        [int]$DelaySeconds = 2
     )
 
-    Write-Host "⏳ Waiting for $Label to be ready..."
-
-    for ($i = 1; $i -le $maxRetries; $i++) {
+    for ($i = 1; $i -le $Retries; $i++) {
         if (& $Check) {
-            Write-Host "✅ $Label is ready."
             return $true
         }
-
-        Start-Sleep -Seconds $retryDelaySeconds
+        Start-Sleep -Seconds $DelaySeconds
     }
 
-    Write-Host "❌ $Label did not become ready after $($maxRetries * $retryDelaySeconds)s."
+    Write-Host "❌ $Label not ready after $($Retries * $DelaySeconds)s."
     return $false
 }
 
 function Get-VaultStatus {
-    # sys/seal-status risponde 200 anche se Vault è sealed o non inizializzato:
-    # un'eccezione qui significa davvero che Vault non è raggiungibile.
+    # sys/seal-status answers 200 even when Vault is sealed or uninitialized:
+    # an exception here really means Vault is unreachable.
     try {
         $response = Invoke-RestMethod `
             -Uri "http://localhost:8200/v1/sys/seal-status" `
@@ -131,50 +74,74 @@ function Get-VaultStatus {
             Reachable   = $true
             Initialized = [bool]$response.initialized
             Sealed      = [bool]$response.sealed
-            Threshold   = $response.t          # chiavi necessarie per lo unseal
-            Shares      = $response.n          # chiavi totali
-            Progress    = $response.progress   # chiavi già inserite
+            Threshold   = $response.t
+            Shares      = $response.n
+            Progress    = $response.progress
         }
     }
     catch {
-        return [pscustomobject]@{
-            Reachable   = $false
-            Initialized = $false
-            Sealed      = $null
-            Threshold   = $null
-            Shares      = $null
-            Progress    = 0
-        }
-    }
-}
-
-function Test-VaultUnsealed {
-    try {
-        $response = Invoke-RestMethod `
-            -Uri "http://localhost:8200/v1/sys/seal-status" `
-            -Method Get `
-            -TimeoutSec 3
-
-        return $response.initialized -and (-not $response.sealed)
-    }
-    catch {
-        return $false
+        return [pscustomobject]@{ Reachable = $false }
     }
 }
 
 function Test-VaultProxySecretAccess {
     try {
-        $response = Invoke-WebRequest `
-            -Uri "http://localhost:8100/v1/secret/data/uni-journey/backend" `
-            -UseBasicParsing `
-            -TimeoutSec 3
-
+        $response = Invoke-WebRequest -Uri $vaultSecretUrl -UseBasicParsing -TimeoutSec 3
         return $response.StatusCode -eq 200
     }
     catch {
         return $false
     }
 }
+
+function Remove-LegacyContainers {
+    # Before the single "unijourney" project every area (vault, postgres, kafka, ...) was its own
+    # Compose project. Same container names => those containers must go before the first `up`.
+    # Data is safe: the named volumes are reused as-is by docker/compose.yaml.
+    $legacy = docker ps -a --filter "name=unijourney-" --format '{{.Names}}|{{.Label "com.docker.compose.project"}}' |
+        Where-Object { $_ } |
+        ForEach-Object {
+            $name, $project = $_.Split('|')
+            if ($name.StartsWith("unijourney-") -and $project -ne $projectName) { $name }
+        }
+
+    if (-not $legacy) {
+        return
+    }
+
+    Write-Host ""
+    Write-Host "⚠️ Found containers from the old per-service Compose projects:"
+    $legacy | ForEach-Object { Write-Host "   - $_" }
+    Write-Host "   They will be removed and recreated in the '$projectName' project."
+    Write-Host "   Volumes (Postgres, Vault, Kafka, Grafana, ...) are kept. Vault will start SEALED."
+
+    $answer = Read-Host "Remove them now? [y/N]"
+    if ($answer -notmatch '^(y|yes|s|si)$') {
+        Write-Host "🛑 Aborted. Nothing was changed."
+        exit 1
+    }
+
+    docker rm -f @legacy | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "❌ Unable to remove the legacy containers."
+        exit 1
+    }
+
+    Write-Host "✅ Legacy containers removed. Optional cleanup of the old networks: docker network prune"
+}
+
+
+# ============================================================
+# PRE-FLIGHT
+# ============================================================
+
+docker info *> $null
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "❌ Docker is not running. Start Docker Desktop and retry."
+    exit 1
+}
+
+Remove-LegacyContainers
 
 
 # ============================================================
@@ -182,348 +149,83 @@ function Test-VaultProxySecretAccess {
 # ============================================================
 
 Write-Host ""
-Write-Host "🔐 Checking HashiCorp Vault..."
+Write-Host "🔐 Starting HashiCorp Vault..."
 
-$vaultCompose = "$scriptDir\docker\vault\docker-compose.yml"
+# No --wait here: Vault's healthcheck only passes once unsealed, which is a manual step.
+Invoke-Compose @("up", "-d", "vault")
 
-# ------------------------------------------------------------
-# Vault Server
-# ------------------------------------------------------------
-
-Start-ContainerIfNeeded `
-    -ContainerName "unijourney-vault" `
-    -ComposeFile $vaultCompose `
-    -ServiceName "vault"
-
-$vaultServerOk = Wait-ForHealthy -Label "Vault Server" -Check {
-    (Get-VaultStatus).Reachable
-}
-
-if (-not $vaultServerOk) {
-    Write-Host ""
-    Write-Host "🛑 Vault Server is not reachable on http://localhost:8200."
-    Write-Host "   Check the container logs: docker logs unijourney-vault"
+$vaultReachable = Wait-Until -Label "Vault Server" -Check { (Get-VaultStatus).Reachable }
+if (-not $vaultReachable) {
+    Write-Host "🛑 Vault is not reachable on http://localhost:8200. Check: docker logs unijourney-vault"
     exit 1
 }
-
-if (-not $vaultServerOk) {
-    Write-Host ""
-    Write-Host "🛑 Vault Server is not reachable."
-    exit 1
-}
-
-# ------------------------------------------------------------
-# Vault seal status
-# ------------------------------------------------------------
-
-Write-Host "🔎 Checking Vault seal status..."
 
 $vault = Get-VaultStatus
 
 if (-not $vault.Initialized) {
     Write-Host ""
-    Write-Host "⚠️ Vault is reachable but NOT initialized."
+    Write-Host "⚠️ Vault is reachable but NOT initialized. On a fresh volume initialize it once"
+    Write-Host "   (and store the unseal keys and the root token in a password manager):"
     Write-Host ""
-    Write-Host "If this is a fresh volume, initialize it once (and store the keys and the root token safely):"
-    Write-Host ""
-    Write-Host "docker exec -e VAULT_ADDR=http://127.0.0.1:8200 unijourney-vault vault operator init"
+    Write-Host "   docker exec unijourney-vault vault operator init"
     exit 1
 }
 
 if ($vault.Sealed) {
     Write-Host ""
     Write-Host "🔒 Vault is SEALED (unseal progress: $($vault.Progress)/$($vault.Threshold))."
+    Write-Host "   Run this $($vault.Threshold) times, with $($vault.Threshold) different unseal keys (out of $($vault.Shares)),"
+    Write-Host "   then run this script again:"
     Write-Host ""
-    Write-Host "The script will not automatically unseal Vault."
-    Write-Host ""
-    Write-Host "Run the command below $($vault.Threshold) times, with $($vault.Threshold) different unseal keys (out of $($vault.Shares)):"
-    Write-Host ""
-    Write-Host "docker exec -it -e VAULT_ADDR=http://127.0.0.1:8200 unijourney-vault vault operator unseal"
-    Write-Host ""
-    Write-Host "Then restart this script."
+    Write-Host "   docker exec -it unijourney-vault vault operator unseal"
     exit 1
 }
 
-Write-Host "🔓 Vault is UNSEALED (initialized and ready)."
+Write-Host "🔓 Vault is unsealed."
 
-# ------------------------------------------------------------
-# Vault Proxy
-# ------------------------------------------------------------
+Invoke-Compose @("up", "-d", "--wait", "--wait-timeout", "$waitTimeoutSeconds", "vault-proxy")
 
-Start-ContainerIfNeeded `
-    -ContainerName "unijourney-vault-proxy" `
-    -ComposeFile $vaultCompose `
-    -ServiceName "vault-proxy"
-
-# ------------------------------------------------------------
-# Verify that the Proxy can actually read the application secret
-# ------------------------------------------------------------
-
-$vaultProxyOk = Wait-ForHealthy -Label "Vault Proxy secret access" -Check {
-    Test-VaultProxySecretAccess
-}
-
-if (-not $vaultProxyOk) {
+$proxyOk = Wait-Until -Label "Vault Proxy secret access" -Check { Test-VaultProxySecretAccess }
+if (-not $proxyOk) {
     Write-Host ""
-    Write-Host "🛑 Vault Proxy cannot access the application secrets."
-    Write-Host ""
-    Write-Host "The Proxy may need to re-authenticate with Vault."
-    Write-Host ""
-    Write-Host "Check:"
-    Write-Host "  - Vault AppRole"
-    Write-Host "  - Role ID"
-    Write-Host "  - Secret ID"
-    Write-Host "  - Vault policy"
-    Write-Host ""
+    Write-Host "🛑 Vault Proxy cannot read secret/uni-journey/backend. Check the AppRole role-id /"
+    Write-Host "   secret-id in the vault_proxy_approle volume and the Vault policy."
+    Write-Host "   Logs: docker logs unijourney-vault-proxy"
     exit 1
 }
 
 Write-Host "✅ Vault Proxy can access application secrets."
 
-# ------------------------------------------------------------
-# Retrieve PostgreSQL credentials
-# ------------------------------------------------------------
-
-Get-VaultDatabaseSecrets
 
 
 # ============================================================
-# APPLICATION INFRASTRUCTURE
+# EVERYTHING ELSE
 # ============================================================
 
 Write-Host ""
-Write-Host "🚀 Checking infrastructure containers..."
+Write-Host "🚀 Starting the rest of the stack and waiting until it's healthy..."
 
-Start-ContainerIfNeeded `
-    -ContainerName "unijourney-postgres" `
-    -ComposeFile "$scriptDir\docker\postgres\docker-compose.yml" `
-    -ServiceName "postgres"
-
-Start-ContainerIfNeeded `
-    -ContainerName "unijourney-redis" `
-    -ComposeFile "$scriptDir\docker\redis\docker-compose.yml" `
-    -ServiceName "redis"
-
-Start-ContainerIfNeeded `
-    -ContainerName "unijourney-kafka" `
-    -ComposeFile "$scriptDir\docker\kafka\docker-compose.yml" `
-    -ServiceName "kafka"
-
-Start-ContainerIfNeeded `
-    -ContainerName "kafka-kafka-ui-1" `
-    -ComposeFile "$scriptDir\docker\kafka\docker-compose.yml" `
-    -ServiceName "kafka-ui"
-
-Start-ContainerIfNeeded `
-    -ContainerName "unijourney-nginx" `
-    -ComposeFile "$scriptDir\docker\nginx\docker-compose.yml" `
-    -ServiceName "nginx"
-
-
-# ============================================================
-# OBSERVABILITY
-# ============================================================
+Invoke-Compose @("up", "-d", "--wait", "--wait-timeout", "$waitTimeoutSeconds")
 
 Write-Host ""
-Write-Host "🚀 Checking observability containers..."
-
-$observabilityCompose = "$scriptDir\docker\observability\docker-compose.yml"
-
-Start-ContainerIfNeeded `
-    -ContainerName "unijourney-loki" `
-    -ComposeFile $observabilityCompose `
-    -ServiceName "loki"
-
-Start-ContainerIfNeeded `
-    -ContainerName "unijourney-promtail" `
-    -ComposeFile $observabilityCompose `
-    -ServiceName "promtail"
-
-Start-ContainerIfNeeded `
-    -ContainerName "unijourney-prometheus" `
-    -ComposeFile $observabilityCompose `
-    -ServiceName "prometheus"
-
-Start-ContainerIfNeeded `
-    -ContainerName "unijourney-cadvisor" `
-    -ComposeFile $observabilityCompose `
-    -ServiceName "cadvisor"
-
-Start-ContainerIfNeeded `
-    -ContainerName "unijourney-grafana" `
-    -ComposeFile $observabilityCompose `
-    -ServiceName "grafana"
-
-
-# ============================================================
-# HEALTH CHECKS
-# ============================================================
-
-Write-Host ""
-Write-Host "🔎 Running health checks..."
-
-# ------------------------------------------------------------
-# Postgres
-# ------------------------------------------------------------
-
-$postgresOk = Wait-ForHealthy -Label "Postgres" -Check {
-    $status = docker exec unijourney-postgres pg_isready 2>$null
-    return $status -match "accepting connections"
+Write-Host "✅ All containers are healthy:"
+Write-Host "   Nginx (app)   http://localhost"
+Write-Host "   Kafka UI      http://localhost:9090"
+Write-Host "   Vault UI      http://localhost:8200"
+if (-not $SkipObservability) {
+    Write-Host "   Grafana       http://localhost:3000"
+    Write-Host "   Prometheus    http://localhost:9091"
 }
 
-# ------------------------------------------------------------
-# Redis
-# ------------------------------------------------------------
-
-$redisOk = Wait-ForHealthy -Label "Redis" -Check {
-    $pong = docker exec unijourney-redis redis-cli ping 2>$null
-    return $pong -eq "PONG"
-}
-
-# ------------------------------------------------------------
-# Kafka
-# ------------------------------------------------------------
-
-$kafkaOk = Wait-ForHealthy -Label "Kafka" -Check {
-    $result = Test-NetConnection `
-        -ComputerName localhost `
-        -Port 29092 `
-        -WarningAction SilentlyContinue
-
-    return $result.TcpTestSucceeded
-}
-
-# ------------------------------------------------------------
-# Nginx
-# ------------------------------------------------------------
-
-$nginxOk = Wait-ForHealthy -Label "Nginx" -Check {
-    try {
-        $response = Invoke-WebRequest `
-            -Uri "http://localhost" `
-            -UseBasicParsing `
-            -TimeoutSec 3
-
-        return $response.StatusCode -lt 500
-    }
-    catch {
-        return $_.Exception.Response -ne $null
-    }
-}
-
-# ------------------------------------------------------------
-# Loki
-# ------------------------------------------------------------
-
-$lokiOk = Wait-ForHealthy -Label "Loki" -Check {
-    try {
-        $response = Invoke-WebRequest `
-            -Uri "http://localhost:3100/ready" `
-            -UseBasicParsing `
-            -TimeoutSec 3
-
-        return $response.StatusCode -eq 200
-    }
-    catch {
-        return $false
-    }
-}
-
-# ------------------------------------------------------------
-# Prometheus
-# ------------------------------------------------------------
-
-$prometheusOk = Wait-ForHealthy -Label "Prometheus" -Check {
-    try {
-        $response = Invoke-WebRequest `
-            -Uri "http://localhost:9091/-/ready" `
-            -UseBasicParsing `
-            -TimeoutSec 3
-
-        return $response.StatusCode -eq 200
-    }
-    catch {
-        return $false
-    }
-}
-
-# ------------------------------------------------------------
-# cAdvisor
-# ------------------------------------------------------------
-
-$cadvisorOk = Wait-ForHealthy -Label "cAdvisor" -Check {
-    try {
-        $response = Invoke-WebRequest `
-            -Uri "http://localhost:8085/healthz" `
-            -UseBasicParsing `
-            -TimeoutSec 3
-
-        return $response.StatusCode -eq 200
-    }
-    catch {
-        return $false
-    }
-}
-
-# ------------------------------------------------------------
-# Grafana
-# ------------------------------------------------------------
-
-$grafanaOk = Wait-ForHealthy -Label "Grafana" -Check {
-    try {
-        $response = Invoke-WebRequest `
-            -Uri "http://localhost:3000/api/health" `
-            -UseBasicParsing `
-            -TimeoutSec 3
-
-        return $response.StatusCode -eq 200
-    }
-    catch {
-        return $false
-    }
-}
-
-# ------------------------------------------------------------
-# Promtail
-# ------------------------------------------------------------
-
-# Promtail non espone una porta pubblicata di default nel compose:
-# verifichiamo che il container sia effettivamente running.
-
-$promtailOk = Wait-ForHealthy -Label "Promtail" -Check {
-    $running = docker ps `
-        --filter "name=^/unijourney-promtail$" `
-        --filter "status=running" `
-        --format "{{.Names}}"
-
-    return $running -eq "unijourney-promtail"
-}
-
-
-# ============================================================
-# FINAL CHECK
-# ============================================================
-
-if (-not (
-    $postgresOk -and
-    $redisOk -and
-    $kafkaOk -and
-    $nginxOk -and
-    $lokiOk -and
-    $prometheusOk -and
-    $cadvisorOk -and
-    $grafanaOk -and
-    $promtailOk -and
-    $vaultServerOk -and
-    $vaultProxyOk
-)) {
+if ($InfraOnly) {
     Write-Host ""
-    Write-Host "🛑 One or more services are not healthy. Aborting before starting Spring Boot."
-    exit 1
+    Write-Host "ℹ️ -InfraOnly: Spring Boot not started. Stop everything with:"
+    Write-Host "   docker compose -f docker\compose.yaml --profile observability down"
+    exit 0
 }
 
 Write-Host ""
-Write-Host "🟢 All infrastructure is healthy. Starting Spring Boot..."
+Write-Host "🟢 Starting Spring Boot..."
 
-mvn clean spring-boot:run -X -e -debug
-```
+Set-Location $scriptDir
+& "$scriptDir\mvnw.cmd" clean spring-boot:run

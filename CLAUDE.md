@@ -23,8 +23,10 @@ Use the Maven wrapper, not a system `mvn`, on Windows: `.\mvnw.cmd` (bash: `./mv
   and the datasource/mail/OAuth2/etc. env vars from `application.properties` set):
   `.\mvnw.cmd spring-boot:run`
 - Run the app with the full local stack (brings up Vault, Postgres, Redis, Kafka(+UI), Nginx
-  and the observability stack via the compose files under `docker/`, waits for health, then
-  launches Spring Boot): `.\start.ps1`
+  and the observability stack from `docker/compose.yaml`, waits for health, then
+  launches Spring Boot): `.\start.ps1` (`-SkipObservability`, `-InfraOnly` to skip Spring Boot)
+- Containers only: `docker compose -f docker/compose.yaml [--profile observability] [--profile app] up -d --wait`
+  (`app` = backend built from the root `Dockerfile`)
 - Native image build (GraalVM, `native` Maven profile): `.\mvnw.cmd -Pnative native:compile`
 
 There is effectively no test suite yet beyond the default Spring context test
@@ -103,9 +105,23 @@ e.g. for module-aware tooling/logging).
 - Secrets (DB, mail, OAuth2, Redis, etc.) are sourced from HashiCorp Vault
   (`spring-cloud-starter-vault-config`) via a Vault proxy in local dev, not from `.env` —
   see `start.ps1` and `docker/vault/`.
-- Local infra (Postgres, Redis, Kafka+Kafka UI, Nginx, Vault+proxy, Loki/Promtail/Prometheus/
-  Grafana/cAdvisor) is defined as separate compose files under `docker/<service>/docker-compose.yml`,
-  each started independently by `start.ps1`.
+- DB credentials are dynamic (Vault database secrets engine, role `uni-journey-backend`): the app
+  logs in as short-lived `v-...` users that default to `SET ROLE uni_journey_owner`, the NOLOGIN
+  role owning all schema objects. `VaultDatabaseCredentialsRotator` (`infrastructure/database/vault`)
+  swaps the Hikari credentials when the lease can't be renewed any more. Setup (idempotent, needs a
+  Vault root/admin token): `docker/vault/setup-database-engine.ps1`; Postgres roles in
+  `docker/postgres/init/01-vault-database-roles.sql`. Never create objects owned by a `v-...` user.
+- The Postgres bootstrap superuser credentials live only in Vault (`secret/uni-journey/postgres-admin`,
+  readable only by AppRole `postgres-bootstrap`, not by the backend). The one-shot `postgres-secrets`
+  Vault Agent renders them into a Docker volume before Postgres starts — never write them to host files.
+  Setup: `docker/vault/setup-postgres-bootstrap.ps1`.
+- Local infra (Postgres, Redis, Kafka+Kafka UI, Nginx, Vault+proxy, Loki/Alloy/Prometheus/
+  Grafana/cAdvisor) is a single Compose project `unijourney`: `docker/compose.yaml` `include`s one
+  `docker/<area>/compose.yaml` per area, all on the same network (reach services by service name).
+  Observability services are behind the `observability` profile, the backend container behind `app`.
+  Ports are published on `127.0.0.1` only. Named volumes keep their pre-merge names
+  (`postgres_postgres_data`, `vault_vault_data`, ...) on purpose — don't rename them, data lives there.
+  Keep the `unijourney-*` `container_name`s: the Grafana dashboard selects containers by that prefix.
 
 ## Conventions
 

@@ -1,0 +1,20 @@
+services:
+  redis:
+    image: redis:7.4-alpine
+    container_name: unijourney-redis
+    command: redis-server --save 60 1 --loglevel warning
+    ports:
+      # No password configured: never publish beyond localhost.
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  redis_data:
+    name: redis_redis_data

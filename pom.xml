@@ -37,6 +37,18 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
+            <!-- CVE fixes for transitive dependencies of kafka-clients (docker scout, 2026-11).
+                 Drop these overrides once the managed versions are at least as new. -->
+            <dependency>
+                <groupId>org.xerial.snappy</groupId>
+                <artifactId>snappy-java</artifactId>
+                <version>1.1.10.9</version>
+            </dependency>
+            <dependency>
+                <groupId>at.yawk.lz4</groupId>
+                <artifactId>lz4-java</artifactId>
+                <version>1.11.4</version>
+            </dependency>
         </dependencies>
     </dependencyManagement>
 
@@ -160,7 +172,7 @@
         <dependency>
             <groupId>com.google.guava</groupId>
             <artifactId>guava</artifactId>
-            <version>33.6.0-jre</version>
+            <version>33.7.2-jre</version>
             <scope>compile</scope>
         </dependency>
 
@@ -210,6 +222,11 @@
         <dependency>
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-starter-vault-config</artifactId>
+        </dependency>
+        <!-- Dynamic PostgreSQL credentials from the Vault database secrets engine -->
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-vault-config-databases</artifactId>
         </dependency>
 
         <!-- Testing -->

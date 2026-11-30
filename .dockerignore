@@ -1,0 +1,16 @@
+# Only .mvn/, mvnw, pom.xml and src/ are needed to build the image.
+.git
+.github
+.claude
+.idea
+.vs
+.vscode
+*.iml
+target/
+logs/
+docker/
+.env
+*.env
+start.ps1
+CLAUDE.md
+HELP.md

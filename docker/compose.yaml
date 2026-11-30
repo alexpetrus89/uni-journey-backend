@@ -1,0 +1,22 @@
+# UniJourney local stack — single Compose project made of one file per area.
+#
+#   docker compose -f docker/compose.yaml up -d --wait                          # core infra
+#   docker compose -f docker/compose.yaml --profile observability up -d --wait  # + monitoring
+#   docker compose -f docker/compose.yaml --profile app up -d --wait            # + backend container
+#
+# Every service joins the same project network (unijourney_default), so services reach
+# each other by service name (postgres, kafka, vault, ...). Ports are published on
+# 127.0.0.1 only, for the Spring Boot app running on the host and for local tools.
+#
+# Container names are kept explicit (unijourney-*): the Grafana dashboard and the
+# Promtail labels select containers by that prefix.
+name: unijourney
+
+include:
+  - vault/compose.yaml
+  - postgres/compose.yaml
+  - redis/compose.yaml
+  - kafka/compose.yaml
+  - nginx/compose.yaml
+  - observability/compose.yaml
+  - backend/compose.yaml

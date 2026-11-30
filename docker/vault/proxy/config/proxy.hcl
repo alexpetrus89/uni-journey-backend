@@ -1,5 +1,5 @@
 vault {
-  address = "http://unijourney-vault:8200"
+  address = "http://vault:8200"
 }
 
 auto_auth {

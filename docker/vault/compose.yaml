@@ -1,0 +1,55 @@
+services:
+  vault:
+    image: hashicorp/vault:1.20
+    container_name: unijourney-vault
+    command: vault server -config=/vault/config/vault.hcl
+    environment:
+      # Lets `docker exec unijourney-vault vault ...` work without passing VAULT_ADDR.
+      VAULT_ADDR: http://127.0.0.1:8200
+    ports:
+      # Published for the UI and for start.ps1 (seal status). 8201 (cluster) stays internal.
+      - "127.0.0.1:8200:8200"
+    cap_add:
+      - IPC_LOCK
+    volumes:
+      - vault_data:/vault/file
+      - ./config/vault.hcl:/vault/config/vault.hcl:ro
+    healthcheck:
+      # `vault status` exits 0 only when Vault is initialized AND unsealed (2 = sealed).
+      test: ["CMD", "vault", "status"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+
+  vault-proxy:
+    image: hashicorp/vault:1.20
+    container_name: unijourney-vault-proxy
+    command: vault proxy -config=/vault/proxy/config/proxy.hcl
+    ports:
+      - "127.0.0.1:8100:8100"
+    cap_add:
+      - IPC_LOCK
+    volumes:
+      - ./proxy/config/proxy.hcl:/vault/proxy/config/proxy.hcl:ro
+      - vault_proxy_approle:/vault/proxy/approle
+    depends_on:
+      vault:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8100/v1/sys/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    restart: unless-stopped
+
+volumes:
+  vault_data:
+    # Explicit name: keeps the data created when Vault was its own "vault" Compose project.
+    name: vault_vault_data
+  vault_proxy_approle:
+    # Provisioned once by hand with the AppRole role-id / secret-id files.
+    name: vault_proxy_approle
+    external: true

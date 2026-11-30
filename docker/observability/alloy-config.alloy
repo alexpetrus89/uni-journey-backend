@@ -1,0 +1,80 @@
+// Grafana Alloy: ships logs to Loki (replaces Promtail, which is deprecated).
+// UI / debug: http://localhost:12345
+
+loki.write "default" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
+
+// ----------------------------------------------------------------------------
+// Docker container logs (kafka, postgres, redis, nginx, kafka-ui, ...)
+// Read through the Docker API: no need to mount /var/lib/docker/containers.
+// ----------------------------------------------------------------------------
+discovery.docker "containers" {
+  host             = "unix:///var/run/docker.sock"
+  refresh_interval = "5s"
+}
+
+discovery.relabel "containers" {
+  targets = []
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+    target_label  = "project"
+  }
+}
+
+loki.source.docker "containers" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.docker.containers.targets
+  relabel_rules = discovery.relabel.containers.rules
+  forward_to    = [loki.write.default.receiver]
+}
+
+// ----------------------------------------------------------------------------
+// Spring Boot log files, while the backend runs on the host (../../logs)
+// ----------------------------------------------------------------------------
+local.file_match "backend" {
+  path_targets = [{
+    "__path__" = "/backend-logs/*.log",
+    "job"      = "backend",
+    "service"  = "unijourney-backend",
+  }]
+}
+
+loki.source.file "backend" {
+  targets    = local.file_match.backend.targets
+  forward_to = [loki.process.backend.receiver]
+}
+
+loki.process "backend" {
+  stage.multiline {
+    firstline     = `^\d{4}-\d{2}-\d{2}`
+    max_wait_time = "3s"
+  }
+
+  stage.regex {
+    expression = `^(?P<timestamp>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}) \[(?P<thread>[^\]]+)\] (?P<level>\w+)\s+(?P<logger>\S+) - (?P<message>.*)`
+  }
+
+  stage.labels {
+    values = {
+      level  = "",
+      logger = "",
+    }
+  }
+
+  forward_to = [loki.write.default.receiver]
+}
