@@ -10,14 +10,11 @@ import org.springframework.core.env.PropertiesPropertySource;
 import org.springframework.core.env.PropertySource;
 import org.springframework.core.io.support.DefaultPropertySourceFactory;
 import org.springframework.core.io.support.EncodedResource;
-import org.springframework.lang.NonNull;
-import org.springframework.lang.Nullable;
 
 public class YamlPropertySourceFactory extends DefaultPropertySourceFactory {
 
     @Override
-    @NonNull
-    public PropertySource<?> createPropertySource(@Nullable String name, @NonNull EncodedResource resource)
+    public PropertySource<?> createPropertySource(String name, EncodedResource resource)
         throws IOException {
 
         YamlPropertiesFactoryBean factory = new YamlPropertiesFactoryBean();

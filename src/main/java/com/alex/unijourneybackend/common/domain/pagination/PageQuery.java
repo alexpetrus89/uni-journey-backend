@@ -1,6 +1,6 @@
 package com.alex.unijourneybackend.common.domain.pagination;
 
-import org.springframework.lang.NonNull;
+
 
 public class PageQuery {
 
@@ -17,7 +17,6 @@ public class PageQuery {
         this.size = size;
     }
 
-    @NonNull
     public static PageQuery unpaged() {
         return new PageQuery(0, UNPAGED_SIZE);
     }

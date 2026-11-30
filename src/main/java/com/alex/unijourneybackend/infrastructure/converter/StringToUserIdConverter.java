@@ -1,7 +1,6 @@
 package com.alex.unijourneybackend.infrastructure.converter;
 
 import org.springframework.core.convert.converter.Converter;
-import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Component;
 
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
@@ -11,7 +10,7 @@ import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 public class StringToUserIdConverter implements Converter<String, UserId> {
 
     @Override
-    public UserId convert(@NonNull String source) {
+    public UserId convert(String source) {
         if (source.isBlank())
             throw new IllegalArgumentException("UserId cannot be null or blank");
 

@@ -1,7 +1,5 @@
 package com.alex.unijourneybackend.common.events.application.port.in;
 
-import org.springframework.lang.NonNull;
-
 import com.alex.unijourneybackend.common.events.application.dto.DomainEventEnvelope;
 
 
@@ -31,7 +29,7 @@ public interface DomainEventHandler {
      *
      * @param event envelope containing the event type, ID and payload
      */
-    void handle(@NonNull DomainEventEnvelope event);
+    void handle(DomainEventEnvelope event);
 
 
 }

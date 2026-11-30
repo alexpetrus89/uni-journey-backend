@@ -38,7 +38,7 @@
                 <scope>import</scope>
             </dependency>
             <!-- CVE fixes for transitive dependencies of kafka-clients (docker scout, 2026-11).
-                 Drop these overrides once the managed versions are at least as new. -->
+                Drop these overrides once the managed versions are at least as new. -->
             <dependency>
                 <groupId>org.xerial.snappy</groupId>
                 <artifactId>snappy-java</artifactId>

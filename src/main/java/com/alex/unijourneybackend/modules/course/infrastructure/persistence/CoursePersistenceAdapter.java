@@ -10,7 +10,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,7 +29,7 @@ import com.alex.unijourneybackend.modules.study.domain.enums.CourseType;
 public class CoursePersistenceAdapter implements CourseRepositoryPort {
 
     private static final String FIND_ERROR = "Database error while fetching courses.";
-    private static final @NonNull Sort DEFAULT_SORT = Sort.by("yearOfStudy", "name");   // ordine stabile tra le pagine
+    private static final Sort DEFAULT_SORT = Sort.by("yearOfStudy", "name");   // ordine stabile tra le pagine
 
     private final CourseJpaRepository repository;
     private final CoursePersistenceMapper mapper;
@@ -41,40 +40,34 @@ public class CoursePersistenceAdapter implements CourseRepositoryPort {
     }
 
     @Override
-    @SuppressWarnings("null")
     public PageResult<Course> findAll(PageQuery query) {
         return DataAccessGuard.call(FIND_ERROR, () -> toResult(repository.findAll(pageable(query))));
     }
 
     @Override
-    @SuppressWarnings("null")
     public Optional<Course> findById(CourseId id) {
         return DataAccessGuard.call(FIND_ERROR,
             () -> repository.findById(new CourseIdEmbeddable(id.id())).map(mapper::toDomain));
     }
 
     @Override
-    @SuppressWarnings("null")
     public Optional<Course> findByNameAndDegreeCourseId(String courseName, DegreeCourseId degreeCourseId) {
         return DataAccessGuard.call(FIND_ERROR,
             () -> repository.findByNameAndDegreeCourseId_Id(courseName, degreeCourseId.id()).map(mapper::toDomain));
     }
 
     @Override
-    @SuppressWarnings("null")
     public PageResult<Course> findByType(PageQuery query, CourseType type) {
         if (type == null) return new PageResult<>(List.of(), 0);
         return DataAccessGuard.call(FIND_ERROR, () -> toResult(repository.findByType(type, pageable(query))));
     }
 
     @Override
-    @SuppressWarnings("null")
     public PageResult<Course> findByDegreeCourseId(PageQuery query, DegreeCourseId degreeCourseId) {
         return DataAccessGuard.call(FIND_ERROR, () -> toResult(repository.findByDegreeCourseId_Id(degreeCourseId.id(), pageable(query))));
     }
 
     @Override
-    @SuppressWarnings("null")
     public PageResult<Course> findByProfessorCode(ProfessorCode code) {
         return DataAccessGuard.call(FIND_ERROR, () -> {
             List<Course> courses = repository
@@ -87,7 +80,6 @@ public class CoursePersistenceAdapter implements CourseRepositoryPort {
     }
 
     @Override
-    @SuppressWarnings("null")
     public Set<CourseId> findCourseIdsByDegreeCourseId(DegreeCourseId degreeCourseId) {
         return DataAccessGuard.call(FIND_ERROR,
             () -> repository
@@ -99,7 +91,6 @@ public class CoursePersistenceAdapter implements CourseRepositoryPort {
 
     @Override
     @Transactional
-    @SuppressWarnings("null")
     public Course save(Course course) {
         return DataAccessGuard.call(
             "Database error while saving course '%s'.".formatted(course.getName()),
@@ -115,7 +106,6 @@ public class CoursePersistenceAdapter implements CourseRepositoryPort {
 
     @Override
     @Transactional
-    @SuppressWarnings("null")
     public void delete(Course course) {
         DataAccessGuard.run(
             "Database error while deleting course '%s'.".formatted(course.getName()),
@@ -125,18 +115,16 @@ public class CoursePersistenceAdapter implements CourseRepositoryPort {
     }
 
     @Override
-    @SuppressWarnings("null")
     public boolean existsByName(String name) {
         return DataAccessGuard.call(FIND_ERROR, () -> repository.existsByName(name));
     }
 
     @Override
-    @SuppressWarnings("null")
     public boolean existsByNameAndDegreeCourseId(String courseName, DegreeCourseId degreeCourseId) {
         return DataAccessGuard.call(FIND_ERROR, () -> repository.existsByNameAndDegreeCourseId_Id(courseName, degreeCourseId.id()));
     }
 
-    private @NonNull Pageable pageable(PageQuery query) { return PageRequest.of(query.page(), query.size(), DEFAULT_SORT); }
+    private Pageable pageable(PageQuery query) { return PageRequest.of(query.page(), query.size(), DEFAULT_SORT); }
 
     private PageResult<Course> toResult(Page<CourseJpaEntity> page) {
         return new PageResult<>(page.getContent().stream().map(mapper::toDomain).toList(), page.getTotalElements());

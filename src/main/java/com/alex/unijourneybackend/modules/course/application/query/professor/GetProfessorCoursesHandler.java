@@ -44,7 +44,10 @@ public class GetProfessorCoursesHandler implements QueryHandler<GetProfessorCour
             .orElseThrow(() -> new NoSuchElementException("Professor with username '%s' not found.".formatted(query.username())));
 
         Map<DegreeCourseId, String> degreeNames = new HashMap<>();
-        return coursePort.findByProfessorCode(Objects.requireNonNull(professor.getProfessorCode())).content().stream()
+        return coursePort
+            .findByProfessorCode(Objects.requireNonNull(professor.getProfessorCode()))
+            .content()
+            .stream()
             .sorted(Comparator.comparing(Course::getYearOfStudy).thenComparing(Course::getName))
             .map(c -> new TeachingCourseResponse(
                 c.getId().toString(),

@@ -6,7 +6,6 @@ import java.util.UUID;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,7 +35,7 @@ public class OutboxDomainEventPublisher implements DomainEventPublisher {
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public void publish(@NonNull List<DomainEvent> events) {
+    public void publish(List<DomainEvent> events) {
         events.forEach(this::appendToOutbox);
     }
 
