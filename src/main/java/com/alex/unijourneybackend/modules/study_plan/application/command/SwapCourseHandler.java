@@ -61,7 +61,7 @@ public class SwapCourseHandler
         Course courseToRemove = findCourseInPlan(student.getStudyPlan(), command.courseToRemove(), command.degreeCourseOfCourseToRemove());
 
         if (courseToRemove.isMandatoryCourse())
-            throw new MandatoryCourseException("Course '" + courseToRemove.getName() + "' is mandatory and cannot be replaced.");
+            throw new MandatoryCourseException(courseToRemove.getName());
 
         DegreeCourseId degreeCourseId = degreeCoursePort
             .findByName(Objects.requireNonNull(command.degreeCourseOfCourseToAdd(), "Degree course name cannot be null"))

@@ -25,6 +25,7 @@ import com.alex.unijourneybackend.modules.user.domain.valueobject.PhoneNumber;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.TaxCode;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
+import com.alex.unijourneybackend.common.domain.exception.DomainValidationException;
 
 public abstract class User implements HasDomainEvents {
 
@@ -209,7 +210,7 @@ public abstract class User implements HasDomainEvents {
     }
 
     private void validateAdult() {
-        if (!isAdult()) throw new IllegalArgumentException("User [%s] must be adult".formatted(username));
+        if (!isAdult()) throw new DomainValidationException("User [%s] must be adult".formatted(username));
     }
 
     private boolean isAdult() { return getAge() >= 18; }

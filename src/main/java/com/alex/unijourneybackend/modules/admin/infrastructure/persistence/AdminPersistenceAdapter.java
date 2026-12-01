@@ -11,11 +11,13 @@ import org.springframework.transaction.annotation.Transactional;
 import com.alex.unijourneybackend.common.domain.pagination.PageQuery;
 import com.alex.unijourneybackend.common.domain.pagination.PageResult;
 import com.alex.unijourneybackend.common.infrastructure.persistence.DataAccessGuard;
+import com.alex.unijourneybackend.modules.user.infrastructure.persistence.UserUniqueConstraints;
 import com.alex.unijourneybackend.modules.admin.application.port.out.AdminRepositoryPort;
 import com.alex.unijourneybackend.modules.admin.domain.model.Admin;
 import com.alex.unijourneybackend.modules.admin.domain.valueobject.AdminCode;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 import com.alex.unijourneybackend.modules.user.infrastructure.persistence.embeddable.UserIdEmbeddable;
+import java.util.NoSuchElementException;
 
 
 @Repository
@@ -62,7 +64,8 @@ public class AdminPersistenceAdapter implements AdminRepositoryPort {
             () -> {
                 repository.saveAndFlush(toEntity(admin));
                 return admin; // stessa istanza: gli eventi di dominio restano disponibili
-            });
+            },
+            UserUniqueConstraints.translatorFor(admin));
     }
 
     @Override
@@ -85,7 +88,7 @@ public class AdminPersistenceAdapter implements AdminRepositoryPort {
             () -> {
                 AdminJpaEntity entity = repository
                     .findById(Objects.requireNonNull(UserIdEmbeddable.of(admin.getId().id())))
-                    .orElseThrow(() -> new IllegalArgumentException("Admin with id '%s' not found.".formatted(admin.getId())));
+                    .orElseThrow(() -> new NoSuchElementException("Admin with id '%s' not found.".formatted(admin.getId())));
                 admin.markDeleted();
                 mapper.copyInto(admin, entity);
                 repository.saveAndFlush(entity);

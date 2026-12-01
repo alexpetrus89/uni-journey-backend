@@ -11,7 +11,9 @@ import com.alex.unijourneybackend.common.validation.annotation.ValidPassword;
 import com.alex.unijourneybackend.common.validation.annotation.ValidTaxCode;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.Address;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.PhoneNumber;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
+import com.alex.unijourneybackend.modules.user.web.validation.StudentDataRequired;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -19,6 +21,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+@StudentDataRequired
 public record RegistrationRequest(
 
     @NotBlank(message = "Username is mandatory")
@@ -71,15 +74,25 @@ public record RegistrationRequest(
     String zip,
 
     @NotBlank(message = "Phone number is mandatory")
-    @Pattern(regexp = "^\\+?[0-9. ()-]{7,25}$", message = "Invalid phone number format")
+    @Pattern(regexp = PhoneNumber.REGEX, message = PhoneNumber.FORMAT_MESSAGE)
     String phone,
 
     @NotNull(message = "Role is mandatory")
     RoleType role,
 
+    /** Obbligatorio solo per role = STUDENT (vedi {@link StudentDataRequired}). */
     String degreeCourse,
 
-    String ordering
+    /** Obbligatorio solo per role = STUDENT (vedi {@link StudentDataRequired}). */
+    String ordering,
+
+    /**
+     * Codice monouso emesso da un admin, usato solo dalla registrazione pubblica con role = PROFESSOR.
+     * L'obbligo e' imposto da RegisterInvitedProfessorCommand, non qui: lo stesso DTO serve anche
+     * all'admin che crea un professore da POST /api/v1/professors, senza invito.
+     */
+    @Size(max = 32, message = "Invitation code is too long")
+    String invitationCode
 ) implements PasswordCarrier {
 
     @Override public String getPassword() { return password; }

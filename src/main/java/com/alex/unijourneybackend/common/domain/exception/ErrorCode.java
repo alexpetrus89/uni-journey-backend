@@ -1,0 +1,75 @@
+package com.alex.unijourneybackend.common.domain.exception;
+
+/**
+ * Codici d'errore stabili, parte del contratto pubblico dell'API: il frontend decide in base al
+ * {@code code}, mai sul testo del messaggio. Un codice non va rinominato ne' riusato con un
+ * significato diverso; se ne aggiunge uno nuovo.
+ */
+public enum ErrorCode {
+
+    // 400
+    VALIDATION_FAILED(ErrorCategory.VALIDATION, "Validation failed"),
+    MALFORMED_REQUEST(ErrorCategory.VALIDATION, "Malformed request"),
+    DOMAIN_VALIDATION(ErrorCategory.VALIDATION, "Invalid data"),
+    INVALID_REQUEST(ErrorCategory.VALIDATION, "Invalid request"),
+    INVALID_INVITATION(ErrorCategory.VALIDATION, "Invalid or expired invitation code"),
+
+    // 422
+    BUSINESS_RULE_VIOLATION(ErrorCategory.BUSINESS_RULE, "Business rule violated"),
+    MANDATORY_COURSE(ErrorCategory.BUSINESS_RULE, "Mandatory course cannot be replaced"),
+
+    // 401 / 403
+    AUTHENTICATION_REQUIRED(ErrorCategory.UNAUTHENTICATED, "Authentication required"),
+    INVALID_CREDENTIALS(ErrorCategory.UNAUTHENTICATED, "Invalid username or password"),
+    ACCOUNT_LOCKED(ErrorCategory.FORBIDDEN, "Account locked"),
+    ACCESS_DENIED(ErrorCategory.FORBIDDEN, "Access denied"),
+    CSRF_TOKEN_INVALID(ErrorCategory.FORBIDDEN, "Invalid or missing CSRF token"),
+    SELF_REGISTRATION_NOT_ALLOWED(ErrorCategory.FORBIDDEN, "Public registration is not allowed for this role"),
+
+    // 404
+    RESOURCE_NOT_FOUND(ErrorCategory.NOT_FOUND, "Resource not found"),
+
+    // 409
+    USERNAME_TAKEN(ErrorCategory.CONFLICT, "Username already taken"),
+    TAX_CODE_TAKEN(ErrorCategory.CONFLICT, "Tax code already registered"),
+    PASSWORD_REUSED(ErrorCategory.CONFLICT, "Password already used"),
+    STATE_CONFLICT(ErrorCategory.CONFLICT, "Operation not allowed in the current state"),
+
+    // protocollo HTTP (status preso dall'eccezione di Spring)
+    METHOD_NOT_ALLOWED(ErrorCategory.PROTOCOL, "Method not allowed"),
+    NOT_ACCEPTABLE(ErrorCategory.PROTOCOL, "Not acceptable"),
+    UNSUPPORTED_MEDIA_TYPE(ErrorCategory.PROTOCOL, "Unsupported media type"),
+    PAYLOAD_TOO_LARGE(ErrorCategory.PROTOCOL, "Payload too large"),
+    REQUEST_REJECTED(ErrorCategory.PROTOCOL, "Request rejected"),
+
+    // 429
+    TOO_MANY_REQUESTS(ErrorCategory.RATE_LIMITED, "Too many requests"),
+
+    // 5xx
+    UPSTREAM_ERROR(ErrorCategory.UPSTREAM, "External service error"),
+    SERVICE_UNAVAILABLE(ErrorCategory.UNAVAILABLE, "Service temporarily unavailable"),
+    INTERNAL_ERROR(ErrorCategory.INTERNAL, "An unexpected error occurred"),
+    CORRUPTED_STATE(ErrorCategory.INTERNAL, "An unexpected error occurred");
+
+    private final ErrorCategory category;
+    private final String title;
+
+    ErrorCode(ErrorCategory category, String title) {
+        this.category = category;
+        this.title = title;
+    }
+
+    public ErrorCategory category() {
+        return category;
+    }
+
+    /** Descrizione breve e fissa del tipo di errore (il {@code title} del ProblemDetail). */
+    public String title() {
+        return title;
+    }
+
+    /** Identificativo leggibile nell'URI del tipo, es. {@code username-taken}. */
+    public String slug() {
+        return name().toLowerCase().replace('_', '-');
+    }
+}

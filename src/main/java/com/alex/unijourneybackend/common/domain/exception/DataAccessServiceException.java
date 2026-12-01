@@ -1,18 +1,15 @@
 package com.alex.unijourneybackend.common.domain.exception;
 
-
-
-public class DataAccessServiceException extends RuntimeException {
+/** Guasto della persistenza (503, ritentabile da {@code @Retryable}); il dettaglio resta nei log. */
+public class DataAccessServiceException extends UniJourneyException {
 
     private static final long serialVersionUID = 1L;
 
     public DataAccessServiceException(String message) {
-        super(message);
+        super(ErrorCode.SERVICE_UNAVAILABLE, message);
     }
 
     public DataAccessServiceException(String message, Throwable cause) {
-        super(message, cause);
+        super(ErrorCode.SERVICE_UNAVAILABLE, message, cause);
     }
-
-
 }

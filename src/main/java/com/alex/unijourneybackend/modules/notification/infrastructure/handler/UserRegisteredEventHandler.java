@@ -45,5 +45,11 @@ public class UserRegisteredEventHandler
         return "Your account has been successfully registered.";
     }
 
+    /** Il neo-iscritto non ha ancora una sessione STOMP: il messaggio WebSocket non arriverebbe a nessuno. */
+    @Override
+    protected boolean sendWebSocket() {
+        return false;
+    }
+
 
 }

@@ -8,6 +8,7 @@ import java.util.Set;
 import com.alex.unijourneybackend.common.validation.guard.Guard;
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
 import com.alex.unijourneybackend.modules.study_plan.domain.valueobject.StudyPlanId;
+import com.alex.unijourneybackend.common.domain.exception.DomainValidationException;
 
 public final class StudyPlan {
 
@@ -45,13 +46,13 @@ public final class StudyPlan {
     public void addCourse(CourseId courseId) {
         Objects.requireNonNull(courseId, COURSE_ID_NOT_NULL);
         if (!courseIds.add(courseId))
-            throw new IllegalArgumentException("Course already present in study plan: " + courseId);
+            throw new DomainValidationException("Course already present in study plan: " + courseId);
     }
 
     public void removeCourse(CourseId courseId) {
         Objects.requireNonNull(courseId, COURSE_ID_NOT_NULL);
         if (!courseIds.remove(courseId))
-            throw new IllegalArgumentException("Course not found in study plan: " + courseId);
+            throw new DomainValidationException("Course not found in study plan: " + courseId);
     }
 
     public boolean containsCourse(CourseId courseId) {

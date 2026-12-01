@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.alex.unijourneybackend.common.domain.pagination.PageQuery;
 import com.alex.unijourneybackend.common.domain.pagination.PageResult;
 import com.alex.unijourneybackend.common.infrastructure.persistence.DataAccessGuard;
+import com.alex.unijourneybackend.modules.user.infrastructure.persistence.UserUniqueConstraints;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
@@ -81,7 +82,8 @@ public class StudentPersistenceAdapter implements StudentRepositoryPort {
                 mapper.copyInto(student, entity);
                 repository.saveAndFlush(entity);
                 return student; // stessa istanza: gli eventi registrati restano disponibili
-            });
+            },
+            UserUniqueConstraints.translatorFor(student));
     }
 
     @Override
@@ -96,7 +98,8 @@ public class StudentPersistenceAdapter implements StudentRepositoryPort {
                 .orElseThrow(() -> new NoSuchElementException("Student with id '%s' not found.".formatted(student.getId())));
             mapper.copyInto(student, entity); // il piano si sincronizza con diff in place
             repository.saveAndFlush(entity);
-        });
+        },
+        UserUniqueConstraints.translatorFor(student));
     }
 
     @Override

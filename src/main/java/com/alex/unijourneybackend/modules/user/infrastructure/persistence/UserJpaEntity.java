@@ -32,7 +32,8 @@ import jakarta.persistence.UniqueConstraint;
     name = "USERS",
     schema = "auth",
     uniqueConstraints = {
-        @UniqueConstraint(name = "uq_user_username", columnNames = "username")
+        @UniqueConstraint(name = UserUniqueConstraints.USERNAME, columnNames = "username"),
+        @UniqueConstraint(name = UserUniqueConstraints.TAX_CODE, columnNames = "tax_code")
     }
 )
 @Inheritance(strategy = InheritanceType.JOINED)
