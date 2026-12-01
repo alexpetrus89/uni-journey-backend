@@ -13,6 +13,7 @@ import com.alex.unijourneybackend.modules.examination_outcome.domain.model.Exami
 import com.alex.unijourneybackend.modules.examination_outcome.web.dto.ExaminationOutcomeDto;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
+import java.util.NoSuchElementException;
 
 @Service
 public class GetOutcomesHandler
@@ -37,7 +38,7 @@ public class GetOutcomesHandler
     public List<ExaminationOutcomeDto> handle(GetOutcomesQuery query) {
         Student student = studentPort
             .findByUsername(Objects.requireNonNull(query.username(), "Username must not be null"))
-            .orElseThrow(() -> new IllegalArgumentException("Student not found"));
+            .orElseThrow(() -> new NoSuchElementException("Student not found"));
 
         List<ExaminationOutcome> pending = port
             .findByRegister(Objects.requireNonNull(student.getRegister(), "Student register must not be null"))

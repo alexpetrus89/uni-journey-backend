@@ -76,7 +76,7 @@ public class UserPersistenceAdapter implements UserRepositoryPort {
         return DataAccessGuard.call(SAVE_ERROR, () -> {
             repository.saveAndFlush(toEntity(user));
             return user;  // stessa istanza: gli eventi di dominio registrati restano disponibili
-        });
+        }, UserUniqueConstraints.translatorFor(user));
     }
 
 
@@ -84,7 +84,7 @@ public class UserPersistenceAdapter implements UserRepositoryPort {
     @Transactional
     @SuppressWarnings("null")
     public void save(User user) {
-        DataAccessGuard.run(SAVE_ERROR, () -> repository.saveAndFlush(toEntity(user)));
+        DataAccessGuard.run(SAVE_ERROR, () -> repository.saveAndFlush(toEntity(user)), UserUniqueConstraints.translatorFor(user));
     }
 
 

@@ -13,6 +13,7 @@ import com.alex.unijourneybackend.modules.user.application.port.out.UserReposito
 import com.alex.unijourneybackend.modules.user.domain.model.User;
 import com.alex.unijourneybackend.modules.user.domain.port.PasswordEncoderPort;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
+import com.alex.unijourneybackend.common.domain.exception.DomainValidationException;
 
 @Service
 public class ResetPasswordHandler
@@ -42,10 +43,10 @@ public class ResetPasswordHandler
 
         PasswordResetToken token = tokenPort
             .findByToken(tokenValue)
-            .orElseThrow(() -> new IllegalArgumentException("Invalid token"));
+            .orElseThrow(() -> new DomainValidationException("Invalid token"));
 
         if (!token.isUsable())
-            throw new IllegalArgumentException("Token expired or already used");
+            throw new DomainValidationException("Token expired or already used");
 
         UserId userId = Objects.requireNonNull(token.userId(), "userId must not be null");
 

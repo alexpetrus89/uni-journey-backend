@@ -13,6 +13,7 @@ import com.alex.unijourneybackend.modules.password.domain.policy.PasswordRuleEng
 import com.alex.unijourneybackend.modules.password.domain.policy.PasswordValidationResult;
 import com.alex.unijourneybackend.modules.user.domain.port.PasswordEncoderPort;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.AccountState;
+import com.alex.unijourneybackend.common.domain.exception.DomainValidationException;
 
 final class Credentials {
 
@@ -97,7 +98,7 @@ final class Credentials {
         Objects.requireNonNull(encoder, "encoder must not be null");
         Objects.requireNonNull(raw, "Raw password cannot be null");
         PasswordValidationResult result = ruleEngine.validate(raw);
-        if (!result.isValid()) throw new IllegalArgumentException(result.getMessage());
+        if (!result.isValid()) throw new DomainValidationException(result.getMessage());
         String encoded = encoder.encode(raw);
         passwordHistory.add(PasswordHistoryEntry.of(encoded));
         password = encoded;

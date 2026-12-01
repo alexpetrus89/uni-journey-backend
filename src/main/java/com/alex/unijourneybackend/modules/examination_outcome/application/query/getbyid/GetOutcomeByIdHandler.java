@@ -39,7 +39,7 @@ public class GetOutcomeByIdHandler
 
         Student student = studentPort
             .findByUsername(Objects.requireNonNull(query.username(), "Username must not be null"))
-            .orElseThrow(() -> new IllegalArgumentException("Student not found"));
+            .orElseThrow(() -> new NoSuchElementException("Student not found"));
 
         ExaminationOutcome outcome = port
             .findById(Objects.requireNonNull(query.id(), "id must not be null"))

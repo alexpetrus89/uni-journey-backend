@@ -3,6 +3,7 @@ package com.alex.unijourneybackend.modules.admin.web.controller;
 
 import java.net.URI;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -34,6 +35,7 @@ import jakarta.validation.constraints.Min;
 
 @RestController
 @RequestMapping("/api/v1/admins")
+@PreAuthorize("hasRole('ADMIN')")  // seconda difesa oltre a paths-by-role-mappings.json
 public class AdminController {
 
     private final CommandBus commandBus;

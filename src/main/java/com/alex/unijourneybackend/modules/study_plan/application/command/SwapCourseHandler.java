@@ -20,6 +20,7 @@ import com.alex.unijourneybackend.modules.student.domain.model.Student;
 import com.alex.unijourneybackend.modules.study_plan.application.support.AbstractUpdatedApplicationService;
 import com.alex.unijourneybackend.modules.study_plan.domain.model.StudyPlan;
 import com.alex.unijourneybackend.modules.study_plan.web.dto.response.SwapCourseResponse;
+import com.alex.unijourneybackend.modules.study_plan.domain.exception.MandatoryCourseException;
 
 @Service
 public class SwapCourseHandler
@@ -60,7 +61,7 @@ public class SwapCourseHandler
         Course courseToRemove = findCourseInPlan(student.getStudyPlan(), command.courseToRemove(), command.degreeCourseOfCourseToRemove());
 
         if (courseToRemove.isMandatoryCourse())
-            throw new IllegalStateException("Course '" + courseToRemove.getName() + "' is mandatory and cannot be replaced.");
+            throw new MandatoryCourseException(courseToRemove.getName());
 
         DegreeCourseId degreeCourseId = degreeCoursePort
             .findByName(Objects.requireNonNull(command.degreeCourseOfCourseToAdd(), "Degree course name cannot be null"))

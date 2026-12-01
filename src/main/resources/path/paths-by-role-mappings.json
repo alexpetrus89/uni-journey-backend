@@ -20,6 +20,9 @@
     ],
     "adminUrls": [
         "/user_admin/**",
+        "/api/v1/admins/**",
+        "/api/v1/students/**",
+        "/api/v1/professors/**",
         "/api/v1/user/read/all",
         "/api/v1/user/manage",
         "/api/v1/user/delete",

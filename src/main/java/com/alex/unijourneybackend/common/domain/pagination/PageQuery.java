@@ -1,6 +1,7 @@
 package com.alex.unijourneybackend.common.domain.pagination;
 
 import org.springframework.lang.NonNull;
+import com.alex.unijourneybackend.common.domain.exception.DomainValidationException;
 
 public class PageQuery {
 
@@ -10,8 +11,8 @@ public class PageQuery {
     private final int size;
 
     public PageQuery(int page, int size) {
-        if (page < 0) throw new IllegalArgumentException("page must be non negative");
-        if (size <= 0) throw new IllegalArgumentException("size must be positive");
+        if (page < 0) throw new DomainValidationException("page must be non negative");
+        if (size <= 0) throw new DomainValidationException("size must be positive");
 
         this.page = page;
         this.size = size;

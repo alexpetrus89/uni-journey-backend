@@ -4,13 +4,13 @@ import java.time.LocalDate;
 
 import com.alex.unijourneybackend.common.application.bus.command.Command;
 import com.alex.unijourneybackend.common.validation.PasswordCarrier;
-import com.alex.unijourneybackend.common.validation.annotation.UniqueTaxCode;
-import com.alex.unijourneybackend.common.validation.annotation.UniqueUsername;
 import com.alex.unijourneybackend.common.validation.annotation.ValidBirthDate;
 import com.alex.unijourneybackend.common.validation.annotation.ValidCountry;
 import com.alex.unijourneybackend.common.validation.annotation.ValidPassword;
 import com.alex.unijourneybackend.common.validation.annotation.ValidTaxCode;
 import com.alex.unijourneybackend.modules.user.web.dto.response.RegistrationResponse;
+
+import com.alex.unijourneybackend.modules.user.domain.valueobject.PhoneNumber;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -23,7 +23,6 @@ public record RegisterProfessorCommand(
     @NotBlank(message = "username is required")
     @Size(min = 4, max = 50, message = "username must be between 4 and 50 characters")
     @Email
-    @UniqueUsername
     String username,
 
     @NotBlank(message = "Password is required")
@@ -44,7 +43,6 @@ public record RegisterProfessorCommand(
     LocalDate dob,
 
     @NotBlank(message = "Tax code is required")
-    @UniqueTaxCode
     @ValidTaxCode
     String taxCode,
 
@@ -63,7 +61,7 @@ public record RegisterProfessorCommand(
     String zip,
 
     @NotBlank(message = "Phone number is required")
-    @Pattern(regexp = "\\+?\\d{9,15}", message = "Phone number is invalid")
+    @Pattern(regexp = PhoneNumber.REGEX, message = PhoneNumber.FORMAT_MESSAGE)
     String phone
 ) implements Command<RegistrationResponse>, PasswordCarrier {
 

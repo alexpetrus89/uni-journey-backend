@@ -4,6 +4,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -11,14 +12,16 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 
+import com.alex.unijourneybackend.auth.infrastructure.security.handler.UniJourneyAccessDeniedHandler;
+import com.alex.unijourneybackend.auth.infrastructure.security.handler.UniJourneyAuthenticationEntryPoint;
 import com.alex.unijourneybackend.auth.infrastructure.security.handler.UniJourneyOAuth2AuthenticationSuccessHandler;
 import com.alex.unijourneybackend.auth.infrastructure.security.oauth2.provider.OAuth2UserServiceProvider;
 import com.alex.unijourneybackend.infrastructure.web.registry.UniJourneyPathsRegistry;
 
-import jakarta.servlet.http.HttpServletResponse;
 
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity
 public class UniJourneyWebSecurityConfig {
 
 	// constants
@@ -32,16 +35,22 @@ public class UniJourneyWebSecurityConfig {
 	private final UniJourneyPathsRegistry registry;
 	private final OAuth2UserServiceProvider provider;
 	private final UniJourneyOAuth2AuthenticationSuccessHandler handler;
+	private final UniJourneyAuthenticationEntryPoint authenticationEntryPoint;
+	private final UniJourneyAccessDeniedHandler accessDeniedHandler;
 
 
 	public UniJourneyWebSecurityConfig(
 		UniJourneyPathsRegistry registry,
 		OAuth2UserServiceProvider provider,
-		UniJourneyOAuth2AuthenticationSuccessHandler handler
+		UniJourneyOAuth2AuthenticationSuccessHandler handler,
+		UniJourneyAuthenticationEntryPoint authenticationEntryPoint,
+		UniJourneyAccessDeniedHandler accessDeniedHandler
 	) {
 		this.registry = registry;
 		this.provider = provider;
 		this.handler = handler;
+		this.authenticationEntryPoint = authenticationEntryPoint;
+		this.accessDeniedHandler = accessDeniedHandler;
 	}
 
 
@@ -115,8 +124,9 @@ public class UniJourneyWebSecurityConfig {
 
 
 			// 🚫 NO REDIRECT HTML
-			.exceptionHandling(ex -> ex.authenticationEntryPoint((req, res, e) -> res.sendError(HttpServletResponse.SC_UNAUTHORIZED))
-            .accessDeniedHandler((req, res, e) -> res.sendError(HttpServletResponse.SC_FORBIDDEN)))
+			.exceptionHandling(ex -> ex
+				.authenticationEntryPoint(authenticationEntryPoint)
+				.accessDeniedHandler(accessDeniedHandler))
 
 			.build();
 	}

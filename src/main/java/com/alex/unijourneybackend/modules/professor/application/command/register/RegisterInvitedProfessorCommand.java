@@ -1,0 +1,20 @@
+package com.alex.unijourneybackend.modules.professor.application.command.register;
+
+import com.alex.unijourneybackend.common.application.bus.command.Command;
+import com.alex.unijourneybackend.modules.user.web.dto.response.RegistrationResponse;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+
+/**
+ * Registrazione pubblica di un professore. E' un comando distinto da {@link RegisterProfessorCommand}
+ * (usato dall'admin): l'obbligo dell'invito e' nel tipo, non in un campo che il client potrebbe omettere.
+ */
+public record RegisterInvitedProfessorCommand(
+    @NotNull @Valid
+    RegisterProfessorCommand registration,
+
+    @NotBlank(message = "Invitation code is required")
+    String invitationCode
+) implements Command<RegistrationResponse> {}

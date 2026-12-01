@@ -8,7 +8,7 @@ import jakarta.persistence.Embeddable;
 @Embeddable
 public record TaxCodeEmbeddable(
 
-    @Column(name = "tax_code", nullable = false, unique = true, length = TaxCode.LENGTH)
+    @Column(name = "tax_code", nullable = false, length = TaxCode.LENGTH)  // UNIQUE nominato su UserJpaEntity
     String value
 
 ) {}

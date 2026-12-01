@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.alex.unijourneybackend.common.domain.pagination.PageQuery;
 import com.alex.unijourneybackend.common.domain.pagination.PageResult;
 import com.alex.unijourneybackend.common.infrastructure.persistence.DataAccessGuard;
+import com.alex.unijourneybackend.modules.user.infrastructure.persistence.UserUniqueConstraints;
 import com.alex.unijourneybackend.modules.professor.application.port.out.ProfessorRepositoryPort;
 import com.alex.unijourneybackend.modules.professor.domain.model.Professor;
 import com.alex.unijourneybackend.modules.professor.domain.valueobject.ProfessorCode;
@@ -67,7 +68,8 @@ public class ProfessorPersistenceAdapter implements ProfessorRepositoryPort {
                 mapper.copyInto(professor, entity);
                 repository.saveAndFlush(entity);
                 return professor;   // stessa istanza: gli eventi registrati restano disponibili
-            });
+            },
+            UserUniqueConstraints.translatorFor(professor));
     }
 
     @Override

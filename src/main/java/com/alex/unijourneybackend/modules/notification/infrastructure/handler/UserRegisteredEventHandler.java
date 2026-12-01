@@ -24,6 +24,9 @@ public class UserRegisteredEventHandler
     @Override protected Class<UserRegisteredEvent> eventClass() { return UserRegisteredEvent.class; }
     @Override protected String resolveRecipientUsername(UserRegisteredEvent event) { return event.username(); }
 
+    /** Il neo-iscritto non ha ancora una sessione STOMP: il messaggio WebSocket non arriverebbe a nessuno. */
+    @Override protected boolean sendWebSocket() { return false; }
+
 
 }
 

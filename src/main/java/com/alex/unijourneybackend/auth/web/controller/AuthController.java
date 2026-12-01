@@ -4,7 +4,6 @@ import java.io.IOException;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.InternalAuthenticationServiceException;
@@ -24,6 +23,9 @@ import com.alex.unijourneybackend.auth.application.service.LoginAttemptService;
 import com.alex.unijourneybackend.auth.application.service.RedirectLoginService;
 import com.alex.unijourneybackend.auth.web.support.ClientIpResolver;
 import com.alex.unijourneybackend.auth.web.support.RoleConstants;
+import com.alex.unijourneybackend.common.domain.exception.DataAccessServiceException;
+import com.alex.unijourneybackend.common.domain.exception.InvalidCredentialsException;
+import com.alex.unijourneybackend.common.domain.exception.TooManyRequestsException;
 import com.alex.unijourneybackend.modules.user.web.dto.request.LoginRequest;
 import com.alex.unijourneybackend.modules.user.web.dto.response.LoginResponse;
 
@@ -107,9 +109,7 @@ public class AuthController {
 
         // blocca se IP ha superato i tentativi
         if (attemptService.isIpBlocked(ip))
-            return ResponseEntity
-                .status(HttpStatus.TOO_MANY_REQUESTS)
-                .body(new LoginResponse(null, null, "Too many login attempts. Try again later."));
+            throw new TooManyRequestsException("Too many login attempts. Try again later.");
 
         try {
             UsernamePasswordAuthenticationToken token =
@@ -127,10 +127,8 @@ public class AuthController {
                 // NUOVO: errore interno (es. DB non raggiungibile in loadUserByUsername).
                 // Non è un tentativo fallito: non va contato, altrimenti un'interruzione
                 // del database potrebbe bloccare IP e account.
-                logger.error("Authentication service failure", ex);
-                return ResponseEntity
-                    .status(HttpStatus.SERVICE_UNAVAILABLE)
-                    .body(new LoginResponse(null, null, "Service temporarily unavailable."));
+                // loggato (con stack trace) dall'handler globale come 503
+                throw new DataAccessServiceException("Authentication service failure", ex);
 
             } catch (AuthenticationException ex) {
             /*
@@ -150,9 +148,7 @@ public class AuthController {
              */
             logger.warn("Login failed for ip={} reason={}", ip, ex.getClass().getSimpleName());
             attemptService.onLoginFailure(ip, loginRequest.username());
-            return ResponseEntity
-                .status(HttpStatus.UNAUTHORIZED)
-                .body(new LoginResponse(null, null, "Invalid username or password."));
+            throw new InvalidCredentialsException(ex);
         }
     }
 

@@ -6,10 +6,12 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.springframework.core.ResolvableType;
-import org.springframework.stereotype.Component;
 
 
-@Component
+/**
+ * Bus di dispatch: trova l'handler per classe del comando e lo invoca.
+ * Non e' un bean da solo: viene avvolto dai decorator in {@code CommandBusConfiguration}.
+ */
 public class CustomCommandBus implements CommandBus {
 
     private final Map<Class<?>, CommandHandler<?, ?>> handlers;

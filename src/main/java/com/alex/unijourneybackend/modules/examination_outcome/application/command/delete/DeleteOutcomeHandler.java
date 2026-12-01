@@ -47,7 +47,7 @@ public class DeleteOutcomeHandler
 
         Student student = studentPort
             .findByUsername(Objects.requireNonNull(command.username(), "Username must not be null"))
-            .orElseThrow(() -> new IllegalArgumentException("Student not found"));
+            .orElseThrow(() -> new NoSuchElementException("Student not found"));
 
         ExaminationOutcome outcome = port
             .findById(Objects.requireNonNull(command.id(), "id must not be null"))
