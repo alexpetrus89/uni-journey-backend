@@ -48,10 +48,6 @@ public interface UserRepositoryPort {
      */
     User create(User user);
 
-    /**
-     * update user
-     * @param user
-     */
     /** Persiste lo stato di un utente già esistente (o nuovo). Gli eventi restano sull'istanza passata. */
     void save(User user);
 

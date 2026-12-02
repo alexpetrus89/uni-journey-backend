@@ -33,6 +33,8 @@ public class SecurityUserAdapter implements UserDetails, CredentialsContainer {
 
     private final String username;
     private String password;
+    // List.copyOf(...) of SimpleGrantedAuthority at runtime, both Serializable
+    @SuppressWarnings("serial")
     private final List<GrantedAuthority> authorities;
     private final boolean accountNonLocked;
     private final boolean enabled;

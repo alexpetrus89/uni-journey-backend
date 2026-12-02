@@ -23,9 +23,7 @@ import jakarta.servlet.http.HttpServletResponse;
 /**
  * UniJourneyOAuth2AuthenticationSuccessHandler
  * Manage OAuth2 login success behavior.
- */
-
-/**
+ *
  * Step by Step: Login con Google o GitHub
  *
  * Google (OIDC) flow:

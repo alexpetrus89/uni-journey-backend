@@ -33,6 +33,8 @@ public class CustomOidcUser
 
     // instance variables
     private final UserDetails userDetails;
+    // DefaultOidcUser at runtime, which is Serializable; the declared interface is not
+    @SuppressWarnings("serial")
     private final OidcUser oidcUser; // provider data
 
     // constructor

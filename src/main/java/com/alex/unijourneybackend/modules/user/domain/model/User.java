@@ -161,7 +161,7 @@ public abstract class User implements HasDomainEvents {
     public RoleType getRole() { return role; }
     public Address getAddress() { return address; }
     public boolean isDeleted() { return deleted; }
-    public int getAge() { return Period.between(dob, LocalDate.now(ZoneId.systemDefault())).getYears(); }
+    public final int getAge() { return Period.between(dob, LocalDate.now(ZoneId.systemDefault())).getYears(); }
 
 
     // =========================

@@ -80,17 +80,15 @@ public record RegistrationRequest(
     @NotNull(message = "Role is mandatory")
     RoleType role,
 
-    /** Obbligatorio solo per role = STUDENT (vedi {@link StudentDataRequired}). */
+    // Obbligatorio solo per role = STUDENT (vedi StudentDataRequired).
     String degreeCourse,
 
-    /** Obbligatorio solo per role = STUDENT (vedi {@link StudentDataRequired}). */
+    // Obbligatorio solo per role = STUDENT (vedi StudentDataRequired).
     String ordering,
 
-    /**
-     * Codice monouso emesso da un admin, usato solo dalla registrazione pubblica con role = PROFESSOR.
-     * L'obbligo e' imposto da RegisterInvitedProfessorCommand, non qui: lo stesso DTO serve anche
-     * all'admin che crea un professore da POST /api/v1/professors, senza invito.
-     */
+    // Codice monouso emesso da un admin, usato solo dalla registrazione pubblica con role = PROFESSOR.
+    // L'obbligo e' imposto da RegisterInvitedProfessorCommand, non qui: lo stesso DTO serve anche
+    // all'admin che crea un professore da POST /api/v1/professors, senza invito.
     @Size(max = 32, message = "Invitation code is too long")
     String invitationCode
 ) implements PasswordCarrier {

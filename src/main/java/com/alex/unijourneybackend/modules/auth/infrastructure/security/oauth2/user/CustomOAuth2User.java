@@ -27,7 +27,9 @@ public class CustomOAuth2User
 
 
     // instance variables
-    private final UserDetails userDetails; // utente reale dal DB
+    private final UserDetails userDetails; // utente reale dal DB (SecurityUserAdapter, Serializable)
+    // the runtime value is Serializable (Spring Security implementation); the declared interface is not
+    @SuppressWarnings("serial")
     private final OAuth2User oauth2User; // dati del provider
 
     // constructor
