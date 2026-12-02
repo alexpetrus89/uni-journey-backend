@@ -16,7 +16,7 @@ import com.alex.unijourneybackend.modules.degree_course.application.query.catalo
 import com.alex.unijourneybackend.modules.degree_course.application.query.catalog.GetDegreeCourseCatalogQuery;
 import com.alex.unijourneybackend.modules.degree_course.domain.model.DegreeCourse;
 import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.DegreeCourseId;
-import com.alex.unijourneybackend.modules.study.domain.enums.DegreeType;
+import com.alex.unijourneybackend.modules.degree_course.domain.enums.DegreeType;
 
 class GetDegreeCourseCatalogHandlerTest {
 

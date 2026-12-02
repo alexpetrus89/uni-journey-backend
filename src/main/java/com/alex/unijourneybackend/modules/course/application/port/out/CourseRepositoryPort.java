@@ -10,7 +10,7 @@ import com.alex.unijourneybackend.modules.course.domain.model.Course;
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
 import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.DegreeCourseId;
 import com.alex.unijourneybackend.modules.professor.domain.valueobject.ProfessorCode;
-import com.alex.unijourneybackend.modules.study.domain.enums.CourseType;
+import com.alex.unijourneybackend.modules.course.domain.enums.CourseType;
 
 public interface CourseRepositoryPort {
 

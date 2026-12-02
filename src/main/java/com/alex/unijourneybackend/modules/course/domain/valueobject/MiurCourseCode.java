@@ -4,8 +4,8 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
-import com.alex.unijourneybackend.common.validation.guard.Guard;
-import com.alex.unijourneybackend.modules.study.domain.enums.MiurAcronymType;
+import com.alex.unijourneybackend.common.domain.guard.Guard;
+import com.alex.unijourneybackend.modules.course.domain.enums.MiurAcronymType;
 
 public record MiurCourseCode(String value) {
 

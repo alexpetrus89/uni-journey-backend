@@ -2,7 +2,7 @@ package com.alex.unijourneybackend.modules.admin.domain.valueobject;
 
 import java.util.regex.Pattern;
 
-import com.alex.unijourneybackend.common.validation.guard.Guard;
+import com.alex.unijourneybackend.common.domain.guard.Guard;
 
 public record AdminCode(String value) {
 

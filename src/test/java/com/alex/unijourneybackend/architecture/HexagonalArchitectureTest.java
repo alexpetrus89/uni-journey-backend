@@ -63,8 +63,7 @@ class HexagonalArchitectureTest {
             "com.alex.unijourneybackend.common.application..",
             "com.alex.unijourneybackend.common.infrastructure..",
             "com.alex.unijourneybackend.common.web..",
-            "com.alex.unijourneybackend.infrastructure..",
-            "com.alex.unijourneybackend.auth..")
+            "com.alex.unijourneybackend.infrastructure..")
         .because("dependencies point towards the domain, never the other way round");
 
     @ArchTest
@@ -97,6 +96,14 @@ class HexagonalArchitectureTest {
             "com.alex.unijourneybackend.modules..infrastructure..",
             "org.springframework.data..")
         .because("controllers go through CommandBus/QueryBus, never through services or repositories");
+
+    @ArchTest
+    static final ArchRule COMMON_IS_SHARED_KERNEL = noClasses()
+        .that().resideInAPackage("com.alex.unijourneybackend.common..")
+        .should().dependOnClassesThat().resideInAnyPackage(
+            "com.alex.unijourneybackend.modules..",
+            "com.alex.unijourneybackend.infrastructure..")
+        .because("common holds shared building blocks per layer and must not know any feature module");
 
     @ArchTest
     static final ArchRule JPA_ENTITIES_LIVE_IN_INFRASTRUCTURE = classes()

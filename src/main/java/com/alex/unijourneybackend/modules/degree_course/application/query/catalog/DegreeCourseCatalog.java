@@ -3,7 +3,7 @@ package com.alex.unijourneybackend.modules.degree_course.application.query.catal
 import java.util.List;
 import java.util.UUID;
 
-import com.alex.unijourneybackend.modules.study.domain.enums.DegreeType;
+import com.alex.unijourneybackend.modules.degree_course.domain.enums.DegreeType;
 
 /**
  * Read model of the degree-course catalog.

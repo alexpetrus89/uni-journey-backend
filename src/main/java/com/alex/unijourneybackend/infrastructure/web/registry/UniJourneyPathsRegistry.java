@@ -3,9 +3,9 @@ package com.alex.unijourneybackend.infrastructure.web.registry;
 
 import org.springframework.stereotype.Component;
 
-import com.alex.unijourneybackend.common.infrastructure.config.mapping.PathsByModuleMappings;
-import com.alex.unijourneybackend.common.infrastructure.config.mapping.PathsByRoleMappings;
-import com.alex.unijourneybackend.common.infrastructure.config.mapping.WebSocketTopics;
+import com.alex.unijourneybackend.infrastructure.config.mapping.PathsByModuleMappings;
+import com.alex.unijourneybackend.infrastructure.config.mapping.PathsByRoleMappings;
+import com.alex.unijourneybackend.infrastructure.config.mapping.WebSocketTopics;
 
 
 // ✅ UniJourneyViewsRegistry diventa solo un holder

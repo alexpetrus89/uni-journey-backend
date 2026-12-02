@@ -4,7 +4,7 @@ import java.util.Objects;
 
 import com.alex.unijourneybackend.common.domain.exception.ResourceOwnershipException;
 import com.alex.unijourneybackend.common.domain.exception.StateConflictException;
-import com.alex.unijourneybackend.common.validation.guard.Guard;
+import com.alex.unijourneybackend.common.domain.guard.Guard;
 import com.alex.unijourneybackend.modules.examination.domain.model.Examination;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
 

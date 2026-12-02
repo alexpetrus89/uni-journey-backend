@@ -5,7 +5,7 @@ import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
 
-import com.alex.unijourneybackend.common.validation.guard.Guard;
+import com.alex.unijourneybackend.common.domain.guard.Guard;
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
 import com.alex.unijourneybackend.modules.study_plan.domain.valueobject.StudyPlanId;
 import com.alex.unijourneybackend.common.domain.exception.DomainValidationException;

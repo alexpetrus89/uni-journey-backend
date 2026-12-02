@@ -17,9 +17,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.alex.unijourneybackend.common.application.bus.command.CommandBus;
 import com.alex.unijourneybackend.common.application.bus.query.QueryBus;
-import com.alex.unijourneybackend.modules.study_plan.application.command.SwapCourseCommand;
-import com.alex.unijourneybackend.modules.study_plan.application.query.GetAvailableCoursesQuery;
-import com.alex.unijourneybackend.modules.study_plan.application.query.GetStudyPlanQuery;
+import com.alex.unijourneybackend.modules.study_plan.application.command.swap.SwapCourseCommand;
+import com.alex.unijourneybackend.modules.study_plan.application.query.getavailablecourses.GetAvailableCoursesQuery;
+import com.alex.unijourneybackend.modules.study_plan.application.query.getstudyplan.GetStudyPlanQuery;
 import com.alex.unijourneybackend.modules.study_plan.application.readmodel.StudyPlanCourseView;
 import com.alex.unijourneybackend.modules.study_plan.web.dto.SwapCoursesRequest;
 import com.alex.unijourneybackend.modules.study_plan.web.model.StudyPlanCourseModel;

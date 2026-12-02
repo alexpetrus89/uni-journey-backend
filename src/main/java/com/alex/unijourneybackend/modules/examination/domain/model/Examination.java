@@ -3,7 +3,7 @@ package com.alex.unijourneybackend.modules.examination.domain.model;
 import java.time.LocalDate;
 import java.util.Objects;
 
-import com.alex.unijourneybackend.common.validation.guard.Guard;
+import com.alex.unijourneybackend.common.domain.guard.Guard;
 import com.alex.unijourneybackend.modules.course.domain.model.Course;
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
 import com.alex.unijourneybackend.modules.examination.domain.valueobject.ExaminationId;

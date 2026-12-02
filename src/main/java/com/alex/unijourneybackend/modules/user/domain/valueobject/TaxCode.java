@@ -1,6 +1,6 @@
 package com.alex.unijourneybackend.modules.user.domain.valueobject;
 
-import com.alex.unijourneybackend.common.validation.guard.Guard;
+import com.alex.unijourneybackend.common.domain.guard.Guard;
 
 public record TaxCode(String value) {
 

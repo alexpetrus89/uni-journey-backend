@@ -6,7 +6,7 @@ import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
-import com.alex.unijourneybackend.system.UniJourneySystemManager;
+import com.alex.unijourneybackend.infrastructure.system.UniJourneySystemManager;
 
 
 @EnableScheduling

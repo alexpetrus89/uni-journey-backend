@@ -2,13 +2,13 @@ package com.alex.unijourneybackend.modules.course.domain.model;
 
 import java.util.Objects;
 
-import com.alex.unijourneybackend.common.validation.guard.Guard;
+import com.alex.unijourneybackend.common.domain.guard.Guard;
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
 import com.alex.unijourneybackend.modules.course.domain.valueobject.MiurCourseCode;
 import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.DegreeCourseId;
 import com.alex.unijourneybackend.modules.professor.domain.valueobject.ProfessorCode;
-import com.alex.unijourneybackend.modules.study.domain.enums.CourseType;
-import com.alex.unijourneybackend.modules.study.domain.enums.MiurAcronymType;
+import com.alex.unijourneybackend.modules.course.domain.enums.CourseType;
+import com.alex.unijourneybackend.modules.course.domain.enums.MiurAcronymType;
 
 public final class Course {
 

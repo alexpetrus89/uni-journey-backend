@@ -2,9 +2,9 @@ package com.alex.unijourneybackend.modules.degree_course.domain.model;
 
 import java.util.Objects;
 
-import com.alex.unijourneybackend.common.validation.guard.Guard;
+import com.alex.unijourneybackend.common.domain.guard.Guard;
 import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.DegreeCourseId;
-import com.alex.unijourneybackend.modules.study.domain.enums.DegreeType;
+import com.alex.unijourneybackend.modules.degree_course.domain.enums.DegreeType;
 
 public final class DegreeCourse {
 

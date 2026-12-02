@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 import com.alex.unijourneybackend.modules.course.application.port.out.CourseRepositoryPort;
 import com.alex.unijourneybackend.modules.course.domain.model.Course;
 import com.alex.unijourneybackend.modules.degree_course.application.port.out.DegreeCourseRepositoryPort;
-import com.alex.unijourneybackend.modules.study.domain.enums.CourseType;
+import com.alex.unijourneybackend.modules.course.domain.enums.CourseType;
 import com.alex.unijourneybackend.modules.study_plan.application.readmodel.StudyPlanAction;
 import com.alex.unijourneybackend.modules.study_plan.application.readmodel.StudyPlanCourseView;
 import com.alex.unijourneybackend.modules.study_plan.application.readmodel.StudyPlanViewAssembler;

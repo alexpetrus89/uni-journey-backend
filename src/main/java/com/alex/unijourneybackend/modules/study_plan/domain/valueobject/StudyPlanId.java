@@ -2,7 +2,7 @@ package com.alex.unijourneybackend.modules.study_plan.domain.valueobject;
 
 import java.util.UUID;
 
-import com.alex.unijourneybackend.common.validation.guard.Guard;
+import com.alex.unijourneybackend.common.domain.guard.Guard;
 
 
 public record StudyPlanId(UUID id) {

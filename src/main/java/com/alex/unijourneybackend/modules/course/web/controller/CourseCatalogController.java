@@ -16,7 +16,7 @@ import com.alex.unijourneybackend.common.domain.pagination.PageQuery;
 import com.alex.unijourneybackend.common.domain.pagination.PageResult;
 import com.alex.unijourneybackend.common.web.Paging;
 import com.alex.unijourneybackend.common.web.hateoas.PagedModels;
-import com.alex.unijourneybackend.modules.course.application.query.degree_course.GetCoursesQuery;
+import com.alex.unijourneybackend.modules.course.application.query.getcatalog.GetCoursesQuery;
 import com.alex.unijourneybackend.modules.course.application.readmodel.CatalogCourseView;
 import com.alex.unijourneybackend.modules.course.web.model.CatalogCourseModel;
 

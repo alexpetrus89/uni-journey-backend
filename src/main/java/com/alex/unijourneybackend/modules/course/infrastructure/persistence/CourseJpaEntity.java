@@ -7,7 +7,7 @@ import com.alex.unijourneybackend.modules.course.infrastructure.persistence.embe
 import com.alex.unijourneybackend.modules.degree_course.infrastructure.persistence.embeddable.DegreeCourseIdEmbeddable;
 import com.alex.unijourneybackend.modules.professor.domain.valueobject.ProfessorCode;
 import com.alex.unijourneybackend.modules.professor.infrastructure.persistence.embeddable.ProfessorCodeEmbeddable;
-import com.alex.unijourneybackend.modules.study.domain.enums.CourseType;
+import com.alex.unijourneybackend.modules.course.domain.enums.CourseType;
 
 import jakarta.persistence.AttributeOverride;
 import jakarta.persistence.Column;

@@ -1,0 +1,245 @@
+package com.alex.unijourneybackend.modules.auth.infrastructure.security;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.Clock;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserService;
+import org.springframework.security.oauth2.client.registration.ClientRegistration;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.security.oauth2.client.registration.InMemoryClientRegistrationRepository;
+import org.springframework.security.oauth2.client.userinfo.OAuth2UserRequest;
+import org.springframework.security.oauth2.client.userinfo.OAuth2UserService;
+import org.springframework.security.oauth2.core.AuthorizationGrantType;
+import org.springframework.security.oauth2.core.user.OAuth2User;
+import org.springframework.test.context.junit.jupiter.web.SpringJUnitWebConfig;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.context.WebApplicationContext;
+import org.springframework.web.servlet.config.annotation.EnableWebMvc;
+
+import com.alex.unijourneybackend.modules.auth.infrastructure.security.config.UniJourneyWebSecurityConfig;
+import com.alex.unijourneybackend.modules.auth.infrastructure.security.handler.UniJourneyAccessDeniedHandler;
+import com.alex.unijourneybackend.modules.auth.infrastructure.security.handler.UniJourneyAuthenticationEntryPoint;
+import com.alex.unijourneybackend.modules.auth.infrastructure.security.handler.UniJourneyOAuth2AuthenticationSuccessHandler;
+import com.alex.unijourneybackend.modules.auth.infrastructure.security.oauth2.provider.OAuth2UserServiceProvider;
+import com.alex.unijourneybackend.infrastructure.config.mapping.PathsByModuleMappings;
+import com.alex.unijourneybackend.infrastructure.config.mapping.PathsByRoleMappings;
+import com.alex.unijourneybackend.infrastructure.config.mapping.WebSocketTopics;
+import com.alex.unijourneybackend.infrastructure.config.paths.UniJourneyPathsConfig;
+import com.alex.unijourneybackend.infrastructure.web.error.ErrorLogger;
+import com.alex.unijourneybackend.infrastructure.web.error.ProblemDetailFactory;
+import com.alex.unijourneybackend.infrastructure.web.error.ProblemDetailResponseWriter;
+import com.alex.unijourneybackend.infrastructure.web.registry.UniJourneyPathsRegistry;
+
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Runs the real security filter chain (UniJourneyWebSecurityConfig + paths-by-role-mappings.json)
+ * against every REST endpoint of the application and checks who gets through.
+ * <p>
+ * The table below is the access policy. When you add an endpoint, add it here too: a path missing
+ * from the JSON falls through to {@code anyRequest().authenticated()} and any logged-in user can
+ * call it, which this test reports as a failure for the roles that must get 403.
+ */
+@SpringJUnitWebConfig(AuthorizationRulesTest.SecurityTestConfig.class)
+class AuthorizationRulesTest {
+
+    private static final String ANONYMOUS = "ANONYMOUS";
+    private static final List<String> ROLES = List.of(ANONYMOUS, "STUDENT", "PROFESSOR", "ADMIN");
+
+    /** Who may call an endpoint. */
+    private enum Access {
+        PUBLIC(Map.of(ANONYMOUS, 200, "STUDENT", 200, "PROFESSOR", 200, "ADMIN", 200)),
+        AUTHENTICATED(Map.of(ANONYMOUS, 401, "STUDENT", 200, "PROFESSOR", 200, "ADMIN", 200)),
+        STUDENT(Map.of(ANONYMOUS, 401, "STUDENT", 200, "PROFESSOR", 403, "ADMIN", 200)),
+        PROFESSOR(Map.of(ANONYMOUS, 401, "STUDENT", 403, "PROFESSOR", 200, "ADMIN", 200)),
+        ADMIN(Map.of(ANONYMOUS, 401, "STUDENT", 403, "PROFESSOR", 403, "ADMIN", 200));
+
+        final Map<String, Integer> expected;
+
+        Access(Map<String, Integer> expected) { this.expected = expected; }
+    }
+
+    private record Endpoint(HttpMethod method, String path, Access access) {}
+
+    private static final List<Endpoint> ENDPOINTS = List.of(
+        // auth & public
+        new Endpoint(HttpMethod.GET, "/api/v1/csrf", Access.PUBLIC),
+        new Endpoint(HttpMethod.POST, "/api/v1/auth/login", Access.PUBLIC),
+        new Endpoint(HttpMethod.GET, "/api/v1/auth/me", Access.PUBLIC),
+        new Endpoint(HttpMethod.GET, "/api/v1/auth/profile", Access.PUBLIC),
+        new Endpoint(HttpMethod.POST, "/api/v1/registration", Access.PUBLIC),
+        new Endpoint(HttpMethod.POST, "/api/v1/password/forgot", Access.PUBLIC),
+        new Endpoint(HttpMethod.POST, "/api/v1/password/reset", Access.PUBLIC),
+        new Endpoint(HttpMethod.GET, "/api/v1/degree-course/catalog", Access.PUBLIC),
+        new Endpoint(HttpMethod.GET, "/api/v1/course/read/public/INGEGNERIA", Access.PUBLIC),
+
+        // any logged-in user
+        new Endpoint(HttpMethod.GET, "/api/v1/notification/read/all", Access.AUTHENTICATED),
+        new Endpoint(HttpMethod.POST, "/api/v1/notification/1/read", Access.AUTHENTICATED),
+
+        // student
+        new Endpoint(HttpMethod.GET, "/api/v1/examination-appeal/available", Access.STUDENT),
+        new Endpoint(HttpMethod.GET, "/api/v1/examination-appeal/booked", Access.STUDENT),
+        new Endpoint(HttpMethod.POST, "/api/v1/examination-appeal/1/booking", Access.STUDENT),
+        new Endpoint(HttpMethod.DELETE, "/api/v1/examination-appeal/1/booking", Access.STUDENT),
+        new Endpoint(HttpMethod.GET, "/api/v1/examination-outcome", Access.STUDENT),
+        new Endpoint(HttpMethod.GET, "/api/v1/examination-outcome/1", Access.STUDENT),
+        new Endpoint(HttpMethod.POST, "/api/v1/examination-outcome/1/resolve", Access.STUDENT),
+        new Endpoint(HttpMethod.GET, "/api/v1/examination/booklet", Access.STUDENT),
+        new Endpoint(HttpMethod.POST, "/api/v1/examination/from-outcome/1", Access.STUDENT),
+        new Endpoint(HttpMethod.GET, "/api/v1/study-plan", Access.STUDENT),
+        new Endpoint(HttpMethod.GET, "/api/v1/study-plan/courses", Access.STUDENT),
+        new Endpoint(HttpMethod.PUT, "/api/v1/study-plan/swap", Access.STUDENT),
+
+        // professor
+        new Endpoint(HttpMethod.GET, "/api/v1/teaching/courses", Access.PROFESSOR),
+        new Endpoint(HttpMethod.GET, "/api/v1/teaching/appeals", Access.PROFESSOR),
+        new Endpoint(HttpMethod.POST, "/api/v1/teaching/appeals", Access.PROFESSOR),
+        new Endpoint(HttpMethod.GET, "/api/v1/teaching/appeals/1", Access.PROFESSOR),
+        new Endpoint(HttpMethod.DELETE, "/api/v1/teaching/appeals/1", Access.PROFESSOR),
+        new Endpoint(HttpMethod.GET, "/api/v1/teaching/appeals/1/outcomes", Access.PROFESSOR),
+        new Endpoint(HttpMethod.PUT, "/api/v1/teaching/appeals/1/outcomes/100001", Access.PROFESSOR),
+
+        // admin
+        new Endpoint(HttpMethod.GET, "/api/v1/admins", Access.ADMIN),
+        new Endpoint(HttpMethod.POST, "/api/v1/admins", Access.ADMIN),
+        new Endpoint(HttpMethod.GET, "/api/v1/admins/1", Access.ADMIN),
+        new Endpoint(HttpMethod.DELETE, "/api/v1/admins/1", Access.ADMIN),
+        new Endpoint(HttpMethod.GET, "/api/v1/students", Access.ADMIN),
+        new Endpoint(HttpMethod.POST, "/api/v1/students", Access.ADMIN),
+        new Endpoint(HttpMethod.GET, "/api/v1/students/1", Access.ADMIN),
+        new Endpoint(HttpMethod.DELETE, "/api/v1/students/1", Access.ADMIN),
+        new Endpoint(HttpMethod.GET, "/api/v1/professors", Access.ADMIN),
+        new Endpoint(HttpMethod.POST, "/api/v1/professors", Access.ADMIN),
+        new Endpoint(HttpMethod.GET, "/api/v1/professors/1", Access.ADMIN),
+        new Endpoint(HttpMethod.DELETE, "/api/v1/professors/1", Access.ADMIN),
+        new Endpoint(HttpMethod.POST, "/api/v1/professors/invitations", Access.ADMIN),
+        new Endpoint(HttpMethod.POST, "/api/v1/system/restart", Access.ADMIN),
+        new Endpoint(HttpMethod.POST, "/api/v1/system/shutdown", Access.ADMIN),
+
+        // anything not mapped explicitly needs at least a login
+        new Endpoint(HttpMethod.GET, "/api/v1/not-mapped-anywhere", Access.AUTHENTICATED)
+    );
+
+    static Stream<Arguments> cases() {
+        List<Arguments> cases = new ArrayList<>();
+        for (Endpoint endpoint : ENDPOINTS)
+            for (String role : ROLES)
+                cases.add(Arguments.of(endpoint.method(), endpoint.path(), role, endpoint.access().expected.get(role)));
+        return cases.stream();
+    }
+
+    @Autowired
+    private WebApplicationContext context;
+
+    private MockMvc mvc;
+
+    @BeforeEach
+    void setUp() {
+        mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+    }
+
+    @ParameterizedTest(name = "{2} {0} {1} -> {3}")
+    @MethodSource("cases")
+    void accessPolicyIsEnforced(HttpMethod method, String path, String role, int expectedStatus) throws Exception {
+        MockHttpServletRequestBuilder request = request(method, path).with(csrf());
+        if (!ANONYMOUS.equals(role))
+            request = request.with(user("someone").roles(role));
+
+        mvc.perform(request).andExpect(status().is(expectedStatus));
+    }
+
+
+    // =========================
+    // Test context: the real security configuration, a stub controller answering 200 everywhere
+    // =========================
+    @RestController
+    static class AnyEndpoint {
+        @RequestMapping("/**")
+        String ok() { return "ok"; }
+    }
+
+    @Configuration
+    @EnableWebMvc
+    @Import({ UniJourneyWebSecurityConfig.class, UniJourneyPathsConfig.class, AnyEndpoint.class })
+    static class SecurityTestConfig {
+
+        @Bean
+        UniJourneyPathsRegistry pathsRegistry(PathsByRoleMappings roles, PathsByModuleMappings modules) {
+            return new UniJourneyPathsRegistry(roles, modules, mock(WebSocketTopics.class));
+        }
+
+        @Bean
+        ProblemDetailFactory problemDetailFactory() { return new ProblemDetailFactory(Clock.systemUTC()); }
+
+        @Bean
+        ProblemDetailResponseWriter problemDetailResponseWriter() { return new ProblemDetailResponseWriter(JsonMapper.builder().build()); }
+
+        @Bean
+        ErrorLogger errorLogger() { return new ErrorLogger(); }
+
+        @Bean
+        UniJourneyAuthenticationEntryPoint entryPoint(ProblemDetailFactory f, ProblemDetailResponseWriter w, ErrorLogger l) {
+            return new UniJourneyAuthenticationEntryPoint(f, w, l);
+        }
+
+        @Bean
+        UniJourneyAccessDeniedHandler accessDeniedHandler(ProblemDetailFactory f, ProblemDetailResponseWriter w, ErrorLogger l) {
+            return new UniJourneyAccessDeniedHandler(f, w, l);
+        }
+
+        @Bean
+        UniJourneyOAuth2AuthenticationSuccessHandler oauth2SuccessHandler() {
+            return mock(UniJourneyOAuth2AuthenticationSuccessHandler.class);
+        }
+
+        @Bean
+        @SuppressWarnings("unchecked")
+        OAuth2UserServiceProvider oauth2UserServiceProvider() {
+            OAuth2UserServiceProvider provider = mock(OAuth2UserServiceProvider.class);
+            when(provider.googleOidcUserService(any())).thenReturn(new OidcUserService());
+            when(provider.gitHubOAuth2UserService(any()))
+                .thenReturn((OAuth2UserService<OAuth2UserRequest, OAuth2User>) mock(OAuth2UserService.class));
+            return provider;
+        }
+
+        @Bean
+        UserDetailsService userDetailsService() { return mock(UserDetailsService.class); }
+
+        @Bean
+        ClientRegistrationRepository clientRegistrationRepository() {
+            return new InMemoryClientRegistrationRepository(ClientRegistration.withRegistrationId("google")
+                .clientId("test").clientSecret("test")
+                .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
+                .redirectUri("{baseUrl}/login/oauth2/code/{registrationId}")
+                .authorizationUri("https://example.com/auth").tokenUri("https://example.com/token")
+                .build());
+        }
+    }
+}

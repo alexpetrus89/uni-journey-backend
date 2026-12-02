@@ -12,7 +12,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.alex.unijourneybackend.modules.course.infrastructure.persistence.embeddable.CourseIdEmbeddable;
-import com.alex.unijourneybackend.modules.study.domain.enums.CourseType;
+import com.alex.unijourneybackend.modules.course.domain.enums.CourseType;
 
 public interface CourseJpaRepository
     extends JpaRepository<CourseJpaEntity, CourseIdEmbeddable> {

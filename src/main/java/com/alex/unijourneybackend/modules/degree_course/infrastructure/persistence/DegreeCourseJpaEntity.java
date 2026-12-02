@@ -3,7 +3,7 @@ package com.alex.unijourneybackend.modules.degree_course.infrastructure.persiste
 import com.alex.unijourneybackend.common.infrastructure.persistence.VersionedJpaEntity;
 import com.alex.unijourneybackend.modules.degree_course.domain.model.DegreeCourse;
 import com.alex.unijourneybackend.modules.degree_course.infrastructure.persistence.embeddable.DegreeCourseIdEmbeddable;
-import com.alex.unijourneybackend.modules.study.domain.enums.DegreeType;
+import com.alex.unijourneybackend.modules.degree_course.domain.enums.DegreeType;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.EmbeddedId;

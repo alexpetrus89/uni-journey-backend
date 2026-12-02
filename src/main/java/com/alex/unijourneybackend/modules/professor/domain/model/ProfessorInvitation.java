@@ -7,7 +7,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 import com.alex.unijourneybackend.common.domain.exception.InvalidInvitationException;
-import com.alex.unijourneybackend.common.validation.guard.Guard;
+import com.alex.unijourneybackend.common.domain.guard.Guard;
 
 /**
  * Invito di un admin a registrarsi come professore. Il codice in chiaro non viene mai salvato:

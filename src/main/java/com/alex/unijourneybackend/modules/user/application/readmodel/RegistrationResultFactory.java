@@ -3,7 +3,6 @@ package com.alex.unijourneybackend.modules.user.application.readmodel;
 import org.springframework.stereotype.Component;
 
 import com.alex.unijourneybackend.modules.user.domain.model.User;
-import com.alex.unijourneybackend.modules.user.application.readmodel.RegistrationResult;
 
 @Component
 public class RegistrationResultFactory {

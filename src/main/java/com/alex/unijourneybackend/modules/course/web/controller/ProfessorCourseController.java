@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.alex.unijourneybackend.common.application.bus.query.QueryBus;
 import com.alex.unijourneybackend.common.web.hateoas.Rels;
-import com.alex.unijourneybackend.modules.course.application.query.professor.GetProfessorCoursesQuery;
+import com.alex.unijourneybackend.modules.course.application.query.getprofessorcourses.GetProfessorCoursesQuery;
 import com.alex.unijourneybackend.modules.course.application.readmodel.TeachingCourseView;
 import com.alex.unijourneybackend.modules.course.web.model.TeachingCourseModel;
 import com.alex.unijourneybackend.modules.examination_appeal.web.controller.ProfessorAppealController;

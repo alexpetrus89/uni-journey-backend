@@ -15,8 +15,8 @@ import com.alex.unijourneybackend.modules.degree_course.application.port.out.Deg
 import com.alex.unijourneybackend.modules.degree_course.domain.model.DegreeCourse;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
-import com.alex.unijourneybackend.modules.study_plan.application.query.GetAvailableCoursesQuery;
-import com.alex.unijourneybackend.modules.study_plan.application.query.GetStudyPlanQuery;
+import com.alex.unijourneybackend.modules.study_plan.application.query.getavailablecourses.GetAvailableCoursesQuery;
+import com.alex.unijourneybackend.modules.study_plan.application.query.getstudyplan.GetStudyPlanQuery;
 import com.alex.unijourneybackend.modules.study_plan.application.readmodel.StudyPlanCourseView;
 import com.alex.unijourneybackend.modules.study_plan.application.readmodel.StudyPlanView;
 import com.alex.unijourneybackend.modules.study_plan.application.readmodel.StudyPlanViewAssembler;

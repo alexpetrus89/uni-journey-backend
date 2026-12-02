@@ -32,7 +32,7 @@ Use the Maven wrapper, not a system `mvn`, on Windows: `.\mvnw.cmd` (bash: `./mv
 Tests (`src/test/java`):
 - Unit tests for domain rules and handlers (JUnit 5, AssertJ, Mockito), no Spring context.
 - `architecture/HexagonalArchitectureTest` (ArchUnit) enforces the layering rules below, including
-  "application never depends on web" and "@Retryable only for DataAccessServiceException".
+  "application never depends on web", "common never depends on modules" and "@Retryable only for DataAccessServiceException".
 - `infrastructure/persistence/FlywaySchemaIntegrationTest` (Testcontainers, needs Docker) migrates an
   empty Postgres with schema + dev seed and starts Hibernate with `ddl-auto=validate`.
 - `UniJourneyBackendApplicationTests` loads the full context and needs the whole local stack.
@@ -43,7 +43,7 @@ Tests (`src/test/java`):
 
 Each business capability lives under `src/main/java/com/alex/unijourneybackend/modules/<name>/`
 (e.g. `student`, `professor`, `course`, `degree_course`, `examination`, `examination_appeal`,
-`examination_outcome`, `study_plan`, `notification`, `user`, `admin`, `password`). Every module
+`examination_outcome`, `study_plan`, `notification`, `user`, `admin`, `password`, `auth`). Every module
 follows the same four-layer split:
 
 - `domain/` — entities, value objects, domain services, domain exceptions. No Spring, no JPA,
@@ -56,6 +56,19 @@ follows the same four-layer split:
 - `web/` — `@RestController`s, request/response DTOs. Controllers depend **only** on
   `CommandBus`/`QueryBus` (plus mappers/DTOs) — they never call application services or
   repositories directly.
+
+Top-level packages under `com.alex.unijourneybackend`:
+
+- `modules/<name>/` — feature modules (above). Module-specific enums live in the owning
+  module's `domain/enums`, module-specific validators in its `application/validation` (business
+  checks needing ports) or `web/validation` (request-shape checks).
+- `common/` — shared kernel, split by layer like a module (`domain`, `application`, `events`,
+  `infrastructure/persistence`, `validation` for generic annotations only, `web`). It never
+  depends on `modules` or on the root `infrastructure` (ArchUnit `COMMON_IS_SHARED_KERNEL`).
+  Put something here only if at least two modules use it.
+- `infrastructure/` — app-wide adapters and bootstrap: `config/` (Spring configuration, path
+  mappings, resilience), `system/` (process control), events outbox/inbox/Kafka, cache,
+  notification delivery, Vault DB credentials, web registry.
 
 Commands/queries and their bus contracts live in
 `common/application/bus/{command,query}/` (`Command<R>`, `CommandHandler<C,R>`, `CommandBus`,
@@ -87,12 +100,12 @@ Delivery is outbox/inbox + Kafka, not direct in-process publishing:
 
 ### Security / authorization
 
-Session-based auth with optional Google OAuth2 login (`auth/` package: `application/`,
+Session-based auth with optional Google OAuth2 login (`modules/auth`: `application/`,
 `infrastructure/security/`, `web/`). Role-based URL authorization is data-driven, not annotated
 per-controller: `src/main/resources/path/paths-by-role-mappings.json` lists `publicUrls`,
 `adminUrls`, `studentUrls`, `professorUrls` (Ant-style patterns), loaded by
-`common/infrastructure/config/mapping/PathsByRoleMappings` and wired into
-`auth/infrastructure/security/config/UniJourneyWebSecurityConfig`. When adding an endpoint, add
+`infrastructure/config/mapping/PathsByRoleMappings` and wired into
+`modules/auth/infrastructure/security/config/UniJourneyWebSecurityConfig`. When adding an endpoint, add
 its path pattern to the right array in that JSON file rather than using method-level security
 annotations. `paths-by-module-mappings.json` groups the same paths by module (used elsewhere,
 e.g. for module-aware tooling/logging).
@@ -105,7 +118,7 @@ e.g. for module-aware tooling/logging).
   Hibernate runs with `ddl-auto=validate`: every entity change needs a migration. New schema
   migrations take the next free number after the last `db/migration` one (dev allows out-of-order).
 - Retries: Spring Framework's `@Retryable` (`org.springframework.resilience.annotation`, enabled by
-  `config/UniJourneyResilienceConfig`), never spring-retry. Retry only `DataAccessServiceException`
+  `infrastructure/config/UniJourneyResilienceConfig`), never spring-retry. Retry only `DataAccessServiceException`
   (enforced by ArchUnit); the retry interceptor wraps `@Transactional`, so each attempt gets a new
   transaction.
 - Optimistic locking: mutable JPA entities extend `VersionedJpaEntity`. A version conflict becomes

@@ -4,8 +4,8 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.PropertySource;
 
-import com.alex.unijourneybackend.common.infrastructure.config.mapping.WebSocketTopics;
-import com.alex.unijourneybackend.common.infrastructure.config.yaml.YamlPropertySourceFactory;
+import com.alex.unijourneybackend.infrastructure.config.mapping.WebSocketTopics;
+import com.alex.unijourneybackend.infrastructure.config.yaml.YamlPropertySourceFactory;
 
 @Configuration
 @PropertySource(value = "classpath:path/web-socket-topics.json", factory = YamlPropertySourceFactory.class)

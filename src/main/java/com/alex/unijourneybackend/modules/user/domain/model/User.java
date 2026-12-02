@@ -13,7 +13,7 @@ import java.util.Set;
 import com.alex.unijourneybackend.common.domain.exception.InvalidDomainStateException;
 import com.alex.unijourneybackend.common.events.domain.model.DomainEvent;
 import com.alex.unijourneybackend.common.events.domain.model.HasDomainEvents;
-import com.alex.unijourneybackend.common.validation.guard.Guard;
+import com.alex.unijourneybackend.common.domain.guard.Guard;
 import com.alex.unijourneybackend.modules.password.domain.event.PasswordChangedEvent;
 import com.alex.unijourneybackend.modules.password.domain.policy.PasswordRuleEngine;
 import com.alex.unijourneybackend.modules.user.domain.event.AccountLockedEvent;

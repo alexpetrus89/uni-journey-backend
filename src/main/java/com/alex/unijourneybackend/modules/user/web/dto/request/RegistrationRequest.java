@@ -3,11 +3,11 @@ package com.alex.unijourneybackend.modules.user.web.dto.request;
 import java.time.LocalDate;
 
 import com.alex.unijourneybackend.common.validation.PasswordCarrier;
-import com.alex.unijourneybackend.common.validation.annotation.UniqueTaxCode;
-import com.alex.unijourneybackend.common.validation.annotation.UniqueUsername;
+import com.alex.unijourneybackend.modules.user.application.validation.UniqueTaxCode;
+import com.alex.unijourneybackend.modules.user.application.validation.UniqueUsername;
 import com.alex.unijourneybackend.common.validation.annotation.ValidBirthDate;
 import com.alex.unijourneybackend.common.validation.annotation.ValidCountry;
-import com.alex.unijourneybackend.common.validation.annotation.ValidPassword;
+import com.alex.unijourneybackend.modules.password.application.validation.ValidPassword;
 import com.alex.unijourneybackend.common.validation.annotation.ValidTaxCode;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.Address;

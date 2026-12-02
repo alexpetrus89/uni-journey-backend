@@ -3,7 +3,7 @@ package com.alex.unijourneybackend.modules.password.domain.model;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 
-import com.alex.unijourneybackend.common.validation.guard.Guard;
+import com.alex.unijourneybackend.common.domain.guard.Guard;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 
 public final class PasswordResetToken {

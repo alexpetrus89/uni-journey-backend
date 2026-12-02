@@ -3,7 +3,7 @@ package com.alex.unijourneybackend.modules.notification.domain.model;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
-import com.alex.unijourneybackend.common.validation.guard.Guard;
+import com.alex.unijourneybackend.common.domain.guard.Guard;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 
 public final class Notification {

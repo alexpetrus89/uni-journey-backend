@@ -1,6 +1,6 @@
 package com.alex.unijourneybackend.modules.study_plan.web.dto;
 
-import com.alex.unijourneybackend.common.validation.annotation.SwapCoursesConstraint;
+import com.alex.unijourneybackend.modules.study_plan.web.validation.SwapCoursesConstraint;
 
 import jakarta.validation.constraints.NotBlank;
 
