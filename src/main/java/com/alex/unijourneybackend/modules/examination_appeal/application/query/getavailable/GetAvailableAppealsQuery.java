@@ -3,6 +3,6 @@ package com.alex.unijourneybackend.modules.examination_appeal.application.query.
 import java.util.List;
 
 import com.alex.unijourneybackend.common.application.bus.query.Query;
-import com.alex.unijourneybackend.modules.examination_appeal.web.dto.ExaminationAppealDto;
+import com.alex.unijourneybackend.modules.examination_appeal.application.readmodel.AppealView;
 
-public record GetAvailableAppealsQuery(String username) implements Query<List<ExaminationAppealDto>> {}
+public record GetAvailableAppealsQuery(String username) implements Query<List<AppealView>> {}

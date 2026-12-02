@@ -7,26 +7,26 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.alex.unijourneybackend.common.application.bus.query.QueryHandler;
-import com.alex.unijourneybackend.modules.examination_outcome.application.assembler.ExaminationOutcomeAssembler;
 import com.alex.unijourneybackend.modules.examination_outcome.application.port.out.ExaminationOutcomeRepositoryPort;
+import com.alex.unijourneybackend.modules.examination_outcome.application.readmodel.OutcomeView;
+import com.alex.unijourneybackend.modules.examination_outcome.application.readmodel.OutcomeViewAssembler;
 import com.alex.unijourneybackend.modules.examination_outcome.domain.model.ExaminationOutcome;
-import com.alex.unijourneybackend.modules.examination_outcome.web.dto.ExaminationOutcomeDto;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 import java.util.NoSuchElementException;
 
 @Service
 public class GetOutcomesHandler
-    implements QueryHandler<GetOutcomesQuery, List<ExaminationOutcomeDto>> {
+    implements QueryHandler<GetOutcomesQuery, List<OutcomeView>> {
 
     private final ExaminationOutcomeRepositoryPort port;
     private final StudentRepositoryPort studentPort;
-    private final ExaminationOutcomeAssembler assembler;
+    private final OutcomeViewAssembler assembler;
 
     public GetOutcomesHandler(
         ExaminationOutcomeRepositoryPort port,
         StudentRepositoryPort studentPort,
-        ExaminationOutcomeAssembler assembler
+        OutcomeViewAssembler assembler
     ) {
         this.port = port;
         this.studentPort = studentPort;
@@ -35,7 +35,7 @@ public class GetOutcomesHandler
 
     @Override
     @Transactional(readOnly = true)
-    public List<ExaminationOutcomeDto> handle(GetOutcomesQuery query) {
+    public List<OutcomeView> handle(GetOutcomesQuery query) {
         Student student = studentPort
             .findByUsername(Objects.requireNonNull(query.username(), "Username must not be null"))
             .orElseThrow(() -> new NoSuchElementException("Student not found"));
@@ -43,7 +43,7 @@ public class GetOutcomesHandler
         List<ExaminationOutcome> pending = port
             .findByRegister(Objects.requireNonNull(student.getRegister(), "Student register must not be null"))
             .stream()
-            .filter(o -> o.isGraded() && !o.isResolved())
+            .filter(ExaminationOutcome::isAwaitingDecision)
             .toList();
 
         return assembler.assembleAll(pending);

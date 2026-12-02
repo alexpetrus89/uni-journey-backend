@@ -12,30 +12,30 @@ import com.alex.unijourneybackend.common.application.bus.command.CommandHandler;
 import com.alex.unijourneybackend.common.domain.exception.StateConflictException;
 import com.alex.unijourneybackend.common.events.application.port.out.DomainEventPublisher;
 import com.alex.unijourneybackend.modules.examination.application.port.out.ExaminationRepositoryPort;
-import com.alex.unijourneybackend.modules.examination_appeal.application.assembler.ExaminationAppealAssembler;
 import com.alex.unijourneybackend.modules.examination_appeal.application.port.out.ExaminationAppealRepositoryPort;
+import com.alex.unijourneybackend.modules.examination_appeal.application.readmodel.AppealView;
+import com.alex.unijourneybackend.modules.examination_appeal.application.readmodel.AppealViewAssembler;
 import com.alex.unijourneybackend.modules.examination_appeal.application.support.AbstractExaminationAppealApplicationService;
 import com.alex.unijourneybackend.modules.examination_appeal.domain.model.ExaminationAppeal;
-import com.alex.unijourneybackend.modules.examination_appeal.web.dto.ExaminationAppealDto;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 
 @Service
 public class BookAppealHandler
     extends AbstractExaminationAppealApplicationService
-    implements CommandHandler<BookAppealCommand, ExaminationAppealDto> {
+    implements CommandHandler<BookAppealCommand, AppealView> {
 
     private final ExaminationAppealRepositoryPort port;
     private final ExaminationRepositoryPort examinationPort;
     private final StudentRepositoryPort studentPort;
-    private final ExaminationAppealAssembler assembler;
+    private final AppealViewAssembler assembler;
     private final Clock clock;
 
     public BookAppealHandler(
         ExaminationAppealRepositoryPort port,
         ExaminationRepositoryPort examinationPort,
         StudentRepositoryPort studentPort,
-        ExaminationAppealAssembler assembler,
+        AppealViewAssembler assembler,
         Clock clock,
         DomainEventPublisher publisher
     ) {
@@ -49,7 +49,7 @@ public class BookAppealHandler
 
     @Override
     @Transactional
-    public ExaminationAppealDto handle(BookAppealCommand command) {
+    public AppealView handle(BookAppealCommand command) {
         Objects.requireNonNull(command.appealId(), "appeal  Id must not be null");
 
         Student student = studentPort.findByUsername(Objects.requireNonNull(command.username(), "username must not be null"))
@@ -67,11 +67,12 @@ public class BookAppealHandler
             Objects.requireNonNull(appeal.getCourseId())))
             throw new StateConflictException("The student has already passed this course.");
 
-        appeal.book(student.getRegister(), LocalDate.now(clock));      // data futura e non già prenotato
+        LocalDate today = LocalDate.now(clock);
+        appeal.book(student.getRegister(), today);      // data futura e non già prenotato
 
-        ExaminationAppealDto dto = assembler.assemble(port.save(appeal));
-        publishAppealBookedEvent(student, dto.getCourse());
-        return dto;
+        AppealView view = assembler.forStudent(port.save(appeal), student.getRegister(), today);
+        publishAppealBookedEvent(student, view.course());
+        return view;
     }
 
 

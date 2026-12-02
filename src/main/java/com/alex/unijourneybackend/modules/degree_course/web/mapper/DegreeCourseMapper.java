@@ -3,23 +3,12 @@ package com.alex.unijourneybackend.modules.degree_course.web.mapper;
 import com.alex.unijourneybackend.modules.degree_course.domain.model.DegreeCourse;
 import com.alex.unijourneybackend.modules.degree_course.web.dto.DegreeCourseDto;
 
-public class DegreeCourseMapper {
+public final class DegreeCourseMapper {
 
-    private DegreeCourseMapper() {} // private constructor to prevent instantiation
-
-
-    public static DegreeCourse toEntity(DegreeCourseDto dto) {
-        if(dto == null) return null;
-        return new DegreeCourse(
-            dto.getName(),
-            dto.getGraduationClass(),
-            dto.getDuration()
-        );
-    }
-
+    private DegreeCourseMapper() {}
 
     public static DegreeCourseDto toDto(DegreeCourse degreeCourse) {
-        if(degreeCourse == null) return null;
+        if (degreeCourse == null) return null;
         return new DegreeCourseDto(
             degreeCourse.getId(),
             degreeCourse.getName(),
@@ -27,6 +16,4 @@ public class DegreeCourseMapper {
             degreeCourse.getDuration()
         );
     }
-
-
 }

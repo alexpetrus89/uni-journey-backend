@@ -67,6 +67,8 @@ public final class ExaminationAppeal {
 
     public boolean isBookedBy(Register register) { return registers.contains(register); }
 
+    public boolean hasBookings() { return !registers.isEmpty(); }
+
     public void book(Register register, LocalDate today) {
         Objects.requireNonNull(register, "register must not be null");
         if (!isBookable(today))
@@ -97,7 +99,7 @@ public final class ExaminationAppeal {
 
     /** Un appello con studenti prenotati non può essere eliminato (gli esiti dipendono dalle prenotazioni). */
     public void assertDeletable() {
-        if (!registers.isEmpty())
+        if (hasBookings())
             throw new StateConflictException("An appeal with booked students cannot be deleted.");
     }
 

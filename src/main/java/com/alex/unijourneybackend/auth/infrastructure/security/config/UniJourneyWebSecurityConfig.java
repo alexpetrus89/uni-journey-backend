@@ -83,7 +83,6 @@ public class UniJourneyWebSecurityConfig {
 				.requestMatchers(registry.getPathsByRoleMappings().adminUrlsArray()).hasRole(ADMIN)
 				.requestMatchers(registry.getPathsByRoleMappings().studentUrlsArray()).hasAnyRole(STUDENT, ADMIN)
 				.requestMatchers(registry.getPathsByRoleMappings().professorUrlsArray()).hasAnyRole(PROFESSOR, ADMIN)
-				.requestMatchers("/api/v1/user/update").hasAnyRole(STUDENT, PROFESSOR, ADMIN)
 				.anyRequest()
 				.authenticated()
 			)

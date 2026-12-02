@@ -17,7 +17,7 @@ import com.alex.unijourneybackend.common.domain.exception.DomainValidationExcept
 
 final class Credentials {
 
-    private static final int MAX_FAILED_ATTEMPTS = 5;
+    static final int MAX_FAILED_ATTEMPTS = 5;
     private static final int HISTORY_LIMIT = 5;
     private static final int PASSWORD_VALIDITY_DAYS = 90;
 

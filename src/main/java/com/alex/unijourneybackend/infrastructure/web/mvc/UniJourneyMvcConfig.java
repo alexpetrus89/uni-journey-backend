@@ -5,9 +5,12 @@ import java.io.Serializable;
 
 import org.springframework.context.annotation.Configuration;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
 import org.springframework.util.StringUtils;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+
+import com.alex.unijourneybackend.common.web.Paging;
 
 
 
@@ -32,6 +35,7 @@ public class UniJourneyMvcConfig implements WebMvcConfigurer, Serializable {
             .allowedOrigins(StringUtils.commaDelimitedListToStringArray(allowedOrigins))
             .allowedMethods("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS")
             .allowedHeaders("*")
+            .exposedHeaders(Paging.TOTAL_COUNT_HEADER, HttpHeaders.LOCATION)
             .allowCredentials(true);
     }
 

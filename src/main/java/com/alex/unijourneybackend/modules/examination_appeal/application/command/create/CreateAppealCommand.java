@@ -3,7 +3,7 @@ package com.alex.unijourneybackend.modules.examination_appeal.application.comman
 import java.time.LocalDate;
 
 import com.alex.unijourneybackend.common.application.bus.command.Command;
-import com.alex.unijourneybackend.modules.examination_appeal.web.dto.ExaminationAppealDto;
+import com.alex.unijourneybackend.modules.examination_appeal.application.readmodel.AppealView;
 
 /**
  * Il docente autenticato pubblica un nuovo appello per uno dei suoi corsi.
@@ -14,4 +14,4 @@ import com.alex.unijourneybackend.modules.examination_appeal.web.dto.Examination
  * @param description descrizione facoltativa (aula, modalità, ...)
  */
 public record CreateAppealCommand(String username, String courseId, LocalDate date, String description)
-    implements Command<ExaminationAppealDto> {}
+    implements Command<AppealView> {}

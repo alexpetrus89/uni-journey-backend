@@ -34,12 +34,6 @@ public interface ExaminationRepositoryPort {
      */
     List<Examination> findByRegister(Register register);
 
-    /**
-     * Retrieves all examinations for the given course id.
-     * @param courseId the course id
-     * @return list of examinations
-     */
-    List<Examination> findByCourseId(CourseId courseId);
 
     /**
      * Saves an examination.

@@ -30,6 +30,8 @@ import com.alex.unijourneybackend.common.domain.exception.DomainValidationExcept
 public abstract class User implements HasDomainEvents {
 
     public static final int USERNAME_MAX_LENGTH = 50;
+    /** Failed logins after which the account is locked (see Credentials#registerFailedLogin). */
+    public static final int MAX_FAILED_LOGIN_ATTEMPTS = Credentials.MAX_FAILED_ATTEMPTS;
     public static final int NAME_MAX_LENGTH = 50;
 
     private final UserId id;

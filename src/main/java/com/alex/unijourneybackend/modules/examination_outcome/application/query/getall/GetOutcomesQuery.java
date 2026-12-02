@@ -3,6 +3,6 @@ package com.alex.unijourneybackend.modules.examination_outcome.application.query
 import java.util.List;
 
 import com.alex.unijourneybackend.common.application.bus.query.Query;
-import com.alex.unijourneybackend.modules.examination_outcome.web.dto.ExaminationOutcomeDto;
+import com.alex.unijourneybackend.modules.examination_outcome.application.readmodel.OutcomeView;
 
-public record GetOutcomesQuery(String username) implements Query<List<ExaminationOutcomeDto>> {}
+public record GetOutcomesQuery(String username) implements Query<List<OutcomeView>> {}

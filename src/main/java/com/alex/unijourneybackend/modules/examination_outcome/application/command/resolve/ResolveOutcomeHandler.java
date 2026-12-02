@@ -8,11 +8,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.alex.unijourneybackend.common.application.bus.command.CommandHandler;
 import com.alex.unijourneybackend.common.events.application.port.out.DomainEventPublisher;
-import com.alex.unijourneybackend.modules.examination_outcome.application.assembler.ExaminationOutcomeAssembler;
 import com.alex.unijourneybackend.modules.examination_outcome.application.port.out.ExaminationOutcomeRepositoryPort;
+import com.alex.unijourneybackend.modules.examination_outcome.application.readmodel.OutcomeView;
+import com.alex.unijourneybackend.modules.examination_outcome.application.readmodel.OutcomeViewAssembler;
 import com.alex.unijourneybackend.modules.examination_outcome.application.support.AbstractExaminationOutcomeApplicationService;
 import com.alex.unijourneybackend.modules.examination_outcome.domain.model.ExaminationOutcome;
-import com.alex.unijourneybackend.modules.examination_outcome.web.dto.ExaminationOutcomeDto;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 
@@ -20,16 +20,16 @@ import com.alex.unijourneybackend.modules.student.domain.model.Student;
 @Service
 public class ResolveOutcomeHandler
     extends AbstractExaminationOutcomeApplicationService
-    implements CommandHandler<ResolveOutcomeCommand, ExaminationOutcomeDto> {
+    implements CommandHandler<ResolveOutcomeCommand, OutcomeView> {
 
     private final ExaminationOutcomeRepositoryPort port;
     private final StudentRepositoryPort studentPort;
-    private final ExaminationOutcomeAssembler assembler;
+    private final OutcomeViewAssembler assembler;
 
     public ResolveOutcomeHandler(
         ExaminationOutcomeRepositoryPort port,
         StudentRepositoryPort studentPort,
-        ExaminationOutcomeAssembler assembler,
+        OutcomeViewAssembler assembler,
         DomainEventPublisher publisher
     ) {
         super(publisher);
@@ -40,7 +40,7 @@ public class ResolveOutcomeHandler
 
     @Override
     @Transactional
-    public ExaminationOutcomeDto handle(ResolveOutcomeCommand command) {
+    public OutcomeView handle(ResolveOutcomeCommand command) {
         Objects.requireNonNull(command.id(), "id must not be null");
 
         Student student = studentPort
@@ -54,9 +54,9 @@ public class ResolveOutcomeHandler
         outcome.assertOwnedBy(student.getRegister());
         outcome.resolve(command.message());
 
-        ExaminationOutcomeDto dto = assembler.assemble(port.save(outcome));
-        publishOutcomeResolvedEvent(student, dto.getAppeal().getCourse(), dto.getMessage());
-        return dto;
+        OutcomeView view = assembler.assemble(port.save(outcome));
+        publishOutcomeResolvedEvent(student, view.appeal().course(), view.message());
+        return view;
     }
 
 

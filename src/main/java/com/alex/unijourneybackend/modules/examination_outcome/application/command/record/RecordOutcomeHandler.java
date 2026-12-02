@@ -14,23 +14,23 @@ import com.alex.unijourneybackend.modules.course.application.port.out.CourseRepo
 import com.alex.unijourneybackend.modules.course.domain.model.Course;
 import com.alex.unijourneybackend.modules.examination_appeal.application.support.ProfessorAppealAccess;
 import com.alex.unijourneybackend.modules.examination_appeal.domain.model.ExaminationAppeal;
-import com.alex.unijourneybackend.modules.examination_outcome.application.assembler.AppealOutcomeAssembler;
 import com.alex.unijourneybackend.modules.examination_outcome.application.port.out.ExaminationOutcomeRepositoryPort;
+import com.alex.unijourneybackend.modules.examination_outcome.application.readmodel.AppealOutcomeRow;
+import com.alex.unijourneybackend.modules.examination_outcome.application.readmodel.AppealOutcomeRowAssembler;
 import com.alex.unijourneybackend.modules.examination_outcome.domain.model.ExaminationOutcome;
-import com.alex.unijourneybackend.modules.examination_outcome.web.dto.AppealOutcomeResponse;
 import com.alex.unijourneybackend.modules.notification.domain.event.ExamOutcomeEvent;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
 
 @Service
-public class RecordOutcomeHandler implements CommandHandler<RecordOutcomeCommand, AppealOutcomeResponse> {
+public class RecordOutcomeHandler implements CommandHandler<RecordOutcomeCommand, AppealOutcomeRow> {
 
     private final ExaminationOutcomeRepositoryPort port;
     private final StudentRepositoryPort studentPort;
     private final CourseRepositoryPort coursePort;
     private final ProfessorAppealAccess access;
-    private final AppealOutcomeAssembler assembler;
+    private final AppealOutcomeRowAssembler assembler;
     private final DomainEventPublisher publisher;
     private final Clock clock;
 
@@ -39,7 +39,7 @@ public class RecordOutcomeHandler implements CommandHandler<RecordOutcomeCommand
         StudentRepositoryPort studentPort,
         CourseRepositoryPort coursePort,
         ProfessorAppealAccess access,
-        AppealOutcomeAssembler assembler,
+        AppealOutcomeRowAssembler assembler,
         DomainEventPublisher publisher,
         Clock clock
     ) {
@@ -54,10 +54,11 @@ public class RecordOutcomeHandler implements CommandHandler<RecordOutcomeCommand
 
     @Override
     @Transactional
-    public AppealOutcomeResponse handle(RecordOutcomeCommand command) {
+    public AppealOutcomeRow handle(RecordOutcomeCommand command) {
         ExaminationAppeal appeal = access.managedAppeal(access.professor(command.username()), command.appealId());
         Register register = new Register(command.register());
-        appeal.assertGradable(register, LocalDate.now(clock));
+        LocalDate today = LocalDate.now(clock);
+        appeal.assertGradable(register, today);
 
         ExaminationOutcome outcome = port.findByAppealId(Objects.requireNonNull(appeal.getId())).stream()
             .filter(o -> o.getRegister().equals(register))
@@ -69,7 +70,7 @@ public class RecordOutcomeHandler implements CommandHandler<RecordOutcomeCommand
 
         Student student = studentPort.findByRegisters(List.of(register)).stream().findFirst().orElse(null);
         if (student != null) publishOutcomeEvent(student, appeal, saved);
-        return assembler.assembleOne(saved, student);
+        return assembler.assembleOne(appeal, saved, student, today);
     }
 
     private void publishOutcomeEvent(Student student, ExaminationAppeal appeal, ExaminationOutcome outcome) {

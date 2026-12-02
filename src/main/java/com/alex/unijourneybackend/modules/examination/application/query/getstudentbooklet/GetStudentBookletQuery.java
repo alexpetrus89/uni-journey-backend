@@ -3,9 +3,9 @@ package com.alex.unijourneybackend.modules.examination.application.query.getstud
 import java.util.List;
 
 import com.alex.unijourneybackend.common.application.bus.query.Query;
-import com.alex.unijourneybackend.modules.examination.web.dto.response.ExaminationResponse;
+import com.alex.unijourneybackend.modules.examination.application.readmodel.BookletEntryView;
 
 /**
  * @param username il principal name (username di login) dello studente autenticato
  */
-public record GetStudentBookletQuery(String username) implements Query<List<ExaminationResponse>> {}
+public record GetStudentBookletQuery(String username) implements Query<List<BookletEntryView>> {}

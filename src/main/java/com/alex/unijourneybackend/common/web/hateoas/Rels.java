@@ -1,0 +1,36 @@
+package com.alex.unijourneybackend.common.web.hateoas;
+
+/**
+ * Link relations used by the REST API (HAL, {@code _links}).
+ * <p>
+ * A link is present only when the action is allowed for the caller right now: the client shows
+ * a button if and only if the link exists, and never re-implements the business rules.
+ * The HTTP method is fixed per relation:
+ * <pre>
+ *   self, outcomes, booklet, first/prev/next/last  GET
+ *   book, accept, resolve                          POST
+ *   record                                         PUT
+ *   cancel-booking, delete                         DELETE
+ * </pre>
+ */
+public final class Rels {
+
+    /** Student books an appeal. POST, no body. */
+    public static final String BOOK = "book";
+    /** Student cancels his booking. DELETE. */
+    public static final String CANCEL_BOOKING = "cancel-booking";
+    /** Professor deletes an appeal without bookings. DELETE. */
+    public static final String DELETE = "delete";
+    /** Professor opens the appeal report. GET. */
+    public static final String OUTCOMES = "outcomes";
+    /** Professor records or corrects a result. PUT, body RecordOutcomeRequest. */
+    public static final String RECORD = "record";
+    /** Student registers a passing grade in the booklet. POST, no body. */
+    public static final String ACCEPT = "accept";
+    /** Student closes an outcome without registering it. POST, body {"message": "..."}. */
+    public static final String RESOLVE = "resolve";
+    /** Student booklet. GET. */
+    public static final String BOOKLET = "booklet";
+
+    private Rels() {}
+}

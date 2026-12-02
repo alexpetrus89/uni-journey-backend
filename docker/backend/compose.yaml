@@ -19,8 +19,10 @@ services:
       SPRING_DATA_REDIS_HOST: redis
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
     ports:
-      # Same port as the host run, so nginx and Prometheus (host.docker.internal:8081) keep working.
+      # Same ports as the host run: nginx proxies the API (8081), Prometheus scrapes the
+      # actuator on the management port (host.docker.internal:8082).
       - "127.0.0.1:8081:8081"
+      - "127.0.0.1:8082:8082"
     depends_on:
       vault-proxy:
         condition: service_healthy

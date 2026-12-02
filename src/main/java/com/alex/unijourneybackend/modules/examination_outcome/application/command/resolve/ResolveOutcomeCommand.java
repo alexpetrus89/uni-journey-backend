@@ -1,7 +1,7 @@
 package com.alex.unijourneybackend.modules.examination_outcome.application.command.resolve;
 
 import com.alex.unijourneybackend.common.application.bus.command.Command;
-import com.alex.unijourneybackend.modules.examination_outcome.web.dto.ExaminationOutcomeDto;
+import com.alex.unijourneybackend.modules.examination_outcome.application.readmodel.OutcomeView;
 
 /**
  * Chiude una decisione dello studente su un outcome già valutato — sia esso
@@ -13,4 +13,4 @@ import com.alex.unijourneybackend.modules.examination_outcome.web.dto.Examinatio
  * @param id       l'id dell'outcome
  * @param message  motivazione/etichetta della chiusura (es. "Refused by the student")
  */
-public record ResolveOutcomeCommand(String username, Long id, String message) implements Command<ExaminationOutcomeDto> {}
+public record ResolveOutcomeCommand(String username, Long id, String message) implements Command<OutcomeView> {}

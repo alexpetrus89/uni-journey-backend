@@ -8,12 +8,16 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.alex.unijourneybackend.common.application.bus.command.CommandBus;
 import com.alex.unijourneybackend.common.application.bus.query.QueryBus;
+import com.alex.unijourneybackend.common.domain.pagination.PageResult;
+import com.alex.unijourneybackend.common.web.Paging;
 import com.alex.unijourneybackend.modules.notification.application.command.markread.MarkNotificationAsReadCommand;
 import com.alex.unijourneybackend.modules.notification.application.query.active.GetActiveNotificationsQuery;
+import com.alex.unijourneybackend.modules.notification.domain.model.Notification;
 import com.alex.unijourneybackend.modules.notification.web.dto.NotificationDto;
 import com.alex.unijourneybackend.modules.notification.web.mapper.NotificationDtoMapper;
 
@@ -32,17 +36,20 @@ public class NotificationController {
 
 
     /**
-     * This method is used to get the notifications of a student
-     * @param student
-     * @return a list of OutcomeNotificationDto
+     * Unread, non-expired notifications of the caller, newest first. The body stays a plain list;
+     * the total is in the {@value Paging#TOTAL_COUNT_HEADER} header.
      */
     @GetMapping("/read/all")
-    public List<NotificationDto> getAllUserNotifications(Principal principal) {
-        return queryBus
-            .dispatch(new GetActiveNotificationsQuery(principal.getName()))
-            .stream()
-            .map(NotificationDtoMapper::toDto)
-            .toList();
+    public ResponseEntity<List<NotificationDto>> getAllUserNotifications(
+        Principal principal,
+        @RequestParam(defaultValue = Paging.DEFAULT_PAGE) int page,
+        @RequestParam(defaultValue = Paging.DEFAULT_SIZE) int size
+    ) {
+        PageResult<Notification> result = queryBus
+            .dispatch(new GetActiveNotificationsQuery(principal.getName(), Paging.of(page, size)));
+        return ResponseEntity.ok()
+            .header(Paging.TOTAL_COUNT_HEADER, String.valueOf(result.totalElements()))
+            .body(result.content().stream().map(NotificationDtoMapper::toDto).toList());
     }
 
 

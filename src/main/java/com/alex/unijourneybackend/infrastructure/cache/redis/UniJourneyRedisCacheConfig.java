@@ -7,7 +7,10 @@ import java.util.Map;
 import java.util.Objects;
 
 import org.springframework.cache.CacheManager;
+import org.springframework.cache.annotation.CachingConfigurer;
 import org.springframework.cache.annotation.EnableCaching;
+import org.springframework.cache.interceptor.CacheErrorHandler;
+import org.springframework.cache.interceptor.LoggingCacheErrorHandler;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.cache.RedisCacheConfiguration;
@@ -27,7 +30,18 @@ import com.alex.unijourneybackend.modules.degree_course.application.query.catalo
 
 @Configuration
 @EnableCaching
-public class UniJourneyRedisCacheConfig {
+public class UniJourneyRedisCacheConfig implements CachingConfigurer {
+
+    /**
+     * The cache is an optimisation, never a dependency: if Redis is down or an entry cannot be
+     * deserialized, the error is logged and the method runs against the database instead of
+     * failing the request.
+     */
+    @Override
+    public CacheErrorHandler errorHandler() {
+        return new LoggingCacheErrorHandler(false);
+    }
+
 
     /**
      * Configura un CacheManager personalizzato per Redis.

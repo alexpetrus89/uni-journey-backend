@@ -1,14 +1,17 @@
 package com.alex.unijourneybackend.modules.notification.infrastructure.persistence;
 
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.alex.unijourneybackend.common.domain.pagination.PageQuery;
+import com.alex.unijourneybackend.common.domain.pagination.PageResult;
 import com.alex.unijourneybackend.common.infrastructure.persistence.DataAccessGuard;
 import com.alex.unijourneybackend.modules.notification.application.port.out.NotificationRepositoryPort;
 import com.alex.unijourneybackend.modules.notification.domain.model.Notification;
@@ -35,10 +38,12 @@ public class NotificationPersistenceAdapter implements NotificationRepositoryPor
     }
 
     @Override
-    public List<Notification> findUnreadActiveByUserId(UserId userId, LocalDateTime now) {
-        return DataAccessGuard.call(FIND_ERROR, () -> repository
-            .findByUserIdAndReadFalseAndExpiresAtAfterOrderByCreatedAtDesc(userId.id(), now)
-            .stream().map(mapper::toDomain).toList());
+    public PageResult<Notification> findUnreadActiveByUserId(UserId userId, LocalDateTime now, PageQuery page) {
+        return DataAccessGuard.call(FIND_ERROR, () -> {
+            Page<NotificationJpaEntity> result = repository.findByUserIdAndReadFalseAndExpiresAtAfterOrderByCreatedAtDesc(
+                userId.id(), now, PageRequest.of(page.page(), page.size()));
+            return new PageResult<>(result.getContent().stream().map(mapper::toDomain).toList(), result.getTotalElements());
+        });
     }
 
     @Override

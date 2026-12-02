@@ -7,25 +7,25 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.alex.unijourneybackend.common.application.bus.query.QueryHandler;
-import com.alex.unijourneybackend.modules.examination_outcome.application.assembler.ExaminationOutcomeAssembler;
 import com.alex.unijourneybackend.modules.examination_outcome.application.port.out.ExaminationOutcomeRepositoryPort;
+import com.alex.unijourneybackend.modules.examination_outcome.application.readmodel.OutcomeView;
+import com.alex.unijourneybackend.modules.examination_outcome.application.readmodel.OutcomeViewAssembler;
 import com.alex.unijourneybackend.modules.examination_outcome.domain.model.ExaminationOutcome;
-import com.alex.unijourneybackend.modules.examination_outcome.web.dto.ExaminationOutcomeDto;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 
 @Service
 public class GetOutcomeByIdHandler
-    implements QueryHandler<GetOutcomeByIdQuery, ExaminationOutcomeDto> {
+    implements QueryHandler<GetOutcomeByIdQuery, OutcomeView> {
 
     private final ExaminationOutcomeRepositoryPort port;
     private final StudentRepositoryPort studentPort;
-    private final ExaminationOutcomeAssembler assembler;
+    private final OutcomeViewAssembler assembler;
 
     public GetOutcomeByIdHandler(
         ExaminationOutcomeRepositoryPort port,
         StudentRepositoryPort studentPort,
-        ExaminationOutcomeAssembler assembler
+        OutcomeViewAssembler assembler
     ) {
         this.port = port;
         this.studentPort = studentPort;
@@ -34,7 +34,7 @@ public class GetOutcomeByIdHandler
 
     @Override
     @Transactional(readOnly = true)
-    public ExaminationOutcomeDto handle(GetOutcomeByIdQuery query) {
+    public OutcomeView handle(GetOutcomeByIdQuery query) {
         Objects.requireNonNull(query.id(), "id must not be null");
 
         Student student = studentPort

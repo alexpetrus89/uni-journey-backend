@@ -12,11 +12,11 @@ import com.alex.unijourneybackend.common.events.application.port.out.DomainEvent
 import com.alex.unijourneybackend.modules.course.application.port.out.CourseRepositoryPort;
 import com.alex.unijourneybackend.modules.course.domain.model.Course;
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
-import com.alex.unijourneybackend.modules.examination.application.assembler.ExaminationResponseAssembler;
+import com.alex.unijourneybackend.modules.examination.application.readmodel.BookletEntryViewAssembler;
 import com.alex.unijourneybackend.modules.examination.application.port.out.ExaminationRepositoryPort;
 import com.alex.unijourneybackend.modules.examination.application.support.AbstractExaminationApplicationService;
 import com.alex.unijourneybackend.modules.examination.domain.model.Examination;
-import com.alex.unijourneybackend.modules.examination.web.dto.response.ExaminationResponse;
+import com.alex.unijourneybackend.modules.examination.application.readmodel.BookletEntryView;
 import com.alex.unijourneybackend.modules.examination_appeal.application.port.out.ExaminationAppealRepositoryPort;
 import com.alex.unijourneybackend.modules.examination_appeal.domain.model.ExaminationAppeal;
 import com.alex.unijourneybackend.modules.examination_outcome.application.port.out.ExaminationOutcomeRepositoryPort;
@@ -28,7 +28,7 @@ import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
 @Service
 public class AcceptGradeHandler
     extends AbstractExaminationApplicationService
-    implements CommandHandler<AcceptGradeCommand, ExaminationResponse> {
+    implements CommandHandler<AcceptGradeCommand, BookletEntryView> {
 
     private static final String BOOKLET_MESSAGE = "Grade registered in the booklet.";
 
@@ -37,7 +37,7 @@ public class AcceptGradeHandler
     private final ExaminationAppealRepositoryPort appealPort;
     private final CourseRepositoryPort coursePort;
     private final StudentRepositoryPort studentPort;
-    private final ExaminationResponseAssembler assembler;
+    private final BookletEntryViewAssembler assembler;
 
     public AcceptGradeHandler(
         ExaminationRepositoryPort examinationPort,
@@ -45,7 +45,7 @@ public class AcceptGradeHandler
         ExaminationAppealRepositoryPort appealPort,
         CourseRepositoryPort coursePort,
         StudentRepositoryPort studentPort,
-        ExaminationResponseAssembler assembler,
+        BookletEntryViewAssembler assembler,
         DomainEventPublisher publisher
     ) {
         super(publisher);
@@ -59,7 +59,7 @@ public class AcceptGradeHandler
 
     @Override
     @Transactional
-    public ExaminationResponse handle(AcceptGradeCommand command) {
+    public BookletEntryView handle(AcceptGradeCommand command) {
         Objects.requireNonNull(command.outcomeId(), "outcomeId must not be null");
 
         Student student = studentPort

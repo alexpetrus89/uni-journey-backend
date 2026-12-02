@@ -1,7 +1,7 @@
 package com.alex.unijourneybackend.modules.examination_outcome.application.command.record;
 
 import com.alex.unijourneybackend.common.application.bus.command.Command;
-import com.alex.unijourneybackend.modules.examination_outcome.web.dto.AppealOutcomeResponse;
+import com.alex.unijourneybackend.modules.examination_outcome.application.readmodel.AppealOutcomeRow;
 
 /**
  * Il docente registra (o corregge, finché lo studente non ha deciso) il risultato
@@ -14,4 +14,4 @@ public record RecordOutcomeCommand(
     boolean present,
     int grade,
     boolean withHonors
-) implements Command<AppealOutcomeResponse> {}
+) implements Command<AppealOutcomeRow> {}

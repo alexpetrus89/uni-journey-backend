@@ -9,6 +9,7 @@ import java.util.Optional;
 import com.alex.unijourneybackend.common.domain.pagination.PageQuery;
 import com.alex.unijourneybackend.common.domain.pagination.PageResult;
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
+import com.alex.unijourneybackend.modules.examination_appeal.application.query.getprofessorappeals.ProfessorAppealFilter;
 import com.alex.unijourneybackend.modules.examination_appeal.domain.model.ExaminationAppeal;
 import com.alex.unijourneybackend.modules.professor.domain.valueobject.ProfessorCode;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
@@ -82,15 +83,14 @@ public interface ExaminationAppealRepositoryPort {
      * @param professorCode the professor code
      * @return list of examination appeals
      */
-    List<ExaminationAppeal> findByProfessorCode(ProfessorCode professorCode);
+    PageResult<ExaminationAppeal> findByProfessorCode(
+        ProfessorCode professorCode,
+        ProfessorAppealFilter filter,
+        LocalDate today,
+        PageQuery page
+    );
 
 
-    /**
-     * Retrieves all examination appeals with date before the given date.
-     * @param date the reference date
-     * @return list of examination appeals
-     */
-    List<ExaminationAppeal> findByDateBefore(LocalDate date);
 
 
     /**

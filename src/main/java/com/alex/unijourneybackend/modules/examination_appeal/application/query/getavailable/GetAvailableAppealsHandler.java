@@ -14,9 +14,9 @@ import org.springframework.transaction.annotation.Transactional;
 import com.alex.unijourneybackend.common.application.bus.query.QueryHandler;
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
 import com.alex.unijourneybackend.modules.examination.application.port.out.ExaminationRepositoryPort;
-import com.alex.unijourneybackend.modules.examination_appeal.application.assembler.ExaminationAppealAssembler;
 import com.alex.unijourneybackend.modules.examination_appeal.application.port.out.ExaminationAppealRepositoryPort;
-import com.alex.unijourneybackend.modules.examination_appeal.web.dto.ExaminationAppealDto;
+import com.alex.unijourneybackend.modules.examination_appeal.application.readmodel.AppealView;
+import com.alex.unijourneybackend.modules.examination_appeal.application.readmodel.AppealViewAssembler;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
@@ -24,19 +24,19 @@ import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
 
 @Service
 public class GetAvailableAppealsHandler
-    implements QueryHandler<GetAvailableAppealsQuery, List<ExaminationAppealDto>> {
+    implements QueryHandler<GetAvailableAppealsQuery, List<AppealView>> {
 
     private final ExaminationAppealRepositoryPort appealPort;
     private final ExaminationRepositoryPort examinationPort;
     private final StudentRepositoryPort studentPort;
-    private final ExaminationAppealAssembler assembler;
+    private final AppealViewAssembler assembler;
     private final Clock clock;
 
     public GetAvailableAppealsHandler(
         ExaminationAppealRepositoryPort appealPort,
         ExaminationRepositoryPort examinationPort,
         StudentRepositoryPort studentPort,
-        ExaminationAppealAssembler assembler,
+        AppealViewAssembler assembler,
         Clock clock
     ) {
         this.appealPort = appealPort;
@@ -48,7 +48,7 @@ public class GetAvailableAppealsHandler
 
     @Override
     @Transactional(readOnly = true)
-    public List<ExaminationAppealDto> handle(GetAvailableAppealsQuery query) {
+    public List<AppealView> handle(GetAvailableAppealsQuery query) {
 
         Student student = studentPort
             .findByUsername(Objects.requireNonNull(query.username(), "username must not be null"))
@@ -71,7 +71,7 @@ public class GetAvailableAppealsHandler
         Objects.requireNonNull(candidates);
         LocalDate today = Objects.requireNonNull(LocalDate.now(clock));
 
-        return assembler.assembleAll(appealPort.findAvailableFor(register, candidates, today));
+        return assembler.forStudent(appealPort.findAvailableFor(register, candidates, today), register, today);
     }
 
 

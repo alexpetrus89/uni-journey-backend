@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -17,9 +19,21 @@ public interface ExaminationAppealJpaRepository
 
     List<ExaminationAppealJpaEntity> findByCourseId_IdIn(Collection<UUID> courseIds);
 
-    List<ExaminationAppealJpaEntity> findByDateBefore(LocalDate date);
 
-    List<ExaminationAppealJpaEntity> findByProfessorCode_ValueOrderByDateDesc(String professorCode);
+    Page<ExaminationAppealJpaEntity> findByProfessorCode_Value(String professorCode, Pageable pageable);
+
+    Page<ExaminationAppealJpaEntity> findByProfessorCode_ValueAndDateAfter(String professorCode, LocalDate today, Pageable pageable);
+
+    @Query("""
+        select a from ExaminationAppealJpaEntity a
+        where a.professorCode.value = :professorCode
+            and a.date <= :today
+            and a.registers is not empty
+        """)
+    Page<ExaminationAppealJpaEntity> findToGrade(
+        @Param("professorCode") String professorCode,
+        @Param("today") LocalDate today,
+        Pageable pageable);
 
     @Query("""
         select a from ExaminationAppealJpaEntity a

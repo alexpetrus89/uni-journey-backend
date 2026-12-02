@@ -37,13 +37,13 @@ COPY --from=build --chown=unijourney:unijourney /workspace/extracted/application
 RUN mkdir logs && chown unijourney:unijourney logs
 
 USER unijourney
-EXPOSE 8081
+EXPOSE 8081 8082
 
 ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError"
 
 # Readiness group, not the aggregate /actuator/health: that one also includes external
 # dependencies such as the SMTP server (mail), which shouldn't make the container unhealthy.
 HEALTHCHECK --interval=15s --timeout=5s --start-period=120s --retries=5 \
-    CMD wget -q -O /dev/null http://127.0.0.1:8081/actuator/health/readiness || exit 1
+    CMD wget -q -O /dev/null http://127.0.0.1:8082/actuator/health/readiness || exit 1
 
 ENTRYPOINT ["java", "org.springframework.boot.loader.launch.JarLauncher"]

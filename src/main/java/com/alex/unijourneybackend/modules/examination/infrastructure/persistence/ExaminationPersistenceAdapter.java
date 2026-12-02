@@ -52,10 +52,6 @@ public class ExaminationPersistenceAdapter implements ExaminationRepositoryPort 
         return DataAccessGuard.call(FIND_ERROR, () -> repository.findByRegisterOrderByDateDesc(register.value()).stream().map(mapper::toDomain).toList());
     }
 
-    @Override
-    public List<Examination> findByCourseId(CourseId courseId) {
-        return DataAccessGuard.call(FIND_ERROR, () -> repository.findByCourseId_Id(courseId.id()).stream().map(mapper::toDomain).toList());
-    }
 
     @Override
     public boolean existsByRegisterAndCourseId(Register register, CourseId courseId) {

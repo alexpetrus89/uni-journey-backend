@@ -1,5 +1,6 @@
 package com.alex.unijourneybackend.modules.user.application.port.out;
 
+import java.time.Instant;
 import java.util.Optional;
 
 
@@ -69,4 +70,16 @@ public interface UserRepositoryPort {
     boolean existsByTaxCode(TaxCode taxCode);
 
 
+    /**
+     * Atomically counts a failed login for {@code username} and locks the account once
+     * {@code lockThreshold} is reached. Safe under concurrent requests: it never loads and re-saves
+     * the User aggregate, so it cannot lose increments or hit optimistic-lock conflicts.
+     *
+     * @return empty if no user has that username
+     */
+    Optional<FailedLoginOutcome> recordFailedLogin(String username, int lockThreshold, Instant at);
+
+
+    /** Atomically resets the failed-login counter of {@code username} (no-op if already zero). */
+    void resetFailedLogins(String username);
 }

@@ -17,6 +17,7 @@ import com.alex.unijourneybackend.common.domain.pagination.PageResult;
 import com.alex.unijourneybackend.common.infrastructure.persistence.DataAccessGuard;
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
 import com.alex.unijourneybackend.modules.examination_appeal.application.port.out.ExaminationAppealRepositoryPort;
+import com.alex.unijourneybackend.modules.examination_appeal.application.query.getprofessorappeals.ProfessorAppealFilter;
 import com.alex.unijourneybackend.modules.examination_appeal.domain.model.ExaminationAppeal;
 import com.alex.unijourneybackend.modules.professor.domain.valueobject.ProfessorCode;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
@@ -84,16 +85,27 @@ public class ExaminationAppealPersistenceAdapter implements ExaminationAppealRep
     }
 
     @Override
-    public List<ExaminationAppeal> findByProfessorCode(ProfessorCode professorCode) {
-        return DataAccessGuard.call(FIND_ERROR, () -> repository
-            .findByProfessorCode_ValueOrderByDateDesc(professorCode.value()).stream().map(mapper::toDomain).toList());
+    public PageResult<ExaminationAppeal> findByProfessorCode(
+        ProfessorCode professorCode,
+        ProfessorAppealFilter filter,
+        LocalDate today,
+        PageQuery page
+    ) {
+        String code = professorCode.value();
+        return DataAccessGuard.call(FIND_ERROR, () -> {
+            Page<ExaminationAppealJpaEntity> result = switch (filter) {
+                case UPCOMING -> repository.findByProfessorCode_ValueAndDateAfter(
+                    code, today, PageRequest.of(page.page(), page.size(), Sort.by("date").ascending()));
+                case TO_GRADE -> repository.findToGrade(
+                    code, today, PageRequest.of(page.page(), page.size(), Sort.by("date").descending()));
+                case ALL -> repository.findByProfessorCode_Value(
+                    code, PageRequest.of(page.page(), page.size(), Sort.by("date").descending()));
+            };
+            return new PageResult<>(result.getContent().stream().map(mapper::toDomain).toList(), result.getTotalElements());
+        });
     }
 
 
-    @Override
-    public List<ExaminationAppeal> findByDateBefore(LocalDate date) {
-        return DataAccessGuard.call(FIND_ERROR, () -> repository.findByDateBefore(date).stream().map(mapper::toDomain).toList());
-    }
 
     @Override
     @Transactional
@@ -117,4 +129,4 @@ public class ExaminationAppealPersistenceAdapter implements ExaminationAppealRep
     }
 
 
-}
+}

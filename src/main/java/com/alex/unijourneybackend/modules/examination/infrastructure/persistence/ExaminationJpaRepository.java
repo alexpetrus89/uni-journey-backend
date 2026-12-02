@@ -12,7 +12,6 @@ public interface ExaminationJpaRepository
 
     List<ExaminationJpaEntity> findByRegisterOrderByDateDesc(String register);
 
-    List<ExaminationJpaEntity> findByCourseId_Id(UUID courseId);
 
     boolean existsByRegisterAndCourseId_Id(String register, UUID courseId);
 

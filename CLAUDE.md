@@ -143,4 +143,12 @@ e.g. for module-aware tooling/logging).
 - Keep the domain layer (`domain/` in every module, plus `common/domain`) free of Spring/JPA/web
   dependencies.
 - Controllers call only `CommandBus`/`QueryBus`.
+- Handlers return domain objects or application read models (records in `application/readmodel`),
+  never web DTOs. A read model carries the actions the caller may perform (e.g. `AppealAction`),
+  computed from the domain rules.
+- HATEOAS (HAL, Spring HATEOAS) — done for the exam modules (`examination_appeal`,
+  `examination_outcome`, `examination`), to be extended to the others: `web/model/*Model` extends
+  `RepresentationModel`, a `*ModelAssembler` turns each allowed action into a link. Relation names
+  and their HTTP methods are in `common/web/hateoas/Rels`; a missing link means "not allowed now".
+  Paged lists use `common/web/hateoas/PagedModels` (self/first/prev/next/last) and `common/web/Paging`.
 - Working plan for the current `fix/piano` branch, when present: `docs/piano-fix.md`.

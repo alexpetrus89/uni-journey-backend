@@ -1,7 +1,9 @@
 package com.alex.unijourneybackend.modules.user.infrastructure.persistence;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import org.hibernate.Hibernate;
 import org.springframework.data.domain.Page;
@@ -13,12 +15,16 @@ import org.springframework.transaction.annotation.Transactional;
 import com.alex.unijourneybackend.common.domain.pagination.PageQuery;
 import com.alex.unijourneybackend.common.domain.pagination.PageResult;
 import com.alex.unijourneybackend.common.infrastructure.persistence.DataAccessGuard;
+import com.alex.unijourneybackend.modules.user.application.port.out.FailedLoginOutcome;
 import com.alex.unijourneybackend.modules.user.application.port.out.UserRepositoryPort;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.TaxCode;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 import com.alex.unijourneybackend.modules.user.infrastructure.persistence.embeddable.UserIdEmbeddable;
+
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 
 @Repository
 @Transactional(readOnly = true)
@@ -29,8 +35,41 @@ public class UserPersistenceAdapter implements UserRepositoryPort {
     private static final String USERNAME_CHECK_ERROR = "Database error while checking username availability.";
     private static final String TAX_CODE_CHECK_ERROR = "Database error while checking tax code availability.";
 
+    private static final String LOGIN_COUNTER_ERROR = "Database error while updating failed logins.";
+
+    /**
+     * Row-locks the credentials (FOR UPDATE) to read the lock state before the update, so exactly
+     * one concurrent request sees the unlocked -> locked transition.
+     */
+    private static final String RECORD_FAILED_LOGIN_SQL = """
+        WITH target AS (
+            SELECT c.user_id, c.locked AS was_locked, u.username, u.role
+            FROM auth.credentials c
+            JOIN auth.users u ON u.id = c.user_id
+            WHERE u.username = :username
+            FOR UPDATE OF c
+        )
+        UPDATE auth.credentials c
+        SET failed_login_attempts = c.failed_login_attempts + 1,
+            last_failed_login     = :at,
+            locked                = c.locked OR c.failed_login_attempts + 1 >= :threshold
+        FROM target t
+        WHERE c.user_id = t.user_id
+        RETURNING c.user_id, t.username, t.role, (NOT t.was_locked AND c.locked) AS newly_locked
+        """;
+
+    private static final String RESET_FAILED_LOGINS_SQL = """
+        UPDATE auth.credentials c
+        SET failed_login_attempts = 0
+        FROM auth.users u
+        WHERE u.id = c.user_id AND u.username = :username AND c.failed_login_attempts <> 0
+        """;
+
     private final UserJpaRepository repository;
     private final List<UserTypeMapper<?, ?>> typeMappers;
+
+    @PersistenceContext
+    private EntityManager entityManager;
 
     public UserPersistenceAdapter(UserJpaRepository repository, List<UserTypeMapper<?, ?>> typeMappers) {
         this.repository = repository;
@@ -81,6 +120,35 @@ public class UserPersistenceAdapter implements UserRepositoryPort {
         DataAccessGuard.run(SAVE_ERROR, () -> repository.saveAndFlush(toEntity(user)), UserUniqueConstraints.translatorFor(user));
     }
 
+
+    @Override
+    @Transactional
+    public Optional<FailedLoginOutcome> recordFailedLogin(String username, int lockThreshold, Instant at) {
+        return DataAccessGuard.call(LOGIN_COUNTER_ERROR, () -> {
+            List<?> rows = entityManager
+                .createNativeQuery(RECORD_FAILED_LOGIN_SQL)
+                .setParameter("username", username)
+                .setParameter("threshold", lockThreshold)
+                .setParameter("at", at)
+                .getResultList();
+            if (rows.isEmpty()) return Optional.empty();
+            Object[] row = (Object[]) rows.get(0);
+            return Optional.of(new FailedLoginOutcome(
+                new UserId((UUID) row[0]),
+                (String) row[1],
+                RoleType.valueOf((String) row[2]),
+                Boolean.TRUE.equals(row[3])));
+        });
+    }
+
+    @Override
+    @Transactional
+    public void resetFailedLogins(String username) {
+        DataAccessGuard.run(LOGIN_COUNTER_ERROR, () -> entityManager
+            .createNativeQuery(RESET_FAILED_LOGINS_SQL)
+            .setParameter("username", username)
+            .executeUpdate());
+    }
 
     @Override
     public boolean existsByUsername(String username) {

@@ -95,6 +95,15 @@ public final class ExaminationOutcome {
     // ----- regole
     public boolean isPassing() { return present && grade >= Examination.MIN_GRADE; }
 
+    /** The student can still close it (accept, refuse or acknowledge). */
+    public boolean isAwaitingDecision() { return graded && !resolved; }
+
+    /** The student can register it in the booklet. */
+    public boolean canBeAccepted() { return isAwaitingDecision() && isPassing(); }
+
+    /** The professor can still (re)grade it. */
+    public boolean canBeRegraded() { return !resolved; }
+
     public void assertOwnedBy(Register student) {
         if (!register.equals(student))
             throw new ResourceOwnershipException("This outcome does not belong to the authenticated student");

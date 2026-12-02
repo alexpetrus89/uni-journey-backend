@@ -1,0 +1,50 @@
+package com.alex.unijourneybackend.modules.examination_appeal.web.model;
+
+import java.time.LocalDate;
+import java.util.List;
+
+import org.springframework.hateoas.RepresentationModel;
+import org.springframework.hateoas.server.core.Relation;
+
+import com.alex.unijourneybackend.modules.examination_appeal.application.readmodel.AppealView;
+
+/** HAL representation of an examination appeal; the links depend on who is asking (see AppealModelAssembler). */
+@Relation(itemRelation = "appeal", collectionRelation = "appeals")
+public class AppealModel extends RepresentationModel<AppealModel> {
+
+    private final Long id;
+    private final String courseId;
+    private final String course;
+    private final String degreeCourse;
+    private final Integer courseCfu;
+    private final String professorCode;
+    private final String professorFullName;
+    private final String description;
+    private final LocalDate date;
+    private final List<AppealView.Student> students;
+
+    public AppealModel(AppealView view) {
+        this.id = view.id();
+        this.courseId = view.courseId();
+        this.course = view.course();
+        this.degreeCourse = view.degreeCourse();
+        this.courseCfu = view.courseCfu();
+        this.professorCode = view.professorCode();
+        this.professorFullName = view.professorFullName();
+        this.description = view.description();
+        this.date = view.date();
+        this.students = view.students();
+    }
+
+    public Long getId() { return id; }
+    public String getCourseId() { return courseId; }
+    public String getCourse() { return course; }
+    public String getDegreeCourse() { return degreeCourse; }
+    public Integer getCourseCfu() { return courseCfu; }
+    public String getProfessorCode() { return professorCode; }
+    public String getProfessorFullName() { return professorFullName; }
+    public String getDescription() { return description; }
+    public LocalDate getDate() { return date; }
+    public List<AppealView.Student> getStudents() { return students; }
+
+}

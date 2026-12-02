@@ -8,21 +8,21 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.alex.unijourneybackend.common.application.bus.query.QueryHandler;
-import com.alex.unijourneybackend.modules.examination.application.assembler.ExaminationResponseAssembler;
+import com.alex.unijourneybackend.modules.examination.application.readmodel.BookletEntryViewAssembler;
 import com.alex.unijourneybackend.modules.examination.application.port.out.ExaminationRepositoryPort;
-import com.alex.unijourneybackend.modules.examination.web.dto.response.ExaminationResponse;
+import com.alex.unijourneybackend.modules.examination.application.readmodel.BookletEntryView;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 
 @Service
 public class GetStudentBookletHandler
-    implements QueryHandler<GetStudentBookletQuery, List<ExaminationResponse>> {
+    implements QueryHandler<GetStudentBookletQuery, List<BookletEntryView>> {
 
     private final ExaminationRepositoryPort port;
     private final StudentRepositoryPort studentPort;
-    private final ExaminationResponseAssembler assembler;
+    private final BookletEntryViewAssembler assembler;
 
-    public GetStudentBookletHandler(ExaminationRepositoryPort port, StudentRepositoryPort studentPort, ExaminationResponseAssembler assembler) {
+    public GetStudentBookletHandler(ExaminationRepositoryPort port, StudentRepositoryPort studentPort, BookletEntryViewAssembler assembler) {
         this.port = port;
         this.studentPort = studentPort;
         this.assembler = assembler;
@@ -30,7 +30,7 @@ public class GetStudentBookletHandler
 
     @Override
     @Transactional(readOnly = true)
-    public List<ExaminationResponse> handle(GetStudentBookletQuery query) {
+    public List<BookletEntryView> handle(GetStudentBookletQuery query) {
 
         Student student = studentPort
             .findByUsername(Objects.requireNonNull(query.username(), "username must not be null"))
