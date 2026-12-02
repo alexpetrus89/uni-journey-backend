@@ -1,12 +1,24 @@
 package com.alex.unijourneybackend.architecture;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+import org.springframework.resilience.annotation.Retryable;
+
+import com.alex.unijourneybackend.common.domain.exception.DataAccessServiceException;
+import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
+import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
+import com.tngtech.archunit.lang.ConditionEvents;
+import com.tngtech.archunit.lang.SimpleConditionEvent;
 import com.tngtech.archunit.library.freeze.FreezingArchRule;
 
 /**
@@ -104,5 +116,23 @@ class HexagonalArchitectureTest {
         .should().resideInAnyPackage("..application..")
         .because("a handler is an application-layer use case");
 
+    @ArchTest
+    static final ArchRule RETRY_ONLY_TRANSIENT_PERSISTENCE_FAILURES = methods()
+        .that().areAnnotatedWith(Retryable.class)
+        .should(retryOnlyDataAccessServiceException())
+        .because("only transient persistence failures (503) are retried; a 409 must reach the client");
 
+    private static ArchCondition<JavaMethod> retryOnlyDataAccessServiceException() {
+        return new ArchCondition<>("retry only DataAccessServiceException") {
+            @Override
+            public void check(JavaMethod method, ConditionEvents events) {
+                Retryable retryable = method.getAnnotationOfType(Retryable.class);
+                List<Class<?>> included = new ArrayList<>(Arrays.asList(retryable.includes()));
+                included.addAll(Arrays.asList(retryable.value()));
+                boolean ok = included.equals(List.of(DataAccessServiceException.class));
+                events.add(new SimpleConditionEvent(method, ok,
+                    method.getFullName() + " retries " + included + " instead of only DataAccessServiceException"));
+            }
+        };
+    }
 }

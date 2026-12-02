@@ -1,7 +1,6 @@
 package com.alex.unijourneybackend.modules.professor.application.command.register;
 
-import org.springframework.retry.annotation.Backoff;
-import org.springframework.retry.annotation.Retryable;
+import org.springframework.resilience.annotation.Retryable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,11 +21,7 @@ public class RegisterProfessorHandler implements CommandHandler<RegisterProfesso
 
     @Override
     @Transactional(rollbackFor = DataAccessServiceException.class)
-    @Retryable(
-        retryFor = DataAccessServiceException.class,
-        maxAttempts = 3,
-        backoff = @Backoff(delay = 1000)
-    )
+    @Retryable(includes = DataAccessServiceException.class, maxRetries = 2, delay = 1000, multiplier = 2.0)
     public RegistrationResponse handle(RegisterProfessorCommand command) {
         return register.register(command);
     }

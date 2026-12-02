@@ -3,8 +3,7 @@ package com.alex.unijourneybackend.modules.notification.application.command.mark
 import java.util.NoSuchElementException;
 import java.util.Objects;
 
-import org.springframework.retry.annotation.Backoff;
-import org.springframework.retry.annotation.Retryable;
+import org.springframework.resilience.annotation.Retryable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,7 +27,7 @@ public class MarkNotificationAsReadHandler implements CommandHandler<MarkNotific
 
     @Override
     @Transactional
-    @Retryable(retryFor = DataAccessServiceException.class, maxAttempts = 3, backoff = @Backoff(delay = 1000))
+    @Retryable(includes = DataAccessServiceException.class, maxRetries = 2, delay = 1000, multiplier = 2.0)
     public Void handle(MarkNotificationAsReadCommand command) {
         Long notificationId = Objects.requireNonNull(command.notificationId(), "Notification ID cannot be null");
         String username = Objects.requireNonNull(command.username(), "username cannot be null");

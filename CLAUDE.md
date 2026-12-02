@@ -105,6 +105,10 @@ e.g. for module-aware tooling/logging).
   (`application-dev.properties`, enabled by `start.ps1` and the `app` compose service).
   Hibernate runs with `ddl-auto=validate`: every entity change needs a migration. New schema
   migrations take the next free number after the last `db/migration` one (dev allows out-of-order).
+- Retries: Spring Framework's `@Retryable` (`org.springframework.resilience.annotation`, enabled by
+  `config/UniJourneyResilienceConfig`), never spring-retry. Retry only `DataAccessServiceException`
+  (enforced by ArchUnit); the retry interceptor wraps `@Transactional`, so each attempt gets a new
+  transaction.
 - Optimistic locking: mutable JPA entities extend `VersionedJpaEntity`. A version conflict becomes
   `ConcurrentUpdateException` (409 `CONCURRENT_MODIFICATION`) in `DataAccessGuard`.
 - HTTP sessions live in Redis (Spring Session), so session attributes and the security principal
