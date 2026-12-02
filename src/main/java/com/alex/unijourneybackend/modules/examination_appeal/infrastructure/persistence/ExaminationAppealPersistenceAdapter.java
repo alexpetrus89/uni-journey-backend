@@ -39,7 +39,6 @@ public class ExaminationAppealPersistenceAdapter implements ExaminationAppealRep
     }
 
     @Override
-    @SuppressWarnings("null")
     public PageResult<ExaminationAppeal> findAll(PageQuery query) {
         return DataAccessGuard.call(FIND_ERROR, () -> {
             Page<ExaminationAppealJpaEntity> page =
@@ -49,19 +48,16 @@ public class ExaminationAppealPersistenceAdapter implements ExaminationAppealRep
     }
 
     @Override
-    @SuppressWarnings("null")
     public Optional<ExaminationAppeal> findById(Long id) {
         return DataAccessGuard.call(FIND_ERROR, () -> repository.findById(id).map(mapper::toDomain));
     }
 
     @Override
-    @SuppressWarnings("null")
     public List<ExaminationAppeal> findAllByIds(Collection<Long> ids) {
         return DataAccessGuard.call(FIND_ERROR, () -> repository.findAllById(ids).stream().map(mapper::toDomain).toList());
     }
 
     @Override
-    @SuppressWarnings("null")
     public Optional<ExaminationAppeal> findByCourseIdAndDate(CourseId courseId, LocalDate date) {
         return DataAccessGuard.call(FIND_ERROR, () -> repository.findByCourseId_IdAndDate(courseId.id(), date).map(mapper::toDomain));
     }
@@ -83,13 +79,11 @@ public class ExaminationAppealPersistenceAdapter implements ExaminationAppealRep
     }
 
     @Override
-    @SuppressWarnings("null")
     public List<ExaminationAppeal> findBookedBy(Register register) {
         return DataAccessGuard.call(FIND_ERROR, () -> repository.findBookedBy(register.value()).stream().map(mapper::toDomain).toList());
     }
 
     @Override
-    @SuppressWarnings("null")
     public List<ExaminationAppeal> findByProfessorCode(ProfessorCode professorCode) {
         return DataAccessGuard.call(FIND_ERROR, () -> repository
             .findByProfessorCode_ValueOrderByDateDesc(professorCode.value()).stream().map(mapper::toDomain).toList());
@@ -97,14 +91,12 @@ public class ExaminationAppealPersistenceAdapter implements ExaminationAppealRep
 
 
     @Override
-    @SuppressWarnings("null")
     public List<ExaminationAppeal> findByDateBefore(LocalDate date) {
         return DataAccessGuard.call(FIND_ERROR, () -> repository.findByDateBefore(date).stream().map(mapper::toDomain).toList());
     }
 
     @Override
     @Transactional
-    @SuppressWarnings("null")
     public ExaminationAppeal save(ExaminationAppeal appeal) {
         return DataAccessGuard.call("Database error while saving examination appeal.", () -> {
             ExaminationAppealJpaEntity entity = appeal.getId() == null
@@ -118,7 +110,6 @@ public class ExaminationAppealPersistenceAdapter implements ExaminationAppealRep
 
     @Override
     @Transactional
-    @SuppressWarnings("null")
     public void delete(ExaminationAppeal appeal) {
         if (appeal.getId() == null) return;
         DataAccessGuard.run("Database error while deleting examination appeal.",

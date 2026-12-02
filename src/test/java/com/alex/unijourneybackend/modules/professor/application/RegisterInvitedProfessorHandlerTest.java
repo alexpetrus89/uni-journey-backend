@@ -25,7 +25,7 @@ import com.alex.unijourneybackend.modules.professor.application.command.register
 import com.alex.unijourneybackend.modules.professor.application.command.register.RegisterInvitedProfessorHandler;
 import com.alex.unijourneybackend.modules.professor.application.command.register.RegisterProfessorCommand;
 import com.alex.unijourneybackend.modules.professor.application.port.out.ProfessorInvitationRepositoryPort;
-import com.alex.unijourneybackend.modules.professor.application.service.ProfessorRegistrar;
+import com.alex.unijourneybackend.modules.professor.application.service.ProfessorRegister;
 import com.alex.unijourneybackend.modules.professor.domain.model.ProfessorInvitation;
 import com.alex.unijourneybackend.modules.professor.domain.service.ProfessorInvitationCodes;
 import com.alex.unijourneybackend.modules.user.web.dto.response.RegistrationResponse;
@@ -43,12 +43,12 @@ class RegisterInvitedProfessorHandlerTest {
     }
 
     private final InMemoryInvitations invitations = new InMemoryInvitations();
-    private final ProfessorRegistrar registrar = mock(ProfessorRegistrar.class);
+    private final ProfessorRegister register = mock(ProfessorRegister.class);
     private RegisterInvitedProfessorHandler handler;
 
     @BeforeEach
     void setUp() {
-        handler = new RegisterInvitedProfessorHandler(invitations, registrar, Clock.fixed(NOW, ZoneOffset.UTC));
+        handler = new RegisterInvitedProfessorHandler(invitations, register, Clock.fixed(NOW, ZoneOffset.UTC));
         invitations.save(ProfessorInvitation.issue(ProfessorInvitationCodes.hash(CODE), "prof@uni.it", "admin@uni.it",
             NOW.minusSeconds(60), Duration.ofDays(7)));
     }
@@ -63,7 +63,7 @@ class RegisterInvitedProfessorHandlerTest {
     @Test
     void validInvitationIsConsumedAndProfessorCreated() {
         RegistrationResponse expected = new RegistrationResponse("id-1", "prof@uni.it", "PROFESSOR", "Registration successful", "PRF00001");
-        when(registrar.register(any())).thenReturn(expected);
+        when(register.register(any())).thenReturn(expected);
 
         assertThat(handler.handle(command("prof@uni.it", "abcd efgh jkmn"))).isSameAs(expected);
         assertThat(invitations.byHash.get(ProfessorInvitationCodes.hash(CODE)).usedAt()).isEqualTo(NOW);
@@ -73,13 +73,13 @@ class RegisterInvitedProfessorHandlerTest {
     void unknownCodeIsRejectedWithoutCreatingTheProfessor() {
         assertThatThrownBy(() -> handler.handle(command("prof@uni.it", "ZZZZ-ZZZZ-ZZZZ")))
             .isInstanceOf(InvalidInvitationException.class);
-        verify(registrar, never()).register(any());
+        verify(register, never()).register(any());
     }
 
     @Test
     void codeIssuedForAnotherEmailIsRejected() {
         assertThatThrownBy(() -> handler.handle(command("intruder@uni.it", CODE)))
             .isInstanceOf(InvalidInvitationException.class);
-        verify(registrar, never()).register(any());
+        verify(register, never()).register(any());
     }
 }

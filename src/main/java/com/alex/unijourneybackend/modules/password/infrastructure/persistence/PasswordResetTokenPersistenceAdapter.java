@@ -31,20 +31,17 @@ public class PasswordResetTokenPersistenceAdapter implements PasswordResetTokenR
     }
 
     @Override
-    @SuppressWarnings("null")
     public Optional<PasswordResetToken> findByToken(String token) {
         return DataAccessGuard.call(FIND_ERROR, () -> repository.findByToken(token).map(mapper::toDomain));
     }
 
     @Override
-    @SuppressWarnings("null")
     public List<PasswordResetToken> findAllByUserIdAndUsedFalse(UserId userId) {
         return DataAccessGuard.call(FIND_ERROR, () -> repository.findAllByUserIdAndUsedFalse(userId.id()).stream().map(mapper::toDomain).toList());
     }
 
     @Override
     @Transactional
-    @SuppressWarnings("null")
     public void save(PasswordResetToken token) {
         DataAccessGuard.run(
             SAVE_ERROR, () -> {

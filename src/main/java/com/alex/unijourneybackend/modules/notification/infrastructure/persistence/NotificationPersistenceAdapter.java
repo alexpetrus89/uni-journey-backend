@@ -30,13 +30,11 @@ public class NotificationPersistenceAdapter implements NotificationRepositoryPor
     }
 
     @Override
-    @SuppressWarnings("null")
     public Optional<Notification> findById(Long id) {
         return DataAccessGuard.call(FIND_ERROR, () -> repository.findById(id).map(mapper::toDomain));
     }
 
     @Override
-    @SuppressWarnings("null")
     public List<Notification> findUnreadActiveByUserId(UserId userId, LocalDateTime now) {
         return DataAccessGuard.call(FIND_ERROR, () -> repository
             .findByUserIdAndReadFalseAndExpiresAtAfterOrderByCreatedAtDesc(userId.id(), now)
@@ -45,7 +43,6 @@ public class NotificationPersistenceAdapter implements NotificationRepositoryPor
 
     @Override
     @Transactional
-    @SuppressWarnings("null")
     public Notification save(Notification notification) {
         return DataAccessGuard.call(SAVE_ERROR, () -> {
             NotificationJpaEntity entity = notification.getId() == null
@@ -59,7 +56,6 @@ public class NotificationPersistenceAdapter implements NotificationRepositoryPor
 
     @Override
     @Transactional
-    @SuppressWarnings("null")
     public Optional<Notification> saveIfNew(Notification notification) {
         return DataAccessGuard.call(SAVE_ERROR, () -> {
             // Controllo esplicito: il caso normale (evento riconsegnato) non deve generare un'eccezione,
@@ -80,7 +76,6 @@ public class NotificationPersistenceAdapter implements NotificationRepositoryPor
 
     @Override
     @Transactional
-    @SuppressWarnings("null")
     public int deleteExpiredBefore(LocalDateTime now) {
         return DataAccessGuard.call("Database error while cleaning expired notifications.",
             () -> repository.deleteExpired(now));

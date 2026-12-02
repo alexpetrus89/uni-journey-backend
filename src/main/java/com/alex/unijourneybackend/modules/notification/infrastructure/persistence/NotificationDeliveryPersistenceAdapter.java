@@ -35,7 +35,6 @@ public class NotificationDeliveryPersistenceAdapter
 
     @Override
     @Transactional
-    @SuppressWarnings("null")
     public NotificationDelivery save(NotificationDelivery delivery) {
 
         NotificationDeliveryJpaEntity entity = repository
@@ -55,7 +54,6 @@ public class NotificationDeliveryPersistenceAdapter
 
     @Override
     @Transactional
-    @SuppressWarnings("null")
     public Optional<NotificationDelivery> saveIfNew(NotificationDelivery delivery) {
         int inserted = repository.insertIfAbsent(
             delivery.getId(),
@@ -82,14 +80,12 @@ public class NotificationDeliveryPersistenceAdapter
     }
 
     @Override
-    @SuppressWarnings("null")
     public Optional<NotificationDelivery> findById(UUID id) {
         return repository.findById(id).map(mapper::toDomain);
     }
 
 
     @Override
-    @SuppressWarnings("null")
     @Transactional(propagation = Propagation.MANDATORY)
     public Optional<NotificationDelivery> findByIdForUpdate(UUID id) {
         return repository
@@ -98,7 +94,6 @@ public class NotificationDeliveryPersistenceAdapter
     }
 
     @Override
-    @SuppressWarnings("null")
     public Optional<NotificationDelivery> findByEventIdAndRecipientKeyAndChannel(
         UUID eventId,
         String recipientKey,
@@ -110,7 +105,6 @@ public class NotificationDeliveryPersistenceAdapter
     }
 
     @Override
-    @SuppressWarnings("null")
     public boolean existsByEventIdAndRecipientKeyAndChannel(
         UUID eventId,
         String recipientKey,
@@ -121,7 +115,6 @@ public class NotificationDeliveryPersistenceAdapter
     }
 
     @Override
-    @SuppressWarnings("null")
     public List<NotificationDelivery> findPendingBefore(Instant now) {
         return repository
             .findPendingBefore(now)
@@ -131,7 +124,6 @@ public class NotificationDeliveryPersistenceAdapter
     }
 
     @Override
-    @SuppressWarnings("null")
     @Transactional(propagation = Propagation.MANDATORY)
     public List<NotificationDelivery> findPendingForUpdate(Instant now, int batchSize) {
 

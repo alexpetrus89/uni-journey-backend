@@ -34,7 +34,6 @@ public class NotificationDeliveryAttemptPersistenceAdapter
 
     @Override
     @Transactional
-    @SuppressWarnings("null")
     public NotificationDeliveryAttempt save(NotificationDeliveryAttempt attempt) {
 
         NotificationDeliveryAttemptJpaEntity entity = mapper.toEntity(attempt);
@@ -46,7 +45,6 @@ public class NotificationDeliveryAttemptPersistenceAdapter
     }
 
     @Override
-    @SuppressWarnings("null")
     public Optional<NotificationDeliveryAttempt> findById(UUID id) {
         return repository
             .findById(id)
@@ -54,7 +52,6 @@ public class NotificationDeliveryAttemptPersistenceAdapter
     }
 
     @Override
-    @SuppressWarnings("null")
     public List<NotificationDeliveryAttempt> findByDeliveryIdOrderByAttemptNumber(UUID deliveryId) {
 
         return repository
@@ -65,7 +62,6 @@ public class NotificationDeliveryAttemptPersistenceAdapter
     }
 
     @Override
-    @SuppressWarnings("null")
     public int getNextAttemptNumber(UUID deliveryId) {
         return repository.findNextAttemptNumber(deliveryId);
     }

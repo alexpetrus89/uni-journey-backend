@@ -4,8 +4,8 @@ import java.util.Objects;
 
 import org.springframework.stereotype.Component;
 
+import com.alex.unijourneybackend.common.application.events.PendingDomainEventsPublisher;
 import com.alex.unijourneybackend.common.domain.exception.DataAccessServiceException;
-import com.alex.unijourneybackend.common.events.application.port.out.DomainEventPublisher;
 import com.alex.unijourneybackend.modules.professor.application.command.register.RegisterProfessorCommand;
 import com.alex.unijourneybackend.modules.professor.application.factory.ProfessorFactory;
 import com.alex.unijourneybackend.modules.professor.application.port.out.ProfessorRepositoryPort;
@@ -22,7 +22,7 @@ import com.alex.unijourneybackend.modules.user.web.factory.RegistrationResponseF
  * gira nella transazione dell'handler chiamante, che decide i confini e i retry.
  */
 @Component
-public class ProfessorRegistrar extends AbstractRegistrationApplicationService {
+public class ProfessorRegister extends AbstractRegistrationApplicationService {
 
     private static final int MAX_PROFESSOR_CODE_GENERATION_ATTEMPTS = 5;
 
@@ -30,11 +30,11 @@ public class ProfessorRegistrar extends AbstractRegistrationApplicationService {
     private final ProfessorFactory factory;
     private final ProfessorCodeGenerator generator;
 
-    public ProfessorRegistrar(
+    public ProfessorRegister(
         ProfessorRepositoryPort port,
         ProfessorFactory factory,
         ProfessorCodeGenerator generator,
-        DomainEventPublisher publisher,
+        PendingDomainEventsPublisher publisher,
         RegistrationResponseFactory responseFactory
     ) {
         super(publisher, responseFactory);
@@ -50,7 +50,7 @@ public class ProfessorRegistrar extends AbstractRegistrationApplicationService {
         Objects.requireNonNull(professor, "Professor cannot be null");
 
         Professor saved = port.create(professor);
-        publishUserRegisteredEvent(saved);
+        publishPendingDomainEvents(saved);
         return buildRegistrationResponse(saved, saved.getProfessorCode().value());
     }
 

@@ -2,7 +2,6 @@ package com.alex.unijourneybackend.modules.professor.application.port.out;
 
 import java.util.Optional;
 
-import org.springframework.lang.NonNull;
 
 import com.alex.unijourneybackend.common.domain.pagination.PageQuery;
 import com.alex.unijourneybackend.common.domain.pagination.PageResult;
@@ -18,51 +17,46 @@ public interface ProfessorRepositoryPort {
      * @param query The pagination information.
      * @return A page of professors.
      */
-    @NonNull
-    PageResult<Professor> findAll(@NonNull PageQuery query);
+    PageResult<Professor> findAll(PageQuery query);
 
     /**
      * Retrieves a professor by their ID.
      * @param id The professor ID.
      * @return The professor.
      */
-    @NonNull
-    Optional<Professor> findById(@NonNull UserId id);
+    Optional<Professor> findById(UserId id);
 
     /**
      * Retrieves a professor by their professor code.
      * @param code The professor code.
      * @return The professor.
      */
-    @NonNull
-    Optional<Professor> findByProfessorCode(@NonNull ProfessorCode code);
+    Optional<Professor> findByProfessorCode(ProfessorCode code);
 
     /**
      * Retrieves a professor by username (the authenticated principal name).
      */
-    @NonNull
-    Optional<Professor> findByUsername(@NonNull String username);
+    Optional<Professor> findByUsername(String username);
 
     /**
      * Creates a new professor.
      * @param admin The professor to create.
      * @return The created professor.
      */
-    @NonNull
-    Professor create(@NonNull Professor professor);
+    Professor create(Professor professor);
 
     /**
      * Deletes an professor.
      * @param professor The professor to delete.
      */
-    void delete(@NonNull Professor professor);
+    void delete(Professor professor);
 
     /**
      * Checks if professor with the given professor code exists.
      * @param code The professor code to check.
      * @return true if a professor with the given professor code exists, false otherwise.
     */
-    boolean existsByProfessorCode(@NonNull ProfessorCode code);
+    boolean existsByProfessorCode(ProfessorCode code);
 
 
 }

@@ -4,7 +4,6 @@ import java.util.EnumSet;
 import java.util.Objects;
 import java.util.Set;
 
-import org.springframework.lang.NonNull;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.alex.unijourneybackend.common.events.application.dto.DomainEventEnvelope;
@@ -73,7 +72,7 @@ public abstract class AbstractNotificationEventHandler<E extends DomainEvent>
 
     @Override
     @Transactional
-    public void handle(@NonNull DomainEventEnvelope envelope) {
+    public void handle(DomainEventEnvelope envelope) {
         E event = deserialize(envelope);
 
         String username = Objects.requireNonNull(

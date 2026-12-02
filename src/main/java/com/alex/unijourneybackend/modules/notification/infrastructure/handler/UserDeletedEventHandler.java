@@ -2,7 +2,6 @@ package com.alex.unijourneybackend.modules.notification.infrastructure.handler;
 
 import java.util.Objects;
 
-import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Component;
 
 import com.alex.unijourneybackend.common.events.application.dto.DomainEventEnvelope;
@@ -41,7 +40,7 @@ public class UserDeletedEventHandler
     }
 
     @Override
-    public void handle(@NonNull DomainEventEnvelope envelope) {
+    public void handle(DomainEventEnvelope envelope) {
         Objects.requireNonNull(envelope, "envelope cannot be null");
         UserDeletedEvent event = deserialize(envelope);
 

@@ -13,7 +13,7 @@ public final class ErrorHttpMapping {
     public static HttpStatus statusOf(ErrorCode code) {
         return switch (code.category()) {
             case VALIDATION      -> HttpStatus.BAD_REQUEST;
-            case BUSINESS_RULE   -> HttpStatus.UNPROCESSABLE_ENTITY;
+            case BUSINESS_RULE   -> HttpStatus.UNPROCESSABLE_CONTENT;
             case UNAUTHENTICATED -> HttpStatus.UNAUTHORIZED;
             case FORBIDDEN       -> HttpStatus.FORBIDDEN;
             case NOT_FOUND       -> HttpStatus.NOT_FOUND;
@@ -51,7 +51,7 @@ public final class ErrorHttpMapping {
             case METHOD_NOT_ALLOWED     -> HttpStatus.METHOD_NOT_ALLOWED;
             case NOT_ACCEPTABLE         -> HttpStatus.NOT_ACCEPTABLE;
             case UNSUPPORTED_MEDIA_TYPE -> HttpStatus.UNSUPPORTED_MEDIA_TYPE;
-            case PAYLOAD_TOO_LARGE      -> HttpStatus.PAYLOAD_TOO_LARGE;
+            case PAYLOAD_TOO_LARGE      -> HttpStatus.CONTENT_TOO_LARGE;
             default                     -> HttpStatus.BAD_REQUEST;
         };
     }

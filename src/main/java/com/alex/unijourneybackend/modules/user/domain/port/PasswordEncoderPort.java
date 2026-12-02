@@ -1,6 +1,5 @@
 package com.alex.unijourneybackend.modules.user.domain.port;
 
-import org.springframework.lang.NonNull;
 
 public interface PasswordEncoderPort {
 
@@ -9,8 +8,7 @@ public interface PasswordEncoderPort {
      * @param rawPassword
      * @return
      */
-    @NonNull
-    String encode(@NonNull String rawPassword);
+    String encode(String rawPassword);
 
     /**
      * Checks if the raw password matches the encoded password
@@ -18,6 +16,6 @@ public interface PasswordEncoderPort {
      * @param encodedPassword
      * @return
      */
-    boolean matches(@NonNull String rawPassword, @NonNull String encodedPassword);
+    boolean matches(String rawPassword, String encodedPassword);
 
 }

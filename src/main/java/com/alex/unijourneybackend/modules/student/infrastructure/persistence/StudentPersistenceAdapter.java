@@ -35,7 +35,6 @@ public class StudentPersistenceAdapter implements StudentRepositoryPort {
     }
 
     @Override
-    @SuppressWarnings("null")
     public PageResult<Student> findAll(PageQuery query) {
         return DataAccessGuard.call(FIND_ERROR, () -> {
             Page<StudentJpaEntity> page = repository.findAll(PageRequest.of(query.page(), query.size()));
@@ -46,7 +45,6 @@ public class StudentPersistenceAdapter implements StudentRepositoryPort {
     }
 
     @Override
-    @SuppressWarnings("null")
     public Optional<Student> findById(UserId id) {
         return DataAccessGuard.call(
             "Database error while fetching student by id '%s'.".formatted(id),
@@ -54,7 +52,6 @@ public class StudentPersistenceAdapter implements StudentRepositoryPort {
     }
 
     @Override
-    @SuppressWarnings("null")
     public Optional<Student> findByUsername(String username) {
         return DataAccessGuard.call(FIND_ERROR, () -> repository.findByUsername(username).map(mapper::toDomain));
     }
@@ -71,7 +68,6 @@ public class StudentPersistenceAdapter implements StudentRepositoryPort {
 
     @Override
     @Transactional
-    @SuppressWarnings("null")
     public Student create(Student student) {
         return DataAccessGuard.call(
             "Database error while registering student '%s'.".formatted(student.getUsername()),
@@ -88,7 +84,6 @@ public class StudentPersistenceAdapter implements StudentRepositoryPort {
 
     @Override
     @Transactional
-    @SuppressWarnings("null")
     public void save(Student student) {
     DataAccessGuard.run(
         "Database error while saving student '%s'.".formatted(student.getUsername()),
@@ -104,7 +99,6 @@ public class StudentPersistenceAdapter implements StudentRepositoryPort {
 
     @Override
     @Transactional
-    @SuppressWarnings("null")
     public void delete(Student student) {
         DataAccessGuard.run(
             "Database error while deleting student with id '%s'.".formatted(student.getId()),
@@ -112,7 +106,6 @@ public class StudentPersistenceAdapter implements StudentRepositoryPort {
     }
 
     @Override
-    @SuppressWarnings("null")
     public boolean existsByRegister(Register register) {
         return DataAccessGuard.call("Database error while generating student register",
             () -> repository.existsByRegister_Value(register.value()));

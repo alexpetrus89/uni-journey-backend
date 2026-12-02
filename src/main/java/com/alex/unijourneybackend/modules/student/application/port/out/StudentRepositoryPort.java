@@ -4,7 +4,6 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
-import org.springframework.lang.NonNull;
 
 import com.alex.unijourneybackend.common.domain.pagination.PageQuery;
 import com.alex.unijourneybackend.common.domain.pagination.PageResult;
@@ -18,58 +17,53 @@ public interface StudentRepositoryPort {
      * @param query The pagination information.
      * @return A page of students.
      */
-    @NonNull
-    PageResult<Student> findAll(@NonNull PageQuery query);
+    PageResult<Student> findAll(PageQuery query);
 
     /**
      * Retrieves a student by their ID.
      * @param id The student ID.
      * @return The student.
      */
-    @NonNull
-    Optional<Student> findById(@NonNull UserId id);
+    Optional<Student> findById(UserId id);
 
     /**
      * Retrieves a student by their username.
      * @param username The student username.
      * @return The student.
      */
-    @NonNull
-    Optional<Student> findByUsername(@NonNull String username);
+    Optional<Student> findByUsername(String username);
 
     /**
      * Retrieves all students with the given registers.
      */
-    @NonNull
-    List<Student> findByRegisters(@NonNull Collection<Register> registers);
+    List<Student> findByRegisters(Collection<Register> registers);
 
     /**
      * Creates a new student.
      * @param student The student to create.
      * @return The created student.
      */
-    @NonNull
-    Student create(@NonNull Student student);
+    Student create(Student student);
 
 
     /**
      * Updates an existing student.
      * @param student The student to update.
      */
-    void save(@NonNull Student student);
+    void save(Student student);
 
     /**
      * Deletes a student.
      * @param student The student to delete.
      */
-    void delete(@NonNull Student student);
+    void delete(Student student);
 
     /**
      * Checks if a student with the given register exists
      * @param register The register to check.
      * @return true if a student with the given register exists, false otherwise.
     */
-    boolean existsByRegister(@NonNull Register register);
+    boolean existsByRegister(Register register);
 
 
 }

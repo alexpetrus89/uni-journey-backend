@@ -34,7 +34,6 @@ public class ExaminationPersistenceAdapter implements ExaminationRepositoryPort 
     }
 
     @Override
-    @SuppressWarnings("null")
     public PageResult<Examination> findAll(PageQuery query) {
         return DataAccessGuard.call(FIND_ERROR, () -> {
             Page<ExaminationJpaEntity> page =
@@ -44,32 +43,27 @@ public class ExaminationPersistenceAdapter implements ExaminationRepositoryPort 
     }
 
     @Override
-    @SuppressWarnings("null")
     public Optional<Examination> findById(ExaminationId id) {
         return DataAccessGuard.call(FIND_ERROR, () -> repository.findById(new ExaminationIdEmbeddable(id.id())).map(mapper::toDomain));
     }
 
     @Override
-    @SuppressWarnings("null")
     public List<Examination> findByRegister(Register register) {
         return DataAccessGuard.call(FIND_ERROR, () -> repository.findByRegisterOrderByDateDesc(register.value()).stream().map(mapper::toDomain).toList());
     }
 
     @Override
-    @SuppressWarnings("null")
     public List<Examination> findByCourseId(CourseId courseId) {
         return DataAccessGuard.call(FIND_ERROR, () -> repository.findByCourseId_Id(courseId.id()).stream().map(mapper::toDomain).toList());
     }
 
     @Override
-    @SuppressWarnings("null")
     public boolean existsByRegisterAndCourseId(Register register, CourseId courseId) {
         return DataAccessGuard.call(FIND_ERROR, () -> repository.existsByRegisterAndCourseId_Id(register.value(), courseId.id()));
     }
 
     @Override
     @Transactional
-    @SuppressWarnings("null")
     public Examination save(Examination examination) {
         return DataAccessGuard.call("Database error while saving examination.", () -> {
             ExaminationJpaEntity entity = repository
@@ -83,7 +77,6 @@ public class ExaminationPersistenceAdapter implements ExaminationRepositoryPort 
 
     @Override
     @Transactional
-    @SuppressWarnings("null")
     public void delete(Examination examination) {
         DataAccessGuard.run("Database error while deleting examination.",
             () -> repository

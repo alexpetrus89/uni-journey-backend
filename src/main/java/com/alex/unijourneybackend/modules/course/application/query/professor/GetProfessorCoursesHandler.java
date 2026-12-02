@@ -37,6 +37,7 @@ public class GetProfessorCoursesHandler implements QueryHandler<GetProfessorCour
     }
 
     @Override
+    @SuppressWarnings("null") // falso positivo di Eclipse sui method reference del Comparator
     @Transactional(readOnly = true)
     public List<TeachingCourseResponse> handle(GetProfessorCoursesQuery query) {
         Professor professor = professorPort

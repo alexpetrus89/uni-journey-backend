@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
-import org.springframework.lang.NonNull;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.alex.unijourneybackend.common.events.application.dto.DomainEventEnvelope;
@@ -41,7 +40,7 @@ public abstract class AbstractMultiRecipientNotificationEventHandler<E extends D
 
     @Override
     @Transactional
-    public void handle(@NonNull DomainEventEnvelope envelope) {
+    public void handle(DomainEventEnvelope envelope) {
         E event = deserialize(envelope);
 
         List<Recipient> recipients = Objects.requireNonNull(

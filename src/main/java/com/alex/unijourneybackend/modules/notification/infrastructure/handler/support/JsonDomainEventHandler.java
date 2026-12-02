@@ -3,7 +3,6 @@ package com.alex.unijourneybackend.modules.notification.infrastructure.handler.s
 
 import java.util.Objects;
 
-import org.springframework.lang.NonNull;
 
 import com.alex.unijourneybackend.common.events.application.dto.DomainEventEnvelope;
 import com.alex.unijourneybackend.common.events.application.port.in.DomainEventHandler;
@@ -22,7 +21,7 @@ public abstract class JsonDomainEventHandler<E extends DomainEvent>
 
     protected abstract Class<E> eventClass();
 
-    protected final E deserialize(@NonNull DomainEventEnvelope envelope) {
+    protected final E deserialize(DomainEventEnvelope envelope) {
 
         Objects.requireNonNull(envelope, "Event envelope cannot be null");
 

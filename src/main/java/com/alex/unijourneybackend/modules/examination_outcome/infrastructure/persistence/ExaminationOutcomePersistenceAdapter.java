@@ -27,19 +27,16 @@ public class ExaminationOutcomePersistenceAdapter implements ExaminationOutcomeR
     }
 
     @Override
-    @SuppressWarnings("null")
     public Optional<ExaminationOutcome> findById(Long id) {
         return DataAccessGuard.call(FIND_ERROR, () -> repository.findById(id).map(mapper::toDomain));
     }
 
     @Override
-    @SuppressWarnings("null")
     public List<ExaminationOutcome> findByRegister(Register register) {
         return DataAccessGuard.call(FIND_ERROR, () -> repository.findByRegister(register.value()).stream().map(mapper::toDomain).toList());
     }
 
     @Override
-    @SuppressWarnings("null")
     public List<ExaminationOutcome> findByAppealId(Long appealId) {
         return DataAccessGuard.call(FIND_ERROR, () -> repository.findByAppealId(appealId).stream().map(mapper::toDomain).toList());
     }
@@ -47,7 +44,6 @@ public class ExaminationOutcomePersistenceAdapter implements ExaminationOutcomeR
 
     @Override
     @Transactional
-    @SuppressWarnings("null")
     public ExaminationOutcome save(ExaminationOutcome outcome) {
         return DataAccessGuard.call("Database error while saving examination outcome.", () -> {
             ExaminationOutcomeJpaEntity entity = outcome.getId() == null
@@ -62,7 +58,6 @@ public class ExaminationOutcomePersistenceAdapter implements ExaminationOutcomeR
 
     @Override
     @Transactional
-    @SuppressWarnings("null")
     public void delete(ExaminationOutcome outcome) {
         if (outcome.getId() == null) return;
         DataAccessGuard.run("Database error while deleting examination outcome.",
@@ -71,7 +66,6 @@ public class ExaminationOutcomePersistenceAdapter implements ExaminationOutcomeR
 
     @Override
     @Transactional
-    @SuppressWarnings("null")
     public void deleteByRegister(Register register) {
         DataAccessGuard.run("Database error while deleting examination outcomes.",
             () -> repository.deleteByRegister(register.value()));

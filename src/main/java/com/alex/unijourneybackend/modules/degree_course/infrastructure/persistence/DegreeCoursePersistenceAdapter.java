@@ -31,7 +31,6 @@ public class DegreeCoursePersistenceAdapter implements DegreeCourseRepositoryPor
     }
 
     @Override
-    @SuppressWarnings("null")
     public PageResult<DegreeCourse> findAll(PageQuery query) {
         return DataAccessGuard.call(FIND_ERROR, () -> {
             Page<DegreeCourseJpaEntity> page =
@@ -43,20 +42,17 @@ public class DegreeCoursePersistenceAdapter implements DegreeCourseRepositoryPor
     }
 
     @Override
-    @SuppressWarnings("null")
     public Optional<DegreeCourse> findById(DegreeCourseId id) {
         return DataAccessGuard.call(FIND_ERROR, () -> repository.findById(new DegreeCourseIdEmbeddable(id.id())).map(mapper::toDomain));
     }
 
     @Override
-    @SuppressWarnings("null")
     public Optional<DegreeCourse> findByName(String name) {
         return DataAccessGuard.call(FIND_ERROR, () -> repository.findByName(name).map(mapper::toDomain));
     }
 
     @Override
     @Transactional
-    @SuppressWarnings("null")
     public DegreeCourse save(DegreeCourse degreeCourse) {
         return DataAccessGuard.call(
             "Database error while saving degree course '%s'.".formatted(degreeCourse.getName()),
@@ -72,7 +68,6 @@ public class DegreeCoursePersistenceAdapter implements DegreeCourseRepositoryPor
 
     @Override
     @Transactional
-    @SuppressWarnings("null")
     public void delete(DegreeCourse degreeCourse) {
         DataAccessGuard.run(
             "Database error while deleting degree course '%s'.".formatted(degreeCourse.getName()),
@@ -82,7 +77,6 @@ public class DegreeCoursePersistenceAdapter implements DegreeCourseRepositoryPor
     }
 
     @Override
-    @SuppressWarnings("null")
     public boolean existsByName(String name) {
         return DataAccessGuard.call(FIND_ERROR, () -> repository.existsByName(name));
     }

@@ -10,8 +10,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
-import org.springframework.lang.NonNull;
-import org.springframework.lang.Nullable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationTrustResolver;
 import org.springframework.security.authentication.AuthenticationTrustResolverImpl;
@@ -57,6 +55,8 @@ import jakarta.validation.Path;
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final String NO_VALUE_PRESENT = "No value present";
+    /** Chiave usata per gli errori che non riguardano un singolo campo del payload. */
+    private static final String GLOBAL_ERROR_FIELD = "request";
     private static final AuthenticationTrustResolver TRUST_RESOLVER = new AuthenticationTrustResolverImpl();
 
     private final ProblemDetailFactory problems;
@@ -120,10 +120,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(
-        @NonNull MethodArgumentNotValidException ex,
-        @NonNull HttpHeaders headers,
-        @NonNull HttpStatusCode status,
-        @NonNull WebRequest request
+        MethodArgumentNotValidException ex,
+        HttpHeaders headers,
+        HttpStatusCode status,
+        WebRequest request
     ) {
         Map<String, String> errors = fieldErrors(ex.getBindingResult());
         ProblemDetail problem = problems.create(ErrorCode.VALIDATION_FAILED, status,
@@ -135,17 +135,17 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     /** Validazione di parametri di metodo ({@code @Valid} su @RequestParam, @PathVariable...). */
     @Override
     protected ResponseEntity<Object> handleHandlerMethodValidationException(
-        @NonNull HandlerMethodValidationException ex,
-        @NonNull HttpHeaders headers,
-        @NonNull HttpStatusCode status,
-        @NonNull WebRequest request
+        HandlerMethodValidationException ex,
+        HttpHeaders headers,
+        HttpStatusCode status,
+        WebRequest request
     ) {
         Map<String, String> errors = new LinkedHashMap<>();
         ex.getParameterValidationResults().forEach(result -> {
             String parameter = result.getMethodParameter().getParameterName();
             for (MessageSourceResolvable error : result.getResolvableErrors()) {
                 String field = error instanceof FieldError fieldError ? normalizeField(fieldError.getField()) : parameter;
-                errors.putIfAbsent(field != null ? field : "request", messageOf(error));
+                errors.putIfAbsent(field != null ? field : GLOBAL_ERROR_FIELD, messageOf(error));
             }
         });
 
@@ -221,11 +221,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     // =========================
     @Override
     protected ResponseEntity<Object> handleExceptionInternal(
-        @NonNull Exception ex,
-        @Nullable Object body,
-        @NonNull HttpHeaders headers,
-        @NonNull HttpStatusCode statusCode,
-        @NonNull WebRequest request
+        Exception ex,
+        Object body,
+        HttpHeaders headers,
+        HttpStatusCode statusCode,
+        WebRequest request
     ) {
         ProblemDetail problem;
         if (body instanceof ProblemDetail existing)
@@ -267,14 +267,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         bindingResult.getFieldErrors().forEach(error ->
             errors.putIfAbsent(normalizeField(error.getField()), messageOf(error)));
         bindingResult.getGlobalErrors().forEach(error ->
-            errors.putIfAbsent("request", messageOf(error)));
+            errors.putIfAbsent(GLOBAL_ERROR_FIELD, messageOf(error)));
         return errors;
     }
 
     /** {@code username.usernameAlreadyTaken} (nodo aggiunto da un validator) -> {@code username}. */
     private static String normalizeField(String field) {
         if (field == null || field.isBlank())
-            return "request";
+            return GLOBAL_ERROR_FIELD;
         int dot = field.indexOf('.');
         return dot > 0 ? field.substring(0, dot) : field;
     }
@@ -289,7 +289,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         for (Path.Node node : path)
             if (node.getKind() == jakarta.validation.ElementKind.PROPERTY && node.getName() != null)
                 field = node.getName();
-        return field != null ? field : "request";
+        return field != null ? field : GLOBAL_ERROR_FIELD;
     }
 
     private static String messageOf(MessageSourceResolvable error) {

@@ -36,7 +36,6 @@ public class AdminPersistenceAdapter implements AdminRepositoryPort {
     }
 
     @Override
-    @SuppressWarnings("null")
     public PageResult<Admin> findAll(PageQuery query) {
         return DataAccessGuard.call(FIND_ERROR, () -> {
             Page<AdminJpaEntity> page = repository.findAll(PageRequest.of(query.page(), query.size()));
@@ -47,7 +46,6 @@ public class AdminPersistenceAdapter implements AdminRepositoryPort {
     }
 
     @Override
-    @SuppressWarnings("null")
     public Optional<Admin> findById(UserId id) {
         return DataAccessGuard.call(
             "Database error while fetching admin by id '%s'.".formatted(id),
@@ -57,7 +55,6 @@ public class AdminPersistenceAdapter implements AdminRepositoryPort {
 
     @Override
     @Transactional
-    @SuppressWarnings("null")
     public Admin create(Admin admin) {
         return DataAccessGuard.call(
             "Database error while registering admin '%s'".formatted(admin.getUsername()),
@@ -70,7 +67,6 @@ public class AdminPersistenceAdapter implements AdminRepositoryPort {
 
     @Override
     @Transactional
-    @SuppressWarnings("null")
     public void delete(Admin admin) {
         DataAccessGuard.run(
             "Database error while deleting admin with id '%s'.".formatted(admin.getId()),
@@ -81,7 +77,6 @@ public class AdminPersistenceAdapter implements AdminRepositoryPort {
 
     @Override
     @Transactional
-    @SuppressWarnings("null")
     public void softDelete(Admin admin) {
         DataAccessGuard.run(
             "Database error while soft-deleting admin with id '%s'.".formatted(admin.getId()),
@@ -96,7 +91,6 @@ public class AdminPersistenceAdapter implements AdminRepositoryPort {
     }
 
     @Override
-    @SuppressWarnings("null")
     public boolean existsByAdminCode(AdminCode code) {
         return DataAccessGuard.call(CODE_ERROR, () -> repository.existsByAdminCode_Value(code.value()));
     }

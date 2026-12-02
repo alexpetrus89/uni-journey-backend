@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import org.springframework.lang.NonNull;
 
 import com.alex.unijourneybackend.modules.notification.domain.model.NotificationChannel;
 import com.alex.unijourneybackend.modules.notification.domain.model.NotificationDelivery;
@@ -19,8 +18,7 @@ public interface NotificationDeliveryRepositoryPort {
      * @param delivery the notification delivery to save
      * @return the saved notification delivery
      */
-    @NonNull
-    NotificationDelivery save(@NonNull NotificationDelivery delivery);
+    NotificationDelivery save(NotificationDelivery delivery);
 
     /**
      * Finds a notification delivery by its ID.
@@ -28,8 +26,7 @@ public interface NotificationDeliveryRepositoryPort {
      * @param id the ID of the notification delivery to find
      * @return an Optional containing the notification delivery if found, or empty if not found
      */
-    @NonNull
-    Optional<NotificationDelivery> findById(@NonNull UUID id);
+    Optional<NotificationDelivery> findById(UUID id);
 
     /**
      * Finds a notification delivery by its event ID, recipient key, and channel.
@@ -39,11 +36,10 @@ public interface NotificationDeliveryRepositoryPort {
      * @param channel the channel of the notification
      * @return an Optional containing the notification delivery if found, or empty if not found
      */
-    @NonNull
     Optional<NotificationDelivery> findByEventIdAndRecipientKeyAndChannel(
-        @NonNull UUID eventId,
-        @NonNull String recipientKey,
-        @NonNull NotificationChannel channel
+        UUID eventId,
+        String recipientKey,
+        NotificationChannel channel
     );
 
     /**
@@ -55,9 +51,9 @@ public interface NotificationDeliveryRepositoryPort {
      * @return true if a notification delivery exists with the given criteria, false otherwise
      */
     boolean existsByEventIdAndRecipientKeyAndChannel(
-        @NonNull UUID eventId,
-        @NonNull String recipientKey,
-        @NonNull NotificationChannel channel
+        UUID eventId,
+        String recipientKey,
+        NotificationChannel channel
     );
 
     /**
@@ -66,16 +62,14 @@ public interface NotificationDeliveryRepositoryPort {
      * @param now the instant to compare against
      * @return a list of pending notification deliveries
      */
-    @NonNull
-    List<NotificationDelivery> findPendingBefore(@NonNull Instant now);
+    List<NotificationDelivery> findPendingBefore(Instant now);
 
 
     /**
      * Finds and locks pending deliveries eligible for processing.
      * Must be invoked within an active transaction.
      */
-    @NonNull
-    List<NotificationDelivery> findPendingForUpdate(@NonNull Instant now, int batchSize);
+    List<NotificationDelivery> findPendingForUpdate(Instant now, int batchSize);
 
 
     /**
@@ -85,8 +79,7 @@ public interface NotificationDeliveryRepositoryPort {
      * @param id the ID of the notification delivery
      * @return an Optional containing the locked delivery if found
      */
-    @NonNull
-    Optional<NotificationDelivery> findByIdForUpdate(@NonNull UUID id);
+    Optional<NotificationDelivery> findByIdForUpdate(UUID id);
 
 
     /**
@@ -95,8 +88,7 @@ public interface NotificationDeliveryRepositoryPort {
      * @param delivery the notification delivery to save
      * @return an Optional containing the saved notification delivery if it was saved, or empty if it already existed
      */
-    @NonNull
-    Optional<NotificationDelivery> saveIfNew(@NonNull NotificationDelivery delivery);
+    Optional<NotificationDelivery> saveIfNew(NotificationDelivery delivery);
 
 
 }

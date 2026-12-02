@@ -25,14 +25,12 @@ public class ProfessorInvitationPersistenceAdapter implements ProfessorInvitatio
     /** MANDATORY: il lock ha senso solo dentro la transazione che poi consuma l'invito. */
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    @SuppressWarnings("null")
     public Optional<ProfessorInvitation> findByCodeHashForUpdate(String codeHash) {
         return DataAccessGuard.call(FIND_ERROR, () -> repository.findByCodeHashForUpdate(codeHash).map(this::toDomain));
     }
 
     @Override
     @Transactional
-    @SuppressWarnings("null")
     public void save(ProfessorInvitation invitation) {
         DataAccessGuard.run(SAVE_ERROR, () -> {
             ProfessorInvitationJpaEntity entity = repository.findById(invitation.id())

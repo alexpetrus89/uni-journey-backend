@@ -38,13 +38,11 @@ public class UserPersistenceAdapter implements UserRepositoryPort {
     }
 
     @Override
-    @SuppressWarnings("null")
     public PageResult<User> findAll(PageQuery query) {
         return DataAccessGuard.call(FIND_ERROR, () -> toPageResult(repository.findAll(toPageable(query))));
     }
 
     @Override
-    @SuppressWarnings("null")
     public PageResult<User> findAllByRole(RoleType role, PageQuery query) {
         return DataAccessGuard.call(FIND_ERROR, () -> {
             Pageable pageable = toPageable(query);
@@ -56,14 +54,12 @@ public class UserPersistenceAdapter implements UserRepositoryPort {
 
 
     @Override
-    @SuppressWarnings("null")
     public Optional<User> findById(UserId id) {
         return DataAccessGuard.call(FIND_ERROR, () -> repository.findById(UserIdEmbeddable.of(id.id())).map(this::toDomain));
     }
 
 
     @Override
-    @SuppressWarnings("null")
     public Optional<User> findByUsername(String username) {
         return DataAccessGuard.call(FIND_ERROR, () -> repository.findByUsername(username).map(this::toDomain));
     }
@@ -71,7 +67,6 @@ public class UserPersistenceAdapter implements UserRepositoryPort {
 
     @Override
     @Transactional // sovrascrive il readOnly della classe
-    @SuppressWarnings("null")
     public User create(User user) {
         return DataAccessGuard.call(SAVE_ERROR, () -> {
             repository.saveAndFlush(toEntity(user));
@@ -82,20 +77,17 @@ public class UserPersistenceAdapter implements UserRepositoryPort {
 
     @Override
     @Transactional
-    @SuppressWarnings("null")
     public void save(User user) {
         DataAccessGuard.run(SAVE_ERROR, () -> repository.saveAndFlush(toEntity(user)), UserUniqueConstraints.translatorFor(user));
     }
 
 
     @Override
-    @SuppressWarnings("null")
     public boolean existsByUsername(String username) {
         return DataAccessGuard.call(USERNAME_CHECK_ERROR, () -> repository.existsByUsername(username));
     }
 
     @Override
-    @SuppressWarnings("null")
     public boolean existsByTaxCode(TaxCode taxCode) {
         return DataAccessGuard.call(TAX_CODE_CHECK_ERROR, () -> repository.existsByTaxCode(taxCode));
     }
@@ -106,14 +98,13 @@ public class UserPersistenceAdapter implements UserRepositoryPort {
         return PageRequest.of(query.page(), query.size());
     }
 
-    @SuppressWarnings("null")
     private PageResult<User> toPageResult(Page<UserJpaEntity> page) {
         return new PageResult<>(
             page.getContent().stream().map(this::toDomain).toList(),
             page.getTotalElements());
     }
 
-    @SuppressWarnings({"unchecked", "rawtypes", "null"})
+    @SuppressWarnings({"unchecked", "rawtypes"})
     private UserJpaEntity toEntity(User user) {
         UserTypeMapper mapper = typeMappers
             .stream()
@@ -129,7 +120,7 @@ public class UserPersistenceAdapter implements UserRepositoryPort {
         return entity;
     }
 
-    @SuppressWarnings({"unchecked", "rawtypes", "null"})
+    @SuppressWarnings({"unchecked", "rawtypes"})
     private User toDomain(UserJpaEntity entity) {
         UserJpaEntity real = (UserJpaEntity) Hibernate.unproxy(entity);   // evita i proxy Hibernate
         UserTypeMapper mapper = typeMappers

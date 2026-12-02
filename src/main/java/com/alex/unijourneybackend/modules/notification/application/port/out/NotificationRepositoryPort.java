@@ -4,7 +4,6 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
-import org.springframework.lang.NonNull;
 
 import com.alex.unijourneybackend.modules.notification.domain.model.Notification;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
@@ -17,8 +16,7 @@ public interface NotificationRepositoryPort {
      * @param id the notification ID
      * @return Optional<Notification>
      */
-    @NonNull
-    Optional<Notification> findById(@NonNull Long id);
+    Optional<Notification> findById(Long id);
 
 
     /**
@@ -27,8 +25,7 @@ public interface NotificationRepositoryPort {
      * @param now the current datetime used as expiry threshold
      * @return list of active notifications
      */
-    @NonNull
-    List<Notification> findUnreadActiveByUserId(@NonNull UserId userId, @NonNull LocalDateTime now);
+    List<Notification> findUnreadActiveByUserId(UserId userId, LocalDateTime now);
 
 
     /**
@@ -36,8 +33,7 @@ public interface NotificationRepositoryPort {
      * @param notification
      * @return Notification
      */
-    @NonNull
-    Notification save(@NonNull Notification notification);
+    Notification save(Notification notification);
 
 
     /**
@@ -45,8 +41,7 @@ public interface NotificationRepositoryPort {
      * @param notification
      * @return Optional<Notification>
      */
-    @NonNull
-    Optional<Notification> saveIfNew(@NonNull Notification notification);
+    Optional<Notification> saveIfNew(Notification notification);
 
 
     /**
@@ -54,7 +49,7 @@ public interface NotificationRepositoryPort {
      * @param now the expiry threshold
      * @return the number of deleted notifications
      */
-    int deleteExpiredBefore(@NonNull LocalDateTime now);
+    int deleteExpiredBefore(LocalDateTime now);
 
 
 }

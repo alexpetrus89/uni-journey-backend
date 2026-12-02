@@ -2,8 +2,6 @@ package com.alex.unijourneybackend.modules.user.application.port.out;
 
 import java.util.Optional;
 
-import org.springframework.lang.NonNull;
-import org.springframework.lang.Nullable;
 
 import com.alex.unijourneybackend.common.domain.pagination.PageQuery;
 import com.alex.unijourneybackend.common.domain.pagination.PageResult;
@@ -18,7 +16,6 @@ public interface UserRepositoryPort {
      * @param query The pagination information.
      * @return A page of users.
      */
-    @NonNull
     PageResult<User> findAll(PageQuery query);
 
     /**
@@ -27,53 +24,49 @@ public interface UserRepositoryPort {
      * @param query The pagination information.
      * @return A page of users.
      */
-    @NonNull
-    PageResult<User> findAllByRole(@Nullable RoleType role, @NonNull PageQuery query);
+    PageResult<User> findAllByRole(RoleType role, PageQuery query);
 
     /**
      * find user by his id
      * @param id
      * @return
      */
-    @NonNull
-    Optional<User> findById(@NonNull UserId id);
+    Optional<User> findById(UserId id);
 
     /**
      * find user by his username
      * @param username
      * @return
      */
-    @NonNull
-    Optional<User> findByUsername(@NonNull String username);
+    Optional<User> findByUsername(String username);
 
     /**
      * create new user
      * @param user
      * @return user
      */
-    @NonNull
-    User create(@NonNull User user);
+    User create(User user);
 
     /**
      * update user
      * @param user
      */
     /** Persiste lo stato di un utente già esistente (o nuovo). Gli eventi restano sull'istanza passata. */
-    void save(@NonNull User user);
+    void save(User user);
 
     /**
      * Check if a user with the given username exists
      * @param username
      * @return
      */
-    boolean existsByUsername(@NonNull String username);
+    boolean existsByUsername(String username);
 
     /**
      * Check if a user with the given tax code exists
      * @param taxCode
      * @return
      */
-    boolean existsByTaxCode(@NonNull TaxCode taxCode);
+    boolean existsByTaxCode(TaxCode taxCode);
 
 
 }

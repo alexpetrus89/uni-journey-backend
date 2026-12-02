@@ -15,13 +15,11 @@ public class PasswordEncoderAdapter implements PasswordEncoderPort {
     }
 
     @Override
-    @SuppressWarnings("null")
     public String encode(String rawPassword) {
         return encoder.encode(rawPassword);
     }
 
     @Override
-    @SuppressWarnings("null")
     public boolean matches(String rawPassword, String encodedPassword) {
         return encoder.matches(rawPassword, encodedPassword);
     }

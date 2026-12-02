@@ -3,7 +3,6 @@ package com.alex.unijourneybackend.modules.examination.application.port.out;
 import java.util.List;
 import java.util.Optional;
 
-import org.springframework.lang.NonNull;
 
 import com.alex.unijourneybackend.common.domain.pagination.PageQuery;
 import com.alex.unijourneybackend.common.domain.pagination.PageResult;
@@ -19,41 +18,41 @@ public interface ExaminationRepositoryPort {
      * @param query the pagination query
      * @return a page of examinations
      */
-    @NonNull PageResult<Examination> findAll(@NonNull PageQuery query);
+    PageResult<Examination> findAll(PageQuery query);
 
     /**
      * Retrieves an examination by id.
      * @param id the examination id
      * @return Optional containing the examination if found
      */
-    @NonNull Optional<Examination> findById(@NonNull ExaminationId id);
+    Optional<Examination> findById(ExaminationId id);
 
     /**
      * Retrieves all examinations for the given student register.
      * @param register the student register
      * @return list of examinations
      */
-    @NonNull List<Examination> findByRegister(@NonNull Register register);
+    List<Examination> findByRegister(Register register);
 
     /**
      * Retrieves all examinations for the given course id.
      * @param courseId the course id
      * @return list of examinations
      */
-    @NonNull List<Examination> findByCourseId(@NonNull CourseId courseId);
+    List<Examination> findByCourseId(CourseId courseId);
 
     /**
      * Saves an examination.
      * @param examination the examination to save
      * @return the saved examination
      */
-    @NonNull Examination save(@NonNull Examination examination);
+    Examination save(Examination examination);
 
     /**
      * Deletes an examination.
      * @param examination the examination to delete
      */
-    void delete(@NonNull Examination examination);
+    void delete(Examination examination);
 
     /**
      * Checks if an examination exists for the given student register and course id.
@@ -61,7 +60,7 @@ public interface ExaminationRepositoryPort {
      * @param courseId the course id
      * @return true if the examination exists, false otherwise
      */
-    boolean existsByRegisterAndCourseId(@NonNull Register register, @NonNull CourseId courseId);
+    boolean existsByRegisterAndCourseId(Register register, CourseId courseId);
 
 
 }

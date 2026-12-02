@@ -32,7 +32,6 @@ public class ProfessorPersistenceAdapter implements ProfessorRepositoryPort {
     }
 
     @Override
-    @SuppressWarnings("null")
     public PageResult<Professor> findAll(PageQuery query) {
         return DataAccessGuard.call(FIND_ERROR, () -> {
             Page<ProfessorJpaEntity> page = repository.findAll(PageRequest.of(query.page(), query.size()));
@@ -43,7 +42,6 @@ public class ProfessorPersistenceAdapter implements ProfessorRepositoryPort {
     }
 
     @Override
-    @SuppressWarnings("null")
     public Optional<Professor> findById(UserId id) {
         return DataAccessGuard.call(
             "Database error while fetching professor by id '%s'.".formatted(id),
@@ -51,13 +49,11 @@ public class ProfessorPersistenceAdapter implements ProfessorRepositoryPort {
     }
 
     @Override
-    @SuppressWarnings("null")
     public Optional<Professor> findByProfessorCode(ProfessorCode code) {
         return DataAccessGuard.call(FIND_ERROR, () -> repository.findByProfessorCode_Value(code.value()).map(mapper::toDomain));
     }
 
     @Override
-    @SuppressWarnings("null")
     public Optional<Professor> findByUsername(String username) {
         return DataAccessGuard.call(FIND_ERROR, () -> repository.findByUsername(username).map(mapper::toDomain));
     }
@@ -65,7 +61,6 @@ public class ProfessorPersistenceAdapter implements ProfessorRepositoryPort {
 
     @Override
     @Transactional
-    @SuppressWarnings("null")
     public Professor create(Professor professor) {
         return DataAccessGuard.call(
             "Database error while registering professor '%s'.".formatted(professor.getUsername()),
@@ -81,7 +76,6 @@ public class ProfessorPersistenceAdapter implements ProfessorRepositoryPort {
 
     @Override
     @Transactional
-    @SuppressWarnings("null")
     public void delete(Professor professor) {
         DataAccessGuard.run(
             "Database error while deleting professor with id '%s'.".formatted(professor.getId()),
@@ -89,7 +83,6 @@ public class ProfessorPersistenceAdapter implements ProfessorRepositoryPort {
     }
 
     @Override
-    @SuppressWarnings("null")
     public boolean existsByProfessorCode(ProfessorCode code) {
         return DataAccessGuard.call("Database error while generating professor code",
             () -> repository.existsByProfessorCode_Value(code.value()));
