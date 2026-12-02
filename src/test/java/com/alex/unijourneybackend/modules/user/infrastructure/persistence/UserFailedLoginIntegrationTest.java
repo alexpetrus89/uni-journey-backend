@@ -26,6 +26,8 @@ import jakarta.persistence.EntityManager;
 @Testcontainers
 @DataJpaTest(properties = {
     "spring.cloud.vault.enabled=false",
+    // application.properties imports Vault as mandatory config data: ignore it when Vault is off
+    "spring.config.on-not-found=ignore",
     "DB_URL=jdbc:postgresql://replaced-by-service-connection/unused",
     "spring.flyway.locations=classpath:db/migration,classpath:db/seed"
 })
