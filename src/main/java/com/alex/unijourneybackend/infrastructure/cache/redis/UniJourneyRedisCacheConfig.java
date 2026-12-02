@@ -14,12 +14,16 @@ import org.springframework.data.redis.cache.RedisCacheConfiguration;
 import org.springframework.data.redis.cache.RedisCacheManager;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.serializer.GenericJacksonJsonRedisSerializer;
+import org.springframework.data.redis.serializer.JacksonJsonRedisSerializer;
 import org.springframework.data.redis.serializer.RedisSerializationContext;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
 
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.PropertyAccessor;
+
+import com.alex.unijourneybackend.modules.degree_course.application.query.catalog.DegreeCourseCatalog;
+import com.alex.unijourneybackend.modules.degree_course.application.query.catalog.GetDegreeCourseCatalogHandler;
 
 @Configuration
 @EnableCaching
@@ -29,6 +33,7 @@ public class UniJourneyRedisCacheConfig {
      * Configura un CacheManager personalizzato per Redis.
      * - Serializza in JSON (leggibile)
      * - Imposta TTL specifici per ciascuna cache
+     * - Does not cache nulls (disableCachingNullValues)
      */
     @Bean
     @SuppressWarnings("unused")
@@ -42,7 +47,6 @@ public class UniJourneyRedisCacheConfig {
             .customize(builder -> builder
                 .changeDefaultPropertyInclusion(incl -> incl.withValueInclusion(JsonInclude.Include.NON_NULL))
                 .changeDefaultVisibility(vc -> vc.withVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.ANY)))
-            .enableSpringCacheNullValueSupport()
             .build();
 
         // 🔹 Configurazione base (default)
@@ -55,8 +59,12 @@ public class UniJourneyRedisCacheConfig {
 
         // 🔹 TTL personalizzati per cache specifiche
         Map<String, RedisCacheConfiguration> cacheConfigs = new HashMap<>();
-        // cache dei corsi di laurea dura 30 minuti
-        cacheConfigs.put("degreeCourses", defaultConfig.entryTtl(Objects.requireNonNull(Duration.ofMinutes(30))));
+        // Degree-course catalog: 30 minutes, typed serializer (no "@class" in the JSON, so
+        // renaming/moving the class does not break entries already cached after a redeploy).
+        cacheConfigs.put(GetDegreeCourseCatalogHandler.CACHE_NAME, defaultConfig
+            .entryTtl(Objects.requireNonNull(Duration.ofMinutes(30)))
+            .serializeValuesWith(RedisSerializationContext.SerializationPair.fromSerializer(
+                new JacksonJsonRedisSerializer<>(DegreeCourseCatalog.class))));
 
         // 🔹 Creazione del CacheManager
         return RedisCacheManager

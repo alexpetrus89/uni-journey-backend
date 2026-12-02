@@ -1,5 +1,7 @@
 package com.alex.unijourneybackend.auth.infrastructure.security.oauth2.user;
 
+import java.io.Serial;
+import java.io.Serializable;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -23,7 +25,11 @@ import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 * user's data.
 */
 public class CustomOidcUser
-    implements OidcUser, FederatedUser {
+    implements OidcUser, FederatedUser, Serializable {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
+
 
     // instance variables
     private final UserDetails userDetails;

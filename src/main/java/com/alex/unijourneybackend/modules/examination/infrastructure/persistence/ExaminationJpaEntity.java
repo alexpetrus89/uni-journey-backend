@@ -2,6 +2,7 @@ package com.alex.unijourneybackend.modules.examination.infrastructure.persistenc
 
 import java.time.LocalDate;
 
+import com.alex.unijourneybackend.common.infrastructure.persistence.VersionedJpaEntity;
 import com.alex.unijourneybackend.modules.course.infrastructure.persistence.embeddable.CourseIdEmbeddable;
 import com.alex.unijourneybackend.modules.examination.domain.model.Examination;
 import com.alex.unijourneybackend.modules.examination.infrastructure.persistence.embeddable.ExaminationIdEmbeddable;
@@ -16,7 +17,7 @@ import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "EXAMINATIONS", schema = "academic")
-public class ExaminationJpaEntity {
+public class ExaminationJpaEntity extends VersionedJpaEntity {
 
     @EmbeddedId
     private ExaminationIdEmbeddable id;

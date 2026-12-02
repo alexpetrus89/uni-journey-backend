@@ -1,18 +1,15 @@
 package com.alex.unijourneybackend.modules.password.domain.rule;
 
-import org.springframework.stereotype.Component;
-
-import com.alex.unijourneybackend.modules.password.domain.config.PasswordProperties;
 import com.alex.unijourneybackend.modules.password.domain.policy.PasswordRule;
 import com.alex.unijourneybackend.modules.password.domain.policy.PasswordValidationResult;
 
-@Component
 public class LengthPasswordRule implements PasswordRule {
 
-    private final PasswordProperties properties;
+    private final int minLength;
 
-    public LengthPasswordRule(PasswordProperties properties) {
-        this.properties = properties;
+    public LengthPasswordRule(int minLength) {
+        if (minLength < 1) throw new IllegalArgumentException("minLength must be positive");
+        this.minLength = minLength;
     }
 
     @Override
@@ -20,10 +17,8 @@ public class LengthPasswordRule implements PasswordRule {
 
     @Override
     public PasswordValidationResult validate(String password) {
-
-        if (password.length() < properties.getMinLength())
-            return PasswordValidationResult.invalid("Password must be at least " + properties.getMinLength() + " characters");
-
+        if (password.length() < minLength)
+            return PasswordValidationResult.invalid("Password must be at least " + minLength + " characters");
         return PasswordValidationResult.valid();
     }
 

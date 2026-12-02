@@ -1,5 +1,6 @@
 package com.alex.unijourneybackend.modules.course.infrastructure.persistence;
 
+import com.alex.unijourneybackend.common.infrastructure.persistence.VersionedJpaEntity;
 import com.alex.unijourneybackend.modules.course.domain.model.Course;
 import com.alex.unijourneybackend.modules.course.infrastructure.persistence.embeddable.CourseIdEmbeddable;
 import com.alex.unijourneybackend.modules.course.infrastructure.persistence.embeddable.MiurCourseCodeEmbeddable;
@@ -19,7 +20,7 @@ import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "COURSES", schema = "academic")
-public class CourseJpaEntity {
+public class CourseJpaEntity extends VersionedJpaEntity {
 
     @EmbeddedId
     private CourseIdEmbeddable id;

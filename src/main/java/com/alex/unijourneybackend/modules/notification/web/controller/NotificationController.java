@@ -10,19 +10,24 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.alex.unijourneybackend.modules.notification.application.service.NotificationService;
+import com.alex.unijourneybackend.common.application.bus.command.CommandBus;
+import com.alex.unijourneybackend.common.application.bus.query.QueryBus;
+import com.alex.unijourneybackend.modules.notification.application.command.markread.MarkNotificationAsReadCommand;
+import com.alex.unijourneybackend.modules.notification.application.query.active.GetActiveNotificationsQuery;
 import com.alex.unijourneybackend.modules.notification.web.dto.NotificationDto;
 import com.alex.unijourneybackend.modules.notification.web.mapper.NotificationDtoMapper;
 
 
 @RestController
-@RequestMapping(path = "api/v1/notification")
+@RequestMapping(path = "/api/v1/notification")
 public class NotificationController {
 
-    private final NotificationService service;
+    private final CommandBus commandBus;
+    private final QueryBus queryBus;
 
-    public NotificationController(NotificationService service) {
-        this.service = service;
+    public NotificationController(CommandBus commandBus, QueryBus queryBus) {
+        this.commandBus = commandBus;
+        this.queryBus = queryBus;
     }
 
 
@@ -33,8 +38,8 @@ public class NotificationController {
      */
     @GetMapping("/read/all")
     public List<NotificationDto> getAllUserNotifications(Principal principal) {
-        return service
-            .getActiveNotifications(principal.getName())
+        return queryBus
+            .dispatch(new GetActiveNotificationsQuery(principal.getName()))
             .stream()
             .map(NotificationDtoMapper::toDto)
             .toList();
@@ -50,7 +55,7 @@ public class NotificationController {
      */
     @PostMapping("/{id}/read")
     public ResponseEntity<Void> markAsRead(@PathVariable Long id, Principal principal) {
-        service.markAsRead(id, principal.getName());
+        commandBus.dispatch(new MarkNotificationAsReadCommand(principal.getName(), id));
         return ResponseEntity.ok().build();
     }
 

@@ -6,6 +6,7 @@ import java.util.NoSuchElementException;
 
 import org.springframework.context.MessageSourceResolvable;
 import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
@@ -29,12 +30,14 @@ import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
+import com.alex.unijourneybackend.common.domain.exception.ConcurrentUpdateException;
 import com.alex.unijourneybackend.common.domain.exception.DomainValidationException;
 import com.alex.unijourneybackend.common.domain.exception.ErrorCategory;
 import com.alex.unijourneybackend.common.domain.exception.ErrorCode;
 import com.alex.unijourneybackend.common.domain.exception.UniJourneyException;
 import com.alex.unijourneybackend.infrastructure.web.filter.CorrelationIdFilter;
 
+import jakarta.persistence.OptimisticLockException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
@@ -194,6 +197,16 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             ? ErrorCode.RESOURCE_NOT_FOUND.title()
             : message;
         return respond(ex, ErrorCode.RESOURCE_NOT_FOUND, detail, request);
+    }
+
+
+    /**
+     * Version conflict raised outside an adapter (e.g. flush at transaction commit).
+     * Inside adapters DataAccessGuard already turns it into ConcurrentUpdateException.
+     */
+    @ExceptionHandler({ OptimisticLockingFailureException.class, OptimisticLockException.class })
+    public ResponseEntity<Object> handleOptimisticLock(Exception ex, WebRequest request) {
+        return respond(ex, ErrorCode.CONCURRENT_MODIFICATION, ConcurrentUpdateException.DEFAULT_MESSAGE, request);
     }
 
 

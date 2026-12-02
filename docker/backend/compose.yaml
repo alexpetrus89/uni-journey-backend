@@ -13,6 +13,7 @@ services:
     container_name: unijourney-backend
     profiles: [app]
     environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
       SPRING_CLOUD_VAULT_URI: http://vault-proxy:8100
       DB_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-uni_journey}
       SPRING_DATA_REDIS_HOST: redis

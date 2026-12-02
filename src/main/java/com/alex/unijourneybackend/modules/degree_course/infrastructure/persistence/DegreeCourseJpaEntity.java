@@ -1,5 +1,6 @@
 package com.alex.unijourneybackend.modules.degree_course.infrastructure.persistence;
 
+import com.alex.unijourneybackend.common.infrastructure.persistence.VersionedJpaEntity;
 import com.alex.unijourneybackend.modules.degree_course.domain.model.DegreeCourse;
 import com.alex.unijourneybackend.modules.degree_course.infrastructure.persistence.embeddable.DegreeCourseIdEmbeddable;
 import com.alex.unijourneybackend.modules.study.domain.enums.DegreeType;
@@ -18,7 +19,7 @@ import jakarta.persistence.UniqueConstraint;
     schema = "academic",
     uniqueConstraints = @UniqueConstraint(name = "uq_degree_name", columnNames = "name")
 )
-public class DegreeCourseJpaEntity {
+public class DegreeCourseJpaEntity extends VersionedJpaEntity {
 
     @EmbeddedId
     private DegreeCourseIdEmbeddable id;

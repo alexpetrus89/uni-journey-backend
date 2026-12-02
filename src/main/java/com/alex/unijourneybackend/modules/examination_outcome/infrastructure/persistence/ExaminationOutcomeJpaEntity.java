@@ -1,5 +1,6 @@
 package com.alex.unijourneybackend.modules.examination_outcome.infrastructure.persistence;
 
+import com.alex.unijourneybackend.common.infrastructure.persistence.VersionedJpaEntity;
 import com.alex.unijourneybackend.modules.examination_outcome.domain.model.ExaminationOutcome;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
 
@@ -12,7 +13,7 @@ import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "EXAMINATION_OUTCOMES", schema = "academic")
-public class ExaminationOutcomeJpaEntity {
+public class ExaminationOutcomeJpaEntity extends VersionedJpaEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

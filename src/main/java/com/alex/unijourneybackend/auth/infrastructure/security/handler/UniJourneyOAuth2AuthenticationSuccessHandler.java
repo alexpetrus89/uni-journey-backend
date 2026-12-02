@@ -87,11 +87,13 @@ public class UniJourneyOAuth2AuthenticationSuccessHandler extends SimpleUrlAuthe
 
         UserDetails userDetails = federated.getUserDetails();
 
-        Authentication authToken = new UsernamePasswordAuthenticationToken(
+        UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
             userDetails,
             null,
             userDetails.getAuthorities()
         );
+        // the session lives in Redis: the password hash must not end up there
+        authToken.eraseCredentials();
 
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(authToken);

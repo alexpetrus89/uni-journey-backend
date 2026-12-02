@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.Set;
 
+import com.alex.unijourneybackend.common.infrastructure.persistence.VersionedJpaEntity;
 import com.alex.unijourneybackend.modules.course.infrastructure.persistence.embeddable.CourseIdEmbeddable;
 import com.alex.unijourneybackend.modules.examination_appeal.domain.model.ExaminationAppeal;
 import com.alex.unijourneybackend.modules.professor.domain.valueobject.ProfessorCode;
@@ -24,7 +25,7 @@ import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "EXAMINATION_APPEALS", schema = "academic")
-public class ExaminationAppealJpaEntity {
+public class ExaminationAppealJpaEntity extends VersionedJpaEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

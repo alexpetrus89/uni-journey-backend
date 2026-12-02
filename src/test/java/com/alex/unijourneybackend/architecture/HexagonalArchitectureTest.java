@@ -1,0 +1,108 @@
+package com.alex.unijourneybackend.architecture;
+
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+
+import com.tngtech.archunit.core.importer.ImportOption;
+import com.tngtech.archunit.junit.AnalyzeClasses;
+import com.tngtech.archunit.junit.ArchTest;
+import com.tngtech.archunit.lang.ArchRule;
+import com.tngtech.archunit.library.freeze.FreezingArchRule;
+
+/**
+ * Layering rules of the hexagonal architecture (see CLAUDE.md).
+ * <p>
+ * {@link #APPLICATION_DOES_NOT_DEPEND_ON_WEB} is "frozen": existing violations (handlers returning
+ * web-layer DTOs) are recorded in {@code src/test/resources/archunit_store} on the first run and
+ * tolerated, but any new violation fails the build. When you fix one, ArchUnit removes it from the
+ * store by itself: commit the updated store.
+ */
+@AnalyzeClasses(packages = "com.alex.unijourneybackend", importOptions = ImportOption.DoNotIncludeTests.class)
+class HexagonalArchitectureTest {
+
+    private static final String[] DOMAIN = {
+        "com.alex.unijourneybackend.modules..domain..",
+        "com.alex.unijourneybackend.common.domain..",
+        "com.alex.unijourneybackend.common.events.domain.."
+    };
+
+    private static final String[] APPLICATION = {
+        "com.alex.unijourneybackend.modules..application..",
+        "com.alex.unijourneybackend.common.application..",
+        "com.alex.unijourneybackend.common.events.application.."
+    };
+
+    @ArchTest
+    static final ArchRule DOMAIN_IS_FRAMEWORK_FREE = noClasses()
+        .that().resideInAnyPackage(DOMAIN)
+        .should().dependOnClassesThat().resideInAnyPackage(
+            "org.springframework..",
+            "jakarta.persistence..",
+            "jakarta.validation..",
+            "org.hibernate..",
+            "tools.jackson..",
+            "com.fasterxml.jackson..")
+        .because("the domain is plain Java: no Spring, JPA, Bean Validation or Jackson");
+
+    @ArchTest
+    static final ArchRule DOMAIN_DOES_NOT_DEPEND_ON_OUTER_LAYERS = noClasses()
+        .that().resideInAnyPackage(DOMAIN)
+        .should().dependOnClassesThat().resideInAnyPackage(
+            "com.alex.unijourneybackend.modules..application..",
+            "com.alex.unijourneybackend.modules..infrastructure..",
+            "com.alex.unijourneybackend.modules..web..",
+            "com.alex.unijourneybackend.common.application..",
+            "com.alex.unijourneybackend.common.infrastructure..",
+            "com.alex.unijourneybackend.common.web..",
+            "com.alex.unijourneybackend.infrastructure..",
+            "com.alex.unijourneybackend.auth..")
+        .because("dependencies point towards the domain, never the other way round");
+
+    @ArchTest
+    static final ArchRule APPLICATION_DOES_NOT_DEPEND_ON_INFRASTRUCTURE = noClasses()
+        .that().resideInAnyPackage(APPLICATION)
+        .should().dependOnClassesThat().resideInAnyPackage(
+            "com.alex.unijourneybackend.modules..infrastructure..",
+            "com.alex.unijourneybackend.common.infrastructure..",
+            "com.alex.unijourneybackend.infrastructure..",
+            "jakarta.persistence..",
+            "org.springframework.data.jpa..")
+        .because("the application layer reaches the outside world only through ports (application/port/out)");
+
+    @ArchTest
+    static final ArchRule APPLICATION_DOES_NOT_DEPEND_ON_WEB = FreezingArchRule.freeze(noClasses()
+        .that().resideInAnyPackage(APPLICATION)
+        .should().dependOnClassesThat().resideInAnyPackage(
+            "com.alex.unijourneybackend.modules..web..",
+            "com.alex.unijourneybackend.common.web..")
+        .because("handlers and application services return domain models or read models, not REST DTOs"));
+
+    @ArchTest
+    static final ArchRule MODULE_CONTROLLERS_ONLY_USE_THE_BUS = noClasses()
+        .that().resideInAPackage("com.alex.unijourneybackend.modules..web..")
+        .and().areAnnotatedWith(org.springframework.web.bind.annotation.RestController.class)
+        .should().dependOnClassesThat().resideInAnyPackage(
+            "com.alex.unijourneybackend.modules..application.service..",
+            "com.alex.unijourneybackend.modules..application.port..",
+            "com.alex.unijourneybackend.modules..domain.service..",
+            "com.alex.unijourneybackend.modules..infrastructure..",
+            "org.springframework.data..")
+        .because("controllers go through CommandBus/QueryBus, never through services or repositories");
+
+    @ArchTest
+    static final ArchRule JPA_ENTITIES_LIVE_IN_INFRASTRUCTURE = classes()
+        .that().areAnnotatedWith(jakarta.persistence.Entity.class)
+        .or().areAnnotatedWith(jakarta.persistence.Embeddable.class)
+        .or().areAnnotatedWith(jakarta.persistence.MappedSuperclass.class)
+        .should().resideInAnyPackage("..infrastructure..")
+        .because("JPA entities are details of the persistence adapter");
+
+    @ArchTest
+    static final ArchRule COMMAND_AND_QUERY_HANDLERS_LIVE_IN_APPLICATION = classes()
+        .that().implement(com.alex.unijourneybackend.common.application.bus.command.CommandHandler.class)
+        .or().implement(com.alex.unijourneybackend.common.application.bus.query.QueryHandler.class)
+        .should().resideInAnyPackage("..application..")
+        .because("a handler is an application-layer use case");
+
+
+}

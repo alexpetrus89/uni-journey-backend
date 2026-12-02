@@ -8,8 +8,10 @@ import java.util.Optional;
 import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.dao.QueryTimeoutException;
 
+import com.alex.unijourneybackend.common.domain.exception.ConcurrentUpdateException;
 import com.alex.unijourneybackend.common.domain.exception.DataAccessServiceException;
 import com.alex.unijourneybackend.common.domain.exception.DuplicateUsernameException;
 
@@ -45,5 +47,20 @@ class DataAccessGuardTest {
     void nonConstraintFailureStaysDataAccessServiceException() {
         assertThatThrownBy(() -> DataAccessGuard.call("db error", () -> { throw new QueryTimeoutException("timeout"); }, USERNAME_TRANSLATOR))
             .isInstanceOf(DataAccessServiceException.class);
+    }
+
+
+    @Test
+    void optimisticLockConflictBecomesConcurrentUpdateNotARetryableFailure() {
+        ObjectOptimisticLockingFailureException conflict = new ObjectOptimisticLockingFailureException(Object.class, 1L);
+
+        assertThatThrownBy(() -> DataAccessGuard.call("db error", () -> { throw conflict; }))
+            .isInstanceOf(ConcurrentUpdateException.class)
+            .isNotInstanceOf(DataAccessServiceException.class)
+            .hasCause(conflict);
+        assertThatThrownBy(() -> DataAccessGuard.run("db error", () -> { throw new jakarta.persistence.OptimisticLockException(); }))
+            .isInstanceOf(ConcurrentUpdateException.class);
+        assertThatThrownBy(() -> DataAccessGuard.call("db error", () -> { throw conflict; }, USERNAME_TRANSLATOR))
+            .isInstanceOf(ConcurrentUpdateException.class);
     }
 }

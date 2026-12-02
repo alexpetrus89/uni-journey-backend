@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-UniJourney backend: Spring Boot 3.5 / Java 25 application for managing a university's students,
+UniJourney backend: Spring Boot 4.2 / Java 25 application for managing a university's students,
 professors, courses, degree courses, study plans, examinations and examination appeals.
 
 ## Commands
@@ -29,11 +29,14 @@ Use the Maven wrapper, not a system `mvn`, on Windows: `.\mvnw.cmd` (bash: `./mv
   (`app` = backend built from the root `Dockerfile`)
 - Native image build (GraalVM, `native` Maven profile): `.\mvnw.cmd -Pnative native:compile`
 
-There is effectively no test suite yet beyond the default Spring context test
-(`src/test/java/com/alex/unijourneybackend/UniJourneyBackendApplicationTests.java`). ArchUnit
-(`com.tngtech.archunit:archunit-junit5`) is a test dependency but no architecture rules are
-implemented yet — if you add one, it belongs under `src/test/java/.../architecture` enforcing the
-layering rules below.
+Tests (`src/test/java`):
+- Unit tests for domain rules and handlers (JUnit 5, AssertJ, Mockito), no Spring context.
+- `architecture/HexagonalArchitectureTest` (ArchUnit) enforces the layering rules below. The
+  application -> web rule is a `FreezingArchRule`: known violations live in
+  `src/test/resources/archunit_store` (commit it); new ones fail the build.
+- `infrastructure/persistence/FlywaySchemaIntegrationTest` (Testcontainers, needs Docker) migrates an
+  empty Postgres with schema + dev seed and starts Hibernate with `ddl-auto=validate`.
+- `UniJourneyBackendApplicationTests` loads the full context and needs the whole local stack.
 
 ## Architecture
 
@@ -97,11 +100,18 @@ e.g. for module-aware tooling/logging).
 
 ### Persistence & config
 
-- Migrations: Flyway scripts in `src/main/resources/db/migration/` (`V1__...` onward). Note
-  `spring.jpa.hibernate.ddl-auto=update` is also currently enabled in `application.properties`
-  (transitional state — the schema is also bootstrapped via Hibernate, not purely Flyway yet).
-- `src/main/resources/db/schema/schema.sql` is the baseline schema used by
-  `spring.sql.init.*`.
+- Schema: Flyway is the only source of truth. `db/migration/` holds schema migrations (all
+  environments); `db/seed/` holds demo/QA data (versions `V1000+`), added only by the `dev` profile
+  (`application-dev.properties`, enabled by `start.ps1` and the `app` compose service).
+  Hibernate runs with `ddl-auto=validate`: every entity change needs a migration. New schema
+  migrations take the next free number after the last `db/migration` one (dev allows out-of-order).
+- Optimistic locking: mutable JPA entities extend `VersionedJpaEntity`. A version conflict becomes
+  `ConcurrentUpdateException` (409 `CONCURRENT_MODIFICATION`) in `DataAccessGuard`.
+- HTTP sessions live in Redis (Spring Session), so session attributes and the security principal
+  (`SecurityUserAdapter`, `CustomOidcUser`, `CustomOAuth2User`) must stay `Serializable`.
+  Per-IP login attempts are counted in Redis (`RedisLoginAttemptCounter`).
+- Caching: Redis `CacheManager` in `infrastructure/cache/redis`; cache read models (records),
+  not domain objects or web DTOs.
 - Secrets (DB, mail, OAuth2, Redis, etc.) are sourced from HashiCorp Vault
   (`spring-cloud-starter-vault-config`) via a Vault proxy in local dev, not from `.env` —
   see `start.ps1` and `docker/vault/`.

@@ -228,4 +228,6 @@ Write-Host ""
 Write-Host "🟢 Starting Spring Boot..."
 
 Set-Location $scriptDir
+# dev profile: adds the demo/QA data in db/seed to the Flyway migrations.
+if (-not $env:SPRING_PROFILES_ACTIVE) { $env:SPRING_PROFILES_ACTIVE = "dev" }
 & "$scriptDir\mvnw.cmd" clean spring-boot:run

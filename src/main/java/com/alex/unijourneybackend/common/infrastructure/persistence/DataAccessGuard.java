@@ -6,12 +6,19 @@ import java.util.function.Supplier;
 
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataAccessException;
+import org.springframework.dao.OptimisticLockingFailureException;
 
+import com.alex.unijourneybackend.common.domain.exception.ConcurrentUpdateException;
 import com.alex.unijourneybackend.common.domain.exception.DataAccessServiceException;
 
+import jakarta.persistence.OptimisticLockException;
 import jakarta.persistence.PersistenceException;
 
-/** Traduce le eccezioni di persistenza in DataAccessServiceException, al confine dell'adapter. */
+/**
+ * Translates persistence exceptions at the adapter boundary: an optimistic-locking conflict
+ * becomes {@link ConcurrentUpdateException} (409, no retry), everything else
+ * {@link DataAccessServiceException} (503, retryable).
+ */
 public final class DataAccessGuard {
 
     private DataAccessGuard() {}
@@ -19,6 +26,8 @@ public final class DataAccessGuard {
     public static <T> T call(String message, Supplier<T> action) {
         try {
             return action.get();
+        } catch (OptimisticLockingFailureException | OptimisticLockException exception) {
+            throw new ConcurrentUpdateException(exception);
         } catch (DataAccessException | PersistenceException exception) {
             throw new DataAccessServiceException(message, exception);
         }
@@ -34,6 +43,8 @@ public final class DataAccessGuard {
     public static <T> T call(String message, Supplier<T> action, ConstraintViolationTranslator translator) {
         try {
             return action.get();
+        } catch (OptimisticLockingFailureException | OptimisticLockException exception) {
+            throw new ConcurrentUpdateException(exception);
         } catch (DataAccessException | PersistenceException exception) {
             throw violatedConstraint(exception)
                 .flatMap(constraint -> translator.translate(constraint, exception))
@@ -66,6 +77,8 @@ public final class DataAccessGuard {
     public static void run(String message, Runnable action) {
         try {
             action.run();
+        } catch (OptimisticLockingFailureException | OptimisticLockException exception) {
+            throw new ConcurrentUpdateException(exception);
         } catch (DataAccessException | PersistenceException exception) {
             throw new DataAccessServiceException(message, exception);
         }

@@ -68,7 +68,7 @@
 
     <dependencies>
 
-        <!-- Web, JPA, Thymeleaf, Validation, Security, Retry -->
+        <!-- Web, JPA, Validation, Security, Retry -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
@@ -94,12 +94,7 @@
             <artifactId>spring-boot-starter-oauth2-client</artifactId>
         </dependency>
 
-        <dependency>
-            <groupId>com.github.ben-manes.caffeine</groupId>
-            <artifactId>caffeine</artifactId>
-        </dependency>
-
-        <!-- Mail, Actuator, WebSocket (opzionali, aggiungi solo se li usi) -->
+        <!-- Mail, Actuator, WebSocket -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-mail</artifactId>
@@ -125,6 +120,12 @@
             <artifactId>spring-boot-starter-data-redis</artifactId>
         </dependency>
 
+        <!-- HTTP session on Redis: login/CSRF/WebSocket work with several backend instances -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-session-data-redis</artifactId>
+        </dependency>
+
 		<dependency>
             <groupId>org.springframework.retry</groupId>
             <artifactId>spring-retry</artifactId>
@@ -144,9 +145,11 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- Spring Boot 4: Flyway auto-configuration lives in the spring-boot-flyway module,
+             flyway-core alone does not run the migrations. -->
         <dependency>
-            <groupId>org.flywaydb</groupId>
-            <artifactId>flyway-core</artifactId>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-flyway</artifactId>
         </dependency>
 
         <dependency>
@@ -161,12 +164,6 @@
             <version>${mapstruct.version}</version>
         </dependency>
 
-
-        <!-- JAXB (Jakarta) -->
-        <dependency>
-            <groupId>jakarta.xml.bind</groupId>
-            <artifactId>jakarta.xml.bind-api</artifactId>
-        </dependency>
 
         <!-- Source: https://mvnrepository.com/artifact/com.google.guava/guava -->
         <dependency>
@@ -187,17 +184,6 @@
             <groupId>org.springdoc</groupId>
             <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
             <version>3.2.1</version>
-        </dependency>
-
-        <!-- apache -->
-        <dependency>
-            <groupId>org.apache.commons</groupId>
-            <artifactId>commons-lang3</artifactId>
-        </dependency>
-
-        <dependency>
-            <groupId>commons-codec</groupId>
-            <artifactId>commons-codec</artifactId>
         </dependency>
 
         <dependency>
@@ -250,6 +236,12 @@
         </dependency>
 
         <!-- Testcontainers: DB e broker veri nei test -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-jpa-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-testcontainers</artifactId>

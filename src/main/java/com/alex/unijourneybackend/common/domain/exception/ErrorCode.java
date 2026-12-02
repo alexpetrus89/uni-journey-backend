@@ -34,6 +34,7 @@ public enum ErrorCode {
     TAX_CODE_TAKEN(ErrorCategory.CONFLICT, "Tax code already registered"),
     PASSWORD_REUSED(ErrorCategory.CONFLICT, "Password already used"),
     STATE_CONFLICT(ErrorCategory.CONFLICT, "Operation not allowed in the current state"),
+    CONCURRENT_MODIFICATION(ErrorCategory.CONFLICT, "The resource was modified by another request"),
 
     // protocollo HTTP (status preso dall'eccezione di Spring)
     METHOD_NOT_ALLOWED(ErrorCategory.PROTOCOL, "Method not allowed"),

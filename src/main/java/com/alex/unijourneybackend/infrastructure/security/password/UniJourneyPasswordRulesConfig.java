@@ -1,17 +1,32 @@
 package com.alex.unijourneybackend.infrastructure.security.password;
 
+import java.util.List;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-import com.alex.unijourneybackend.modules.password.application.port.out.PasswordBlacklist;
-import com.alex.unijourneybackend.modules.password.domain.config.PasswordProperties;
+import com.alex.unijourneybackend.modules.password.domain.policy.PasswordBlacklist;
 import com.alex.unijourneybackend.modules.password.domain.policy.PasswordRule;
+import com.alex.unijourneybackend.modules.password.domain.policy.PasswordRuleEngine;
 import com.alex.unijourneybackend.modules.password.domain.rule.BlacklistPasswordRule;
+import com.alex.unijourneybackend.modules.password.domain.rule.LengthPasswordRule;
 import com.alex.unijourneybackend.modules.password.domain.rule.RegexPasswordRule;
+import com.alex.unijourneybackend.modules.password.infrastructure.config.PasswordProperties;
 
 @Configuration
 public class UniJourneyPasswordRulesConfig {
+
+    /** The domain stays free of Spring annotations: rules and engine are wired here. */
+    @Bean
+    PasswordRuleEngine passwordRuleEngine(List<PasswordRule> rules) {
+        return new PasswordRuleEngine(rules);
+    }
+
+    @Bean
+    @SuppressWarnings("unused")
+    PasswordRule lengthRule(PasswordProperties p) {
+        return new LengthPasswordRule(p.getMinLength());
+    }
 
     @Bean
     @SuppressWarnings("unused")

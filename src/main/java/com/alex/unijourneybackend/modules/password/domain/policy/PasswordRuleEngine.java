@@ -3,9 +3,7 @@ package com.alex.unijourneybackend.modules.password.domain.policy;
 import java.util.Comparator;
 import java.util.List;
 
-import org.springframework.stereotype.Component;
 
-@Component
 public class PasswordRuleEngine {
 
     private final List<PasswordRule> rules;

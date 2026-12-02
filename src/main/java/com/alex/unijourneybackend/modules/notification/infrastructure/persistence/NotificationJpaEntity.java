@@ -10,6 +10,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import com.alex.unijourneybackend.common.infrastructure.persistence.VersionedJpaEntity;
 
 @Entity
 @Table(
@@ -17,7 +18,7 @@ import jakarta.persistence.UniqueConstraint;
     schema = "communication",
     uniqueConstraints = @UniqueConstraint(name = "uk_notification_event_user", columnNames = {"event_key", "user_id"})
 )
-public class NotificationJpaEntity {
+public class NotificationJpaEntity extends VersionedJpaEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

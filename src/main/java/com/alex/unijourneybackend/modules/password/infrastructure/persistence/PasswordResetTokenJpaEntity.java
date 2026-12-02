@@ -9,10 +9,11 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import com.alex.unijourneybackend.common.infrastructure.persistence.VersionedJpaEntity;
 
 @Entity
 @Table(name = "PASSWORD_RESET_TOKENS", schema = "auth")
-public class PasswordResetTokenJpaEntity {
+public class PasswordResetTokenJpaEntity extends VersionedJpaEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

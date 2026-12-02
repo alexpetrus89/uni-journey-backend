@@ -1,4 +1,6 @@
 package com.alex.unijourneybackend.auth.infrastructure.security.oauth2.user;
+import java.io.Serial;
+import java.io.Serializable;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -18,7 +20,11 @@ import org.springframework.security.oauth2.core.user.OAuth2User;
 * local user's data.
 */
 public class CustomOAuth2User
-    implements OAuth2User, FederatedUser {
+    implements OAuth2User, FederatedUser, Serializable {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
+
 
     // instance variables
     private final UserDetails userDetails; // utente reale dal DB

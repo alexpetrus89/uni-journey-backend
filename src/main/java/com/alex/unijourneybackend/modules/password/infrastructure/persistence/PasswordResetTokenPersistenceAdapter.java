@@ -7,7 +7,6 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.alex.unijourneybackend.common.infrastructure.persistence.DataAccessGuard;
-import com.alex.unijourneybackend.modules.password.application.mapper.PasswordResetTokenMapper;
 import com.alex.unijourneybackend.modules.password.application.port.out.PasswordResetTokenRepositoryPort;
 import com.alex.unijourneybackend.modules.password.domain.model.PasswordResetToken;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
@@ -20,11 +19,11 @@ public class PasswordResetTokenPersistenceAdapter implements PasswordResetTokenR
     private static final String SAVE_ERROR = "Database error while saving password reset token.";
 
     private final PasswordResetTokenJpaRepository repository;
-    private final PasswordResetTokenMapper mapper;
+    private final PasswordResetTokenPersistenceMapper mapper;
 
     public PasswordResetTokenPersistenceAdapter(
         PasswordResetTokenJpaRepository repository,
-        PasswordResetTokenMapper mapper
+        PasswordResetTokenPersistenceMapper mapper
     ) {
         this.repository = repository;
         this.mapper = mapper;
@@ -49,7 +48,7 @@ public class PasswordResetTokenPersistenceAdapter implements PasswordResetTokenR
                     .findByToken(token.token())
                     .orElseGet(PasswordResetTokenJpaEntity::new);
                 mapper.copyInto(token, entity);
-                repository.save(entity);
+                repository.saveAndFlush(entity);   // flush here: a version conflict (token used twice) becomes a 409 inside DataAccessGuard
             }
         );
     }

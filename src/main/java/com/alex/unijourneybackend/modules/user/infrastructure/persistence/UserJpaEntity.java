@@ -88,6 +88,9 @@ public abstract class UserJpaEntity extends SoftDeletableJpaEntity {
     // =========================
     // Credentials
     // =========================
+    // EAGER on purpose: UserMapper.toSnapshot always reads the credentials (part of the User
+    // aggregate), so LAZY would only add one more query per user. Queries loading many users
+    // are batched by hibernate.default_batch_fetch_size.
     @OneToOne(
         mappedBy = "user",
         cascade = CascadeType.ALL,
