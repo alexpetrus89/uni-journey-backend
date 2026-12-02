@@ -88,6 +88,7 @@ class HexagonalArchitectureTest {
     @ArchTest
     static final ArchRule MODULE_CONTROLLERS_ONLY_USE_THE_BUS = noClasses()
         .that().resideInAPackage("com.alex.unijourneybackend.modules..web..")
+        .and().resideOutsideOfPackage("com.alex.unijourneybackend.modules.auth.web..")
         .and().areAnnotatedWith(org.springframework.web.bind.annotation.RestController.class)
         .should().dependOnClassesThat().resideInAnyPackage(
             "com.alex.unijourneybackend.modules..application.service..",
@@ -95,7 +96,8 @@ class HexagonalArchitectureTest {
             "com.alex.unijourneybackend.modules..domain.service..",
             "com.alex.unijourneybackend.modules..infrastructure..",
             "org.springframework.data..")
-        .because("controllers go through CommandBus/QueryBus, never through services or repositories");
+        .because("controllers go through CommandBus/QueryBus, never through services or repositories "
+            + "(auth is exempt: its controller drives the Spring Security login flow, not a use case)");
 
     @ArchTest
     static final ArchRule COMMON_IS_SHARED_KERNEL = noClasses()

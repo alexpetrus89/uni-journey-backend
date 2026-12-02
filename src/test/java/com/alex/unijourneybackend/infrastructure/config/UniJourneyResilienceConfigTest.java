@@ -18,7 +18,12 @@ import com.alex.unijourneybackend.common.domain.exception.DataAccessServiceExcep
 class UniJourneyResilienceConfigTest {
 
     public static class FlakyService {
-        final AtomicInteger calls = new AtomicInteger();
+        // the bean is a CGLIB proxy: read the counter through a method, a field read would hit the proxy
+        private final AtomicInteger calls = new AtomicInteger();
+
+        public int calls() {
+            return calls.get();
+        }
 
         @Retryable(includes = DataAccessServiceException.class, maxRetries = 2, delay = 0)
         public String failTwiceThenSucceed() {
@@ -58,18 +63,18 @@ class UniJourneyResilienceConfigTest {
     @Test
     void transientPersistenceFailuresAreRetried() {
         assertThat(service.failTwiceThenSucceed()).isEqualTo("ok");
-        assertThat(service.calls).hasValue(3);
+        assertThat(service.calls()).isEqualTo(3);
     }
 
     @Test
     void lastFailureIsPropagatedWhenRetriesAreExhausted() {
         assertThatThrownBy(service::alwaysFail).isInstanceOf(DataAccessServiceException.class);
-        assertThat(service.calls).hasValue(3);
+        assertThat(service.calls()).isEqualTo(3);
     }
 
     @Test
     void optimisticLockConflictsAreNotRetried() {
         assertThatThrownBy(service::concurrentUpdate).isInstanceOf(ConcurrentUpdateException.class);
-        assertThat(service.calls).hasValue(1);
+        assertThat(service.calls()).isEqualTo(1);
     }
 }
