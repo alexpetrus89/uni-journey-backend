@@ -31,7 +31,7 @@ import com.alex.unijourneybackend.modules.student.web.model.StudentModel;
 import com.alex.unijourneybackend.modules.user.application.readmodel.RegistrationResult;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 import com.alex.unijourneybackend.modules.user.web.dto.request.RegistrationRequest;
-import com.alex.unijourneybackend.modules.user.web.mapper.RegistrationMapper;
+import com.alex.unijourneybackend.modules.student.web.mapper.StudentRegistrationMapper;
 
 import jakarta.validation.Valid;
 
@@ -43,9 +43,9 @@ public class StudentController {
 
     private final CommandBus commandBus;
     private final QueryBus queryBus;
-    private final RegistrationMapper mapper;
+    private final StudentRegistrationMapper mapper;
 
-    public StudentController(CommandBus commandBus, QueryBus queryBus, RegistrationMapper mapper) {
+    public StudentController(CommandBus commandBus, QueryBus queryBus, StudentRegistrationMapper mapper) {
         this.commandBus = commandBus;
         this.queryBus = queryBus;
         this.mapper = mapper;
@@ -73,7 +73,7 @@ public class StudentController {
     /** Creates the account; the response links to it ({@code self}, also in the Location header). */
     @PostMapping
     public ResponseEntity<EntityModel<RegistrationResult>> register(@Valid @RequestBody RegistrationRequest request) {
-        RegistrationResult result = commandBus.dispatch(mapper.toStudentCommand(request));
+        RegistrationResult result = commandBus.dispatch(mapper.toCommand(request));
         EntityModel<RegistrationResult> model = EntityModel.of(result,
             linkTo(methodOn(StudentController.class).getById(new UserId(result.id()))).withSelfRel());
         return ResponseEntity.created(model.getRequiredLink("self").toUri()).body(model);

@@ -9,7 +9,7 @@ import com.alex.unijourneybackend.common.application.bus.command.CommandHandler;
 import com.alex.unijourneybackend.common.application.events.PendingDomainEventsPublisher;
 import com.alex.unijourneybackend.modules.password.application.port.out.PasswordResetTokenRepositoryPort;
 import com.alex.unijourneybackend.modules.password.domain.model.PasswordResetToken;
-import com.alex.unijourneybackend.modules.password.domain.policy.PasswordRuleEngine;
+import com.alex.unijourneybackend.modules.password_policy.domain.policy.PasswordRuleEngine;
 import com.alex.unijourneybackend.modules.user.application.port.out.UserRepositoryPort;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
 import com.alex.unijourneybackend.modules.user.domain.port.PasswordEncoderPort;

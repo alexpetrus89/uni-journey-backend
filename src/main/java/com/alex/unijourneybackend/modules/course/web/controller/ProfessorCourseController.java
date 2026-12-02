@@ -13,11 +13,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.alex.unijourneybackend.common.application.bus.query.QueryBus;
-import com.alex.unijourneybackend.common.web.hateoas.Rels;
 import com.alex.unijourneybackend.modules.course.application.query.getprofessorcourses.GetProfessorCoursesQuery;
 import com.alex.unijourneybackend.modules.course.application.readmodel.TeachingCourseView;
 import com.alex.unijourneybackend.modules.course.web.model.TeachingCourseModel;
-import com.alex.unijourneybackend.modules.examination_appeal.web.controller.ProfessorAppealController;
 
 /** Courses taught by the authenticated professor (HAL). */
 @RestController
@@ -38,9 +36,8 @@ public class ProfessorCourseController {
             linkTo(methodOn(ProfessorCourseController.class).getCourses(null)).withSelfRel()));
     }
 
+    /** The appeal module adds the {@code create-appeal} link (CreateAppealLinkProcessor). */
     private TeachingCourseModel toModel(TeachingCourseView view) {
-        TeachingCourseModel model = new TeachingCourseModel(view);
-        model.add(linkTo(methodOn(ProfessorAppealController.class).createAppeal(null, null)).withRel(Rels.CREATE_APPEAL));
-        return model;
+        return new TeachingCourseModel(view);
     }
 }

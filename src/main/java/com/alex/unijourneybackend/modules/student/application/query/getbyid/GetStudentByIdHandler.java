@@ -10,7 +10,7 @@ import com.alex.unijourneybackend.common.application.bus.query.QueryHandler;
 import com.alex.unijourneybackend.common.application.query.getbyid.AbstractGetByIdApplicationService;
 import com.alex.unijourneybackend.modules.degree_course.application.port.out.DegreeCourseRepositoryPort;
 import com.alex.unijourneybackend.modules.degree_course.domain.model.DegreeCourse;
-import com.alex.unijourneybackend.modules.study_plan.application.readmodel.StudyPlanViewAssembler;
+import com.alex.unijourneybackend.modules.student.application.readmodel.StudyPlanViewAssembler;
 import com.alex.unijourneybackend.modules.student.application.mapper.StudentMapper;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;

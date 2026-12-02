@@ -1,7 +1,7 @@
 package com.alex.unijourneybackend.modules.user.domain.factory;
 
 
-import com.alex.unijourneybackend.modules.password.domain.policy.PasswordRuleEngine;
+import com.alex.unijourneybackend.modules.password_policy.domain.policy.PasswordRuleEngine;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
 import com.alex.unijourneybackend.modules.user.domain.port.PasswordEncoderPort;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.Address;

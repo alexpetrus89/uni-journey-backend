@@ -14,8 +14,8 @@ import com.alex.unijourneybackend.common.domain.exception.InvalidDomainStateExce
 import com.alex.unijourneybackend.common.events.domain.model.DomainEvent;
 import com.alex.unijourneybackend.common.events.domain.model.HasDomainEvents;
 import com.alex.unijourneybackend.common.domain.guard.Guard;
-import com.alex.unijourneybackend.modules.password.domain.event.PasswordChangedEvent;
-import com.alex.unijourneybackend.modules.password.domain.policy.PasswordRuleEngine;
+import com.alex.unijourneybackend.modules.user.domain.event.PasswordChangedEvent;
+import com.alex.unijourneybackend.modules.password_policy.domain.policy.PasswordRuleEngine;
 import com.alex.unijourneybackend.modules.user.domain.event.AccountLockedEvent;
 import com.alex.unijourneybackend.modules.user.domain.event.UserRegisteredEvent;
 import com.alex.unijourneybackend.modules.user.domain.port.PasswordEncoderPort;

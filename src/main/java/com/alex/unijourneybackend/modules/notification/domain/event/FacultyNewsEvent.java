@@ -6,6 +6,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
+import com.alex.unijourneybackend.common.events.domain.model.NotificationMessageEvent;
 
 public record FacultyNewsEvent(
     UUID eventId,

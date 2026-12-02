@@ -3,7 +3,7 @@ package com.alex.unijourneybackend.modules.notification.infrastructure.handler;
 import org.springframework.stereotype.Component;
 
 import com.alex.unijourneybackend.modules.notification.application.port.in.CreateNotificationUseCase;
-import com.alex.unijourneybackend.modules.notification.domain.event.ExamOutcomeAcceptedEvent;
+import com.alex.unijourneybackend.modules.examination_outcome.domain.event.ExamOutcomeAcceptedEvent;
 import com.alex.unijourneybackend.modules.notification.infrastructure.handler.support.AbstractNotificationEventHandler;
 import com.alex.unijourneybackend.modules.user.application.port.out.UserRepositoryPort;
 import tools.jackson.databind.ObjectMapper;

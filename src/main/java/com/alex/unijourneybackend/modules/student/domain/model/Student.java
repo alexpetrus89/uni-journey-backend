@@ -8,8 +8,7 @@ import com.alex.unijourneybackend.common.domain.exception.InvalidDomainStateExce
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
 import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.DegreeCourseId;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
-import com.alex.unijourneybackend.modules.study_plan.domain.event.StudyPlanUpdatedEvent;
-import com.alex.unijourneybackend.modules.study_plan.domain.model.StudyPlan;
+import com.alex.unijourneybackend.modules.student.domain.event.StudyPlanUpdatedEvent;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
 import com.alex.unijourneybackend.modules.user.domain.model.UserSnapshot;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.Address;

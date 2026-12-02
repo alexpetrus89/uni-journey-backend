@@ -2,7 +2,7 @@ package com.alex.unijourneybackend.modules.professor.application.factory;
 
 import org.springframework.stereotype.Service;
 
-import com.alex.unijourneybackend.modules.password.domain.policy.PasswordRuleEngine;
+import com.alex.unijourneybackend.modules.password_policy.domain.policy.PasswordRuleEngine;
 import com.alex.unijourneybackend.modules.professor.application.command.register.RegisterProfessorCommand;
 import com.alex.unijourneybackend.modules.professor.domain.model.Professor;
 import com.alex.unijourneybackend.modules.professor.domain.valueobject.ProfessorCode;

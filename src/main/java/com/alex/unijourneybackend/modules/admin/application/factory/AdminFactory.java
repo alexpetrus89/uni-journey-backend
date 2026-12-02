@@ -5,7 +5,7 @@ import org.springframework.stereotype.Service;
 import com.alex.unijourneybackend.modules.admin.application.command.register.RegisterAdminCommand;
 import com.alex.unijourneybackend.modules.admin.domain.model.Admin;
 import com.alex.unijourneybackend.modules.admin.domain.valueobject.AdminCode;
-import com.alex.unijourneybackend.modules.password.domain.policy.PasswordRuleEngine;
+import com.alex.unijourneybackend.modules.password_policy.domain.policy.PasswordRuleEngine;
 import com.alex.unijourneybackend.modules.user.domain.factory.AbstractUserRegistrationFactory;
 import com.alex.unijourneybackend.modules.user.domain.port.PasswordEncoderPort;
 

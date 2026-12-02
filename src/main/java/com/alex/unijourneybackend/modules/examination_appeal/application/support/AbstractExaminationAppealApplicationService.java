@@ -4,8 +4,8 @@ import java.util.List;
 import java.util.Objects;
 
 import com.alex.unijourneybackend.common.events.application.port.out.DomainEventPublisher;
-import com.alex.unijourneybackend.modules.notification.domain.event.ExamAppealBookedEvent;
-import com.alex.unijourneybackend.modules.notification.domain.event.ExamAppealBookingCancelledEvent;
+import com.alex.unijourneybackend.modules.examination_appeal.domain.event.ExamAppealBookedEvent;
+import com.alex.unijourneybackend.modules.examination_appeal.domain.event.ExamAppealBookingCancelledEvent;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 
 public abstract class AbstractExaminationAppealApplicationService {

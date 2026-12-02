@@ -2,7 +2,6 @@ package com.alex.unijourneybackend.modules.student.infrastructure.persistence;
 
 import com.alex.unijourneybackend.modules.degree_course.infrastructure.persistence.embeddable.DegreeCourseIdEmbeddable;
 import com.alex.unijourneybackend.modules.student.infrastructure.persistence.embeddable.RegisterEmbeddable;
-import com.alex.unijourneybackend.modules.study_plan.infrastructure.persistence.StudyPlanJpaEntity;
 import com.alex.unijourneybackend.modules.user.infrastructure.persistence.UserJpaEntity;
 
 import jakarta.persistence.AttributeOverride;

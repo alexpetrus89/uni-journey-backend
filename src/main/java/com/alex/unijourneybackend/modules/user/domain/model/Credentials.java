@@ -8,9 +8,8 @@ import java.util.List;
 import java.util.Objects;
 
 import com.alex.unijourneybackend.common.domain.exception.PasswordAlreadyUsedException;
-import com.alex.unijourneybackend.modules.password.domain.model.PasswordHistoryEntry;
-import com.alex.unijourneybackend.modules.password.domain.policy.PasswordRuleEngine;
-import com.alex.unijourneybackend.modules.password.domain.policy.PasswordValidationResult;
+import com.alex.unijourneybackend.modules.password_policy.domain.policy.PasswordRuleEngine;
+import com.alex.unijourneybackend.modules.password_policy.domain.policy.PasswordValidationResult;
 import com.alex.unijourneybackend.modules.user.domain.port.PasswordEncoderPort;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.AccountState;
 import com.alex.unijourneybackend.common.domain.exception.DomainValidationException;

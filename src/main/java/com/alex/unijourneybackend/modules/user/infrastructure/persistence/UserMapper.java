@@ -6,8 +6,7 @@ import org.mapstruct.Mapping;
 import org.mapstruct.MappingTarget;
 import org.mapstruct.ReportingPolicy;
 
-import com.alex.unijourneybackend.modules.password.domain.model.PasswordHistoryEntry;
-import com.alex.unijourneybackend.modules.password.infrastructure.persistence.PasswordHistoryJpaEntity;
+import com.alex.unijourneybackend.modules.user.domain.model.PasswordHistoryEntry;
 import com.alex.unijourneybackend.modules.user.domain.model.CredentialsSnapshot;
 import com.alex.unijourneybackend.modules.user.domain.model.UserSnapshot;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.AccountState;

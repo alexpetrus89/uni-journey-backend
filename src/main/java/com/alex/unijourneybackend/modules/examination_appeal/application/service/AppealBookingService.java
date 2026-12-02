@@ -13,11 +13,12 @@ import com.alex.unijourneybackend.modules.course.domain.model.Course;
 import com.alex.unijourneybackend.modules.examination_appeal.application.port.out.ExaminationAppealRepositoryPort;
 import com.alex.unijourneybackend.modules.examination_appeal.application.support.AbstractExaminationAppealApplicationService;
 import com.alex.unijourneybackend.modules.examination_appeal.domain.model.ExaminationAppeal;
+import com.alex.unijourneybackend.modules.student.application.port.out.CourseBookingsPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
 
 @Service
-public class AppealBookingService extends AbstractExaminationAppealApplicationService {
+public class AppealBookingService extends AbstractExaminationAppealApplicationService implements CourseBookingsPort {
 
     private final ExaminationAppealRepositoryPort port;
     private final Clock clock;
@@ -35,6 +36,7 @@ public class AppealBookingService extends AbstractExaminationAppealApplicationSe
      *
      * @return il numero di prenotazioni disdette
      */
+    @Override
     @Transactional
     public int cancelOpenBookings(Student student, Course course) {
         Register register = student.getRegister();

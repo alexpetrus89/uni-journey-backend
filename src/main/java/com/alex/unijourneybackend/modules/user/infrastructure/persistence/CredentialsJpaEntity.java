@@ -5,7 +5,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.alex.unijourneybackend.modules.password.infrastructure.persistence.PasswordHistoryJpaEntity;
 import com.alex.unijourneybackend.modules.user.infrastructure.persistence.embeddable.AccountStateEmbeddable;
 import com.alex.unijourneybackend.modules.user.infrastructure.persistence.embeddable.UserIdEmbeddable;
 

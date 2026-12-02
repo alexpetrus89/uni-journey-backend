@@ -6,6 +6,7 @@ import java.util.List;
 import org.springframework.hateoas.RepresentationModel;
 import org.springframework.hateoas.server.core.Relation;
 
+import com.alex.unijourneybackend.modules.examination_appeal.application.readmodel.AppealAction;
 import com.alex.unijourneybackend.modules.examination_appeal.application.readmodel.AppealView;
 
 /** HAL representation of an examination appeal; the links depend on who is asking (see AppealModelAssembler). */
@@ -22,6 +23,7 @@ public class AppealModel extends RepresentationModel<AppealModel> {
     private final String description;
     private final LocalDate date;
     private final List<AppealView.Student> students;
+    private final AppealView view;
 
     public AppealModel(AppealView view) {
         this.id = view.id();
@@ -34,6 +36,7 @@ public class AppealModel extends RepresentationModel<AppealModel> {
         this.description = view.description();
         this.date = view.date();
         this.students = view.students();
+        this.view = view;
     }
 
     public Long getId() { return id; }
@@ -46,5 +49,11 @@ public class AppealModel extends RepresentationModel<AppealModel> {
     public String getDescription() { return description; }
     public LocalDate getDate() { return date; }
     public List<AppealView.Student> getStudents() { return students; }
+
+    /**
+     * Whether the viewer may perform the action. Not a JSON property: other modules use it to add
+     * their own links (see the RepresentationModelProcessor implementations).
+     */
+    public boolean allows(AppealAction action) { return view.allows(action); }
 
 }

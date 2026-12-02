@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Objects;
 
 import com.alex.unijourneybackend.common.events.application.port.out.DomainEventPublisher;
-import com.alex.unijourneybackend.modules.notification.domain.event.ExamOutcomeResolvedEvent;
+import com.alex.unijourneybackend.modules.examination_outcome.domain.event.ExamOutcomeResolvedEvent;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 
 public abstract class AbstractExaminationOutcomeApplicationService {

@@ -18,7 +18,7 @@ import com.alex.unijourneybackend.modules.examination_outcome.application.port.o
 import com.alex.unijourneybackend.modules.examination_outcome.application.readmodel.AppealOutcomeRow;
 import com.alex.unijourneybackend.modules.examination_outcome.application.readmodel.AppealOutcomeRowAssembler;
 import com.alex.unijourneybackend.modules.examination_outcome.domain.model.ExaminationOutcome;
-import com.alex.unijourneybackend.modules.notification.domain.event.ExamOutcomeEvent;
+import com.alex.unijourneybackend.modules.examination_outcome.domain.event.ExamOutcomeEvent;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;

@@ -6,11 +6,11 @@ import org.springframework.stereotype.Service;
 
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
 import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.DegreeCourseId;
-import com.alex.unijourneybackend.modules.password.domain.policy.PasswordRuleEngine;
+import com.alex.unijourneybackend.modules.password_policy.domain.policy.PasswordRuleEngine;
 import com.alex.unijourneybackend.modules.student.application.command.register.RegisterStudentCommand;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
-import com.alex.unijourneybackend.modules.study_plan.domain.model.StudyPlan;
+import com.alex.unijourneybackend.modules.student.domain.model.StudyPlan;
 import com.alex.unijourneybackend.modules.user.domain.factory.AbstractUserRegistrationFactory;
 import com.alex.unijourneybackend.modules.user.domain.port.PasswordEncoderPort;
 

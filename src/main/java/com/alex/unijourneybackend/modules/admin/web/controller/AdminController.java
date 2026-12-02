@@ -31,7 +31,7 @@ import com.alex.unijourneybackend.modules.admin.web.model.AdminModel;
 import com.alex.unijourneybackend.modules.user.application.readmodel.RegistrationResult;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 import com.alex.unijourneybackend.modules.user.web.dto.request.RegistrationRequest;
-import com.alex.unijourneybackend.modules.user.web.mapper.RegistrationMapper;
+import com.alex.unijourneybackend.modules.admin.web.mapper.AdminRegistrationMapper;
 
 import jakarta.validation.Valid;
 
@@ -43,9 +43,9 @@ public class AdminController {
 
     private final CommandBus commandBus;
     private final QueryBus queryBus;
-    private final RegistrationMapper mapper;
+    private final AdminRegistrationMapper mapper;
 
-    public AdminController(CommandBus commandBus, QueryBus queryBus, RegistrationMapper mapper) {
+    public AdminController(CommandBus commandBus, QueryBus queryBus, AdminRegistrationMapper mapper) {
         this.commandBus = commandBus;
         this.queryBus = queryBus;
         this.mapper = mapper;
@@ -73,7 +73,7 @@ public class AdminController {
     /** Creates the account; the response links to it ({@code self}, also in the Location header). */
     @PostMapping
     public ResponseEntity<EntityModel<RegistrationResult>> register(@Valid @RequestBody RegistrationRequest request) {
-        RegistrationResult result = commandBus.dispatch(mapper.toAdminCommand(request));
+        RegistrationResult result = commandBus.dispatch(mapper.toCommand(request));
         EntityModel<RegistrationResult> model = EntityModel.of(result,
             linkTo(methodOn(AdminController.class).getById(new UserId(result.id()))).withSelfRel());
         return ResponseEntity.created(model.getRequiredLink("self").toUri()).body(model);

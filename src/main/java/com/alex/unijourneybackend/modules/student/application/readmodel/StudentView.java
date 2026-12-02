@@ -2,7 +2,6 @@ package com.alex.unijourneybackend.modules.student.application.readmodel;
 
 import java.time.LocalDate;
 
-import com.alex.unijourneybackend.modules.study_plan.application.readmodel.StudyPlanView;
 
 /** A student as seen by an administrator. */
 public record StudentView(

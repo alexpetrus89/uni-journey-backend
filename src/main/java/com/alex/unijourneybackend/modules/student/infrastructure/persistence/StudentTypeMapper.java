@@ -7,8 +7,6 @@ import com.alex.unijourneybackend.modules.degree_course.infrastructure.persisten
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
 import com.alex.unijourneybackend.modules.student.infrastructure.persistence.embeddable.RegisterEmbeddable;
-import com.alex.unijourneybackend.modules.study_plan.infrastructure.persistence.StudyPlanJpaEntity;
-import com.alex.unijourneybackend.modules.study_plan.infrastructure.persistence.StudyPlanPersistenceMapper;
 import com.alex.unijourneybackend.modules.user.infrastructure.persistence.UserMapper;
 import com.alex.unijourneybackend.modules.user.infrastructure.persistence.UserTypeMapper;
 

@@ -11,7 +11,7 @@ import com.alex.unijourneybackend.common.events.domain.model.DomainEvent;
 import com.alex.unijourneybackend.modules.notification.application.command.CreateNotificationCommand;
 import com.alex.unijourneybackend.modules.notification.application.command.NotificationRecipient;
 import com.alex.unijourneybackend.modules.notification.application.port.in.CreateNotificationUseCase;
-import com.alex.unijourneybackend.modules.notification.domain.event.NotificationMessageEvent;
+import com.alex.unijourneybackend.common.events.domain.model.NotificationMessageEvent;
 import com.alex.unijourneybackend.modules.notification.domain.model.NotificationChannel;
 import com.alex.unijourneybackend.modules.user.application.port.out.UserRepositoryPort;
 import com.alex.unijourneybackend.modules.user.domain.model.User;

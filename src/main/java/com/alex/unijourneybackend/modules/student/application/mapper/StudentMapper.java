@@ -5,7 +5,7 @@ import org.springframework.stereotype.Component;
 import com.alex.unijourneybackend.modules.degree_course.domain.model.DegreeCourse;
 import com.alex.unijourneybackend.modules.student.application.readmodel.StudentView;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
-import com.alex.unijourneybackend.modules.study_plan.application.readmodel.StudyPlanView;
+import com.alex.unijourneybackend.modules.student.application.readmodel.StudyPlanView;
 
 @Component
 public class StudentMapper {

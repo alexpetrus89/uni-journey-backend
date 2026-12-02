@@ -6,7 +6,7 @@ import com.alex.unijourneybackend.common.application.bus.command.Command;
 import com.alex.unijourneybackend.common.validation.PasswordCarrier;
 import com.alex.unijourneybackend.common.validation.annotation.ValidBirthDate;
 import com.alex.unijourneybackend.common.validation.annotation.ValidCountry;
-import com.alex.unijourneybackend.modules.password.application.validation.ValidPassword;
+import com.alex.unijourneybackend.modules.password_policy.application.validation.ValidPassword;
 import com.alex.unijourneybackend.common.validation.annotation.ValidTaxCode;
 import com.alex.unijourneybackend.modules.user.application.readmodel.RegistrationResult;
 

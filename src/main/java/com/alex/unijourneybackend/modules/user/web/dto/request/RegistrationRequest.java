@@ -7,7 +7,7 @@ import com.alex.unijourneybackend.modules.user.application.validation.UniqueTaxC
 import com.alex.unijourneybackend.modules.user.application.validation.UniqueUsername;
 import com.alex.unijourneybackend.common.validation.annotation.ValidBirthDate;
 import com.alex.unijourneybackend.common.validation.annotation.ValidCountry;
-import com.alex.unijourneybackend.modules.password.application.validation.ValidPassword;
+import com.alex.unijourneybackend.modules.password_policy.application.validation.ValidPassword;
 import com.alex.unijourneybackend.common.validation.annotation.ValidTaxCode;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.Address;

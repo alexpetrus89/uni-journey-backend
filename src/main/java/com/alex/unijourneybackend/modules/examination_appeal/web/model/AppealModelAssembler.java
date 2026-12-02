@@ -10,7 +10,6 @@ import com.alex.unijourneybackend.modules.examination_appeal.application.readmod
 import com.alex.unijourneybackend.modules.examination_appeal.application.readmodel.AppealView;
 import com.alex.unijourneybackend.modules.examination_appeal.web.controller.ExaminationAppealController;
 import com.alex.unijourneybackend.modules.examination_appeal.web.controller.ProfessorAppealController;
-import com.alex.unijourneybackend.modules.examination_outcome.web.controller.ProfessorOutcomeController;
 
 /**
  * Turns {@link AppealView}s into HAL models. Each {@link AppealAction} the viewer is allowed
@@ -29,14 +28,12 @@ public class AppealModelAssembler {
         return model;
     }
 
-    /** Appeal as seen by the professor who manages it. */
+    /** Appeal as seen by the professor who manages it; the outcome module adds its {@code outcomes} link. */
     public AppealModel toProfessorModel(AppealView view) {
         AppealModel model = new AppealModel(view);
         model.add(linkTo(methodOn(ProfessorAppealController.class).getAppeal(null, view.id())).withSelfRel());
         if (view.allows(AppealAction.DELETE))
             model.add(linkTo(methodOn(ProfessorAppealController.class).deleteAppeal(null, view.id())).withRel(Rels.DELETE));
-        if (view.allows(AppealAction.RECORD_OUTCOMES))
-            model.add(linkTo(methodOn(ProfessorOutcomeController.class).getOutcomes(null, view.id())).withRel(Rels.OUTCOMES));
         return model;
     }
 
