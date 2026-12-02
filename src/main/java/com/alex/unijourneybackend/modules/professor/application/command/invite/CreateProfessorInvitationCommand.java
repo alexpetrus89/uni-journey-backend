@@ -1,7 +1,7 @@
 package com.alex.unijourneybackend.modules.professor.application.command.invite;
 
 import com.alex.unijourneybackend.common.application.bus.command.Command;
-import com.alex.unijourneybackend.modules.professor.web.dto.response.ProfessorInvitationResponse;
+import com.alex.unijourneybackend.modules.professor.application.readmodel.ProfessorInvitationView;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
 
 import jakarta.validation.constraints.Email;
@@ -17,4 +17,4 @@ public record CreateProfessorInvitationCommand(
 
     @NotBlank
     String issuedBy
-) implements Command<ProfessorInvitationResponse> {}
+) implements Command<ProfessorInvitationView> {}

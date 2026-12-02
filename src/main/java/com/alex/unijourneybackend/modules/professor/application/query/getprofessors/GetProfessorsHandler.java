@@ -11,13 +11,13 @@ import com.alex.unijourneybackend.common.domain.pagination.PageQuery;
 import com.alex.unijourneybackend.common.domain.pagination.PageResult;
 import com.alex.unijourneybackend.modules.professor.application.mapper.ProfessorMapper;
 import com.alex.unijourneybackend.modules.professor.application.port.out.ProfessorRepositoryPort;
-import com.alex.unijourneybackend.modules.professor.web.dto.ProfessorResponse;
+import com.alex.unijourneybackend.modules.professor.application.readmodel.ProfessorView;
 import com.alex.unijourneybackend.modules.professor.domain.model.Professor;
 
 @Component
 public class GetProfessorsHandler
-    extends AbstractGetPagedApplicationService<Professor, ProfessorResponse>
-    implements QueryHandler<GetProfessorsQuery, PageResult<ProfessorResponse>> {
+    extends AbstractGetPagedApplicationService<Professor, ProfessorView>
+    implements QueryHandler<GetProfessorsQuery, PageResult<ProfessorView>> {
 
     private final ProfessorRepositoryPort port;
     private final ProfessorMapper mapper;
@@ -32,7 +32,7 @@ public class GetProfessorsHandler
 
     @Override
     @Transactional(readOnly = true)
-    public PageResult<ProfessorResponse> handle(GetProfessorsQuery query) {
+    public PageResult<ProfessorView> handle(GetProfessorsQuery query) {
         return getPaged(query.pageQuery());
     }
 
@@ -42,7 +42,7 @@ public class GetProfessorsHandler
     }
 
     @Override
-    protected ProfessorResponse toResponse(Professor professor) {
+    protected ProfessorView toResponse(Professor professor) {
         return mapper.toResponse(professor);
     }
 

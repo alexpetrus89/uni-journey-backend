@@ -22,13 +22,13 @@ import com.alex.unijourneybackend.modules.student.domain.model.Student;
 import com.alex.unijourneybackend.modules.student.domain.service.RegisterGenerator;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
 import com.alex.unijourneybackend.modules.user.application.command.support.AbstractRegistrationApplicationService;
-import com.alex.unijourneybackend.modules.user.web.dto.response.RegistrationResponse;
-import com.alex.unijourneybackend.modules.user.web.factory.RegistrationResponseFactory;
+import com.alex.unijourneybackend.modules.user.application.readmodel.RegistrationResult;
+import com.alex.unijourneybackend.modules.user.application.readmodel.RegistrationResultFactory;
 
 @Service
 public class RegisterStudentHandler
     extends AbstractRegistrationApplicationService
-    implements CommandHandler<RegisterStudentCommand, RegistrationResponse> {
+    implements CommandHandler<RegisterStudentCommand, RegistrationResult> {
 
     private static final int MAX_STUDENT_REGISTER_GENERATION_ATTEMPTS = 5;
 
@@ -45,7 +45,7 @@ public class RegisterStudentHandler
         StudentFactory factory,
         RegisterGenerator generator,
         PendingDomainEventsPublisher publisher,
-        RegistrationResponseFactory responseFactory
+        RegistrationResultFactory responseFactory
     ) {
         super(publisher, responseFactory);
         this.port = port;
@@ -59,7 +59,7 @@ public class RegisterStudentHandler
     @Override
     @Transactional(rollbackFor = DataAccessServiceException.class)
     @Retryable(includes = DataAccessServiceException.class, maxRetries = 2, delay = 1000, multiplier = 2.0)
-    public RegistrationResponse handle(RegisterStudentCommand command) {
+    public RegistrationResult handle(RegisterStudentCommand command) {
 
         DegreeCourse degreeCourse = degreeCoursePort
             .findByName(Objects.requireNonNull(command.degreeCourse(), "Degree course cannot be null"))

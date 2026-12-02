@@ -13,14 +13,14 @@ import org.springframework.transaction.annotation.Transactional;
 import com.alex.unijourneybackend.common.application.bus.query.QueryHandler;
 import com.alex.unijourneybackend.modules.course.application.port.out.CourseRepositoryPort;
 import com.alex.unijourneybackend.modules.course.domain.model.Course;
-import com.alex.unijourneybackend.modules.course.web.dto.TeachingCourseResponse;
+import com.alex.unijourneybackend.modules.course.application.readmodel.TeachingCourseView;
 import com.alex.unijourneybackend.modules.degree_course.application.port.out.DegreeCourseRepositoryPort;
 import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.DegreeCourseId;
 import com.alex.unijourneybackend.modules.professor.application.port.out.ProfessorRepositoryPort;
 import com.alex.unijourneybackend.modules.professor.domain.model.Professor;
 
 @Service
-public class GetProfessorCoursesHandler implements QueryHandler<GetProfessorCoursesQuery, List<TeachingCourseResponse>> {
+public class GetProfessorCoursesHandler implements QueryHandler<GetProfessorCoursesQuery, List<TeachingCourseView>> {
 
     private final CourseRepositoryPort coursePort;
     private final ProfessorRepositoryPort professorPort;
@@ -39,7 +39,7 @@ public class GetProfessorCoursesHandler implements QueryHandler<GetProfessorCour
     @Override
     @SuppressWarnings("null") // falso positivo di Eclipse sui method reference del Comparator
     @Transactional(readOnly = true)
-    public List<TeachingCourseResponse> handle(GetProfessorCoursesQuery query) {
+    public List<TeachingCourseView> handle(GetProfessorCoursesQuery query) {
         Professor professor = professorPort
             .findByUsername(Objects.requireNonNull(query.username(), "username must not be null"))
             .orElseThrow(() -> new NoSuchElementException("Professor with username '%s' not found.".formatted(query.username())));
@@ -50,7 +50,7 @@ public class GetProfessorCoursesHandler implements QueryHandler<GetProfessorCour
             .content()
             .stream()
             .sorted(Comparator.comparing(Course::getYearOfStudy).thenComparing(Course::getName))
-            .map(c -> new TeachingCourseResponse(
+            .map(c -> new TeachingCourseView(
                 c.getId().toString(),
                 c.getName(),
                 c.getCfu(),

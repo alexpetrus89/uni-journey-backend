@@ -31,9 +31,8 @@ Use the Maven wrapper, not a system `mvn`, on Windows: `.\mvnw.cmd` (bash: `./mv
 
 Tests (`src/test/java`):
 - Unit tests for domain rules and handlers (JUnit 5, AssertJ, Mockito), no Spring context.
-- `architecture/HexagonalArchitectureTest` (ArchUnit) enforces the layering rules below. The
-  application -> web rule is a `FreezingArchRule`: known violations live in
-  `src/test/resources/archunit_store` (commit it); new ones fail the build.
+- `architecture/HexagonalArchitectureTest` (ArchUnit) enforces the layering rules below, including
+  "application never depends on web" and "@Retryable only for DataAccessServiceException".
 - `infrastructure/persistence/FlywaySchemaIntegrationTest` (Testcontainers, needs Docker) migrates an
   empty Postgres with schema + dev seed and starts Hibernate with `ddl-auto=validate`.
 - `UniJourneyBackendApplicationTests` loads the full context and needs the whole local stack.
@@ -146,8 +145,7 @@ e.g. for module-aware tooling/logging).
 - Handlers return domain objects or application read models (records in `application/readmodel`),
   never web DTOs. A read model carries the actions the caller may perform (e.g. `AppealAction`),
   computed from the domain rules.
-- HATEOAS (HAL, Spring HATEOAS) — done for the exam modules (`examination_appeal`,
-  `examination_outcome`, `examination`), to be extended to the others: `web/model/*Model` extends
+- HATEOAS (HAL, Spring HATEOAS) on every module API (exams, study plan, courses, user management): `web/model/*Model` extends
   `RepresentationModel`, a `*ModelAssembler` turns each allowed action into a link. Relation names
   and their HTTP methods are in `common/web/hateoas/Rels`; a missing link means "not allowed now".
   Paged lists use `common/web/hateoas/PagedModels` (self/first/prev/next/last) and `common/web/Paging`.

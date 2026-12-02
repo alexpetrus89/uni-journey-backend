@@ -11,13 +11,13 @@ import com.alex.unijourneybackend.common.domain.pagination.PageQuery;
 import com.alex.unijourneybackend.common.domain.pagination.PageResult;
 import com.alex.unijourneybackend.modules.admin.application.mapper.AdminMapper;
 import com.alex.unijourneybackend.modules.admin.application.port.out.AdminRepositoryPort;
-import com.alex.unijourneybackend.modules.admin.web.dto.AdminResponse;
+import com.alex.unijourneybackend.modules.admin.application.readmodel.AdminView;
 import com.alex.unijourneybackend.modules.admin.domain.model.Admin;
 
 @Service
 public class GetAdminsHandler
-    extends AbstractGetPagedApplicationService<Admin, AdminResponse>
-    implements QueryHandler<GetAdminsQuery, PageResult<AdminResponse>> {
+    extends AbstractGetPagedApplicationService<Admin, AdminView>
+    implements QueryHandler<GetAdminsQuery, PageResult<AdminView>> {
 
     private final AdminRepositoryPort port;
     private final AdminMapper mapper;
@@ -32,7 +32,7 @@ public class GetAdminsHandler
 
     @Override
     @Transactional(readOnly = true)
-    public PageResult<AdminResponse> handle(GetAdminsQuery query) {
+    public PageResult<AdminView> handle(GetAdminsQuery query) {
         return getPaged(query.pageQuery());
     }
 
@@ -42,7 +42,7 @@ public class GetAdminsHandler
     }
 
     @Override
-    protected AdminResponse toResponse(Admin admin) {
+    protected AdminView toResponse(Admin admin) {
         return mapper.toResponse(admin);
     }
 

@@ -7,9 +7,9 @@ package com.alex.unijourneybackend.common.web.hateoas;
  * a button if and only if the link exists, and never re-implements the business rules.
  * The HTTP method is fixed per relation:
  * <pre>
- *   self, outcomes, booklet, first/prev/next/last  GET
- *   book, accept, resolve                          POST
- *   record                                         PUT
+ *   self, outcomes, booklet, replace, first/prev/next/last  GET
+ *   book, accept, resolve, create-appeal           POST
+ *   record, swap                                   PUT
  *   cancel-booking, delete                         DELETE
  * </pre>
  */
@@ -19,7 +19,7 @@ public final class Rels {
     public static final String BOOK = "book";
     /** Student cancels his booking. DELETE. */
     public static final String CANCEL_BOOKING = "cancel-booking";
-    /** Professor deletes an appeal without bookings. DELETE. */
+    /** Delete the resource (an appeal without bookings, a managed user account). DELETE. */
     public static final String DELETE = "delete";
     /** Professor opens the appeal report. GET. */
     public static final String OUTCOMES = "outcomes";
@@ -29,6 +29,12 @@ public final class Rels {
     public static final String ACCEPT = "accept";
     /** Student closes an outcome without registering it. POST, body {"message": "..."}. */
     public static final String RESOLVE = "resolve";
+    /** Student: candidates to replace a plan course (GET); change the degreeCourse parameter to browse another degree course. */
+    public static final String REPLACE = "replace";
+    /** Student: swap the replaced course with this candidate. PUT /study-plan/swap, body SwapCoursesRequest. */
+    public static final String SWAP = "swap";
+    /** Professor schedules an appeal for this course. POST /teaching/appeals, body CreateAppealRequest. */
+    public static final String CREATE_APPEAL = "create-appeal";
     /** Student booklet. GET. */
     public static final String BOOKLET = "booklet";
 

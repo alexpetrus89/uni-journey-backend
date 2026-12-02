@@ -1,5 +1,10 @@
 package com.alex.unijourneybackend.modules.course.web.controller;
 
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
+
+import org.springframework.hateoas.PagedModel;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -9,16 +14,13 @@ import org.springframework.web.bind.annotation.RestController;
 import com.alex.unijourneybackend.common.application.bus.query.QueryBus;
 import com.alex.unijourneybackend.common.domain.pagination.PageQuery;
 import com.alex.unijourneybackend.common.domain.pagination.PageResult;
+import com.alex.unijourneybackend.common.web.Paging;
+import com.alex.unijourneybackend.common.web.hateoas.PagedModels;
 import com.alex.unijourneybackend.modules.course.application.query.degree_course.GetCoursesQuery;
-import com.alex.unijourneybackend.modules.course.web.dto.CourseDto;
+import com.alex.unijourneybackend.modules.course.application.readmodel.CatalogCourseView;
+import com.alex.unijourneybackend.modules.course.web.model.CatalogCourseModel;
 
-import jakarta.validation.constraints.Max;
-
-/**
- * Endpoint pubblico per la consultazione del curriculum di un corso di laurea
- * (es. da parte di un visitatore non ancora registrato che sfoglia il catalogo).
- * Distinto dagli endpoint admin di gestione corsi.
- */
+/** Public course catalog of a degree course (HAL, paged). */
 @RestController
 @RequestMapping("/api/v1/course")
 public class CourseCatalogController {
@@ -30,14 +32,17 @@ public class CourseCatalogController {
     }
 
     @GetMapping("/read/public/{degreeCourseName}")
-    public PageResult<CourseDto> getCoursesByDegreeCourse(
+    public ResponseEntity<PagedModel<CatalogCourseModel>> getCoursesByDegreeCourse(
         @PathVariable String degreeCourseName,
-        @RequestParam(defaultValue = "0") int page,
-        @RequestParam(defaultValue = "100") @Max(100) int size
+        @RequestParam(defaultValue = Paging.DEFAULT_PAGE) int page,
+        @RequestParam(defaultValue = "100") int size
     ) {
-        var query = new GetCoursesQuery(new PageQuery(page, size), degreeCourseName);
-        return queryBus.dispatch(query);
+        PageQuery pageQuery = Paging.of(page, size);
+        PageResult<CatalogCourseView> result = queryBus.dispatch(new GetCoursesQuery(pageQuery, degreeCourseName));
+        return ResponseEntity.ok(PagedModels.of(
+            result.content().stream().map(CatalogCourseModel::new).toList(),
+            pageQuery,
+            result.totalElements(),
+            p -> linkTo(methodOn(CourseCatalogController.class).getCoursesByDegreeCourse(degreeCourseName, p, pageQuery.size())).withSelfRel()));
     }
-
-
 }

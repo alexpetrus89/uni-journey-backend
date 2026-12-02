@@ -2,17 +2,17 @@ package com.alex.unijourneybackend.modules.user.application.command.support;
 
 import com.alex.unijourneybackend.common.application.events.PendingDomainEventsPublisher;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
-import com.alex.unijourneybackend.modules.user.web.dto.response.DeletionResponse;
-import com.alex.unijourneybackend.modules.user.web.factory.DeletionResponseFactory;
+import com.alex.unijourneybackend.modules.user.application.readmodel.DeletionResult;
+import com.alex.unijourneybackend.modules.user.application.readmodel.DeletionResultFactory;
 
 public abstract class AbstractDeletionApplicationService {
 
     private final PendingDomainEventsPublisher publisher;
-    private final DeletionResponseFactory factory;
+    private final DeletionResultFactory factory;
 
     protected AbstractDeletionApplicationService(
         PendingDomainEventsPublisher publisher,
-        DeletionResponseFactory factory
+        DeletionResultFactory factory
     ) {
         this.publisher = publisher;
         this.factory = factory;
@@ -34,7 +34,7 @@ public abstract class AbstractDeletionApplicationService {
      * @param referenceCode the reference code for the deletion
      * @return the user deletion response
      */
-    protected DeletionResponse buildDeletionResponse(User user, String referenceCode) {
+    protected DeletionResult buildDeletionResponse(User user, String referenceCode) {
         return factory.create(user, referenceCode);
     }
 

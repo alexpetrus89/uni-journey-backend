@@ -1,9 +1,9 @@
 package com.alex.unijourneybackend.modules.study_plan.application.service;
 
-import java.util.Comparator;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Objects;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,13 +13,13 @@ import com.alex.unijourneybackend.modules.course.application.port.out.CourseRepo
 import com.alex.unijourneybackend.modules.course.domain.model.Course;
 import com.alex.unijourneybackend.modules.degree_course.application.port.out.DegreeCourseRepositoryPort;
 import com.alex.unijourneybackend.modules.degree_course.domain.model.DegreeCourse;
-import com.alex.unijourneybackend.modules.student.application.assembler.StudyPlanResponseAssembler;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 import com.alex.unijourneybackend.modules.study_plan.application.query.GetAvailableCoursesQuery;
 import com.alex.unijourneybackend.modules.study_plan.application.query.GetStudyPlanQuery;
-import com.alex.unijourneybackend.modules.study_plan.web.dto.response.StudyPlanResponse;
-
+import com.alex.unijourneybackend.modules.study_plan.application.readmodel.StudyPlanCourseView;
+import com.alex.unijourneybackend.modules.study_plan.application.readmodel.StudyPlanView;
+import com.alex.unijourneybackend.modules.study_plan.application.readmodel.StudyPlanViewAssembler;
 
 @Service
 public class StudyPlanQueryService {
@@ -27,13 +27,13 @@ public class StudyPlanQueryService {
     private final CourseRepositoryPort coursePort;
     private final DegreeCourseRepositoryPort degreeCoursePort;
     private final StudentRepositoryPort studentPort;
-    private final StudyPlanResponseAssembler assembler;
+    private final StudyPlanViewAssembler assembler;
 
     public StudyPlanQueryService(
         CourseRepositoryPort coursePort,
         DegreeCourseRepositoryPort degreeCoursePort,
         StudentRepositoryPort studentPort,
-        StudyPlanResponseAssembler assembler
+        StudyPlanViewAssembler assembler
     ) {
         this.coursePort = coursePort;
         this.degreeCoursePort = degreeCoursePort;
@@ -42,29 +42,45 @@ public class StudyPlanQueryService {
     }
 
     @Transactional(readOnly = true)
-    public StudyPlanResponse getStudyPlan(GetStudyPlanQuery query) {
-        return assembler.assemble(findStudent(query.username()).getStudyPlan());
+    public StudyPlanView getStudyPlan(GetStudyPlanQuery query) {
+        return assembler.forStudent(findStudent(query.username()).getStudyPlan());
     }
 
-    @SuppressWarnings("null")
+    /** Non-mandatory courses not yet in the plan; SWAP_IN only for those with the CFU of the replaced course. */
     @Transactional(readOnly = true)
-    public List<StudyPlanResponse.CourseDto> getAvailableCourses(GetAvailableCoursesQuery query) {
+    public List<StudyPlanCourseView> getAvailableCourses(GetAvailableCoursesQuery query) {
         Student student = findStudent(query.username());
-
-        DegreeCourse degreeCourse = degreeCoursePort
-            .findByName(query.degreeCourseName())
-            .orElseThrow(() -> new NoSuchElementException("Degree course not found: " + query.degreeCourseName()));
-
-        return coursePort
-            .findByDegreeCourseId(PageQuery.unpaged(), degreeCourse.getId())
+        DegreeCourse degreeCourse = findDegreeCourse(query.degreeCourseName());
+        List<Course> candidates = coursePort
+            .findByDegreeCourseId(PageQuery.unpaged(), Objects.requireNonNull(degreeCourse.getId()))
             .content()
             .stream()
             .filter(c -> !student.hasCourseInStudyPlan(c.getId()))
             .filter(c -> !c.isMandatoryCourse())
-            .filter(c -> !c.isMandatoryCourse())
-            .sorted(Comparator.comparing(Course::getYearOfStudy).thenComparing(Course::getName))
-            .map(c -> assembler.toCourseDto(c, degreeCourse.getName()))
             .toList();
+        Integer replacedCfu = replacedCourse(student, query.replacing(), query.replacingDegreeCourse())
+            .filter(c -> !c.isMandatoryCourse())
+            .map(Course::getCfu)
+            .orElse(null);
+        return assembler.candidates(candidates, degreeCourse.getName(), replacedCfu);
+    }
+
+    private Optional<Course> replacedCourse(Student student, String name, String degreeCourseName) {
+        if (name == null || name.isBlank()) return Optional.empty();
+        return student.getStudyPlan().getCourseIds().stream()
+            .flatMap(id -> coursePort.findById(Objects.requireNonNull(id)).stream())
+            .filter(c -> c.getName().equals(name))
+            .filter(c -> degreeCourseName == null || degreeCoursePort
+                .findById(Objects.requireNonNull(c.getDegreeCourseId()))
+                .map(dc -> degreeCourseName.equals(dc.getName()))
+                .orElse(false))
+            .findFirst();
+    }
+
+    private DegreeCourse findDegreeCourse(String name) {
+        return degreeCoursePort
+            .findByName(Objects.requireNonNull(name, "Degree course name must not be null"))
+            .orElseThrow(() -> new NoSuchElementException("Degree course not found: " + name));
     }
 
     private Student findStudent(String username) {
@@ -72,6 +88,4 @@ public class StudyPlanQueryService {
             .findByUsername(Objects.requireNonNull(username, "Username must not be null"))
             .orElseThrow(() -> new NoSuchElementException("Student not found: " + username));
     }
-
-
 }

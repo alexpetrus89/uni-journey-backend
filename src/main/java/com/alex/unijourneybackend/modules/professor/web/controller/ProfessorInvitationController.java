@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.alex.unijourneybackend.common.application.bus.command.CommandBus;
 import com.alex.unijourneybackend.modules.professor.application.command.invite.CreateProfessorInvitationCommand;
 import com.alex.unijourneybackend.modules.professor.web.dto.request.CreateProfessorInvitationRequest;
-import com.alex.unijourneybackend.modules.professor.web.dto.response.ProfessorInvitationResponse;
+import com.alex.unijourneybackend.modules.professor.application.readmodel.ProfessorInvitationView;
 
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
@@ -31,11 +31,11 @@ public class ProfessorInvitationController {
 
     @Operation(summary = "Issue a single-use invitation code for a professor's public registration")
     @PostMapping
-    public ResponseEntity<ProfessorInvitationResponse> create(
+    public ResponseEntity<ProfessorInvitationView> create(
         @Valid @RequestBody CreateProfessorInvitationRequest request,
         Principal principal
     ) {
-        ProfessorInvitationResponse response = commandBus.dispatch(
+        ProfessorInvitationView response = commandBus.dispatch(
             new CreateProfessorInvitationCommand(request.email(), principal.getName()));
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }

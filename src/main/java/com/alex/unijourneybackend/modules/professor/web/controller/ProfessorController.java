@@ -1,9 +1,12 @@
 package com.alex.unijourneybackend.modules.professor.web.controller;
 
-import java.net.URI;
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
 
-import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.hateoas.EntityModel;
+import org.springframework.hateoas.PagedModel;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -12,68 +15,68 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import com.alex.unijourneybackend.common.application.bus.command.CommandBus;
 import com.alex.unijourneybackend.common.application.bus.query.QueryBus;
 import com.alex.unijourneybackend.common.domain.pagination.PageQuery;
 import com.alex.unijourneybackend.common.domain.pagination.PageResult;
+import com.alex.unijourneybackend.common.web.Paging;
+import com.alex.unijourneybackend.common.web.hateoas.PagedModels;
+import com.alex.unijourneybackend.common.web.hateoas.Rels;
 import com.alex.unijourneybackend.modules.professor.application.command.delete.DeleteProfessorCommand;
-import com.alex.unijourneybackend.modules.professor.application.query.getbyid.GetProfessorByIdQuery;
 import com.alex.unijourneybackend.modules.professor.application.query.getprofessors.GetProfessorsQuery;
-import com.alex.unijourneybackend.modules.professor.web.dto.ProfessorResponse;
+import com.alex.unijourneybackend.modules.professor.application.query.getbyid.GetProfessorByIdQuery;
+import com.alex.unijourneybackend.modules.professor.application.readmodel.ProfessorView;
+import com.alex.unijourneybackend.modules.professor.web.model.ProfessorModel;
+import com.alex.unijourneybackend.modules.user.application.readmodel.RegistrationResult;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 import com.alex.unijourneybackend.modules.user.web.dto.request.RegistrationRequest;
-import com.alex.unijourneybackend.modules.user.web.dto.response.RegistrationResponse;
 import com.alex.unijourneybackend.modules.user.web.mapper.RegistrationMapper;
 
 import jakarta.validation.Valid;
 
+/** Professor management for administrators (HAL): paged list, each item links to itself and to {@code delete}. */
 @RestController
-@RequestMapping(path = "api/v1/professors")
-@PreAuthorize("hasRole('ADMIN')")  // seconda difesa oltre a paths-by-role-mappings.json
+@RequestMapping(path = "/api/v1/professors")
+@PreAuthorize("hasRole('ADMIN')")  // second line of defence besides paths-by-role-mappings.json
 public class ProfessorController {
 
     private final CommandBus commandBus;
     private final QueryBus queryBus;
     private final RegistrationMapper mapper;
 
-    public ProfessorController(
-        CommandBus commandBus,
-        QueryBus queryBus,
-        RegistrationMapper mapper
-    ) {
+    public ProfessorController(CommandBus commandBus, QueryBus queryBus, RegistrationMapper mapper) {
         this.commandBus = commandBus;
         this.queryBus = queryBus;
         this.mapper = mapper;
     }
 
     @GetMapping
-    public ResponseEntity<PageResult<ProfessorResponse>> getAll(
-        @RequestParam int page,
-        @RequestParam int size
+    public ResponseEntity<PagedModel<ProfessorModel>> getAll(
+        @RequestParam(defaultValue = Paging.DEFAULT_PAGE) int page,
+        @RequestParam(defaultValue = Paging.DEFAULT_SIZE) int size
     ) {
-        PageQuery query = new PageQuery(page, size);
-        return ResponseEntity.ok(queryBus.dispatch(new GetProfessorsQuery(query)));
+        PageQuery pageQuery = Paging.of(page, size);
+        PageResult<ProfessorView> result = queryBus.dispatch(new GetProfessorsQuery(pageQuery));
+        return ResponseEntity.ok(PagedModels.of(
+            result.content().stream().map(this::toModel).toList(),
+            pageQuery,
+            result.totalElements(),
+            p -> linkTo(methodOn(ProfessorController.class).getAll(p, pageQuery.size())).withSelfRel()));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ProfessorResponse> getById(@PathVariable UserId id) {
-        return ResponseEntity.ok(queryBus.dispatch(new GetProfessorByIdQuery(id)));
+    public ResponseEntity<ProfessorModel> getById(@PathVariable UserId id) {
+        return ResponseEntity.ok(toModel(queryBus.dispatch(new GetProfessorByIdQuery(id))));
     }
 
+    /** Creates the account; the response links to it ({@code self}, also in the Location header). */
     @PostMapping
-    public ResponseEntity<RegistrationResponse> register(
-        @Valid @RequestBody RegistrationRequest request
-    ) {
-        RegistrationResponse response = commandBus.dispatch(mapper.toProfessorCommand(request));
-        URI location = ServletUriComponentsBuilder
-            .fromCurrentRequest()
-            .path("/{id}")
-            .buildAndExpand(response.id())
-            .toUri();
-
-        return ResponseEntity.created(location).body(response);
+    public ResponseEntity<EntityModel<RegistrationResult>> register(@Valid @RequestBody RegistrationRequest request) {
+        RegistrationResult result = commandBus.dispatch(mapper.toProfessorCommand(request));
+        EntityModel<RegistrationResult> model = EntityModel.of(result,
+            linkTo(methodOn(ProfessorController.class).getById(new UserId(result.id()))).withSelfRel());
+        return ResponseEntity.created(model.getRequiredLink("self").toUri()).body(model);
     }
 
     @DeleteMapping("/{id}")
@@ -82,5 +85,11 @@ public class ProfessorController {
         return ResponseEntity.noContent().build();
     }
 
-
+    private ProfessorModel toModel(ProfessorView view) {
+        UserId id = new UserId(view.id());
+        ProfessorModel model = new ProfessorModel(view);
+        model.add(linkTo(methodOn(ProfessorController.class).getById(id)).withSelfRel());
+        model.add(linkTo(methodOn(ProfessorController.class).delete(id)).withRel(Rels.DELETE));
+        return model;
+    }
 }

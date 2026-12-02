@@ -3,12 +3,12 @@ package com.alex.unijourneybackend.modules.professor.application.mapper;
 import org.springframework.stereotype.Component;
 
 import com.alex.unijourneybackend.modules.professor.domain.model.Professor;
-import com.alex.unijourneybackend.modules.professor.web.dto.ProfessorResponse;
+import com.alex.unijourneybackend.modules.professor.application.readmodel.ProfessorView;
 
 @Component
 public class ProfessorMapper {
-    public ProfessorResponse toResponse(Professor professor) {
-        return new ProfessorResponse(
+    public ProfessorView toResponse(Professor professor) {
+        return new ProfessorView(
             professor.getId().toString(),
             professor.getUsername(),
             professor.getFirstName(),

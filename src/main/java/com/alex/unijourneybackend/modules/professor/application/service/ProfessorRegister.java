@@ -13,8 +13,8 @@ import com.alex.unijourneybackend.modules.professor.domain.model.Professor;
 import com.alex.unijourneybackend.modules.professor.domain.service.ProfessorCodeGenerator;
 import com.alex.unijourneybackend.modules.professor.domain.valueobject.ProfessorCode;
 import com.alex.unijourneybackend.modules.user.application.command.support.AbstractRegistrationApplicationService;
-import com.alex.unijourneybackend.modules.user.web.dto.response.RegistrationResponse;
-import com.alex.unijourneybackend.modules.user.web.factory.RegistrationResponseFactory;
+import com.alex.unijourneybackend.modules.user.application.readmodel.RegistrationResult;
+import com.alex.unijourneybackend.modules.user.application.readmodel.RegistrationResultFactory;
 
 /**
  * Creazione di un professore, condivisa dai due ingressi: l'admin che lo crea direttamente e la
@@ -35,7 +35,7 @@ public class ProfessorRegister extends AbstractRegistrationApplicationService {
         ProfessorFactory factory,
         ProfessorCodeGenerator generator,
         PendingDomainEventsPublisher publisher,
-        RegistrationResponseFactory responseFactory
+        RegistrationResultFactory responseFactory
     ) {
         super(publisher, responseFactory);
         this.port = port;
@@ -43,7 +43,7 @@ public class ProfessorRegister extends AbstractRegistrationApplicationService {
         this.generator = generator;
     }
 
-    public RegistrationResponse register(RegisterProfessorCommand command) {
+    public RegistrationResult register(RegisterProfessorCommand command) {
         ProfessorCode code = generateUniqueProfessorCode();
 
         Professor professor = factory.create(command, code);

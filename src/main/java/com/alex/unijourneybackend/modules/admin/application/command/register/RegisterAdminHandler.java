@@ -15,13 +15,13 @@ import com.alex.unijourneybackend.modules.admin.domain.model.Admin;
 import com.alex.unijourneybackend.modules.admin.domain.service.AdminCodeGenerator;
 import com.alex.unijourneybackend.modules.admin.domain.valueobject.AdminCode;
 import com.alex.unijourneybackend.modules.user.application.command.support.AbstractRegistrationApplicationService;
-import com.alex.unijourneybackend.modules.user.web.dto.response.RegistrationResponse;
-import com.alex.unijourneybackend.modules.user.web.factory.RegistrationResponseFactory;
+import com.alex.unijourneybackend.modules.user.application.readmodel.RegistrationResult;
+import com.alex.unijourneybackend.modules.user.application.readmodel.RegistrationResultFactory;
 
 @Service
 public class RegisterAdminHandler
     extends AbstractRegistrationApplicationService
-    implements CommandHandler<RegisterAdminCommand, RegistrationResponse> {
+    implements CommandHandler<RegisterAdminCommand, RegistrationResult> {
 
     private static final int MAX_ADMIN_CODE_GENERATION_ATTEMPTS = 5;
 
@@ -34,7 +34,7 @@ public class RegisterAdminHandler
         AdminFactory factory,
         AdminCodeGenerator generator,
         PendingDomainEventsPublisher publisher,
-        RegistrationResponseFactory responseFactory
+        RegistrationResultFactory responseFactory
     ) {
         super(publisher, responseFactory);
         this.port = port;
@@ -46,7 +46,7 @@ public class RegisterAdminHandler
     @Override
     @Transactional(rollbackFor = DataAccessServiceException.class)
     @Retryable(includes = DataAccessServiceException.class, maxRetries = 2, delay = 1000, multiplier = 2.0)
-    public RegistrationResponse handle(RegisterAdminCommand command) {
+    public RegistrationResult handle(RegisterAdminCommand command) {
 
         // 1. generazione codice admin univoco
         AdminCode code = generateUniqueAdminCode();

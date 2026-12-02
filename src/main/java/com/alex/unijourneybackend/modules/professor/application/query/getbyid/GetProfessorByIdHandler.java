@@ -11,14 +11,14 @@ import com.alex.unijourneybackend.common.application.query.getbyid.AbstractGetBy
 import com.alex.unijourneybackend.modules.professor.application.mapper.ProfessorMapper;
 import com.alex.unijourneybackend.modules.professor.application.port.out.ProfessorRepositoryPort;
 import com.alex.unijourneybackend.modules.professor.domain.model.Professor;
-import com.alex.unijourneybackend.modules.professor.web.dto.ProfessorResponse;
+import com.alex.unijourneybackend.modules.professor.application.readmodel.ProfessorView;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 
 
 @Service
 public class GetProfessorByIdHandler
-    extends AbstractGetByIdApplicationService<UserId, Professor, ProfessorResponse>
-    implements QueryHandler<GetProfessorByIdQuery, ProfessorResponse> {
+    extends AbstractGetByIdApplicationService<UserId, Professor, ProfessorView>
+    implements QueryHandler<GetProfessorByIdQuery, ProfessorView> {
 
     private final ProfessorRepositoryPort port;
     private final ProfessorMapper mapper;
@@ -30,7 +30,7 @@ public class GetProfessorByIdHandler
 
     @Override
     @Transactional(readOnly = true)
-    public ProfessorResponse handle(GetProfessorByIdQuery query) {
+    public ProfessorView handle(GetProfessorByIdQuery query) {
         return getById(query.id());
     }
 
@@ -40,7 +40,7 @@ public class GetProfessorByIdHandler
     }
 
     @Override
-    protected ProfessorResponse toResponse(Professor professor) {
+    protected ProfessorView toResponse(Professor professor) {
         return mapper.toResponse(professor);
     }
 

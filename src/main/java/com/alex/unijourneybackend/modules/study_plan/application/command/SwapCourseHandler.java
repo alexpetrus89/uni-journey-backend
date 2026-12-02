@@ -15,22 +15,22 @@ import com.alex.unijourneybackend.modules.course.domain.model.Course;
 import com.alex.unijourneybackend.modules.degree_course.application.port.out.DegreeCourseRepositoryPort;
 import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.DegreeCourseId;
 import com.alex.unijourneybackend.modules.examination_appeal.application.service.AppealBookingService;
-import com.alex.unijourneybackend.modules.student.application.assembler.StudyPlanResponseAssembler;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
+import com.alex.unijourneybackend.modules.study_plan.application.readmodel.StudyPlanView;
+import com.alex.unijourneybackend.modules.study_plan.application.readmodel.StudyPlanViewAssembler;
 import com.alex.unijourneybackend.modules.study_plan.domain.exception.MandatoryCourseException;
 import com.alex.unijourneybackend.modules.study_plan.domain.model.StudyPlan;
-import com.alex.unijourneybackend.modules.study_plan.web.dto.response.SwapCourseResponse;
 
 @Service
 public class SwapCourseHandler
-    implements CommandHandler<SwapCourseCommand, SwapCourseResponse> {
+    implements CommandHandler<SwapCourseCommand, StudyPlanView> {
 
 
     private final CourseRepositoryPort coursePort;
     private final DegreeCourseRepositoryPort degreeCoursePort;
     private final StudentRepositoryPort studentPort;
-    private final StudyPlanResponseAssembler assembler;
+    private final StudyPlanViewAssembler assembler;
     private final AppealBookingService appealBookingService;
     private final PendingDomainEventsPublisher publisher;
 
@@ -38,7 +38,7 @@ public class SwapCourseHandler
         CourseRepositoryPort coursePort,
         DegreeCourseRepositoryPort degreeCoursePort,
         StudentRepositoryPort studentPort,
-        StudyPlanResponseAssembler assembler,
+        StudyPlanViewAssembler assembler,
         AppealBookingService appealBookingService,
         PendingDomainEventsPublisher publisher
     ) {
@@ -52,7 +52,7 @@ public class SwapCourseHandler
 
     @Override
     @Transactional
-    public SwapCourseResponse handle(SwapCourseCommand command) {
+    public StudyPlanView handle(SwapCourseCommand command) {
 
         Student student = studentPort
             .findByUsername(Objects.requireNonNull(command.username(), "Username cannot be null"))
@@ -85,7 +85,7 @@ public class SwapCourseHandler
 
         publisher.publish(student);
 
-        return new SwapCourseResponse(assembler.assemble(student.getStudyPlan()));
+        return assembler.forStudent(student.getStudyPlan());
     }
 
 

@@ -19,15 +19,12 @@ import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
-import com.tngtech.archunit.library.freeze.FreezingArchRule;
 
 /**
  * Layering rules of the hexagonal architecture (see CLAUDE.md).
  * <p>
- * {@link #APPLICATION_DOES_NOT_DEPEND_ON_WEB} is "frozen": existing violations (handlers returning
- * web-layer DTOs) are recorded in {@code src/test/resources/archunit_store} on the first run and
- * tolerated, but any new violation fails the build. When you fix one, ArchUnit removes it from the
- * store by itself: commit the updated store.
+ * Handlers return domain objects or application read models, never web DTOs
+ * ({@link #APPLICATION_DOES_NOT_DEPEND_ON_WEB}).
  */
 @AnalyzeClasses(packages = "com.alex.unijourneybackend", importOptions = ImportOption.DoNotIncludeTests.class)
 class HexagonalArchitectureTest {
@@ -82,12 +79,12 @@ class HexagonalArchitectureTest {
         .because("the application layer reaches the outside world only through ports (application/port/out)");
 
     @ArchTest
-    static final ArchRule APPLICATION_DOES_NOT_DEPEND_ON_WEB = FreezingArchRule.freeze(noClasses()
+    static final ArchRule APPLICATION_DOES_NOT_DEPEND_ON_WEB = noClasses()
         .that().resideInAnyPackage(APPLICATION)
         .should().dependOnClassesThat().resideInAnyPackage(
             "com.alex.unijourneybackend.modules..web..",
             "com.alex.unijourneybackend.common.web..")
-        .because("handlers and application services return domain models or read models, not REST DTOs"));
+        .because("handlers and application services return domain models or read models, not REST DTOs");
 
     @ArchTest
     static final ArchRule MODULE_CONTROLLERS_ONLY_USE_THE_BUS = noClasses()

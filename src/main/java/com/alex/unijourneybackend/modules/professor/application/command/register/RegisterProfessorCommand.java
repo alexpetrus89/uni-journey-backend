@@ -8,7 +8,7 @@ import com.alex.unijourneybackend.common.validation.annotation.ValidBirthDate;
 import com.alex.unijourneybackend.common.validation.annotation.ValidCountry;
 import com.alex.unijourneybackend.common.validation.annotation.ValidPassword;
 import com.alex.unijourneybackend.common.validation.annotation.ValidTaxCode;
-import com.alex.unijourneybackend.modules.user.web.dto.response.RegistrationResponse;
+import com.alex.unijourneybackend.modules.user.application.readmodel.RegistrationResult;
 
 import com.alex.unijourneybackend.modules.user.domain.valueobject.PhoneNumber;
 
@@ -63,7 +63,7 @@ public record RegisterProfessorCommand(
     @NotBlank(message = "Phone number is required")
     @Pattern(regexp = PhoneNumber.REGEX, message = PhoneNumber.FORMAT_MESSAGE)
     String phone
-) implements Command<RegistrationResponse>, PasswordCarrier {
+) implements Command<RegistrationResult>, PasswordCarrier {
 
     @Override
     public String getPassword() {

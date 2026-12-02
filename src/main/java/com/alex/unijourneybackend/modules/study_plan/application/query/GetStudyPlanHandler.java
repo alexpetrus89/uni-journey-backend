@@ -3,11 +3,11 @@ package com.alex.unijourneybackend.modules.study_plan.application.query;
 import org.springframework.stereotype.Service;
 
 import com.alex.unijourneybackend.common.application.bus.query.QueryHandler;
+import com.alex.unijourneybackend.modules.study_plan.application.readmodel.StudyPlanView;
 import com.alex.unijourneybackend.modules.study_plan.application.service.StudyPlanQueryService;
-import com.alex.unijourneybackend.modules.study_plan.web.dto.response.StudyPlanResponse;
 
 @Service
-public class GetStudyPlanHandler implements QueryHandler<GetStudyPlanQuery, StudyPlanResponse> {
+public class GetStudyPlanHandler implements QueryHandler<GetStudyPlanQuery, StudyPlanView> {
 
     private final StudyPlanQueryService service;
 
@@ -16,7 +16,7 @@ public class GetStudyPlanHandler implements QueryHandler<GetStudyPlanQuery, Stud
     }
 
     @Override
-    public StudyPlanResponse handle(GetStudyPlanQuery q) { return service.getStudyPlan(q); }
-
-
+    public StudyPlanView handle(GetStudyPlanQuery query) {
+        return service.getStudyPlan(query);
+    }
 }

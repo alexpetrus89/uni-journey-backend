@@ -28,7 +28,7 @@ import com.alex.unijourneybackend.modules.professor.application.port.out.Profess
 import com.alex.unijourneybackend.modules.professor.application.service.ProfessorRegister;
 import com.alex.unijourneybackend.modules.professor.domain.model.ProfessorInvitation;
 import com.alex.unijourneybackend.modules.professor.domain.service.ProfessorInvitationCodes;
-import com.alex.unijourneybackend.modules.user.web.dto.response.RegistrationResponse;
+import com.alex.unijourneybackend.modules.user.application.readmodel.RegistrationResult;
 
 class RegisterInvitedProfessorHandlerTest {
 
@@ -62,7 +62,7 @@ class RegisterInvitedProfessorHandlerTest {
 
     @Test
     void validInvitationIsConsumedAndProfessorCreated() {
-        RegistrationResponse expected = new RegistrationResponse("id-1", "prof@uni.it", "PROFESSOR", "Registration successful", "PRF00001");
+        RegistrationResult expected = new RegistrationResult("id-1", "prof@uni.it", "PROFESSOR", "Registration successful", "PRF00001");
         when(register.register(any())).thenReturn(expected);
 
         assertThat(handler.handle(command("prof@uni.it", "abcd efgh jkmn"))).isSameAs(expected);

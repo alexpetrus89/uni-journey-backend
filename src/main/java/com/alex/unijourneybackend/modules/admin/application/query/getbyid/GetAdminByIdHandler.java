@@ -11,14 +11,14 @@ import com.alex.unijourneybackend.common.application.query.getbyid.AbstractGetBy
 import com.alex.unijourneybackend.modules.admin.application.mapper.AdminMapper;
 import com.alex.unijourneybackend.modules.admin.application.port.out.AdminRepositoryPort;
 import com.alex.unijourneybackend.modules.admin.domain.model.Admin;
-import com.alex.unijourneybackend.modules.admin.web.dto.AdminResponse;
+import com.alex.unijourneybackend.modules.admin.application.readmodel.AdminView;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 
 
 @Service
 public class GetAdminByIdHandler
-    extends AbstractGetByIdApplicationService<UserId, Admin, AdminResponse>
-    implements QueryHandler<GetAdminByIdQuery, AdminResponse> {
+    extends AbstractGetByIdApplicationService<UserId, Admin, AdminView>
+    implements QueryHandler<GetAdminByIdQuery, AdminView> {
 
     private final AdminRepositoryPort port;
     private final AdminMapper mapper;
@@ -30,7 +30,7 @@ public class GetAdminByIdHandler
 
     @Override
     @Transactional(readOnly = true)
-    public AdminResponse handle(GetAdminByIdQuery query) {
+    public AdminView handle(GetAdminByIdQuery query) {
         return getById(query.id());
     }
 
@@ -40,7 +40,7 @@ public class GetAdminByIdHandler
     }
 
     @Override
-    protected AdminResponse toResponse(Admin admin) {
+    protected AdminView toResponse(Admin admin) {
         return mapper.toResponse(admin);
     }
 

@@ -13,7 +13,7 @@ import com.alex.unijourneybackend.common.application.bus.command.Command;
 import com.alex.unijourneybackend.common.application.bus.command.CommandBus;
 import com.alex.unijourneybackend.common.domain.exception.SelfRegistrationNotAllowedException;
 import com.alex.unijourneybackend.modules.user.web.dto.request.RegistrationRequest;
-import com.alex.unijourneybackend.modules.user.web.dto.response.RegistrationResponse;
+import com.alex.unijourneybackend.modules.user.application.readmodel.RegistrationResult;
 import com.alex.unijourneybackend.modules.user.web.mapper.RegistrationMapper;
 
 import jakarta.validation.Valid;
@@ -31,12 +31,12 @@ public class RegistrationController {
     }
 
     @PostMapping
-    public ResponseEntity<RegistrationResponse> register(
+    public ResponseEntity<RegistrationResult> register(
         @Valid @RequestBody RegistrationRequest request
     ) {
         // Gli admin si creano solo da un altro admin (POST /api/v1/admins);
         // i professori si registrano qui solo con un codice d'invito emesso da un admin.
-        Command<RegistrationResponse> command = switch (request.role()) {
+        Command<RegistrationResult> command = switch (request.role()) {
             case STUDENT -> mapper.toStudentCommand(request);
             case PROFESSOR -> mapper.toInvitedProfessorCommand(request);
             case ADMIN -> throw new SelfRegistrationNotAllowedException(request.role().name());

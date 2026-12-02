@@ -11,26 +11,26 @@ import com.alex.unijourneybackend.common.domain.pagination.PageQuery;
 import com.alex.unijourneybackend.common.domain.pagination.PageResult;
 import com.alex.unijourneybackend.modules.degree_course.application.port.out.DegreeCourseRepositoryPort;
 import com.alex.unijourneybackend.modules.degree_course.domain.model.DegreeCourse;
-import com.alex.unijourneybackend.modules.student.application.assembler.StudyPlanResponseAssembler;
+import com.alex.unijourneybackend.modules.study_plan.application.readmodel.StudyPlanViewAssembler;
 import com.alex.unijourneybackend.modules.student.application.mapper.StudentMapper;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
-import com.alex.unijourneybackend.modules.student.web.dto.response.StudentResponse;
+import com.alex.unijourneybackend.modules.student.application.readmodel.StudentView;
 
 @Component
 public class GetStudentsHandler
-    extends AbstractGetPagedApplicationService<Student, StudentResponse>
-    implements QueryHandler<GetStudentsQuery, PageResult<StudentResponse>> {
+    extends AbstractGetPagedApplicationService<Student, StudentView>
+    implements QueryHandler<GetStudentsQuery, PageResult<StudentView>> {
 
     private final StudentRepositoryPort port;
     private final DegreeCourseRepositoryPort degreeCoursePort;
-    private final StudyPlanResponseAssembler assembler;
+    private final StudyPlanViewAssembler assembler;
     private final StudentMapper mapper;
 
     public GetStudentsHandler(
         StudentRepositoryPort port,
         DegreeCourseRepositoryPort degreeCoursePort,
-        StudyPlanResponseAssembler assembler,
+        StudyPlanViewAssembler assembler,
         StudentMapper mapper
     ) {
         this.port = port;
@@ -41,7 +41,7 @@ public class GetStudentsHandler
 
     @Override
     @Transactional(readOnly = true)
-    public PageResult<StudentResponse> handle(GetStudentsQuery query) {
+    public PageResult<StudentView> handle(GetStudentsQuery query) {
         return getPaged(query.pageQuery());
     }
 
@@ -51,11 +51,11 @@ public class GetStudentsHandler
     }
 
     @Override
-    protected StudentResponse toResponse(Student student) {
+    protected StudentView toResponse(Student student) {
         DegreeCourse degreeCourse = degreeCoursePort
             .findById(Objects.requireNonNull(student.getDegreeCourseId(), "Degree Course Id cannot be null"))
             .orElseThrow(null);
-        return mapper.toResponse(student, degreeCourse, assembler.assemble(student.getStudyPlan()));
+        return mapper.toResponse(student, degreeCourse, assembler.plain(student.getStudyPlan()));
     }
 
 

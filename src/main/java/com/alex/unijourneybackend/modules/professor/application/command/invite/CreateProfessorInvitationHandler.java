@@ -13,7 +13,7 @@ import com.alex.unijourneybackend.common.application.bus.command.CommandHandler;
 import com.alex.unijourneybackend.modules.professor.application.port.out.ProfessorInvitationRepositoryPort;
 import com.alex.unijourneybackend.modules.professor.domain.model.ProfessorInvitation;
 import com.alex.unijourneybackend.modules.professor.domain.service.ProfessorInvitationCodes;
-import com.alex.unijourneybackend.modules.professor.web.dto.response.ProfessorInvitationResponse;
+import com.alex.unijourneybackend.modules.professor.application.readmodel.ProfessorInvitationView;
 
 /**
  * Emette un invito e restituisce il codice in chiaro: e' l'unica volta che esiste fuori dalla
@@ -21,7 +21,7 @@ import com.alex.unijourneybackend.modules.professor.web.dto.response.ProfessorIn
  */
 @Service
 public class CreateProfessorInvitationHandler
-    implements CommandHandler<CreateProfessorInvitationCommand, ProfessorInvitationResponse> {
+    implements CommandHandler<CreateProfessorInvitationCommand, ProfessorInvitationView> {
 
     private static final Logger log = LoggerFactory.getLogger(CreateProfessorInvitationHandler.class);
 
@@ -41,7 +41,7 @@ public class CreateProfessorInvitationHandler
 
     @Override
     @Transactional
-    public ProfessorInvitationResponse handle(CreateProfessorInvitationCommand command) {
+    public ProfessorInvitationView handle(CreateProfessorInvitationCommand command) {
         String code = ProfessorInvitationCodes.generate();
         ProfessorInvitation invitation = ProfessorInvitation.issue(
             ProfessorInvitationCodes.hash(code), command.email(), command.issuedBy(), clock.instant(), validity);
@@ -50,6 +50,6 @@ public class CreateProfessorInvitationHandler
         log.info("Professor invitation {} issued by {} for {}, expires {}",
             invitation.id(), invitation.issuedBy(), invitation.email(), invitation.expiresAt());
 
-        return new ProfessorInvitationResponse(code, invitation.email(), invitation.expiresAt());
+        return new ProfessorInvitationView(code, invitation.email(), invitation.expiresAt());
     }
 }

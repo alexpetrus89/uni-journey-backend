@@ -11,20 +11,20 @@ import com.alex.unijourneybackend.common.application.events.PendingDomainEventsP
 import com.alex.unijourneybackend.modules.professor.application.port.out.ProfessorRepositoryPort;
 import com.alex.unijourneybackend.modules.professor.domain.model.Professor;
 import com.alex.unijourneybackend.modules.user.application.command.support.AbstractDeletionApplicationService;
-import com.alex.unijourneybackend.modules.user.web.dto.response.DeletionResponse;
-import com.alex.unijourneybackend.modules.user.web.factory.DeletionResponseFactory;
+import com.alex.unijourneybackend.modules.user.application.readmodel.DeletionResult;
+import com.alex.unijourneybackend.modules.user.application.readmodel.DeletionResultFactory;
 
 @Service
 public class DeleteProfessorHandler
     extends AbstractDeletionApplicationService
-    implements CommandHandler<DeleteProfessorCommand, DeletionResponse> {
+    implements CommandHandler<DeleteProfessorCommand, DeletionResult> {
 
     private final ProfessorRepositoryPort port;
 
     public DeleteProfessorHandler(
         ProfessorRepositoryPort port,
         PendingDomainEventsPublisher publisher,
-        DeletionResponseFactory factory
+        DeletionResultFactory factory
     ) {
         super(publisher, factory);
         this.port = port;
@@ -32,7 +32,7 @@ public class DeleteProfessorHandler
 
     @Override
     @Transactional
-    public DeletionResponse handle(DeleteProfessorCommand command) {
+    public DeletionResult handle(DeleteProfessorCommand command) {
         Professor professor = port
             .findById(Objects.requireNonNull(command.id(), "id must not be null"))
             .orElseThrow(() -> new NoSuchElementException("Professor with id '%s' not found.".formatted(command.id())));

@@ -16,14 +16,14 @@ import com.alex.unijourneybackend.modules.professor.application.port.out.Profess
 import com.alex.unijourneybackend.modules.professor.application.service.ProfessorRegister;
 import com.alex.unijourneybackend.modules.professor.domain.model.ProfessorInvitation;
 import com.alex.unijourneybackend.modules.professor.domain.service.ProfessorInvitationCodes;
-import com.alex.unijourneybackend.modules.user.web.dto.response.RegistrationResponse;
+import com.alex.unijourneybackend.modules.user.application.readmodel.RegistrationResult;
 
 /**
  * Consuma l'invito e crea il professore nella stessa transazione: se la creazione fallisce
  * (es. username gia' preso) il rollback rende di nuovo valido l'invito.
  */
 @Service
-public class RegisterInvitedProfessorHandler implements CommandHandler<RegisterInvitedProfessorCommand, RegistrationResponse> {
+public class RegisterInvitedProfessorHandler implements CommandHandler<RegisterInvitedProfessorCommand, RegistrationResult> {
 
     private static final Logger log = LoggerFactory.getLogger(RegisterInvitedProfessorHandler.class);
 
@@ -40,7 +40,7 @@ public class RegisterInvitedProfessorHandler implements CommandHandler<RegisterI
     @Override
     @Transactional(rollbackFor = DataAccessServiceException.class)
     @Retryable(includes = DataAccessServiceException.class, maxRetries = 2, delay = 1000, multiplier = 2.0)
-    public RegistrationResponse handle(RegisterInvitedProfessorCommand command) {
+    public RegistrationResult handle(RegisterInvitedProfessorCommand command) {
         String username = command.registration().username();
         String codeHash = ProfessorInvitationCodes.hash(command.invitationCode());
         Objects.requireNonNull(codeHash, "Invitation code hash cannot be null");
@@ -55,7 +55,7 @@ public class RegisterInvitedProfessorHandler implements CommandHandler<RegisterI
         invitation.redeem(username, clock.instant());
         invitations.save(invitation);
 
-        RegistrationResponse response = register.register(command.registration());
+        RegistrationResult response = register.register(command.registration());
         log.info("Professor {} registered with invitation {} issued by {}", username, invitation.id(), invitation.issuedBy());
         return response;
     }

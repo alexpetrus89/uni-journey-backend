@@ -11,20 +11,20 @@ import com.alex.unijourneybackend.common.application.events.PendingDomainEventsP
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 import com.alex.unijourneybackend.modules.user.application.command.support.AbstractDeletionApplicationService;
-import com.alex.unijourneybackend.modules.user.web.dto.response.DeletionResponse;
-import com.alex.unijourneybackend.modules.user.web.factory.DeletionResponseFactory;
+import com.alex.unijourneybackend.modules.user.application.readmodel.DeletionResult;
+import com.alex.unijourneybackend.modules.user.application.readmodel.DeletionResultFactory;
 
 @Service
 public class DeleteStudentHandler
     extends AbstractDeletionApplicationService
-    implements CommandHandler<DeleteStudentCommand, DeletionResponse>{
+    implements CommandHandler<DeleteStudentCommand, DeletionResult>{
 
     private final StudentRepositoryPort port;
 
     public DeleteStudentHandler(
         StudentRepositoryPort port,
         PendingDomainEventsPublisher publisher,
-        DeletionResponseFactory factory
+        DeletionResultFactory factory
     ) {
         super(publisher, factory);
         this.port = port;
@@ -32,7 +32,7 @@ public class DeleteStudentHandler
 
     @Override
     @Transactional
-    public DeletionResponse handle(DeleteStudentCommand command) {
+    public DeletionResult handle(DeleteStudentCommand command) {
         Student student = port
             .findById(Objects.requireNonNull(command.id(), "id must not be null"))
             .orElseThrow(() -> new NoSuchElementException("Student with id '%s' not found.".formatted(command.id())));

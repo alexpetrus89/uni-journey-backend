@@ -1,10 +1,12 @@
 package com.alex.unijourneybackend.modules.admin.web.controller;
 
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
 
-import java.net.URI;
-
-import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.hateoas.EntityModel;
+import org.springframework.hateoas.PagedModel;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -13,29 +15,30 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import com.alex.unijourneybackend.common.application.bus.command.CommandBus;
 import com.alex.unijourneybackend.common.application.bus.query.QueryBus;
 import com.alex.unijourneybackend.common.domain.pagination.PageQuery;
 import com.alex.unijourneybackend.common.domain.pagination.PageResult;
+import com.alex.unijourneybackend.common.web.Paging;
+import com.alex.unijourneybackend.common.web.hateoas.PagedModels;
+import com.alex.unijourneybackend.common.web.hateoas.Rels;
 import com.alex.unijourneybackend.modules.admin.application.command.delete.DeleteAdminCommand;
 import com.alex.unijourneybackend.modules.admin.application.query.getadmins.GetAdminsQuery;
 import com.alex.unijourneybackend.modules.admin.application.query.getbyid.GetAdminByIdQuery;
-import com.alex.unijourneybackend.modules.admin.web.dto.AdminResponse;
+import com.alex.unijourneybackend.modules.admin.application.readmodel.AdminView;
+import com.alex.unijourneybackend.modules.admin.web.model.AdminModel;
+import com.alex.unijourneybackend.modules.user.application.readmodel.RegistrationResult;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 import com.alex.unijourneybackend.modules.user.web.dto.request.RegistrationRequest;
-import com.alex.unijourneybackend.modules.user.web.dto.response.RegistrationResponse;
 import com.alex.unijourneybackend.modules.user.web.mapper.RegistrationMapper;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
 
-
+/** Admin management for administrators (HAL): paged list, each item links to itself and to {@code delete}. */
 @RestController
-@RequestMapping("/api/v1/admins")
-@PreAuthorize("hasRole('ADMIN')")  // seconda difesa oltre a paths-by-role-mappings.json
+@RequestMapping(path = "/api/v1/admins")
+@PreAuthorize("hasRole('ADMIN')")  // second line of defence besides paths-by-role-mappings.json
 public class AdminController {
 
     private final CommandBus commandBus;
@@ -49,31 +52,31 @@ public class AdminController {
     }
 
     @GetMapping
-    public ResponseEntity<PageResult<AdminResponse>> getAll(
-        @RequestParam(defaultValue = "0") @Min(0) int page,
-        @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size
+    public ResponseEntity<PagedModel<AdminModel>> getAll(
+        @RequestParam(defaultValue = Paging.DEFAULT_PAGE) int page,
+        @RequestParam(defaultValue = Paging.DEFAULT_SIZE) int size
     ) {
-        PageQuery query = new PageQuery(page, size);
-        return ResponseEntity.ok(queryBus.dispatch(new GetAdminsQuery(query)));
+        PageQuery pageQuery = Paging.of(page, size);
+        PageResult<AdminView> result = queryBus.dispatch(new GetAdminsQuery(pageQuery));
+        return ResponseEntity.ok(PagedModels.of(
+            result.content().stream().map(this::toModel).toList(),
+            pageQuery,
+            result.totalElements(),
+            p -> linkTo(methodOn(AdminController.class).getAll(p, pageQuery.size())).withSelfRel()));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<AdminResponse> getById(@PathVariable UserId id) {
-        return ResponseEntity.ok(queryBus.dispatch(new GetAdminByIdQuery(id)));
+    public ResponseEntity<AdminModel> getById(@PathVariable UserId id) {
+        return ResponseEntity.ok(toModel(queryBus.dispatch(new GetAdminByIdQuery(id))));
     }
 
+    /** Creates the account; the response links to it ({@code self}, also in the Location header). */
     @PostMapping
-    public ResponseEntity<RegistrationResponse> register(
-        @Valid @RequestBody RegistrationRequest request
-    ) {
-        RegistrationResponse response = commandBus.dispatch(mapper.toAdminCommand(request));
-        URI location = ServletUriComponentsBuilder
-            .fromCurrentRequest()
-            .path("/{id}")
-            .buildAndExpand(response.id())
-            .toUri();
-
-        return ResponseEntity.created(location).body(response);
+    public ResponseEntity<EntityModel<RegistrationResult>> register(@Valid @RequestBody RegistrationRequest request) {
+        RegistrationResult result = commandBus.dispatch(mapper.toAdminCommand(request));
+        EntityModel<RegistrationResult> model = EntityModel.of(result,
+            linkTo(methodOn(AdminController.class).getById(new UserId(result.id()))).withSelfRel());
+        return ResponseEntity.created(model.getRequiredLink("self").toUri()).body(model);
     }
 
     @DeleteMapping("/{id}")
@@ -82,5 +85,11 @@ public class AdminController {
         return ResponseEntity.noContent().build();
     }
 
-
+    private AdminModel toModel(AdminView view) {
+        UserId id = new UserId(view.id());
+        AdminModel model = new AdminModel(view);
+        model.add(linkTo(methodOn(AdminController.class).getById(id)).withSelfRel());
+        model.add(linkTo(methodOn(AdminController.class).delete(id)).withRel(Rels.DELETE));
+        return model;
+    }
 }

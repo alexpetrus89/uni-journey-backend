@@ -11,21 +11,21 @@ import com.alex.unijourneybackend.common.application.events.PendingDomainEventsP
 import com.alex.unijourneybackend.modules.admin.application.port.out.AdminRepositoryPort;
 import com.alex.unijourneybackend.modules.admin.domain.model.Admin;
 import com.alex.unijourneybackend.modules.user.application.command.support.AbstractDeletionApplicationService;
-import com.alex.unijourneybackend.modules.user.web.dto.response.DeletionResponse;
-import com.alex.unijourneybackend.modules.user.web.factory.DeletionResponseFactory;
+import com.alex.unijourneybackend.modules.user.application.readmodel.DeletionResult;
+import com.alex.unijourneybackend.modules.user.application.readmodel.DeletionResultFactory;
 
 
 @Service
 public class DeleteAdminHandler
     extends AbstractDeletionApplicationService
-    implements CommandHandler<DeleteAdminCommand, DeletionResponse> {
+    implements CommandHandler<DeleteAdminCommand, DeletionResult> {
 
     private final AdminRepositoryPort port;
 
     public DeleteAdminHandler(
         AdminRepositoryPort port,
         PendingDomainEventsPublisher publisher,
-        DeletionResponseFactory factory
+        DeletionResultFactory factory
     ) {
         super(publisher, factory);
         this.port = port;
@@ -33,7 +33,7 @@ public class DeleteAdminHandler
 
     @Override
     @Transactional
-    public DeletionResponse handle(DeleteAdminCommand command) {
+    public DeletionResult handle(DeleteAdminCommand command) {
         Admin admin = port
             .findById(Objects.requireNonNull(command.id(), "id must not be null"))
             .orElseThrow(() -> new NoSuchElementException("Admin with id '%s' not found.".formatted(command.id())));

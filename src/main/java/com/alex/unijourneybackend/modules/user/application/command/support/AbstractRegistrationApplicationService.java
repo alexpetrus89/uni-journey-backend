@@ -2,19 +2,19 @@ package com.alex.unijourneybackend.modules.user.application.command.support;
 
 import com.alex.unijourneybackend.common.application.events.PendingDomainEventsPublisher;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
-import com.alex.unijourneybackend.modules.user.web.dto.response.RegistrationResponse;
-import com.alex.unijourneybackend.modules.user.web.factory.RegistrationResponseFactory;
+import com.alex.unijourneybackend.modules.user.application.readmodel.RegistrationResult;
+import com.alex.unijourneybackend.modules.user.application.readmodel.RegistrationResultFactory;
 
 
 
 public abstract class AbstractRegistrationApplicationService {
 
     private final PendingDomainEventsPublisher publisher;
-    private final RegistrationResponseFactory factory;
+    private final RegistrationResultFactory factory;
 
     protected AbstractRegistrationApplicationService(
         PendingDomainEventsPublisher publisher,
-        RegistrationResponseFactory factory
+        RegistrationResultFactory factory
     ) {
         this.publisher = publisher;
         this.factory = factory;
@@ -36,7 +36,7 @@ public abstract class AbstractRegistrationApplicationService {
      * @param referenceCode the reference code for the registration
      * @return the user registration response
      */
-    protected RegistrationResponse buildRegistrationResponse(User user, String referenceCode) {
+    protected RegistrationResult buildRegistrationResponse(User user, String referenceCode) {
         return factory.create(user, referenceCode);
     }
 

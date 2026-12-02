@@ -10,28 +10,28 @@ import com.alex.unijourneybackend.common.application.bus.query.QueryHandler;
 import com.alex.unijourneybackend.common.application.query.getbyid.AbstractGetByIdApplicationService;
 import com.alex.unijourneybackend.modules.degree_course.application.port.out.DegreeCourseRepositoryPort;
 import com.alex.unijourneybackend.modules.degree_course.domain.model.DegreeCourse;
-import com.alex.unijourneybackend.modules.student.application.assembler.StudyPlanResponseAssembler;
+import com.alex.unijourneybackend.modules.study_plan.application.readmodel.StudyPlanViewAssembler;
 import com.alex.unijourneybackend.modules.student.application.mapper.StudentMapper;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
-import com.alex.unijourneybackend.modules.student.web.dto.response.StudentResponse;
+import com.alex.unijourneybackend.modules.student.application.readmodel.StudentView;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 
 @Service
 public class GetStudentByIdHandler
-    extends AbstractGetByIdApplicationService<UserId, Student, StudentResponse>
-    implements QueryHandler<GetStudentByIdQuery, StudentResponse> {
+    extends AbstractGetByIdApplicationService<UserId, Student, StudentView>
+    implements QueryHandler<GetStudentByIdQuery, StudentView> {
 
 
     private final StudentRepositoryPort port;
     private final DegreeCourseRepositoryPort degreeCoursePort;
-    private final StudyPlanResponseAssembler assembler;
+    private final StudyPlanViewAssembler assembler;
     private final StudentMapper mapper;
 
     public GetStudentByIdHandler(
         StudentRepositoryPort port,
         DegreeCourseRepositoryPort degreeCoursePort,
-        StudyPlanResponseAssembler assembler,
+        StudyPlanViewAssembler assembler,
         StudentMapper mapper
     ) {
         this.port = port;
@@ -42,7 +42,7 @@ public class GetStudentByIdHandler
 
     @Override
     @Transactional(readOnly = true)
-    public StudentResponse handle(GetStudentByIdQuery query) {
+    public StudentView handle(GetStudentByIdQuery query) {
         return getById(query.id());
     }
 
@@ -53,11 +53,11 @@ public class GetStudentByIdHandler
     }
 
     @Override
-    protected StudentResponse toResponse(Student student) {
+    protected StudentView toResponse(Student student) {
         DegreeCourse degreeCourse = degreeCoursePort
             .findById(Objects.requireNonNull(student.getDegreeCourseId(), "Degree course ID cannot be null"))
             .orElse(null);
-        return mapper.toResponse(student, degreeCourse, assembler.assemble(student.getStudyPlan()));
+        return mapper.toResponse(student, degreeCourse, assembler.plain(student.getStudyPlan()));
     }
 
     @Override

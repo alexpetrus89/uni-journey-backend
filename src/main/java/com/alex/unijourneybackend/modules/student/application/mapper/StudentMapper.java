@@ -1,23 +1,22 @@
 package com.alex.unijourneybackend.modules.student.application.mapper;
 
-
 import org.springframework.stereotype.Component;
 
 import com.alex.unijourneybackend.modules.degree_course.domain.model.DegreeCourse;
-import com.alex.unijourneybackend.modules.degree_course.web.dto.DegreeCourseDto;
-import com.alex.unijourneybackend.modules.degree_course.web.mapper.DegreeCourseMapper;
+import com.alex.unijourneybackend.modules.student.application.readmodel.StudentView;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
-import com.alex.unijourneybackend.modules.student.web.dto.response.StudentResponse;
-import com.alex.unijourneybackend.modules.study_plan.web.dto.response.StudyPlanResponse;
-
+import com.alex.unijourneybackend.modules.study_plan.application.readmodel.StudyPlanView;
 
 @Component
 public class StudentMapper {
 
-    public StudentResponse toResponse(Student student, DegreeCourse degreeCourse, StudyPlanResponse studyPlan) {
-        DegreeCourseDto degreeCourseDto = degreeCourse != null ? DegreeCourseMapper.toDto(degreeCourse) : null;
-
-        return new StudentResponse(
+    public StudentView toResponse(Student student, DegreeCourse degreeCourse, StudyPlanView studyPlan) {
+        StudentView.DegreeCourse degreeCourseView = degreeCourse == null ? null : new StudentView.DegreeCourse(
+            degreeCourse.getId().toString(),
+            degreeCourse.getName(),
+            degreeCourse.getGraduationClass().name(),
+            degreeCourse.getDuration());
+        return new StudentView(
             student.getId().toString(),
             student.getUsername(),
             student.getFirstName(),
@@ -31,10 +30,8 @@ public class StudentMapper {
             student.getAddress().city(),
             student.getAddress().country(),
             student.getAddress().zipCode(),
-            degreeCourseDto,
+            degreeCourseView,
             studyPlan
         );
     }
-
-
 }

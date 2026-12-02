@@ -1,7 +1,7 @@
 package com.alex.unijourneybackend.modules.professor.application.command.register;
 
 import com.alex.unijourneybackend.common.application.bus.command.Command;
-import com.alex.unijourneybackend.modules.user.web.dto.response.RegistrationResponse;
+import com.alex.unijourneybackend.modules.user.application.readmodel.RegistrationResult;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -17,4 +17,4 @@ public record RegisterInvitedProfessorCommand(
 
     @NotBlank(message = "Invitation code is required")
     String invitationCode
-) implements Command<RegistrationResponse> {}
+) implements Command<RegistrationResult> {}
