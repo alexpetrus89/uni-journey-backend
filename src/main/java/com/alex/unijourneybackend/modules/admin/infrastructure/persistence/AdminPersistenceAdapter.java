@@ -72,7 +72,10 @@ public class AdminPersistenceAdapter implements AdminRepositoryPort {
             "Database error while deleting admin with id '%s'.".formatted(admin.getId()),
             () -> repository
                 .findById(Objects.requireNonNull(UserIdEmbeddable.of(admin.getId().id())))
-                .ifPresent(repository::delete));
+                .ifPresent(entity -> {
+                    entity.markDeleted();
+                    repository.save(entity);
+                }));
     }
 
     @Override

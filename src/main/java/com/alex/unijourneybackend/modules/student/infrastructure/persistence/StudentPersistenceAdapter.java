@@ -102,7 +102,10 @@ public class StudentPersistenceAdapter implements StudentRepositoryPort {
     public void delete(Student student) {
         DataAccessGuard.run(
             "Database error while deleting student with id '%s'.".formatted(student.getId()),
-            () -> repository.findById(UserIdEmbeddable.of(student.getId().id())).ifPresent(repository::delete));
+            () -> repository.findById(UserIdEmbeddable.of(student.getId().id())).ifPresent(entity -> {
+                    entity.markDeleted();
+                    repository.save(entity);
+                }));
     }
 
     @Override
@@ -112,4 +115,4 @@ public class StudentPersistenceAdapter implements StudentRepositoryPort {
     }
 
 
-}
+}

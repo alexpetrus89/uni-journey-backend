@@ -10,5 +10,11 @@ public abstract class SoftDeletableJpaEntity extends AuditableJpaEntity {
     public boolean isDeleted() { return deleted; }
     public void setDeleted(boolean deleted) { this.deleted = deleted; }
 
+    /**
+     * Soft delete through a normal versioned UPDATE. Preferred over {@code repository.delete(...)}
+     * for JOINED hierarchies: there Hibernate would also issue a hard DELETE on the subclass table.
+     */
+    public void markDeleted() { this.deleted = true; }
+
 
 }

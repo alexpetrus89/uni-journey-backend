@@ -37,7 +37,8 @@ import jakarta.persistence.UniqueConstraint;
     }
 )
 @Inheritance(strategy = InheritanceType.JOINED)
-@SQLDelete(sql = "UPDATE auth.users SET deleted = true WHERE id = ?")
+// @Version is bound as the second parameter, so the soft delete keeps optimistic locking.
+@SQLDelete(sql = "UPDATE auth.users SET deleted = true, version = version + 1 WHERE id = ? AND version = ?")
 @SQLRestriction("deleted = false")
 public abstract class UserJpaEntity extends SoftDeletableJpaEntity {
 

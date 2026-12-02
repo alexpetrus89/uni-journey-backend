@@ -79,7 +79,10 @@ public class ProfessorPersistenceAdapter implements ProfessorRepositoryPort {
     public void delete(Professor professor) {
         DataAccessGuard.run(
             "Database error while deleting professor with id '%s'.".formatted(professor.getId()),
-            () -> repository.findById(UserIdEmbeddable.of(professor.getId().id())).ifPresent(repository::delete));
+            () -> repository.findById(UserIdEmbeddable.of(professor.getId().id())).ifPresent(entity -> {
+                    entity.markDeleted();
+                    repository.save(entity);
+                }));
     }
 
     @Override
@@ -87,4 +90,4 @@ public class ProfessorPersistenceAdapter implements ProfessorRepositoryPort {
         return DataAccessGuard.call("Database error while generating professor code",
             () -> repository.existsByProfessorCode_Value(code.value()));
     }
-}
+}
