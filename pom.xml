@@ -26,6 +26,9 @@
         <mapstruct.version>1.6.3</mapstruct.version>
         <!-- Spring Cloud release train compatible with Spring Boot 4.2.x -->
         <spring.cloud.version>2026.0.0</spring.cloud.version>
+        <!-- Latest GA. 2.2 targets Boot 4.2; we only use the structure model (api/core/docs), which
+             doesn't depend on Boot's version-specific APIs. Move to 2.2.x once it is GA. -->
+        <spring.modulith.version>2.1.2</spring.modulith.version>
     </properties>
 
     <dependencyManagement>
@@ -36,6 +39,19 @@
                 <version>${spring.cloud.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.springframework.modulith</groupId>
+                <artifactId>spring-modulith-bom</artifactId>
+                <version>${spring.modulith.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <!-- spring-modulith-core needs ArchUnit 1.4.2; archunit-junit5 1.4.1 would pull 1.4.1 -->
+            <dependency>
+                <groupId>com.tngtech.archunit</groupId>
+                <artifactId>archunit</artifactId>
+                <version>1.4.2</version>
             </dependency>
             <!-- CVE fixes for transitive dependencies of kafka-clients (docker scout, 2026-11).
                 Drop these overrides once the managed versions are at least as new. -->
@@ -264,6 +280,24 @@
         <dependency>
             <groupId>org.testcontainers</groupId>
             <artifactId>testcontainers-kafka</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- Spring Modulith: @ApplicationModule / @NamedInterface in package-info.java -->
+        <dependency>
+            <groupId>org.springframework.modulith</groupId>
+            <artifactId>spring-modulith-api</artifactId>
+        </dependency>
+
+        <!-- Spring Modulith: module model, verification and documentation (ModularityTests) -->
+        <dependency>
+            <groupId>org.springframework.modulith</groupId>
+            <artifactId>spring-modulith-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.modulith</groupId>
+            <artifactId>spring-modulith-docs</artifactId>
             <scope>test</scope>
         </dependency>
 

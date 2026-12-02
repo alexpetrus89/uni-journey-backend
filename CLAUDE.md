@@ -33,6 +33,7 @@ Tests (`src/test/java`):
 - Unit tests for domain rules and handlers (JUnit 5, AssertJ, Mockito), no Spring context.
 - `architecture/HexagonalArchitectureTest` (ArchUnit) enforces the layering rules below, including
   "application never depends on web", "common never depends on modules" and "@Retryable only for DataAccessServiceException".
+- `architecture/ModularityTests` (Spring Modulith) verifies module boundaries and writes the module docs.
 - `infrastructure/persistence/FlywaySchemaIntegrationTest` (Testcontainers, needs Docker) migrates an
   empty Postgres with schema + dev seed and starts Hibernate with `ddl-auto=validate`.
 - `UniJourneyBackendApplicationTests` loads the full context and needs the whole local stack.
@@ -42,8 +43,9 @@ Tests (`src/test/java`):
 ### Hexagonal modules + CQRS
 
 Each business capability lives under `src/main/java/com/alex/unijourneybackend/modules/<name>/`
-(e.g. `student`, `professor`, `course`, `degree_course`, `examination`, `examination_appeal`,
-`examination_outcome`, `study_plan`, `notification`, `user`, `admin`, `password`, `auth`). Every module
+(`user`, `admin`, `professor`, `student` (incl. the study plan, part of the Student aggregate),
+`registration`, `auth`, `password` (reset flow), `password_policy`, `degree_course`, `course`,
+`examination` (booklet), `examination_appeal`, `examination_outcome`, `notification`). Every module
 follows the same four-layer split:
 
 - `domain/` — entities, value objects, domain services, domain exceptions. No Spring, no JPA,
@@ -69,6 +71,24 @@ Top-level packages under `com.alex.unijourneybackend`:
 - `infrastructure/` — app-wide adapters and bootstrap: `config/` (Spring configuration, path
   mappings, resilience), `system/` (process control), events outbox/inbox/Kafka, cache,
   notification delivery, Vault DB credentials, web registry.
+
+### Spring Modulith
+
+Each module is a Spring Modulith application module: `modules/<name>/package-info.java` carries
+`@ApplicationModule` (`spring.modulith.detection-strategy=explicitly-annotated`, so `common/` and
+`infrastructure/` are shared code, not modules). `architecture/ModularityTests` runs
+`ApplicationModules.verify()`:
+
+- the module graph must be acyclic;
+- a module may use another one only through packages marked `@NamedInterface`
+  (`package-info.java` in e.g. `user/domain/model`). Everything else is internal.
+
+When a module needs something from another one: if the other module is "below" it, use (or
+expose with `@NamedInterface`) that package. If it would create a cycle, invert it: a port in the
+lower module implemented by the upper one (`student.application.port.out.CourseBookingsPort`), a
+domain event, or, for HAL links, a `RepresentationModelProcessor` in the module that owns the
+target endpoint (`CreateAppealLinkProcessor`, `AppealOutcomesLinkProcessor`). The test also writes
+PlantUML diagrams and module canvases to `target/spring-modulith-docs`.
 
 Commands/queries and their bus contracts live in
 `common/application/bus/{command,query}/` (`Command<R>`, `CommandHandler<C,R>`, `CommandBus`,

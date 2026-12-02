@@ -44,6 +44,8 @@ class HexagonalArchitectureTest {
     @ArchTest
     static final ArchRule DOMAIN_IS_FRAMEWORK_FREE = noClasses()
         .that().resideInAnyPackage(DOMAIN)
+        // package-info only carries Spring Modulith metadata (@NamedInterface), not domain code
+        .and().doNotHaveSimpleName("package-info")
         .should().dependOnClassesThat().resideInAnyPackage(
             "org.springframework..",
             "jakarta.persistence..",
