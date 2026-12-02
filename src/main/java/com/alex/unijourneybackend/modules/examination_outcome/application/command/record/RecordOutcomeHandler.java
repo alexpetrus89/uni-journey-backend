@@ -11,14 +11,13 @@ import org.springframework.transaction.annotation.Transactional;
 import com.alex.unijourneybackend.common.application.bus.command.CommandHandler;
 import com.alex.unijourneybackend.common.events.application.port.out.DomainEventPublisher;
 import com.alex.unijourneybackend.modules.course.application.port.out.CourseRepositoryPort;
-import com.alex.unijourneybackend.modules.course.domain.model.Course;
 import com.alex.unijourneybackend.modules.examination_appeal.application.support.ProfessorAppealAccess;
 import com.alex.unijourneybackend.modules.examination_appeal.domain.model.ExaminationAppeal;
 import com.alex.unijourneybackend.modules.examination_outcome.application.port.out.ExaminationOutcomeRepositoryPort;
 import com.alex.unijourneybackend.modules.examination_outcome.application.readmodel.AppealOutcomeRow;
 import com.alex.unijourneybackend.modules.examination_outcome.application.readmodel.AppealOutcomeRowAssembler;
-import com.alex.unijourneybackend.modules.examination_outcome.domain.model.ExaminationOutcome;
 import com.alex.unijourneybackend.modules.examination_outcome.domain.event.ExamOutcomeEvent;
+import com.alex.unijourneybackend.modules.examination_outcome.domain.model.ExaminationOutcome;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
@@ -75,11 +74,15 @@ public class RecordOutcomeHandler implements CommandHandler<RecordOutcomeCommand
 
     private void publishOutcomeEvent(Student student, ExaminationAppeal appeal, ExaminationOutcome outcome) {
         String courseName = coursePort.findById(Objects.requireNonNull(appeal.getCourseId()))
-            .map(Course::getName)
+            .map(course -> course.getName()) // NOSONAR java:S1612
             .orElse("your exam");
-        String result = !outcome.isPresent()
-            ? "absent"
-            : outcome.getGrade() + (outcome.isWithHonors() ? " cum laude" : "") + "/30";
+        String result;
+        if (outcome.isPresent()) {
+            String honors = outcome.isWithHonors() ? " cum laude" : "";
+            result = outcome.getGrade() + honors + "/30";
+        } else {
+            result = "absent";
+        }
         ExamOutcomeEvent event = ExamOutcomeEvent.create(
             student.getUsername(),
             "Result for \"" + courseName + "\" (" + appeal.getDate() + "): " + result + ".");

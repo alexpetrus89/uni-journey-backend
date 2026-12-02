@@ -333,4 +333,6 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     private static String traceId(WebRequest request) {
         return CorrelationIdFilter.currentTraceId(servletRequest(request));
     }
+
+
 }

@@ -16,7 +16,6 @@ import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
 
 public interface ExaminationAppealRepositoryPort {
 
-
     /**
      * Retrieves a page of examination appeals.
      * @param query the pagination query
@@ -44,7 +43,6 @@ public interface ExaminationAppealRepositoryPort {
      * @return list of examination appeals
      */
     List<ExaminationAppeal> findByCourseIds(List<CourseId> courseIds);
-
 
     /**
      * Retrieves an examination appeal by course id and date.
@@ -77,7 +75,6 @@ public interface ExaminationAppealRepositoryPort {
      */
     List<ExaminationAppeal> findBookedBy(Register register);
 
-
     /**
      * Retrieves all examination appeals managed by the given professor, most recent first.
      * @param professorCode the professor code
@@ -90,16 +87,12 @@ public interface ExaminationAppealRepositoryPort {
         PageQuery page
     );
 
-
-
-
     /**
      * Saves an examination appeal.
      * @param appeal the examination appeal to save
      * @return the saved examination appeal
      */
     ExaminationAppeal save(ExaminationAppeal appeal);
-
 
     /**
      * Deletes an examination appeal.

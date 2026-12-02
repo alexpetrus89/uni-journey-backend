@@ -17,6 +17,7 @@ import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
 public final class ExaminationAppeal {
 
     public static final int DESCRIPTION_MAX_LENGTH = 255;
+    private static final String REGISTER_NOT_NULL = "register must not be null";
 
     private final Long id;  // null finché l'appello non è persistito
     private final CourseId courseId;
@@ -70,7 +71,7 @@ public final class ExaminationAppeal {
     public boolean hasBookings() { return !registers.isEmpty(); }
 
     public void book(Register register, LocalDate today) {
-        Objects.requireNonNull(register, "register must not be null");
+        Objects.requireNonNull(register, REGISTER_NOT_NULL);
         if (!isBookable(today))
             throw new StateConflictException("This appeal is no longer open for booking.");
         if (!registers.add(register))
@@ -80,7 +81,7 @@ public final class ExaminationAppeal {
     public boolean isCancellable(LocalDate today) { return !today.isAfter(date); }
 
     public void cancelBooking(Register register, LocalDate today) {
-        Objects.requireNonNull(register, "register must not be null");
+        Objects.requireNonNull(register, REGISTER_NOT_NULL);
         Objects.requireNonNull(today, "today must not be null");
         if (!registers.contains(register))
             throw new StateConflictException("This appeal is not booked by the student.");
@@ -107,7 +108,7 @@ public final class ExaminationAppeal {
     public boolean isGradable(LocalDate today) { return !today.isBefore(date); }
 
     public void assertGradable(Register register, LocalDate today) {
-        Objects.requireNonNull(register, "register must not be null");
+        Objects.requireNonNull(register, REGISTER_NOT_NULL);
         if (!isGradable(today))
             throw new StateConflictException("Results can be recorded only from the date of the appeal.");
         if (!registers.contains(register))
@@ -143,4 +144,4 @@ public final class ExaminationAppeal {
     }
 
 
-}
+}

@@ -17,4 +17,6 @@ public class DuplicateUsernameException extends UniJourneyException {
     private static String message(String username) {
         return "Username '" + username + "' is already taken by another user";
     }
+
+
 }

@@ -16,4 +16,6 @@ public class BusinessException extends UniJourneyException {
     protected BusinessException(ErrorCode code, String message) {
         super(code, message);
     }
+
+
 }

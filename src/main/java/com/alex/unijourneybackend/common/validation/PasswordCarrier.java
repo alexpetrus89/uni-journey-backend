@@ -8,4 +8,5 @@ public interface PasswordCarrier {
     String getPassword();
     String getConfirm();
 
+
 }

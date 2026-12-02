@@ -87,7 +87,7 @@ class AppealViewAssemblerTest {
     @Test
     void professorViewListsBookedStudentsAndPlainViewHasNoActions() {
         AppealView professorView = assembler.forProfessor(appeal(STUDENT), APPEAL_DATE);
-        assertThat(professorView.students()).extracting(AppealView.Student::register).containsExactly("100001");
+        assertThat(professorView.students()).extracting(student -> student.register()).containsExactly("100001"); // NOSONAR java:S1612
         assertThat(professorView.courseCfu()).isEqualTo(9);
 
         assertThat(assembler.plain(List.of(appeal(STUDENT))).get(0).actions()).isEmpty();

@@ -45,10 +45,11 @@ public class VaultDatabaseCredentialsRotator implements InitializingBean {
     private final AtomicBoolean rotationRequested = new AtomicBoolean(false);
 
     public VaultDatabaseCredentialsRotator(
-            ObjectProvider<SecretLeaseContainer> leaseContainerProvider,
-            DataSource dataSource,
-            @Value("${spring.cloud.vault.database.backend:database}/creds/${spring.cloud.vault.database.role:}")
-            String credentialsPath) {
+        ObjectProvider<SecretLeaseContainer> leaseContainerProvider,
+        DataSource dataSource,
+        @Value("${spring.cloud.vault.database.backend:database}/creds/${spring.cloud.vault.database.role:}")
+        String credentialsPath
+    ) {
         this.leaseContainerProvider = leaseContainerProvider;
         this.dataSource = dataSource;
         this.credentialsPath = credentialsPath;
@@ -64,9 +65,8 @@ public class VaultDatabaseCredentialsRotator implements InitializingBean {
         }
 
         container.addLeaseListener(event -> {
-            if (isDatabaseCredentials(event)) {
+            if (isDatabaseCredentials(event))
                 onLeaseEvent(container, event);
-            }
         });
 
         container.addErrorListener((event, exception) -> {
@@ -128,4 +128,6 @@ public class VaultDatabaseCredentialsRotator implements InitializingBean {
             log.error("DataSource is not a HikariDataSource: cannot apply rotated Vault credentials.", e);
         }
     }
+
+
 }

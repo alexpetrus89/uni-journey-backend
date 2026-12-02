@@ -51,4 +51,6 @@ public class ProblemDetailErrorController implements ErrorController {
             .contentType(MediaType.APPLICATION_PROBLEM_JSON)
             .body(problem);
     }
+
+
 }

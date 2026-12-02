@@ -32,4 +32,6 @@ public class CommandBusConfiguration {
         CommandBus dispatching = new CustomCommandBus(handlers);
         return new ValidatingCommandBus(dispatching, validator);
     }
+
+
 }

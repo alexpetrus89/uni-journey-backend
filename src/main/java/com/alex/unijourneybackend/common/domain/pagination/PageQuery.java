@@ -24,4 +24,5 @@ public class PageQuery {
     public int page() { return page; }
     public int size() { return size; }
 
+
 }

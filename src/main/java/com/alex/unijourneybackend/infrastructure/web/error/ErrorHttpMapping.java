@@ -60,4 +60,5 @@ public final class ErrorHttpMapping {
         return code.category().exposeDetail();
     }
 
+
 }

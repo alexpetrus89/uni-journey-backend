@@ -7,4 +7,6 @@ public class TooManyRequestsException extends UniJourneyException {
     public TooManyRequestsException(String message) {
         super(ErrorCode.TOO_MANY_REQUESTS, message);
     }
+
+
 }

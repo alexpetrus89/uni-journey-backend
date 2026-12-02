@@ -30,5 +30,7 @@ public class UniJourneyPathsRegistry {
     public PathsByModuleMappings getPathsByModuleMappings() { return moduleMappings; }
     public WebSocketTopics getWebSocketTopics() { return topics; }
     public String getWebSocketUrl() { return "/api/v1/ws/**"; }
+
+
 }
 

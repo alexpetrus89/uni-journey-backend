@@ -6,6 +6,7 @@ import com.alex.unijourneybackend.common.domain.guard.Guard;
 
 
 public record DegreeCourseId(UUID id) {
+
     public DegreeCourseId { Guard.notNull(id, "id must not be null"); }
     public static DegreeCourseId newId() { return new DegreeCourseId(UUID.randomUUID()); }
     public DegreeCourseId(String id) { this(UUID.fromString(id)); }

@@ -36,7 +36,7 @@ class GetDegreeCourseCatalogHandlerTest {
         DegreeCourseCatalog catalog = new GetDegreeCourseCatalogHandler(port).handle(new GetDegreeCourseCatalogQuery());
 
         assertThat(catalog.degreeCourses())
-            .extracting(DegreeCourseCatalog.Entry::name)
+            .extracting(entry -> entry.name()) // NOSONAR java:S1612
             .containsExactly("Fisica", "matematica", "INGEGNERIA INFORMATICA MAGISTRALE", "Dottorato in Fisica");
     }
 }

@@ -34,4 +34,6 @@ public class ProblemDetailResponseWriter {
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         mapper.writeValue(response.getOutputStream(), problem);
     }
+
+
 }

@@ -18,4 +18,6 @@ public final class Paging {
     public static PageQuery of(int page, int size) {
         return new PageQuery(page, Math.min(size, MAX_SIZE));
     }
+
+
 }

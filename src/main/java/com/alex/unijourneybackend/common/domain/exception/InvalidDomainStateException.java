@@ -12,4 +12,6 @@ public class InvalidDomainStateException extends UniJourneyException {
     public InvalidDomainStateException(String message, Throwable cause) {
         super(ErrorCode.CORRUPTED_STATE, message, cause);
     }
+
+
 }

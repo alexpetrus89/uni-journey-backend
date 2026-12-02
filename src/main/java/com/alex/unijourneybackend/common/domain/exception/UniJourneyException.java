@@ -41,4 +41,6 @@ public abstract class UniJourneyException extends RuntimeException {
     public Map<String, String> getFieldErrors() {
         return fieldErrors;
     }
+
+
 }

@@ -10,7 +10,5 @@ import jakarta.validation.constraints.NotEmpty;
 
 @Validated
 @ConfigurationProperties
-public record PathsByModuleMappings(
-    @NotEmpty Map<String, List<String>> pathsByModule
-) {}
+public record PathsByModuleMappings(@NotEmpty Map<String, List<String>> pathsByModule) {}
 

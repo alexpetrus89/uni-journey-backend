@@ -18,4 +18,6 @@ public record DegreeCourseCatalog(List<Entry> degreeCourses) {
     }
 
     public record Entry(UUID id, String name, DegreeType graduationClass, int duration) {}
+
+
 }

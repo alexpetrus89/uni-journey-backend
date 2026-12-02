@@ -38,7 +38,7 @@ public class OutcomeViewAssembler {
             .map(o -> Objects.requireNonNull(o.getAppealId(), "Appeal ID cannot be null for outcome " + o.getId()))
             .collect(Collectors.toSet());
         Map<Long, AppealView> appeals = appealAssembler.plain(appealPort.findAllByIds(appealIds)).stream()
-            .collect(Collectors.toMap(AppealView::id, Function.identity()));
+            .collect(Collectors.toMap(view -> view.id(), Function.identity())); // NOSONAR java:S1612
         return outcomes.stream().map(o -> toView(o, appeals.get(o.getAppealId()))).toList();
     }
 

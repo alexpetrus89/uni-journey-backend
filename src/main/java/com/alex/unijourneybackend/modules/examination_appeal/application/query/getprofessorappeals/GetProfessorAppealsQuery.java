@@ -16,4 +16,6 @@ public record GetProfessorAppealsQuery(String username, ProfessorAppealFilter fi
         Objects.requireNonNull(filter, "filter must not be null");
         Objects.requireNonNull(page, "page must not be null");
     }
+
+
 }

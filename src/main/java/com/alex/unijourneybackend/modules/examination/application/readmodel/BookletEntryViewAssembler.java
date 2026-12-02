@@ -39,7 +39,8 @@ public class BookletEntryViewAssembler {
     public List<BookletEntryView> assembleAll(Collection<Examination> examinations) {
         Map<CourseId, Optional<Course>> courses = new HashMap<>();
         Map<DegreeCourseId, String> degreeNames = new HashMap<>();
-        return examinations.stream()
+        return examinations
+            .stream()
             .map(x -> build(x, courses.computeIfAbsent(x.getCourseId(), coursePort::findById).orElse(null), degreeNames))
             .toList();
     }

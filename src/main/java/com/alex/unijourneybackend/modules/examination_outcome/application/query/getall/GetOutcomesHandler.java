@@ -43,7 +43,7 @@ public class GetOutcomesHandler
         List<ExaminationOutcome> pending = port
             .findByRegister(Objects.requireNonNull(student.getRegister(), "Student register must not be null"))
             .stream()
-            .filter(ExaminationOutcome::isAwaitingDecision)
+            .filter(outcome -> outcome.isAwaitingDecision()) // NOSONAR java:S1612
             .toList();
 
         return assembler.assembleAll(pending);

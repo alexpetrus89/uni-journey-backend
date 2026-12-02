@@ -38,4 +38,6 @@ public enum ErrorCategory {
     public boolean exposeDetail() {
         return exposeDetail;
     }
+
+
 }

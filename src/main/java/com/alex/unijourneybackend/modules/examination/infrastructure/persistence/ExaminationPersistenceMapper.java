@@ -41,4 +41,6 @@ public class ExaminationPersistenceMapper {
         e.setGrade(x.getGrade());
         e.setWithHonors(x.isWithHonors());
     }
+
+
 }

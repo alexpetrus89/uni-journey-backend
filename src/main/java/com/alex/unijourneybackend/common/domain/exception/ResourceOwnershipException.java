@@ -8,4 +8,6 @@ public class ResourceOwnershipException extends UniJourneyException {
     public ResourceOwnershipException(String message) {
         super(ErrorCode.ACCESS_DENIED, message);
     }
+
+
 }

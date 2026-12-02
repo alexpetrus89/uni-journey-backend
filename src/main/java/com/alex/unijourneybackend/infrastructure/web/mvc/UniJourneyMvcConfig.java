@@ -31,7 +31,8 @@ public class UniJourneyMvcConfig implements WebMvcConfigurer, Serializable {
     @Override
     @SuppressWarnings("unused")
     public void addCorsMappings(CorsRegistry registry) {
-        registry.addMapping("/api/**")
+        registry
+            .addMapping("/api/**")
             .allowedOrigins(StringUtils.commaDelimitedListToStringArray(allowedOrigins))
             .allowedMethods("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS")
             .allowedHeaders("*")

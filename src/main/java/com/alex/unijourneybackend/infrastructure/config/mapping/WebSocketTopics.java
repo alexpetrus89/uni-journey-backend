@@ -9,9 +9,8 @@ import jakarta.validation.constraints.NotEmpty;
 
 @Validated
 @ConfigurationProperties
-public record WebSocketTopics(
-    @NotEmpty Map<String, String> topics
-) {
+public record WebSocketTopics(@NotEmpty Map<String, String> topics) {
+
     public String resolveTopic(String eventType) {
         return topics.getOrDefault(eventType, "/topic/notifications");
     }

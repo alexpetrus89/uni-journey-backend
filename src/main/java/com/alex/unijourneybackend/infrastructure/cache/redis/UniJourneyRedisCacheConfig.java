@@ -75,10 +75,10 @@ public class UniJourneyRedisCacheConfig implements CachingConfigurer {
         Map<String, RedisCacheConfiguration> cacheConfigs = new HashMap<>();
         // Degree-course catalog: 30 minutes, typed serializer (no "@class" in the JSON, so
         // renaming/moving the class does not break entries already cached after a redeploy).
-        cacheConfigs.put(GetDegreeCourseCatalogHandler.CACHE_NAME, defaultConfig
+        cacheConfigs
+            .put(GetDegreeCourseCatalogHandler.CACHE_NAME, defaultConfig
             .entryTtl(Objects.requireNonNull(Duration.ofMinutes(30)))
-            .serializeValuesWith(RedisSerializationContext.SerializationPair.fromSerializer(
-                new JacksonJsonRedisSerializer<>(DegreeCourseCatalog.class))));
+            .serializeValuesWith(RedisSerializationContext.SerializationPair.fromSerializer(new JacksonJsonRedisSerializer<>(DegreeCourseCatalog.class))));
 
         // 🔹 Creazione del CacheManager
         return RedisCacheManager

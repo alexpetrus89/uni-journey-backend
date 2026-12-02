@@ -31,4 +31,6 @@ public class GetProfessorAppealHandler implements QueryHandler<GetProfessorAppea
             access.managedAppeal(access.professor(query.username()), query.appealId()),
             LocalDate.now(clock));
     }
+
+
 }

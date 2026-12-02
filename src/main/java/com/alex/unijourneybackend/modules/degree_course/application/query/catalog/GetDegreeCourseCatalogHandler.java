@@ -18,7 +18,9 @@ public class GetDegreeCourseCatalogHandler implements QueryHandler<GetDegreeCour
 
     private static final Comparator<DegreeCourse> CATALOG_ORDER = Comparator
         .comparingInt((DegreeCourse d) -> d.getGraduationClass().getLevel())
-        .thenComparing(DegreeCourse::getName, String.CASE_INSENSITIVE_ORDER);
+        // Typed lambda instead of DegreeCourse::getName: the method reference triggers an unchecked
+        // null-conversion warning against the @NonNull receiver.
+        .thenComparing((DegreeCourse d) -> d.getName(), String.CASE_INSENSITIVE_ORDER); // NOSONAR java:S1612
 
     private final DegreeCourseRepositoryPort port;
 

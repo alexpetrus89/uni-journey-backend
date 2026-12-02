@@ -33,4 +33,6 @@ public class BookletEntryModel extends RepresentationModel<BookletEntryModel> {
     public boolean isWithHonors() { return withHonors; }
     public LocalDate getDate() { return date; }
     public String getDegreeCourseName() { return degreeCourseName; }
+
+
 }

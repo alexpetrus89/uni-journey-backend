@@ -35,7 +35,7 @@ class StudyPlanViewAssemblerTest {
         List<StudyPlanCourseView> candidates = assembler.candidates(
             List.of(course("B", 6, 2), course("A", 9, 1)), "INGEGNERIA", 6);
 
-        assertThat(candidates).extracting(StudyPlanCourseView::name).containsExactly("A", "B");
+        assertThat(candidates).extracting(view -> view.name()).containsExactly("A", "B"); // NOSONAR java:S1612
         assertThat(candidates.get(0).allows(StudyPlanAction.SWAP_IN)).isFalse();
         assertThat(candidates.get(1).allows(StudyPlanAction.SWAP_IN)).isTrue();
     }

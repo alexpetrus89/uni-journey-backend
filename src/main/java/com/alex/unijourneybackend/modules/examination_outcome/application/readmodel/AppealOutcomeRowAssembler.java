@@ -30,11 +30,11 @@ public class AppealOutcomeRowAssembler {
 
     public List<AppealOutcomeRow> assemble(ExaminationAppeal appeal, Collection<ExaminationOutcome> outcomes, LocalDate today) {
         Map<Register, ExaminationOutcome> byRegister = outcomes.stream()
-            .collect(Collectors.toMap(ExaminationOutcome::getRegister, Function.identity(), (a, b) -> a));
+            .collect(Collectors.toMap(outcome -> outcome.getRegister(), Function.identity(), (a, b) -> a)); // NOSONAR java:S1612
         Map<Register, Student> students = studentPort.findByRegisters(appeal.getRegisters()).stream()
-            .collect(Collectors.toMap(Student::getRegister, Function.identity(), (a, b) -> a));
+            .collect(Collectors.toMap(student -> student.getRegister(), Function.identity(), (a, b) -> a)); // NOSONAR java:S1612
         return appeal.getRegisters().stream()
-            .sorted(Comparator.comparing(Register::value))
+            .sorted(Comparator.comparing(r -> r.value())) // NOSONAR java:S1612
             .map(r -> toRow(appeal, r, students.get(r), byRegister.get(r), today))
             .toList();
     }

@@ -8,4 +8,6 @@ public class SelfRegistrationNotAllowedException extends UniJourneyException {
     public SelfRegistrationNotAllowedException(String role) {
         super(ErrorCode.SELF_REGISTRATION_NOT_ALLOWED, "Public registration is not allowed for role " + role);
     }
+
+
 }

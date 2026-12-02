@@ -11,4 +11,6 @@ public class InvalidCredentialsException extends UniJourneyException {
     public InvalidCredentialsException(Throwable cause) {
         super(ErrorCode.INVALID_CREDENTIALS, ErrorCode.INVALID_CREDENTIALS.title(), cause);
     }
+
+
 }

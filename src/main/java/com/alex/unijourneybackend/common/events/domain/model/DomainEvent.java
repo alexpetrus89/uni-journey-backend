@@ -23,4 +23,5 @@ public interface DomainEvent {
      */
     String eventType();
 
+
 }

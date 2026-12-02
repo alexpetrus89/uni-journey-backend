@@ -32,4 +32,6 @@ public class ErrorLogger {
         else if (log.isDebugEnabled())
             log.debug("{} {} -> {} {} ({})", method, path, status.value(), code, reason);
     }
+
+
 }

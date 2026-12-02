@@ -16,4 +16,6 @@ public class DomainValidationException extends IllegalArgumentException {
     public DomainValidationException(String message, Throwable cause) {
         super(message, cause);
     }
+
+
 }

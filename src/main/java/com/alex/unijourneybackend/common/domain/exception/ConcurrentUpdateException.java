@@ -15,4 +15,6 @@ public class ConcurrentUpdateException extends UniJourneyException {
     public ConcurrentUpdateException(Throwable cause) {
         super(ErrorCode.CONCURRENT_MODIFICATION, DEFAULT_MESSAGE, cause);
     }
+
+
 }

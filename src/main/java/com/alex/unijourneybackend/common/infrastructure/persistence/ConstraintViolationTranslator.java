@@ -11,4 +11,6 @@ import java.util.Optional;
 public interface ConstraintViolationTranslator {
 
     Optional<RuntimeException> translate(String constraintName, Throwable cause);
+
+
 }

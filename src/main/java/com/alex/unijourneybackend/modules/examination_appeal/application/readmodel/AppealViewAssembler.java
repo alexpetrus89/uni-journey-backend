@@ -54,7 +54,8 @@ public class AppealViewAssembler {
     public List<AppealView> forStudent(Collection<ExaminationAppeal> appeals, Register student, LocalDate today) {
         Objects.requireNonNull(student, "student must not be null");
         Lookups lookups = new Lookups();
-        return appeals.stream()
+        return appeals
+            .stream()
             .map(a -> build(a, lookups, List.of(), studentActions(a, student, today)))
             .toList();
     }
@@ -67,7 +68,8 @@ public class AppealViewAssembler {
     public List<AppealView> forProfessor(Collection<ExaminationAppeal> appeals, LocalDate today) {
         Lookups lookups = new Lookups();
         Map<Register, Student> students = studentsOf(appeals);
-        return appeals.stream()
+        return appeals
+            .stream()
             .map(a -> build(a, lookups, bookedStudents(a, students), professorActions(a, today)))
             .toList();
     }
@@ -121,13 +123,16 @@ public class AppealViewAssembler {
             .flatMap(a -> a.getRegisters().stream())
             .collect(Collectors.toSet());
         if (registers.isEmpty()) return Map.of();
-        return studentPort.findByRegisters(registers).stream()
-            .collect(Collectors.toMap(Student::getRegister, Function.identity(), (a, b) -> a));
+        return studentPort
+            .findByRegisters(registers).stream()
+            .collect(Collectors.toMap(student -> student.getRegister(), Function.identity(), (a, b) -> a)); // NOSONAR java:S1612
     }
 
     private static List<AppealView.Student> bookedStudents(ExaminationAppeal appeal, Map<Register, Student> students) {
-        return appeal.getRegisters().stream()
-            .sorted(Comparator.comparing(Register::value))
+        return appeal
+            .getRegisters()
+            .stream()
+            .sorted(Comparator.comparing(r -> r.value())) // NOSONAR java:S1612
             .map(r -> {
                 Student s = students.get(r);
                 return new AppealView.Student(r.value(), s != null ? s.getFirstName() : null, s != null ? s.getLastName() : null);
@@ -142,23 +147,28 @@ public class AppealViewAssembler {
         private final Map<ProfessorCode, String> professorNames = new HashMap<>();
 
         Course course(CourseId id) {
-            return courses.computeIfAbsent(id, i -> coursePort
-                .findById(Objects.requireNonNull(i, "Id cannot be null"))
-                .orElseThrow(() -> new IllegalStateException("Course not found: " + i)));
+            return courses
+                .computeIfAbsent(id, i -> coursePort
+                    .findById(Objects.requireNonNull(i, "Id cannot be null"))
+                    .orElseThrow(() -> new IllegalStateException("Course not found: " + i)));
         }
 
         String degreeCourseName(DegreeCourseId id) {
-            return degreeNames.computeIfAbsent(id, i -> degreeCoursePort
-                .findById(Objects.requireNonNull(i, "Id cannot be null"))
-                .map(degreeCourse -> degreeCourse.getName())
-                .orElse(null));
+            return degreeNames
+                .computeIfAbsent(id, i -> degreeCoursePort
+                    .findById(Objects.requireNonNull(i, "Id cannot be null"))
+                    .map(degreeCourse -> degreeCourse.getName()) // NOSONAR java:S1612
+                    .orElse(null));
         }
 
         String professorFullName(ProfessorCode code) {
-            return professorNames.computeIfAbsent(code, c -> professorPort
-                .findByProfessorCode(Objects.requireNonNull(c, "Professor code cannot be null"))
-                .map(p -> p.getFirstName() + " " + p.getLastName())
-                .orElse(null));
+            return professorNames
+                .computeIfAbsent(code, c -> professorPort
+                    .findByProfessorCode(Objects.requireNonNull(c, "Professor code cannot be null"))
+                    .map(p -> p.getFirstName() + " " + p.getLastName())
+                    .orElse(null));
         }
     }
+
+
 }

@@ -10,4 +10,6 @@ public interface CommandHandler<C extends Command<R>, R> {
      * @return the result of handling the command
      */
     R handle(C command);
+
+
 }

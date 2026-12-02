@@ -17,4 +17,6 @@ public class DuplicateTaxCodeException extends UniJourneyException {
     private static String message(String taxCode) {
         return "Tax code '" + taxCode + "' is already taken by another user";
     }
+
+
 }

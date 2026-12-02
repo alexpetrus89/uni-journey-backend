@@ -12,4 +12,6 @@ public class DataAccessServiceException extends UniJourneyException {
     public DataAccessServiceException(String message, Throwable cause) {
         super(ErrorCode.SERVICE_UNAVAILABLE, message, cause);
     }
+
+
 }

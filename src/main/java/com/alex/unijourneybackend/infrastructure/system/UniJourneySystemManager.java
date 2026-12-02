@@ -53,7 +53,7 @@ public class UniJourneySystemManager {
                     .getCodeSource()
                     .getLocation()
                     .toURI()
-                );
+            );
 
             boolean isJar = currentJar.getName().endsWith(".jar");
 
@@ -67,7 +67,7 @@ public class UniJourneySystemManager {
                     } catch (Exception e) {
                         logger.error("Failed to restart application in IDE", e);
                     }
-                }, "In-IDE-Restart-Thread").start();
+                },"In-IDE-Restart-Thread").start();
 
                 SpringApplication.exit(context, () -> 0);
                 return;
@@ -111,13 +111,18 @@ public class UniJourneySystemManager {
 
             if (os.contains("win")) {
                 // Windows PowerShell
-                String command = "powershell.exe mvn clean spring-boot:run -X -e --debug";
-                pb = new ProcessBuilder("cmd.exe", "/c", command);
+                String command = "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe mvn clean spring-boot:run -X -e --debug";
+                pb = new ProcessBuilder("C:\\Windows\\System32\\cmd.exe", "/d", "/c", command);
             } else {
                 // Linux/macOS
                 String command = "mvn clean spring-boot:run -X -e --debug";
-                pb = new ProcessBuilder("sh", "-c", command);
+                pb = new ProcessBuilder("/bin/sh", "-c", command);
             }
+
+            // Restrict child-process executable lookup to fixed system directories.
+            pb.environment().put("PATH", os.contains("win")
+                ? "C:\\Windows\\System32;C:\\Windows\\System32\\WindowsPowerShell\\v1.0"
+                : "/usr/bin:/bin");
 
             // opzionale: eredita output console
             pb.inheritIO();
@@ -162,9 +167,7 @@ public class UniJourneySystemManager {
             } catch (Exception e) {
                 logger.error("Failed to restart application", e);
             }
-        },
-        "Spring Boot DevTools Restart Thread")
-        .start();
+        }, "Spring Boot DevTools Restart Thread").start();
     }
 
 

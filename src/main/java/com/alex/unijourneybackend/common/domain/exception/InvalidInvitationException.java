@@ -15,4 +15,6 @@ public class InvalidInvitationException extends UniJourneyException {
     public InvalidInvitationException() {
         super(ErrorCode.INVALID_INVITATION, MESSAGE, Map.of("invitationCode", MESSAGE), null);
     }
+
+
 }

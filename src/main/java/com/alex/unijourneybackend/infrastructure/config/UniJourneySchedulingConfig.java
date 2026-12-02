@@ -11,5 +11,4 @@ import org.springframework.scheduling.annotation.EnableScheduling;
  */
 @Configuration(proxyBeanMethods = false)
 @EnableScheduling
-public class UniJourneySchedulingConfig {
-}
+public class UniJourneySchedulingConfig {}

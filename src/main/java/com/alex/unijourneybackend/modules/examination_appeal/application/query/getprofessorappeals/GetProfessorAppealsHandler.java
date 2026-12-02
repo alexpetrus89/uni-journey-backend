@@ -45,4 +45,6 @@ public class GetProfessorAppealsHandler implements QueryHandler<GetProfessorAppe
             Objects.requireNonNull(professor.getProfessorCode()), query.filter(), today, query.page());
         return new PageResult<>(assembler.forProfessor(page.content(), today), page.totalElements());
     }
+
+
 }

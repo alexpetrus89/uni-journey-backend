@@ -35,4 +35,6 @@ public class ExaminationController {
             entries.stream().map(BookletEntryModel::new).toList(),
             linkTo(methodOn(ExaminationController.class).getBooklet(null)).withSelfRel()));
     }
+
+
 }

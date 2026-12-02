@@ -27,7 +27,7 @@
         <!-- Spring Cloud release train compatible with Spring Boot 4.2.x -->
         <spring.cloud.version>2026.0.0</spring.cloud.version>
         <!-- Latest GA. 2.2 targets Boot 4.2; we only use the structure model (api/core/docs), which
-             doesn't depend on Boot's version-specific APIs. Move to 2.2.x once it is GA. -->
+            doesn't depend on Boot's version-specific APIs. Move to 2.2.x once it is GA. -->
         <spring.modulith.version>2.1.2</spring.modulith.version>
     </properties>
 
@@ -163,7 +163,7 @@
         </dependency>
 
         <!-- Spring Boot 4: Flyway auto-configuration lives in the spring-boot-flyway module,
-             flyway-core alone does not run the migrations. -->
+            flyway-core alone does not run the migrations. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-flyway</artifactId>

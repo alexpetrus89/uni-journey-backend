@@ -47,7 +47,7 @@ class LoginAttemptServiceTest {
 
         @Override public long increment(String key, Duration window) {
             lastWindow = window;
-            return counts.merge(key, 1L, Long::sum);
+            return counts.merge(key, 1L, (a, b) -> a + b); // NOSONAR java:S1612
         }
         @Override public long current(String key) { return counts.getOrDefault(key, 0L); }
         @Override public void reset(String key) { counts.remove(key); }

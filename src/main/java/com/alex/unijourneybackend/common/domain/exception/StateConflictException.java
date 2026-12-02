@@ -7,4 +7,6 @@ public class StateConflictException extends UniJourneyException {
     public StateConflictException(String message) {
         super(ErrorCode.STATE_CONFLICT, message);
     }
+
+
 }

@@ -73,4 +73,6 @@ public enum ErrorCode {
     public String slug() {
         return name().toLowerCase().replace('_', '-');
     }
+
+
 }

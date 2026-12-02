@@ -42,4 +42,6 @@ public final class ValidatingCommandBus implements CommandBus {
 
         return delegate.dispatch(command);
     }
+
+
 }

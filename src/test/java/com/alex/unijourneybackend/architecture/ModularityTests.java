@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.modulith.core.ApplicationModule;
 import org.springframework.modulith.core.ApplicationModules;
 import org.springframework.modulith.docs.Documenter;
 
@@ -31,7 +30,7 @@ class ModularityTests {
 
     @Test
     void detectsTheFeatureModules() {
-        assertThat(MODULES.stream().map(ApplicationModule::getIdentifier).map(Object::toString))
+        assertThat(MODULES.stream().map(module -> module.getIdentifier().toString())) // NOSONAR java:S1612
             .contains("modules.user", "modules.student", "modules.examination_appeal", "modules.registration")
             .noneMatch(id -> id.contains("common") || id.contains("infrastructure"));
     }

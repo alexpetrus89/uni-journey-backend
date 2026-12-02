@@ -11,4 +11,6 @@ public class PasswordAlreadyUsedException extends UniJourneyException {
     public PasswordAlreadyUsedException() {
         super(ErrorCode.PASSWORD_REUSED, MESSAGE, Map.of("password", MESSAGE), null);
     }
+
+
 }

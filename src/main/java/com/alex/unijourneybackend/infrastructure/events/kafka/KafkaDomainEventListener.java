@@ -31,7 +31,8 @@ public class KafkaDomainEventListener {
         var envelope = new DomainEventEnvelope(
             extractEventType(consumerRecord),
             extractEventId(consumerRecord),
-            Objects.requireNonNull(consumerRecord.value(), "Kafka message payload must not be null"));
+            Objects.requireNonNull(consumerRecord.value(), "Kafka message payload must not be null")
+        );
 
         dispatcher.dispatch(envelope);
         acknowledgment.acknowledge();

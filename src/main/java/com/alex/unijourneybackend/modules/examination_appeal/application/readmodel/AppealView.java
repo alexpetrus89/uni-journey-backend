@@ -34,4 +34,6 @@ public record AppealView(
     }
 
     public record Student(String register, String firstName, String lastName) {}
+
+
 }

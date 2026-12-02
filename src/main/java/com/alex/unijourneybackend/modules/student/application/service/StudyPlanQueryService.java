@@ -60,7 +60,7 @@ public class StudyPlanQueryService {
             .toList();
         Integer replacedCfu = replacedCourse(student, query.replacing(), query.replacingDegreeCourse())
             .filter(c -> !c.isMandatoryCourse())
-            .map(Course::getCfu)
+            .map(c -> c.getCfu()) // NOSONAR java:S1612
             .orElse(null);
         return assembler.candidates(candidates, degreeCourse.getName(), replacedCfu);
     }

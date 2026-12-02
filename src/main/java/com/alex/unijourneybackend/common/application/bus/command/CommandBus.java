@@ -9,4 +9,6 @@ public interface CommandBus {
      * @return the result of dispatching the command
      */
     <R> R dispatch(Command<R> command);
+
+
 }
