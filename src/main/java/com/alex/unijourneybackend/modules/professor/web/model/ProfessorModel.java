@@ -4,6 +4,7 @@ import org.springframework.hateoas.RepresentationModel;
 import org.springframework.hateoas.server.core.Relation;
 
 import com.alex.unijourneybackend.modules.professor.application.readmodel.ProfessorView;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 
@@ -20,5 +21,10 @@ public class ProfessorModel extends RepresentationModel<ProfessorModel> {
     @JsonUnwrapped
     public ProfessorView getProfessor() {
         return view;
+    }
+
+    /** The account the profile belongs to (not serialized: not a bean getter). */
+    public UserId accountId() {
+        return new UserId(view.id());
     }
 }

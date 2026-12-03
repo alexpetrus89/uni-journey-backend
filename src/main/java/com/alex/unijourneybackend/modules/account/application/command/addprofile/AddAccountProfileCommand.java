@@ -1,0 +1,21 @@
+package com.alex.unijourneybackend.modules.account.application.command.addprofile;
+
+import com.alex.unijourneybackend.common.application.bus.command.Command;
+import com.alex.unijourneybackend.modules.account.application.readmodel.AccountView;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+
+/**
+ * An administrator adds a profile to another account. For STUDENT {@code degreeCourseName} is
+ * required ({@code ordering} defaults to ORD270); PROFESSOR needs no invitation (the admin vouches).
+ */
+public record AddAccountProfileCommand(
+    @NotBlank String actorUsername,
+    @NotNull UserId accountId,
+    @NotNull RoleType role,
+    String degreeCourseName,
+    String ordering
+) implements Command<AccountView> {}

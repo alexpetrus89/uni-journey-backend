@@ -37,6 +37,13 @@ public final class Rels {
     public static final String CREATE_APPEAL = "create-appeal";
     /** Student booklet. GET. */
     public static final String BOOKLET = "booklet";
+    /** Admin: the account a student/professor/admin profile belongs to. GET /accounts/{id}. */
+    public static final String ACCOUNT = "account";
+    /** Admin: add a profile to an account. POST /accounts/{id}/profiles/{ROLE} (body only for STUDENT). */
+    public static final String ADD_PROFILE_PREFIX = "add-profile-";
+    /** Admin: remove a profile from an account. DELETE /accounts/{id}/profiles/{ROLE}. */
+    public static final String REMOVE_PROFILE_PREFIX = "remove-profile-";
+
 
     private Rels() {}
 }
