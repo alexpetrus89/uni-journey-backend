@@ -117,6 +117,15 @@ public class AccountService implements AccountDirectory, AccountManagement {
 
     @Override
     @Transactional
+    public User updateContactDetails(UserId id, Address address, PhoneNumber phone) {
+        User user = load(id);
+        user.updateContactDetails(address, phone);
+        port.save(user);
+        return user;
+    }
+
+    @Override
+    @Transactional
     public RoleRevocation revokeRoleOrClose(UserId id, RoleType role) {
         User user = load(id);
         if (!user.hasRole(role))

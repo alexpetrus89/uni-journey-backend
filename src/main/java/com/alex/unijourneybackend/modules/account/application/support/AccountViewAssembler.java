@@ -6,6 +6,7 @@ import java.util.Set;
 import org.springframework.stereotype.Component;
 
 import com.alex.unijourneybackend.modules.account.application.readmodel.AccountView;
+import com.alex.unijourneybackend.modules.account.application.readmodel.MyAccountView;
 import com.alex.unijourneybackend.modules.professor.application.api.ProfessorProfiles;
 import com.alex.unijourneybackend.modules.student.application.api.StudentProfiles;
 import com.alex.unijourneybackend.modules.user.application.api.AccountDirectory;
@@ -58,5 +59,28 @@ public class AccountViewAssembler {
                 .orElse(null),
             addable,
             removable);
+    }
+
+    /** The account of {@code username}, for its holder ({@code GET /me/account}). */
+    public MyAccountView assembleOwn(String username) {
+        AccountSummary account = accounts.requireByUsername(username);
+        return new MyAccountView(
+            account.username(),
+            account.firstName(),
+            account.lastName(),
+            account.dob(),
+            account.taxCode(),
+            account.phone(),
+            account.street(),
+            account.zip(),
+            account.city(),
+            account.country(),
+            account.roleAuthorities(),
+            students.findProfile(account.id())
+                .map(s -> new AccountView.StudentProfile(s.register(), s.degreeCourse()))
+                .orElse(null),
+            professors.findProfile(account.id())
+                .map(p -> new AccountView.ProfessorProfile(p.professorCode()))
+                .orElse(null));
     }
 }

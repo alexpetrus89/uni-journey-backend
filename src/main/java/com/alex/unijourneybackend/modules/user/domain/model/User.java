@@ -201,6 +201,16 @@ public class User implements HasDomainEvents {
     public void changeAddress(Address a) { this.address = Objects.requireNonNull(a, "address must not be null"); }
     public void changePhone(PhoneNumber phoneNumber) { this.phoneNumber = Objects.requireNonNull(phoneNumber, "phone must not be null"); }
 
+    /**
+     * Self-service update: the account holder may change only how and where they can be reached.
+     * Name, date of birth and tax code are identity data, the codes of the profiles are assigned
+     * by the system: none of them changes here.
+     */
+    public void updateContactDetails(Address address, PhoneNumber phoneNumber) {
+        changeAddress(address);
+        changePhone(phoneNumber);
+    }
+
 
     // =========================
     // Roles (one per profile)

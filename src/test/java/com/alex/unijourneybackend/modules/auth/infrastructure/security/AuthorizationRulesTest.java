@@ -109,6 +109,8 @@ class AuthorizationRulesTest {
         new Endpoint(HttpMethod.PUT, "/api/v1/auth/active-role", Access.AUTHENTICATED),
         new Endpoint(HttpMethod.POST, "/api/v1/me/profiles/student", Access.AUTHENTICATED),
         new Endpoint(HttpMethod.POST, "/api/v1/me/profiles/professor", Access.AUTHENTICATED),
+        new Endpoint(HttpMethod.GET, "/api/v1/me/account", Access.AUTHENTICATED),
+        new Endpoint(HttpMethod.PUT, "/api/v1/me/account/contact", Access.AUTHENTICATED),
         new Endpoint(HttpMethod.GET, "/api/v1/notification/read/all", Access.AUTHENTICATED),
         new Endpoint(HttpMethod.POST, "/api/v1/notification/1/read", Access.AUTHENTICATED),
 

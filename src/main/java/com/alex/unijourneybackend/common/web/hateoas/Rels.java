@@ -9,7 +9,7 @@ package com.alex.unijourneybackend.common.web.hateoas;
  * <pre>
  *   self, outcomes, booklet, replace, first/prev/next/last  GET
  *   book, accept, resolve, create-appeal           POST
- *   record, swap                                   PUT
+ *   record, swap, update-contact                   PUT
  *   cancel-booking, delete                         DELETE
  * </pre>
  */
@@ -43,6 +43,8 @@ public final class Rels {
     public static final String ADD_PROFILE_PREFIX = "add-profile-";
     /** Admin: remove a profile from an account. DELETE /accounts/{id}/profiles/{ROLE}. */
     public static final String REMOVE_PROFILE_PREFIX = "remove-profile-";
+    /** Self-service: change address and phone of one's own account. PUT /me/account/contact. */
+    public static final String UPDATE_CONTACT = "update-contact";
 
 
     private Rels() {}

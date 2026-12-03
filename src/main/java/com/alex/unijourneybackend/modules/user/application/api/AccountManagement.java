@@ -1,6 +1,8 @@
 package com.alex.unijourneybackend.modules.user.application.api;
 
 import com.alex.unijourneybackend.modules.user.domain.model.User;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.Address;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.PhoneNumber;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 
@@ -19,6 +21,9 @@ public interface AccountManagement {
 
     /** Removes {@code role}: 409 LAST_PROFILE if it is the only one. */
     User revokeRole(UserId id, RoleType role);
+
+    /** The holder changes address and phone (identity data and profile codes never change here). */
+    User updateContactDetails(UserId id, Address address, PhoneNumber phone);
 
     /** Removes {@code role}; if it was the last one the account is soft deleted instead. */
     RoleRevocation revokeRoleOrClose(UserId id, RoleType role);
