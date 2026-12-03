@@ -13,4 +13,4 @@ public interface ExaminationOutcomeJpaRepository extends JpaRepository<Examinati
     void deleteByRegister(String register);
 
 
-}
+}

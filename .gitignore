@@ -50,3 +50,6 @@ docker/vault/backend-secrets_files/
 
 ### Claude Code (local settings) ###
 .claude/
+
+### Visual Studio ###
+.vs/

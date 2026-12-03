@@ -70,4 +70,4 @@ public class ExaminationOutcomePersistenceAdapter implements ExaminationOutcomeR
         DataAccessGuard.run("Database error while deleting examination outcomes.",
             () -> repository.deleteByRegister(register.value()));
     }
-}
+}

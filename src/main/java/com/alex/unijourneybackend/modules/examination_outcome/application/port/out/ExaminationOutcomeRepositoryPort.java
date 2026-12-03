@@ -54,4 +54,4 @@ public interface ExaminationOutcomeRepositoryPort {
     void deleteByRegister(Register register);
 
 
-}
+}

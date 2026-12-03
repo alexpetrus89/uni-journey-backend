@@ -72,4 +72,4 @@ public interface StudentRepositoryPort {
     boolean restoreRemoved(UserId id);
 
 
-}
+}
