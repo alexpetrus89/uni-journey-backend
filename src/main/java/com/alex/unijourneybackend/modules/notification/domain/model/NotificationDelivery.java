@@ -30,7 +30,6 @@ public final class NotificationDelivery {
     private Instant lastAttemptAt;
 
     private Instant acceptedAt;
-    private Instant receivedAt;
 
     private String lastError;
 
@@ -52,7 +51,6 @@ public final class NotificationDelivery {
         Instant nextAttemptAt,
         Instant lastAttemptAt,
         Instant acceptedAt,
-        Instant receivedAt,
         String lastError,
         long version
     ) {
@@ -75,7 +73,6 @@ public final class NotificationDelivery {
         this.lastAttemptAt = lastAttemptAt;
 
         this.acceptedAt = acceptedAt;
-        this.receivedAt = receivedAt;
 
         this.lastError = lastError;
         if (version < 0)
@@ -114,7 +111,6 @@ public final class NotificationDelivery {
             null,
             null,
             null,
-            null,
             0
         );
     }
@@ -147,7 +143,6 @@ public final class NotificationDelivery {
             null,
             null,
             null,
-            null,
             0
         );
     }
@@ -167,7 +162,6 @@ public final class NotificationDelivery {
         Instant nextAttemptAt,
         Instant lastAttemptAt,
         Instant acceptedAt,
-        Instant receivedAt,
         String lastError,
         long version
     ) {
@@ -186,7 +180,6 @@ public final class NotificationDelivery {
             nextAttemptAt,
             lastAttemptAt,
             acceptedAt,
-            receivedAt,
             lastError,
             version
         );
@@ -199,8 +192,8 @@ public final class NotificationDelivery {
         lastAttemptAt = Objects.requireNonNull(now);
     }
 
+    /** The transport took the message: the SMTP server for an e-mail, the STOMP broker for a WebSocket push. */
     public void markAccepted(Instant now) {
-        requireChannel(NotificationChannel.EMAIL);
         requireStatus(NotificationDeliveryStatus.PROCESSING);
 
         acceptedAt = Objects.requireNonNull(now);
@@ -208,36 +201,17 @@ public final class NotificationDelivery {
         lastError = null;
     }
 
-    public void markAwaitingAck(Instant nextAttemptAt) {
+    /** WebSocket push not sent because the recipient was offline; the reason is kept in lastError. */
+    public void markSkipped(String reason) {
         requireChannel(NotificationChannel.WEB_SOCKET);
         requireStatus(NotificationDeliveryStatus.PROCESSING);
 
-        this.nextAttemptAt = Objects.requireNonNull(nextAttemptAt);
-        status = NotificationDeliveryStatus.AWAITING_ACK;
-        lastError = null;
-    }
-
-    public void markReceived(Instant now) {
-        requireChannel(NotificationChannel.WEB_SOCKET);
-
-        if (status != NotificationDeliveryStatus.PENDING
-                && status != NotificationDeliveryStatus.PROCESSING
-                    && status != NotificationDeliveryStatus.AWAITING_ACK
-                        && status != NotificationDeliveryStatus.FAILED) {
-            throw new IllegalStateException("Cannot mark delivery as received from status: " + status);
-        }
-
-        receivedAt = Objects.requireNonNull(now);
-        status = NotificationDeliveryStatus.RECEIVED;
-        nextAttemptAt = null;
-        lastError = null;
+        lastError = requireText(reason, "Skip reason is required");
+        status = NotificationDeliveryStatus.SKIPPED;
     }
 
     public void scheduleRetry(Instant nextAttemptAt, String error) {
-        if (status != NotificationDeliveryStatus.PROCESSING
-                && status != NotificationDeliveryStatus.AWAITING_ACK) {
-            throw new IllegalStateException("Retry cannot be scheduled from status " + status);
-        }
+        requireStatus(NotificationDeliveryStatus.PROCESSING);
 
         this.nextAttemptAt = Objects.requireNonNull(nextAttemptAt);
         this.lastError = requireText(error, "Retry error is required");
@@ -245,10 +219,7 @@ public final class NotificationDelivery {
     }
 
     public void markFailed(String error) {
-        if (status != NotificationDeliveryStatus.PROCESSING
-                && status != NotificationDeliveryStatus.AWAITING_ACK) {
-            throw new IllegalStateException("Delivery cannot fail from status " + status);
-        }
+        requireStatus(NotificationDeliveryStatus.PROCESSING);
 
         this.lastError = requireText(error, "Failure reason is required");
         this.status = NotificationDeliveryStatus.FAILED;
@@ -281,23 +252,12 @@ public final class NotificationDelivery {
     }
 
     private void validateStatus() {
-        if (channel == NotificationChannel.EMAIL
-                && (status == NotificationDeliveryStatus.AWAITING_ACK
-                    || status == NotificationDeliveryStatus.RECEIVED)) {
-            throw new IllegalArgumentException("Invalid status for email delivery: " + status);
-        }
-
-        if (channel == NotificationChannel.WEB_SOCKET
-                && status == NotificationDeliveryStatus.ACCEPTED) {
-            throw new IllegalArgumentException("ACCEPTED is not a valid WebSocket delivery status");
+        if (channel == NotificationChannel.EMAIL && status == NotificationDeliveryStatus.SKIPPED) {
+            throw new IllegalArgumentException("SKIPPED is not a valid e-mail delivery status");
         }
 
         if ((status == NotificationDeliveryStatus.ACCEPTED) != (acceptedAt != null)) {
-            throw new IllegalArgumentException( "acceptedAt must be present only for ACCEPTED deliveries");
-        }
-
-        if ((status == NotificationDeliveryStatus.RECEIVED) != (receivedAt != null)) {
-            throw new IllegalArgumentException("receivedAt must be present only for RECEIVED deliveries");
+            throw new IllegalArgumentException("acceptedAt must be present only for ACCEPTED deliveries");
         }
     }
 
@@ -333,7 +293,6 @@ public final class NotificationDelivery {
     public Instant getNextAttemptAt() { return nextAttemptAt; }
     public Instant getLastAttemptAt() { return lastAttemptAt; }
     public Instant getAcceptedAt() { return acceptedAt; }
-    public Instant getReceivedAt() { return receivedAt; }
     public String getLastError() { return lastError; }
     public long getVersion() { return version; }
 

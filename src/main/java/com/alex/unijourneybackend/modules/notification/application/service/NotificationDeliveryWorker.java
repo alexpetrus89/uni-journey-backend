@@ -23,6 +23,8 @@ import com.alex.unijourneybackend.modules.notification.domain.model.Notification
 @Service
 public class NotificationDeliveryWorker {
 
+    static final String OFFLINE = "Recipient offline: the notification is in their list at the next sign-in";
+
     private final NotificationDeliveryClaimService claimService;
     private final NotificationDeliveryFinalizationService finalizationService;
 
@@ -73,9 +75,7 @@ public class NotificationDeliveryWorker {
         NotificationDeliveryResult result;
 
         try {
-            dispatch(delivery);
-
-            result = NotificationDeliveryResult.success(null);
+            result = dispatch(delivery);
 
         } catch (Exception exception) {
             result = NotificationDeliveryResult.failure(exception.getClass().getSimpleName(), resolveErrorMessage(exception));
@@ -84,17 +84,15 @@ public class NotificationDeliveryWorker {
         finalizationService.finalizeAttempt(delivery.getId(), attempt.getId(), result, Instant.now());
     }
 
-    private void dispatch(NotificationDelivery delivery) {
+    private NotificationDeliveryResult dispatch(NotificationDelivery delivery) {
 
         if (delivery.getChannel() == NotificationChannel.EMAIL) {
             sendEmail(delivery);
-            return;
+            return NotificationDeliveryResult.success(null);
         }
 
-        if (delivery.getChannel() == NotificationChannel.WEB_SOCKET) {
-            sendWebSocket(delivery);
-            return;
-        }
+        if (delivery.getChannel() == NotificationChannel.WEB_SOCKET)
+            return sendWebSocket(delivery);
 
         throw new IllegalStateException("Unsupported notification channel: " + delivery.getChannel());
     }
@@ -103,7 +101,11 @@ public class NotificationDeliveryWorker {
         emailTransport.send(delivery.getRecipientEmail(), delivery.getSubject(), delivery.getMessage());
     }
 
-    private void sendWebSocket(NotificationDelivery delivery) {
+    /**
+     * Pushes to the recipient's open sessions. Offline: nothing is sent and nothing is retried,
+     * because the notification is stored and the frontend loads the list at sign-in.
+     */
+    private NotificationDeliveryResult sendWebSocket(NotificationDelivery delivery) {
         if (delivery.getNotificationId() == null) {
             throw new IllegalStateException("WebSocket delivery requires an associated notification");
         }
@@ -113,6 +115,9 @@ public class NotificationDeliveryWorker {
             .orElseThrow(() -> new IllegalStateException("Notification not found: " + delivery.getNotificationId()));
 
         String username = recipientResolver.resolveUsername(delivery.getRecipientUserId());
+
+        if (!webSocketTransport.isConnected(username))
+            return NotificationDeliveryResult.skipped(OFFLINE);
 
         NotificationMessageContent content = new NotificationMessageContent(
             notification.getId(),
@@ -133,6 +138,7 @@ public class NotificationDeliveryWorker {
             notification.getType(),
             message
         );
+        return NotificationDeliveryResult.success(null);
     }
 
     private String resolveErrorMessage(Exception exception) {

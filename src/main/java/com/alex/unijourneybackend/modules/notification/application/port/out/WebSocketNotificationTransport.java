@@ -14,5 +14,8 @@ public interface WebSocketNotificationTransport {
      */
     void send(String username, String eventType, NotificationDeliveryMessage message);
 
+    /** Whether the user has at least one open WebSocket session on this instance. */
+    boolean isConnected(String username);
+
 
 }

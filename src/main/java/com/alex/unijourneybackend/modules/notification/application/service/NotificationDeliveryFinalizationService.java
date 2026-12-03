@@ -13,7 +13,6 @@ import org.springframework.transaction.annotation.Transactional;
 import com.alex.unijourneybackend.modules.notification.application.dto.NotificationDeliveryResult;
 import com.alex.unijourneybackend.modules.notification.application.port.out.NotificationDeliveryAttemptRepositoryPort;
 import com.alex.unijourneybackend.modules.notification.application.port.out.NotificationDeliveryRepositoryPort;
-import com.alex.unijourneybackend.modules.notification.domain.model.NotificationChannel;
 import com.alex.unijourneybackend.modules.notification.domain.model.NotificationDelivery;
 import com.alex.unijourneybackend.modules.notification.domain.model.NotificationDeliveryAttempt;
 import com.alex.unijourneybackend.modules.notification.domain.valueobject.NotificationDeliveryAttemptStatus;
@@ -27,14 +26,12 @@ public class NotificationDeliveryFinalizationService {
 
     private final int maxAttempts;
     private final Duration retryDelay;
-    private final Duration acknowledgementTimeout;
 
     public NotificationDeliveryFinalizationService(
         NotificationDeliveryRepositoryPort deliveryRepository,
         NotificationDeliveryAttemptRepositoryPort attemptRepository,
         @Value("${app.notification.delivery.max-attempts:5}") int maxAttempts,
-        @Value("${app.notification.delivery.retry-delay:PT1M}") Duration retryDelay,
-        @Value("${app.notification.delivery.acknowledgement-timeout:PT30S}") Duration acknowledgementTimeout
+        @Value("${app.notification.delivery.retry-delay:PT1M}") Duration retryDelay
     ) {
         this.deliveryRepository = Objects.requireNonNull(deliveryRepository);
         this.attemptRepository = Objects.requireNonNull(attemptRepository);
@@ -45,12 +42,8 @@ public class NotificationDeliveryFinalizationService {
         if (retryDelay.isNegative() || retryDelay.isZero())
             throw new IllegalArgumentException("Retry delay must be positive");
 
-        if (acknowledgementTimeout.isNegative() || acknowledgementTimeout.isZero())
-            throw new IllegalArgumentException("Acknowledgement timeout must be positive");
-
         this.maxAttempts = maxAttempts;
         this.retryDelay = retryDelay;
-        this.acknowledgementTimeout = acknowledgementTimeout;
     }
 
     @Transactional
@@ -70,57 +63,22 @@ public class NotificationDeliveryFinalizationService {
 
         validateAttempt(delivery, attempt);
 
-        if (result.successful()) finalizeSuccess(delivery, attempt, result, now);
-        else finalizeFailure(delivery, attempt, result, now);
-    }
-
-    private void finalizeSuccess(
-        NotificationDelivery delivery,
-        NotificationDeliveryAttempt attempt,
-        NotificationDeliveryResult result,
-        Instant now
-    ) {
-        attempt.completeSuccessfully(now, result.transportReference());
-
-        switch (delivery.getChannel()) {
-            case EMAIL -> delivery.markAccepted(now);
-
-            case WEB_SOCKET -> {
-                if (delivery.getStatus() == NotificationDeliveryStatus.PROCESSING) {
-                    delivery.markAwaitingAck(now.plus(acknowledgementTimeout));
-                } else if (delivery.getStatus() != NotificationDeliveryStatus.RECEIVED) {
-                    throw new IllegalStateException("Unexpected notification delivery status: " + delivery.getStatus());
-                }
+        switch (result.outcome()) {
+            case SENT -> {
+                attempt.completeSuccessfully(now, result.transportReference());
+                delivery.markAccepted(now);
             }
-            default -> throw new IllegalStateException("Unsupported notification channel: " + delivery.getChannel());
-        }
-
-        attemptRepository.save(attempt);
-        deliveryRepository.save(delivery);
-    }
-
-    private void finalizeFailure(
-        NotificationDelivery delivery,
-        NotificationDeliveryAttempt attempt,
-        NotificationDeliveryResult result,
-        Instant now
-    ) {
-        if (delivery.getChannel() == NotificationChannel.WEB_SOCKET
-            && delivery.getStatus() == NotificationDeliveryStatus.RECEIVED) {
-            attempt.completeSuccessfully(now, null);
-
-            attemptRepository.save(attempt);
-            deliveryRepository.save(delivery);
-            return;
-        }
-
-
-        attempt.markFailed(now, result.errorCode(), result.errorMessage());
-
-        if (attempt.getAttemptNumber() >= maxAttempts) {
-            delivery.markFailed(result.errorMessage());
-        } else {
-            delivery.scheduleRetry(now.plus(retryDelay), result.errorMessage());
+            case SKIPPED -> {
+                attempt.completeSuccessfully(now, null);
+                delivery.markSkipped(result.errorMessage());
+            }
+            case FAILED -> {
+                attempt.markFailed(now, result.errorCode(), result.errorMessage());
+                if (attempt.getAttemptNumber() >= maxAttempts)
+                    delivery.markFailed(result.errorMessage());
+                else
+                    delivery.scheduleRetry(now.plus(retryDelay), result.errorMessage());
+            }
         }
 
         attemptRepository.save(attempt);
@@ -131,8 +89,8 @@ public class NotificationDeliveryFinalizationService {
         if (!delivery.getId().equals(attempt.getDeliveryId()))
             throw new IllegalStateException("The attempt does not belong to the specified delivery");
 
-        if (delivery.getStatus() != NotificationDeliveryStatus.PROCESSING && delivery.getStatus() != NotificationDeliveryStatus.RECEIVED)
-            throw new IllegalStateException("Notification delivery is not processing or already received: " + delivery.getId());
+        if (delivery.getStatus() != NotificationDeliveryStatus.PROCESSING)
+            throw new IllegalStateException("Notification delivery is not processing: " + delivery.getId());
 
         if (attempt.getStatus() != NotificationDeliveryAttemptStatus.IN_PROGRESS)
             throw new IllegalStateException("Attempt is not in IN_PROGRESS status: " + attempt.getStatus());

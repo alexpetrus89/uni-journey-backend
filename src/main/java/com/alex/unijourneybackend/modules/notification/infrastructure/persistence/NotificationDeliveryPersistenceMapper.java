@@ -32,7 +32,6 @@ public class NotificationDeliveryPersistenceMapper {
             entity.getNextAttemptAt(),
             entity.getLastAttemptAt(),
             entity.getAcceptedAt(),
-            entity.getReceivedAt(),
             entity.getLastError(),
             entity.getVersion()
         );

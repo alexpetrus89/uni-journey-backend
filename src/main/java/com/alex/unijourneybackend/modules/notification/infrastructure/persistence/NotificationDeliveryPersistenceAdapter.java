@@ -70,7 +70,6 @@ public class NotificationDeliveryPersistenceAdapter
             delivery.getNextAttemptAt(),
             delivery.getLastAttemptAt(),
             delivery.getAcceptedAt(),
-            delivery.getReceivedAt(),
             delivery.getLastError()
         );
 

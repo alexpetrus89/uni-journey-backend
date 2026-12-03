@@ -67,9 +67,6 @@ public class NotificationDeliveryJpaEntity {
     @Column(name = "accepted_at")
     private Instant acceptedAt;
 
-    @Column(name = "received_at")
-    private Instant receivedAt;
-
     @Column(name = "last_error", columnDefinition = "TEXT")
     private String lastError;
 
@@ -107,8 +104,6 @@ public class NotificationDeliveryJpaEntity {
 
     public Instant getAcceptedAt() { return acceptedAt; }
 
-    public Instant getReceivedAt() { return receivedAt; }
-
     public String getLastError() { return lastError; }
 
     public long getVersion() { return version; }
@@ -128,7 +123,6 @@ public class NotificationDeliveryJpaEntity {
         this.nextAttemptAt = delivery.getNextAttemptAt();
         this.lastAttemptAt = delivery.getLastAttemptAt();
         this.acceptedAt = delivery.getAcceptedAt();
-        this.receivedAt = delivery.getReceivedAt();
         this.lastError = delivery.getLastError();
     }
 

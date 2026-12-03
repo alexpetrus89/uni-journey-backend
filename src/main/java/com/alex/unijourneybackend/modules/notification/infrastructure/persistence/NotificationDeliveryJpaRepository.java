@@ -50,7 +50,6 @@ public interface NotificationDeliveryJpaRepository
             next_attempt_at,
             last_attempt_at,
             accepted_at,
-            received_at,
             last_error,
             version
         )
@@ -69,7 +68,6 @@ public interface NotificationDeliveryJpaRepository
             :nextAttemptAt,
             :lastAttemptAt,
             :acceptedAt,
-            :receivedAt,
             :lastError,
             0
         )
@@ -94,7 +92,6 @@ public interface NotificationDeliveryJpaRepository
         @Param("nextAttemptAt") Instant nextAttemptAt,
         @Param("lastAttemptAt") Instant lastAttemptAt,
         @Param("acceptedAt") Instant acceptedAt,
-        @Param("receivedAt") Instant receivedAt,
         @Param("lastError") String lastError
     );
 
