@@ -2,6 +2,7 @@ package com.alex.unijourneybackend;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledIfEnvironmentVariable;
 import org.springframework.beans.factory.BeanFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -14,6 +15,8 @@ import org.springframework.context.ApplicationContext;
  */
 @SpringBootTest(properties = "spring.main.lazy-initialization=true")
 @ActiveProfiles("dev")
+// GitHub Actions sets CI=true: there is no local stack there (the other tests use Testcontainers)
+@DisabledIfEnvironmentVariable(named = "CI", matches = "true", disabledReason = "needs the local stack (Vault, Postgres...)")
 class UniJourneyBackendApplicationTests {
 
 	@Autowired
