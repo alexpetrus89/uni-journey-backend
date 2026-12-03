@@ -14,7 +14,7 @@ public class AdminMapper {
         return new AdminView(
             admin.getId().toString(),
             admin.getUsername(),
-            admin.getRole().name(),
+            "ADMIN",
             admin.getFirstName(),
             admin.getLastName(),
             admin.getDob(),

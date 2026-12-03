@@ -20,7 +20,7 @@ public class RegistrationResultFactory {
         return new RegistrationResult(
             user.getId().toString(),
             user.getUsername(),
-            user.getRole().name(),
+            user.primaryRole().name(),
             REGISTRATION_SUCCESS_MESSAGE,
             referenceCode
         );

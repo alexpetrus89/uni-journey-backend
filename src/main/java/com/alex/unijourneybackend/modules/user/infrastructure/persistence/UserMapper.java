@@ -33,6 +33,7 @@ public abstract class UserMapper {
     // =========================
     @Mapping(target = "id", ignore = true) // impostato solo alla creazione, vedi completeUser
     @Mapping(target = "credentials", ignore = true)  // gestite a mano, vedi completeUser
+    @Mapping(target = "roles", ignore = true)        // set vivo sincronizzato a mano, vedi completeUser
     public abstract void copyInto(UserSnapshot snapshot, @MappingTarget UserJpaEntity entity);
 
     @Mapping(target = "user", ignore = true)
@@ -100,6 +101,10 @@ public abstract class UserMapper {
             entity.setCredentials(credentials);
         }
         copyInto(snapshot.credentials(), credentials);
+
+        entity.getRoles().retainAll(snapshot.roles());
+        entity.getRoles().addAll(snapshot.roles());
+
     }
 
     // Rimuove solo ciò che il dominio ha scartato, aggiunge solo il nuovo

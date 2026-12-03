@@ -20,7 +20,7 @@ public class DeletionResultFactory {
         return new DeletionResult(
             user.getId().toString(),
             user.getUsername(),
-            user.getRole().name(),
+            user.primaryRole().name(),
             DELETION_SUCCESS_MESSAGE,
             referenceCode
         );

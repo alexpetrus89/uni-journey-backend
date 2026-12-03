@@ -50,8 +50,8 @@ public class Student extends User {
     }
 
     private static UserSnapshot validateStudentSnapshot(UserSnapshot snapshot) {
-        if (snapshot.role() != RoleType.STUDENT)
-            throw new InvalidDomainStateException("User [%s] is stored as student but has role %s".formatted(snapshot.username(), snapshot.role()));
+        if (!snapshot.roles().contains(RoleType.STUDENT))
+            throw new InvalidDomainStateException("User [%s] is stored as student but has roles %s".formatted(snapshot.username(), snapshot.roles()));
         return snapshot;
     }
 

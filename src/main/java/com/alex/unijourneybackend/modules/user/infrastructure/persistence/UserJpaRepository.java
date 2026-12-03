@@ -8,6 +8,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
 import com.alex.unijourneybackend.modules.user.infrastructure.persistence.embeddable.UserIdEmbeddable;
@@ -59,7 +61,9 @@ public interface UserJpaRepository
      * @param pageable
      * @return Page<User>
      */
-    Page<UserJpaEntity> findByRole(RoleType role, Pageable pageable);
+    @Query("select u from UserJpaEntity u join u.roles r where r = :role")
+    Page<UserJpaEntity> findByRole(@Param("role") RoleType role, Pageable pageable);
+
 
 
     /**

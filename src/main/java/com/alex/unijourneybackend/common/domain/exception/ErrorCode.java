@@ -25,6 +25,8 @@ public enum ErrorCode {
     ACCESS_DENIED(ErrorCategory.FORBIDDEN, "Access denied"),
     CSRF_TOKEN_INVALID(ErrorCategory.FORBIDDEN, "Invalid or missing CSRF token"),
     SELF_REGISTRATION_NOT_ALLOWED(ErrorCategory.FORBIDDEN, "Public registration is not allowed for this role"),
+    ROLE_NOT_GRANTED(ErrorCategory.FORBIDDEN, "This account does not have the requested role"),
+    SELF_ACTION_FORBIDDEN(ErrorCategory.FORBIDDEN, "Administrators cannot change their own account"),
 
     // 404
     RESOURCE_NOT_FOUND(ErrorCategory.NOT_FOUND, "Resource not found"),
@@ -35,6 +37,11 @@ public enum ErrorCode {
     PASSWORD_REUSED(ErrorCategory.CONFLICT, "Password already used"),
     STATE_CONFLICT(ErrorCategory.CONFLICT, "Operation not allowed in the current state"),
     CONCURRENT_MODIFICATION(ErrorCategory.CONFLICT, "The resource was modified by another request"),
+    PROFILE_EXISTS(ErrorCategory.CONFLICT, "The account already has this profile"),
+    LAST_PROFILE(ErrorCategory.CONFLICT, "The last profile of an account cannot be removed"),
+    CONFLICT_OF_INTEREST(ErrorCategory.CONFLICT, "Conflict of interest"),
+    ACCOUNT_EXISTS(ErrorCategory.CONFLICT, "Account already exists"),
+
 
     // protocollo HTTP (status preso dall'eccezione di Spring)
     METHOD_NOT_ALLOWED(ErrorCategory.PROTOCOL, "Method not allowed"),

@@ -1,6 +1,8 @@
 package com.alex.unijourneybackend.modules.user.infrastructure.persistence;
 
 import java.time.LocalDate;
+import java.util.HashSet;
+import java.util.Set;
 
 import org.hibernate.annotations.SQLDelete;
 import org.hibernate.annotations.SQLRestriction;
@@ -14,7 +16,9 @@ import com.alex.unijourneybackend.modules.user.infrastructure.persistence.embedd
 import com.alex.unijourneybackend.modules.user.infrastructure.persistence.embeddable.UserIdEmbeddable;
 
 import jakarta.persistence.CascadeType;
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.EmbeddedId;
 import jakarta.persistence.Entity;
@@ -23,6 +27,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Inheritance;
 import jakarta.persistence.InheritanceType;
+import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 
@@ -66,11 +71,14 @@ public abstract class UserJpaEntity extends SoftDeletableJpaEntity {
 
 
     // =========================
-    // Role
+    // Roles (V11): one row per profile of the account. The legacy users.role column is not mapped.
     // =========================
+    // EAGER: authentication and every account read need the roles.
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "USER_ROLES", schema = "auth", joinColumns = @JoinColumn(name = "user_id"))
     @Enumerated(EnumType.STRING)
-    @Column(name = "role", nullable = false)
-    private RoleType role;
+    @Column(name = "role", nullable = false, length = 20)
+    private final Set<RoleType> roles = new HashSet<>();
 
 
     // =========================
@@ -120,8 +128,9 @@ public abstract class UserJpaEntity extends SoftDeletableJpaEntity {
     public PhoneNumberEmbeddable getPhoneNumber() { return phoneNumber; }
     public void setPhoneNumber(PhoneNumberEmbeddable phoneNumber) { this.phoneNumber = phoneNumber; }
 
-    public RoleType getRole() { return role; }
-    public void setRole(RoleType role) { this.role = role; }
+    /** Live set: UserMapper synchronizes it in place. */
+    public Set<RoleType> getRoles() { return roles; }
+
 
     public AddressEmbeddable getAddress() { return address; }
     public void setAddress(AddressEmbeddable address) { this.address = address; }

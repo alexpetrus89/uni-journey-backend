@@ -36,8 +36,8 @@ public class Admin extends User {
     }
 
     private static UserSnapshot requireAdminSnapshot(UserSnapshot snapshot) {
-        if (snapshot.role() != RoleType.ADMIN)
-            throw new InvalidDomainStateException("User [%s] is stored as admin but has role %s".formatted(snapshot.username(), snapshot.role()));
+        if (!snapshot.roles().contains(RoleType.ADMIN))
+            throw new InvalidDomainStateException("User [%s] is stored as admin but has roles %s".formatted(snapshot.username(), snapshot.roles()));
         return snapshot;
     }
 

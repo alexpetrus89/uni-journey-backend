@@ -43,7 +43,11 @@ public class UserPersistenceAdapter implements UserRepositoryPort {
      */
     private static final String RECORD_FAILED_LOGIN_SQL = """
         WITH target AS (
-            SELECT c.user_id, c.locked AS was_locked, u.username, u.role
+            SELECT c.user_id, c.locked AS was_locked, u.username,
+                   (SELECT r.role FROM auth.user_roles r WHERE r.user_id = u.id
+                    ORDER BY CASE r.role WHEN 'ADMIN' THEN 0 WHEN 'PROFESSOR' THEN 1 ELSE 2 END
+                    LIMIT 1) AS role
+
             FROM auth.credentials c
             JOIN auth.users u ON u.id = c.user_id
             WHERE u.username = :username AND u.deleted = false

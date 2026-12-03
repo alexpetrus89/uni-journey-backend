@@ -34,8 +34,8 @@ public class Professor extends User {
     }
 
     private static UserSnapshot requireProfessorRole(UserSnapshot snapshot) {
-        if (snapshot.role() != RoleType.PROFESSOR)
-            throw new InvalidDomainStateException("User [%s] is stored as professor but has role %s".formatted(snapshot.username(), snapshot.role()));
+        if (!snapshot.roles().contains(RoleType.PROFESSOR))
+            throw new InvalidDomainStateException("User [%s] is stored as professor but has roles %s".formatted(snapshot.username(), snapshot.roles()));
         return snapshot;
     }
 

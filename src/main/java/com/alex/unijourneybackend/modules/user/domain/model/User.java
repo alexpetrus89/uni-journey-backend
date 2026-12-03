@@ -6,11 +6,15 @@ import java.time.Period;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Set;
 
 import com.alex.unijourneybackend.common.domain.exception.InvalidDomainStateException;
+import com.alex.unijourneybackend.common.domain.exception.LastProfileException;
+import com.alex.unijourneybackend.common.domain.exception.ProfileExistsException;
 import com.alex.unijourneybackend.common.events.domain.model.DomainEvent;
 import com.alex.unijourneybackend.common.events.domain.model.HasDomainEvents;
 import com.alex.unijourneybackend.common.domain.guard.Guard;
@@ -20,14 +24,19 @@ import com.alex.unijourneybackend.modules.user.domain.event.AccountLockedEvent;
 import com.alex.unijourneybackend.modules.user.domain.event.UserRegisteredEvent;
 import com.alex.unijourneybackend.modules.user.domain.port.PasswordEncoderPort;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.Address;
-import com.alex.unijourneybackend.modules.user.domain.valueobject.Permission;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.PhoneNumber;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.TaxCode;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 import com.alex.unijourneybackend.common.domain.exception.DomainValidationException;
 
-public abstract class User implements HasDomainEvents {
+/**
+ * The account of a person: identity, personal data, credentials and the set of roles it holds.
+ * <p>
+ * Every role corresponds to a profile owned by another module (student, professor, admin),
+ * keyed by this account's id. An active account holds at least one role.
+ */
+public class User implements HasDomainEvents {
 
     public static final int USERNAME_MAX_LENGTH = 50;
     /** Failed logins after which the account is locked (see Credentials#registerFailedLogin). */
@@ -41,7 +50,7 @@ public abstract class User implements HasDomainEvents {
     private LocalDate dob;
     private TaxCode taxCode;
     private PhoneNumber phoneNumber;
-    private RoleType role;
+    private final Set<RoleType> roles;
     private Address address;
     private final Credentials credentials;
     private boolean deleted;
@@ -50,7 +59,7 @@ public abstract class User implements HasDomainEvents {
     // =========================
     // Constructors
     // =========================
-    protected User(
+    public User(
         String username,
         String firstName,
         String lastName,
@@ -65,7 +74,7 @@ public abstract class User implements HasDomainEvents {
         this.lastName = validateText(lastName, "lastName", NAME_MAX_LENGTH);
         this.dob = Objects.requireNonNull(dob, "dob must not be null");
         this.taxCode = Objects.requireNonNull(taxCode, "taxCode must not be null");
-        this.role = Objects.requireNonNull(role, "role must not be null");
+        this.roles = EnumSet.of(Objects.requireNonNull(role, "role must not be null"));
         this.address = Objects.requireNonNull(address, "address must not be null");
         this.credentials = Credentials.createNew();
         validateAdult();
@@ -74,7 +83,7 @@ public abstract class User implements HasDomainEvents {
     }
 
     // Ricostruzione dalla persistenza (sostituisce @PostLoad)
-    protected User(UserSnapshot s) {
+    public User(UserSnapshot s) {
         this.id = s.id();
         this.username = s.username();
         this.firstName = s.firstName();
@@ -82,10 +91,14 @@ public abstract class User implements HasDomainEvents {
         this.dob = s.dob();
         this.taxCode = s.taxCode();
         this.phoneNumber = s.phoneNumber();
-        this.role = s.role();
+        this.roles = s.roles() == null || s.roles().isEmpty()
+            ? EnumSet.noneOf(RoleType.class)
+            : EnumSet.copyOf(s.roles());
         this.address = s.address();
         this.credentials = Credentials.restore(s.credentials());
         this.deleted = s.deleted();
+        if (!deleted && roles.isEmpty())
+            throw new InvalidDomainStateException("User [%s] has no role in persistent store".formatted(username));
         if (!isAdult())
             throw new InvalidDomainStateException("User [%s] has invalid age in persistent store".formatted(username));
     }
@@ -99,7 +112,7 @@ public abstract class User implements HasDomainEvents {
             dob,
             taxCode,
             phoneNumber,
-            role,
+            Set.copyOf(roles),
             address,
             credentials.snapshot(),
             deleted
@@ -112,7 +125,7 @@ public abstract class User implements HasDomainEvents {
     // =========================
     public void changePassword(PasswordEncoderPort encoder, PasswordRuleEngine ruleEngine, String raw) {
         credentials.changePassword(encoder, ruleEngine, raw);
-        registerEvent(PasswordChangedEvent.create(id.toString(), username, role));
+        registerEvent(PasswordChangedEvent.create(id.toString(), username, primaryRole()));
     }
 
     public void encodePassword(PasswordEncoderPort encoder, PasswordRuleEngine ruleEngine, String raw) {
@@ -125,7 +138,7 @@ public abstract class User implements HasDomainEvents {
     // =========================
     public void registerFailedLogin() {
         if (credentials.registerFailedLogin())
-            registerEvent(AccountLockedEvent.create(id.toString(), username, role));
+            registerEvent(AccountLockedEvent.create(id.toString(), username, primaryRole()));
     }
     public void unlock() { credentials.unlock(); }
     public void resetLoginAttempts() { credentials.resetLoginAttempts(); }
@@ -139,7 +152,6 @@ public abstract class User implements HasDomainEvents {
     public boolean hasValidCredentials() { return credentials.hasValidCredentials(); }
     public Instant getLastFailedLogin() { return credentials.lastFailedLogin(); }
     public int getFailedLoginAttempts() { return credentials.failedLoginAttempts(); }
-    public Set<Permission> getPermissions() { return role.permissions(); }
 
     /**
      * Exposed exclusively for authentication infrastructure
@@ -158,7 +170,14 @@ public abstract class User implements HasDomainEvents {
     public LocalDate getDob() { return dob; }
     public TaxCode getTaxCode() { return taxCode; }
     public PhoneNumber getPhoneNumber() { return phoneNumber; }
-    public RoleType getRole() { return role; }
+    /** The roles of the account (unmodifiable). */
+    public Set<RoleType> getRoles() { return Collections.unmodifiableSet(roles); }
+    public boolean hasRole(RoleType role) { return roles.contains(role); }
+    /** The highest role (ADMIN, then PROFESSOR, then STUDENT), used where a single role is expected. */
+    public RoleType primaryRole() {
+        return roles.stream().min(RoleType.BY_PRIORITY)
+            .orElseThrow(() -> new InvalidDomainStateException("User [%s] has no role".formatted(username)));
+    }
     public Address getAddress() { return address; }
     public boolean isDeleted() { return deleted; }
     public final int getAge() { return Period.between(dob, LocalDate.now(ZoneId.systemDefault())).getYears(); }
@@ -179,9 +198,28 @@ public abstract class User implements HasDomainEvents {
         validateAdult();
     }
     public void changeTaxCode(TaxCode taxCode) { this.taxCode = Objects.requireNonNull(taxCode, "taxCode must not be null"); }
-    public void changeRole(RoleType role) { this.role = Objects.requireNonNull(role, "role must not be null"); }
     public void changeAddress(Address a) { this.address = Objects.requireNonNull(a, "address must not be null"); }
     public void changePhone(PhoneNumber phoneNumber) { this.phoneNumber = Objects.requireNonNull(phoneNumber, "phone must not be null"); }
+
+
+    // =========================
+    // Roles (one per profile)
+    // =========================
+    /** Adds a role (a new profile of the account). */
+    public void grantRole(RoleType role) {
+        Objects.requireNonNull(role, "role must not be null");
+        if (roles.contains(role)) throw new ProfileExistsException(role.name());
+        roles.add(role);
+    }
+
+    /** Removes a role; the last one cannot be removed (the account must be deleted instead). */
+    public void revokeRole(RoleType role) {
+        Objects.requireNonNull(role, "role must not be null");
+        if (!roles.contains(role))
+            throw new NoSuchElementException("The account has no %s profile.".formatted(role.name()));
+        if (roles.size() == 1) throw new LastProfileException(role.name());
+        roles.remove(role);
+    }
 
 
     // =========================

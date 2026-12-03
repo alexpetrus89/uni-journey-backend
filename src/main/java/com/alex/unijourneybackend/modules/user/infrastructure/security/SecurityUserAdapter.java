@@ -52,8 +52,9 @@ public class SecurityUserAdapter implements UserDetails, CredentialsContainer {
 
     private static List<GrantedAuthority> authoritiesOf(User user) {
         List<GrantedAuthority> authorities = new ArrayList<>();
-        authorities.add(new SimpleGrantedAuthority("ROLE_" + user.getRole().name()));
-        user.getPermissions()
+        authorities.add(new SimpleGrantedAuthority(user.primaryRole().authority()));
+        user.primaryRole().permissions()
+
             .stream()
             .map(p -> new SimpleGrantedAuthority(p.name()))
             .forEach(authorities::add);
