@@ -9,6 +9,7 @@ import com.alex.unijourneybackend.modules.password_policy.domain.policy.Password
 import com.alex.unijourneybackend.modules.password_policy.domain.policy.PasswordRule;
 import com.alex.unijourneybackend.modules.password_policy.domain.policy.PasswordRuleEngine;
 import com.alex.unijourneybackend.modules.password_policy.domain.rule.BlacklistPasswordRule;
+import com.alex.unijourneybackend.modules.password_policy.domain.policy.PasswordPolicy;
 import com.alex.unijourneybackend.modules.password_policy.domain.rule.LengthPasswordRule;
 import com.alex.unijourneybackend.modules.password_policy.domain.rule.RegexPasswordRule;
 
@@ -23,9 +24,14 @@ public class UniJourneyPasswordRulesConfig {
     }
 
     @Bean
+    PasswordPolicy passwordPolicy(PasswordProperties p) {
+        return new PasswordPolicy(p.getMinLength(), p.getMaxLength(), p.getSpecialCharacters());
+    }
+
+    @Bean
     @SuppressWarnings("unused")
-    PasswordRule lengthRule(PasswordProperties p) {
-        return new LengthPasswordRule(p.getMinLength());
+    PasswordRule lengthRule(PasswordPolicy policy) {
+        return new LengthPasswordRule(policy.minLength(), policy.maxLength());
     }
 
     @Bean
@@ -48,9 +54,9 @@ public class UniJourneyPasswordRulesConfig {
 
     @Bean
     @SuppressWarnings("unused")
-    PasswordRule specialRule(PasswordProperties p) {
-        return new RegexPasswordRule(p.getPattern().get("special"),
-            "Password must contain at least one special character " + p.getSpecialDescription(), 13);
+    PasswordRule specialRule(PasswordPolicy policy) {
+        return new RegexPasswordRule(policy.specialCharacterRegex(),
+            "Password must contain at least one special character (" + policy.specialCharacters() + ")", 13);
     }
 
     @Bean

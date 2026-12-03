@@ -96,6 +96,7 @@ class AuthorizationRulesTest {
         new Endpoint(HttpMethod.POST, "/api/v1/registration", Access.PUBLIC),
         new Endpoint(HttpMethod.POST, "/api/v1/password/forgot", Access.PUBLIC),
         new Endpoint(HttpMethod.POST, "/api/v1/password/reset", Access.PUBLIC),
+        new Endpoint(HttpMethod.GET, "/api/v1/password/policy", Access.PUBLIC),
         new Endpoint(HttpMethod.GET, "/api/v1/degree-course/catalog", Access.PUBLIC),
         new Endpoint(HttpMethod.GET, "/api/v1/course/read/public/INGEGNERIA", Access.PUBLIC),
 

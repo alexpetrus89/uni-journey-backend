@@ -1,47 +1,25 @@
 package com.alex.unijourneybackend.modules.password_policy.domain.policy;
 
+import java.util.Objects;
 
-public class PasswordPolicy {
+/**
+ * The configurable part of the password rules, shared by the rule engine and by clients
+ * (GET /api/v1/password/policy) so the frontend checklist never drifts from the backend.
+ * Upper case, lower case and digit are always required.
+ */
+public record PasswordPolicy(int minLength, int maxLength, String specialCharacters) {
 
-    private final int minLength;
-    private final boolean requireUppercase;
-    private final boolean requireLowercase;
-    private final boolean requireDigit;
-    private final boolean requireSpecial;
-
-    public PasswordPolicy(
-        int minLength,
-        boolean requireUppercase,
-        boolean requireLowercase,
-        boolean requireDigit,
-        boolean requireSpecial
-    ) {
-        this.minLength = minLength;
-        this.requireUppercase = requireUppercase;
-        this.requireLowercase = requireLowercase;
-        this.requireDigit = requireDigit;
-        this.requireSpecial = requireSpecial;
+    public PasswordPolicy {
+        if (minLength < 1) throw new IllegalArgumentException("minLength must be positive");
+        if (maxLength < minLength) throw new IllegalArgumentException("maxLength must be >= minLength");
+        Objects.requireNonNull(specialCharacters, "specialCharacters must not be null");
+        if (specialCharacters.isBlank()) throw new IllegalArgumentException("specialCharacters must not be blank");
     }
 
-    public int getMinLength() {
-        return minLength;
+    /** Regex matching a password that contains at least one of {@link #specialCharacters()}. */
+    public String specialCharacterRegex() {
+        StringBuilder set = new StringBuilder();
+        specialCharacters.chars().forEach(c -> set.append('\\').append((char) c));
+        return ".*[" + set + "].*";
     }
-
-    public boolean requireUppercase() {
-        return requireUppercase;
-    }
-
-    public boolean requireLowercase() {
-        return requireLowercase;
-    }
-
-    public boolean requireDigit() {
-        return requireDigit;
-    }
-
-    public boolean requireSpecial() {
-        return requireSpecial;
-    }
-
-
 }

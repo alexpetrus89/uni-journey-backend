@@ -13,6 +13,7 @@
         "/api/v1/registration",
         "/api/v1/password/forgot",
         "/api/v1/password/reset",
+        "/api/v1/password/policy",
         "/api/v1/degree-course/catalog",
         "/api/v1/course/read/public/**",
         "/swagger-ui/**",

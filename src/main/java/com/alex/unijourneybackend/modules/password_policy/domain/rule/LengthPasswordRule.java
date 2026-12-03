@@ -6,10 +6,13 @@ import com.alex.unijourneybackend.modules.password_policy.domain.policy.Password
 public class LengthPasswordRule implements PasswordRule {
 
     private final int minLength;
+    private final int maxLength;
 
-    public LengthPasswordRule(int minLength) {
+    public LengthPasswordRule(int minLength, int maxLength) {
         if (minLength < 1) throw new IllegalArgumentException("minLength must be positive");
+        if (maxLength < minLength) throw new IllegalArgumentException("maxLength must be >= minLength");
         this.minLength = minLength;
+        this.maxLength = maxLength;
     }
 
     @Override
@@ -19,6 +22,8 @@ public class LengthPasswordRule implements PasswordRule {
     public PasswordValidationResult validate(String password) {
         if (password.length() < minLength)
             return PasswordValidationResult.invalid("Password must be at least " + minLength + " characters");
+        if (password.length() > maxLength)
+            return PasswordValidationResult.invalid("Password must be at most " + maxLength + " characters");
         return PasswordValidationResult.valid();
     }
 

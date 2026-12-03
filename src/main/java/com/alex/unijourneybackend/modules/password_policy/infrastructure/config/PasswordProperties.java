@@ -10,19 +10,22 @@ import org.springframework.stereotype.Component;
 public class PasswordProperties {
 
     private int minLength;
+    private int maxLength;
+    private String specialCharacters;
     private Map<String,String> pattern;
-    private String specialDescription;
     private Blacklist blacklist = new Blacklist();
 
     public int getMinLength() { return minLength; }
+    public int getMaxLength() { return maxLength; }
+    public String getSpecialCharacters() { return specialCharacters; }
     public Map<String,String> getPattern() { return pattern; }
     public Blacklist getBlacklist() { return blacklist; }
-    public String getSpecialDescription() { return specialDescription; }
 
     public void setMinLength(int minLength) { this.minLength = minLength; }
+    public void setMaxLength(int maxLength) { this.maxLength = maxLength; }
+    public void setSpecialCharacters(String specialCharacters) { this.specialCharacters = specialCharacters; }
     public void setPattern(Map<String,String> pattern) { this.pattern = pattern; }
     public void setBlacklist(Blacklist blacklist) { this.blacklist = blacklist; }
-    public void setSpecialDescription(String specialDescription) { this.specialDescription = specialDescription; }
 
     public static class Blacklist {
 

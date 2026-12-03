@@ -18,7 +18,7 @@ class PasswordRuleEngineTest {
     private final PasswordRuleEngine engine = new PasswordRuleEngine(List.of(
         new BlacklistPasswordRule(Set.of("Password123!")::contains),
         new RegexPasswordRule(".*\\d.*", "digit required", 12),
-        new LengthPasswordRule(10)));
+        new LengthPasswordRule(10, 64)));
 
     @Test
     void validPasswordPassesEveryRule() {

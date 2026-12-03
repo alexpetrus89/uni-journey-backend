@@ -31,12 +31,10 @@ public record RegistrationRequest(
     String username,
 
     @NotBlank(message = "Password is mandatory")
-    @Size(min = 8, max = 30, message = "Password must be between 8 and 30 characters")
     @ValidPassword
     String password,
 
     @NotBlank(message = "Password confirmation is mandatory")
-    @Size(min = 8, max = 30, message = "Password confirmation must be between 8 and 30 characters")
     String confirm,
 
     @NotBlank(message = "First name is mandatory")

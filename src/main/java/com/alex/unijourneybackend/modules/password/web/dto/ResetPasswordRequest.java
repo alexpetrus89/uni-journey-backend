@@ -1,7 +1,7 @@
 package com.alex.unijourneybackend.modules.password.web.dto;
 
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
+import com.alex.unijourneybackend.modules.password_policy.application.validation.ValidPassword;
 
 public record ResetPasswordRequest(
 
@@ -9,7 +9,7 @@ public record ResetPasswordRequest(
     String token,
 
     @NotBlank(message = "Password is mandatory")
-    @Size(min = 8, max = 30, message = "Password must be between 8 and 30 characters")
+    @ValidPassword
     String password
 
 ) {}
