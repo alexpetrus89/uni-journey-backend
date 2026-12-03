@@ -55,7 +55,7 @@ public class ExaminationPersistenceAdapter implements ExaminationRepositoryPort 
 
     @Override
     public boolean existsByRegisterAndCourseId(Register register, CourseId courseId) {
-        return DataAccessGuard.call(FIND_ERROR, () -> repository.existsByRegisterAndCourseId_Id(register.value(), courseId.id()));
+        return DataAccessGuard.call(FIND_ERROR, () -> repository.existsByRegisterAndCourseId(register.value(), courseId.id()));
     }
 
     @Override

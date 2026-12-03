@@ -1,10 +1,9 @@
 package com.alex.unijourneybackend.modules.student.infrastructure.persistence;
 
-import com.alex.unijourneybackend.modules.degree_course.infrastructure.persistence.embeddable.DegreeCourseIdEmbeddable;
+import java.util.UUID;
 import com.alex.unijourneybackend.modules.student.infrastructure.persistence.embeddable.RegisterEmbeddable;
 import com.alex.unijourneybackend.modules.user.infrastructure.persistence.UserJpaEntity;
 
-import jakarta.persistence.AttributeOverride;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
@@ -24,9 +23,8 @@ public class StudentJpaEntity extends UserJpaEntity {
     @Embedded
     private RegisterEmbeddable register;
 
-    @Embedded
-    @AttributeOverride(name = "id", column = @Column(name = "degree_course_id"))
-    private DegreeCourseIdEmbeddable degreeCourseId;
+    @Column(name = "degree_course_id")
+    private UUID degreeCourseId;
 
     @OneToOne(
         cascade = CascadeType.ALL,
@@ -46,8 +44,8 @@ public class StudentJpaEntity extends UserJpaEntity {
 
     public RegisterEmbeddable getRegister() { return register; }
     public void setRegister(RegisterEmbeddable register) { this.register = register; }
-    public DegreeCourseIdEmbeddable getDegreeCourseId() { return degreeCourseId; }
-    public void setDegreeCourseId(DegreeCourseIdEmbeddable degreeCourseId) { this.degreeCourseId = degreeCourseId; }
+    public UUID getDegreeCourseId() { return degreeCourseId; }
+    public void setDegreeCourseId(UUID degreeCourseId) { this.degreeCourseId = degreeCourseId; }
     public StudyPlanJpaEntity getStudyPlan() { return studyPlan; }
     public void setStudyPlan(StudyPlanJpaEntity studyPlan) { this.studyPlan = studyPlan; }
 

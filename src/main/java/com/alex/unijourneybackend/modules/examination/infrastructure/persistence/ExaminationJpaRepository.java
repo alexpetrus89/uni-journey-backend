@@ -13,7 +13,7 @@ public interface ExaminationJpaRepository
     List<ExaminationJpaEntity> findByRegisterOrderByDateDesc(String register);
 
 
-    boolean existsByRegisterAndCourseId_Id(String register, UUID courseId);
+    boolean existsByRegisterAndCourseId(String register, UUID courseId);
 
 
 }

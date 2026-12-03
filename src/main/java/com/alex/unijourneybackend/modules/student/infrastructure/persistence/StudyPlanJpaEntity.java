@@ -3,9 +3,9 @@ package com.alex.unijourneybackend.modules.student.infrastructure.persistence;
 
 import java.util.HashSet;
 import java.util.Set;
+import java.util.UUID;
 
 import com.alex.unijourneybackend.common.infrastructure.persistence.VersionedJpaEntity;
-import com.alex.unijourneybackend.modules.course.infrastructure.persistence.embeddable.CourseIdEmbeddable;
 import com.alex.unijourneybackend.modules.student.domain.model.StudyPlan;
 import com.alex.unijourneybackend.modules.student.infrastructure.persistence.embeddable.StudyPlanIdEmbeddable;
 
@@ -36,8 +36,8 @@ public class StudyPlanJpaEntity extends VersionedJpaEntity {
         schema = "study",
         joinColumns = @JoinColumn(name = "study_plan_id")
     )
-    @AttributeOverride(name = "id", column = @Column(name = "course_id"))
-    private final Set<CourseIdEmbeddable> courseIds = new HashSet<>();
+    @Column(name = "course_id")
+    private final Set<UUID> courseIds = new HashSet<>();
 
     protected StudyPlanJpaEntity() { }
 
@@ -45,7 +45,7 @@ public class StudyPlanJpaEntity extends VersionedJpaEntity {
     public void setId(StudyPlanIdEmbeddable id) { this.id = id; }
     public String getOrdering() { return ordering; }
     public void setOrdering(String ordering) { this.ordering = ordering; }
-    public Set<CourseIdEmbeddable> getCourseIds() { return courseIds; }   // set vivo: lo sincronizza il mapper
+    public Set<UUID> getCourseIds() { return courseIds; }   // set vivo: lo sincronizza il mapper
 
 
 }

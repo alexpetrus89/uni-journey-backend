@@ -3,7 +3,6 @@ package com.alex.unijourneybackend.modules.examination.infrastructure.persistenc
 import org.springframework.stereotype.Component;
 
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
-import com.alex.unijourneybackend.modules.course.infrastructure.persistence.embeddable.CourseIdEmbeddable;
 import com.alex.unijourneybackend.modules.examination.domain.model.Examination;
 import com.alex.unijourneybackend.modules.examination.domain.valueobject.ExaminationId;
 import com.alex.unijourneybackend.modules.examination.infrastructure.persistence.embeddable.ExaminationIdEmbeddable;
@@ -17,7 +16,7 @@ public class ExaminationPersistenceMapper {
     public Examination toDomain(ExaminationJpaEntity e) {
         return Examination.restore(
             new ExaminationId(e.getId().id()),
-            new CourseId(e.getCourseId().id()),
+            new CourseId(e.getCourseId()),
             e.getCourseNameSnapshot(),
             new Register(e.getRegister()),
             e.getStudentFirstName(),
@@ -31,7 +30,7 @@ public class ExaminationPersistenceMapper {
     public void copyInto(Examination x, ExaminationJpaEntity e) {
         if (e.getId() == null) {   // lo snapshot non cambia dopo la creazione
             e.setId(new ExaminationIdEmbeddable(x.getId().id()));
-            e.setCourseId(new CourseIdEmbeddable(x.getCourseId().id()));
+            e.setCourseId(x.getCourseId().id());
             e.setCourseNameSnapshot(x.getCourseNameSnapshot());
             e.setRegister(x.getRegister().value());
             e.setStudentFirstName(x.getStudentFirstName());

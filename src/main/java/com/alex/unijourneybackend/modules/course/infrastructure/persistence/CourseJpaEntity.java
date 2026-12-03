@@ -1,15 +1,13 @@
 package com.alex.unijourneybackend.modules.course.infrastructure.persistence;
 
+import java.util.UUID;
 import com.alex.unijourneybackend.common.infrastructure.persistence.VersionedJpaEntity;
 import com.alex.unijourneybackend.modules.course.domain.model.Course;
 import com.alex.unijourneybackend.modules.course.infrastructure.persistence.embeddable.CourseIdEmbeddable;
 import com.alex.unijourneybackend.modules.course.infrastructure.persistence.embeddable.MiurCourseCodeEmbeddable;
-import com.alex.unijourneybackend.modules.degree_course.infrastructure.persistence.embeddable.DegreeCourseIdEmbeddable;
 import com.alex.unijourneybackend.modules.professor.domain.valueobject.ProfessorCode;
-import com.alex.unijourneybackend.modules.professor.infrastructure.persistence.embeddable.ProfessorCodeEmbeddable;
 import com.alex.unijourneybackend.modules.course.domain.enums.CourseType;
 
-import jakarta.persistence.AttributeOverride;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.EmbeddedId;
@@ -44,17 +42,12 @@ public class CourseJpaEntity extends VersionedJpaEntity {
     @Column(name = "mandatory_course", nullable = false)
     private boolean mandatoryCourse;
 
-    // il gemello ha unique=true per i docenti: qui un docente può avere più corsi, quindi si ridefinisce la colonna
-    @Embedded
-    @AttributeOverride(
-        name = "value",
-        column = @Column(name = "professor_code", nullable = true, length = ProfessorCode.LENGTH)
-    )
-    private ProfessorCodeEmbeddable professorCode;
+    // References to other modules are stored by value: no JPA type of theirs leaks in here.
+    @Column(name = "professor_code", nullable = true, length = ProfessorCode.LENGTH)
+    private String professorCode;
 
-    @Embedded
-    @AttributeOverride(name = "id", column = @Column(name = "degree_course_id", nullable = false))
-    private DegreeCourseIdEmbeddable degreeCourseId;
+    @Column(name = "degree_course_id", nullable = false)
+    private UUID degreeCourseId;
 
     protected CourseJpaEntity() { }
 
@@ -72,10 +65,10 @@ public class CourseJpaEntity extends VersionedJpaEntity {
     public void setYearOfStudy(Integer yearOfStudy) { this.yearOfStudy = yearOfStudy; }
     public boolean isMandatoryCourse() { return mandatoryCourse; }
     public void setMandatoryCourse(boolean mandatoryCourse) { this.mandatoryCourse = mandatoryCourse; }
-    public ProfessorCodeEmbeddable getProfessorCode() { return professorCode; }
-    public void setProfessorCode(ProfessorCodeEmbeddable professorCode) { this.professorCode = professorCode; }
-    public DegreeCourseIdEmbeddable getDegreeCourseId() { return degreeCourseId; }
-    public void setDegreeCourseId(DegreeCourseIdEmbeddable degreeCourseId) { this.degreeCourseId = degreeCourseId; }
+    public String getProfessorCode() { return professorCode; }
+    public void setProfessorCode(String professorCode) { this.professorCode = professorCode; }
+    public UUID getDegreeCourseId() { return degreeCourseId; }
+    public void setDegreeCourseId(UUID degreeCourseId) { this.degreeCourseId = degreeCourseId; }
 
 
 }

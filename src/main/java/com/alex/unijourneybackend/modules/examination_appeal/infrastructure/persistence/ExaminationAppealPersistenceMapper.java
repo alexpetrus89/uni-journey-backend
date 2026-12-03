@@ -7,10 +7,8 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
-import com.alex.unijourneybackend.modules.course.infrastructure.persistence.embeddable.CourseIdEmbeddable;
 import com.alex.unijourneybackend.modules.examination_appeal.domain.model.ExaminationAppeal;
 import com.alex.unijourneybackend.modules.professor.domain.valueobject.ProfessorCode;
-import com.alex.unijourneybackend.modules.professor.infrastructure.persistence.embeddable.ProfessorCodeEmbeddable;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
 
 @Component
@@ -21,8 +19,8 @@ public class ExaminationAppealPersistenceMapper {
     public ExaminationAppeal toDomain(ExaminationAppealJpaEntity e) {
         return ExaminationAppeal.restore(
             e.getId(),
-            new CourseId(e.getCourseId().id()),
-            new ProfessorCode(e.getProfessorCode().value()),
+            new CourseId(e.getCourseId()),
+            new ProfessorCode(e.getProfessorCode()),
             e.getDescription(),
             e.getDate(),
             e.getRegisters().stream().map(Register::new).collect(Collectors.toSet()));
@@ -31,8 +29,8 @@ public class ExaminationAppealPersistenceMapper {
     public void copyInto(ExaminationAppeal a, ExaminationAppealJpaEntity e) {
         // corso e snapshot del docente non cambiano dopo la creazione
         if (e.getCourseId() == null) {
-            e.setCourseId(new CourseIdEmbeddable(a.getCourseId().id()));
-            e.setProfessorCode(new ProfessorCodeEmbeddable(a.getProfessorCode().value()));
+            e.setCourseId(a.getCourseId().id());
+            e.setProfessorCode(a.getProfessorCode().value());
         }
         e.setDescription(a.getDescription());
         e.setDate(a.getDate());

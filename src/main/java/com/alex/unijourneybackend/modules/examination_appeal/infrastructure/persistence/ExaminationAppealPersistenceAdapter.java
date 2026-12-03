@@ -60,14 +60,14 @@ public class ExaminationAppealPersistenceAdapter implements ExaminationAppealRep
 
     @Override
     public Optional<ExaminationAppeal> findByCourseIdAndDate(CourseId courseId, LocalDate date) {
-        return DataAccessGuard.call(FIND_ERROR, () -> repository.findByCourseId_IdAndDate(courseId.id(), date).map(mapper::toDomain));
+        return DataAccessGuard.call(FIND_ERROR, () -> repository.findByCourseIdAndDate(courseId.id(), date).map(mapper::toDomain));
     }
 
     @Override
     @SuppressWarnings("null")
     public List<ExaminationAppeal> findByCourseIds(List<CourseId> courseIds) {
         return DataAccessGuard.call(FIND_ERROR, () -> repository
-            .findByCourseId_IdIn(courseIds.stream().map(CourseId::id).toList()).stream().map(mapper::toDomain).toList());
+            .findByCourseIdIn(courseIds.stream().map(CourseId::id).toList()).stream().map(mapper::toDomain).toList());
     }
 
     @Override
@@ -94,11 +94,11 @@ public class ExaminationAppealPersistenceAdapter implements ExaminationAppealRep
         String code = professorCode.value();
         return DataAccessGuard.call(FIND_ERROR, () -> {
             Page<ExaminationAppealJpaEntity> result = switch (filter) {
-                case UPCOMING -> repository.findByProfessorCode_ValueAndDateAfter(
+                case UPCOMING -> repository.findByProfessorCodeAndDateAfter(
                     code, today, PageRequest.of(page.page(), page.size(), Sort.by("date").ascending()));
                 case TO_GRADE -> repository.findToGrade(
                     code, today, PageRequest.of(page.page(), page.size(), Sort.by("date").descending()));
-                case ALL -> repository.findByProfessorCode_Value(
+                case ALL -> repository.findByProfessorCode(
                     code, PageRequest.of(page.page(), page.size(), Sort.by("date").descending()));
             };
             return new PageResult<>(result.getContent().stream().map(mapper::toDomain).toList(), result.getTotalElements());

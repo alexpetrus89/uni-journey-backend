@@ -15,18 +15,18 @@ import org.springframework.data.repository.query.Param;
 public interface ExaminationAppealJpaRepository
     extends JpaRepository<ExaminationAppealJpaEntity, Long> {
 
-    Optional<ExaminationAppealJpaEntity> findByCourseId_IdAndDate(UUID courseId, LocalDate date);
+    Optional<ExaminationAppealJpaEntity> findByCourseIdAndDate(UUID courseId, LocalDate date);
 
-    List<ExaminationAppealJpaEntity> findByCourseId_IdIn(Collection<UUID> courseIds);
+    List<ExaminationAppealJpaEntity> findByCourseIdIn(Collection<UUID> courseIds);
 
 
-    Page<ExaminationAppealJpaEntity> findByProfessorCode_Value(String professorCode, Pageable pageable);
+    Page<ExaminationAppealJpaEntity> findByProfessorCode(String professorCode, Pageable pageable);
 
-    Page<ExaminationAppealJpaEntity> findByProfessorCode_ValueAndDateAfter(String professorCode, LocalDate today, Pageable pageable);
+    Page<ExaminationAppealJpaEntity> findByProfessorCodeAndDateAfter(String professorCode, LocalDate today, Pageable pageable);
 
     @Query("""
         select a from ExaminationAppealJpaEntity a
-        where a.professorCode.value = :professorCode
+        where a.professorCode = :professorCode
             and a.date <= :today
             and a.registers is not empty
         """)
@@ -37,7 +37,7 @@ public interface ExaminationAppealJpaRepository
 
     @Query("""
         select a from ExaminationAppealJpaEntity a
-        where a.courseId.id in :courseIds
+        where a.courseId in :courseIds
             and a.date > :today
             and :register not member of a.registers
         order by a.date

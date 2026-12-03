@@ -1,16 +1,14 @@
 package com.alex.unijourneybackend.modules.examination.infrastructure.persistence;
 
 import java.time.LocalDate;
+import java.util.UUID;
 
 import com.alex.unijourneybackend.common.infrastructure.persistence.VersionedJpaEntity;
-import com.alex.unijourneybackend.modules.course.infrastructure.persistence.embeddable.CourseIdEmbeddable;
 import com.alex.unijourneybackend.modules.examination.domain.model.Examination;
 import com.alex.unijourneybackend.modules.examination.infrastructure.persistence.embeddable.ExaminationIdEmbeddable;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
 
-import jakarta.persistence.AttributeOverride;
 import jakarta.persistence.Column;
-import jakarta.persistence.Embedded;
 import jakarta.persistence.EmbeddedId;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
@@ -22,9 +20,8 @@ public class ExaminationJpaEntity extends VersionedJpaEntity {
     @EmbeddedId
     private ExaminationIdEmbeddable id;
 
-    @Embedded
-    @AttributeOverride(name = "id", column = @Column(name = "course_id"))
-    private CourseIdEmbeddable courseId;
+    @Column(name = "course_id")
+    private UUID courseId;
 
     @Column(name = "course_name_snapshot", nullable = false, length = Examination.COURSE_NAME_SNAPSHOT_MAX_LENGTH)
     private String courseNameSnapshot;
@@ -51,8 +48,8 @@ public class ExaminationJpaEntity extends VersionedJpaEntity {
 
     public ExaminationIdEmbeddable getId() { return id; }
     public void setId(ExaminationIdEmbeddable id) { this.id = id; }
-    public CourseIdEmbeddable getCourseId() { return courseId; }
-    public void setCourseId(CourseIdEmbeddable courseId) { this.courseId = courseId; }
+    public UUID getCourseId() { return courseId; }
+    public void setCourseId(UUID courseId) { this.courseId = courseId; }
     public String getCourseNameSnapshot() { return courseNameSnapshot; }
     public void setCourseNameSnapshot(String v) { this.courseNameSnapshot = v; }
     public String getRegister() { return register; }

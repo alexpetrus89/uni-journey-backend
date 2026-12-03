@@ -17,20 +17,20 @@ import com.alex.unijourneybackend.modules.course.domain.enums.CourseType;
 public interface CourseJpaRepository
     extends JpaRepository<CourseJpaEntity, CourseIdEmbeddable> {
 
-    Optional<CourseJpaEntity> findByNameAndDegreeCourseId_Id(String name, UUID degreeCourseId);
+    Optional<CourseJpaEntity> findByNameAndDegreeCourseId(String name, UUID degreeCourseId);
 
     Page<CourseJpaEntity> findByType(CourseType type, Pageable pageable);
 
-    Page<CourseJpaEntity> findByDegreeCourseId_Id(UUID degreeCourseId, Pageable pageable);
+    Page<CourseJpaEntity> findByDegreeCourseId(UUID degreeCourseId, Pageable pageable);
 
-    List<CourseJpaEntity> findByProfessorCode_Value(String professorCode);
+    List<CourseJpaEntity> findByProfessorCode(String professorCode);
 
-    @Query("select c.id.id from CourseJpaEntity c where c.degreeCourseId.id = :degreeCourseId")
+    @Query("select c.id.id from CourseJpaEntity c where c.degreeCourseId = :degreeCourseId")
     Set<UUID> findCourseIdsByDegreeCourseId(@Param("degreeCourseId") UUID degreeCourseId);
 
     boolean existsByName(String name);
 
-    boolean existsByNameAndDegreeCourseId_Id(String name, UUID degreeCourseId);
+    boolean existsByNameAndDegreeCourseId(String name, UUID degreeCourseId);
 
 
 }

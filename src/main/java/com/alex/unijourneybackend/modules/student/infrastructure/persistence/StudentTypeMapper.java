@@ -3,7 +3,6 @@ package com.alex.unijourneybackend.modules.student.infrastructure.persistence;
 import org.springframework.stereotype.Component;
 
 import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.DegreeCourseId;
-import com.alex.unijourneybackend.modules.degree_course.infrastructure.persistence.embeddable.DegreeCourseIdEmbeddable;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
 import com.alex.unijourneybackend.modules.student.infrastructure.persistence.embeddable.RegisterEmbeddable;
@@ -30,7 +29,7 @@ public class StudentTypeMapper implements UserTypeMapper<StudentJpaEntity, Stude
         return Student.restore(
             userMapper.toSnapshot(entity),
             new Register(entity.getRegister().value()),
-            new DegreeCourseId(entity.getDegreeCourseId().id()),
+            new DegreeCourseId(entity.getDegreeCourseId()),
             studyPlanMapper.toDomain(entity.getStudyPlan()));
     }
 
@@ -38,7 +37,7 @@ public class StudentTypeMapper implements UserTypeMapper<StudentJpaEntity, Stude
     public void copyInto(Student student, StudentJpaEntity entity) {
         userMapper.copyInto(student.snapshot(), entity);
         entity.setRegister(new RegisterEmbeddable(student.getRegister().value()));
-        entity.setDegreeCourseId(new DegreeCourseIdEmbeddable(student.getDegreeCourseId().id()));
+        entity.setDegreeCourseId(student.getDegreeCourseId().id());
 
         StudyPlanJpaEntity plan = entity.getStudyPlan();
         if (plan == null) {

@@ -53,7 +53,7 @@ public class CoursePersistenceAdapter implements CourseRepositoryPort {
     @Override
     public Optional<Course> findByNameAndDegreeCourseId(String courseName, DegreeCourseId degreeCourseId) {
         return DataAccessGuard.call(FIND_ERROR,
-            () -> repository.findByNameAndDegreeCourseId_Id(courseName, degreeCourseId.id()).map(mapper::toDomain));
+            () -> repository.findByNameAndDegreeCourseId(courseName, degreeCourseId.id()).map(mapper::toDomain));
     }
 
     @Override
@@ -64,14 +64,14 @@ public class CoursePersistenceAdapter implements CourseRepositoryPort {
 
     @Override
     public PageResult<Course> findByDegreeCourseId(PageQuery query, DegreeCourseId degreeCourseId) {
-        return DataAccessGuard.call(FIND_ERROR, () -> toResult(repository.findByDegreeCourseId_Id(degreeCourseId.id(), pageable(query))));
+        return DataAccessGuard.call(FIND_ERROR, () -> toResult(repository.findByDegreeCourseId(degreeCourseId.id(), pageable(query))));
     }
 
     @Override
     public PageResult<Course> findByProfessorCode(ProfessorCode code) {
         return DataAccessGuard.call(FIND_ERROR, () -> {
             List<Course> courses = repository
-                .findByProfessorCode_Value(code.value())
+                .findByProfessorCode(code.value())
                 .stream()
                 .map(mapper::toDomain)
                 .toList();
@@ -121,7 +121,7 @@ public class CoursePersistenceAdapter implements CourseRepositoryPort {
 
     @Override
     public boolean existsByNameAndDegreeCourseId(String courseName, DegreeCourseId degreeCourseId) {
-        return DataAccessGuard.call(FIND_ERROR, () -> repository.existsByNameAndDegreeCourseId_Id(courseName, degreeCourseId.id()));
+        return DataAccessGuard.call(FIND_ERROR, () -> repository.existsByNameAndDegreeCourseId(courseName, degreeCourseId.id()));
     }
 
     private Pageable pageable(PageQuery query) { return PageRequest.of(query.page(), query.size(), DEFAULT_SORT); }
