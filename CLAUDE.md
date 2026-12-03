@@ -44,7 +44,8 @@ Tests (`src/test/java`):
 
 Each business capability lives under `src/main/java/com/alex/unijourneybackend/modules/<name>/`
 (`user`, `admin`, `professor`, `student` (incl. the study plan, part of the Student aggregate),
-`registration`, `auth`, `password` (reset flow), `password_policy`, `degree_course`, `course`,
+`registration`, `account` (admin management of accounts and their profiles), `auth`, `password`
+(reset flow), `password_policy`, `degree_course`, `course`,
 `examination` (booklet), `examination_appeal`, `examination_outcome`, `notification`). Every module
 follows the same four-layer split:
 
@@ -122,13 +123,21 @@ Delivery is outbox/inbox + Kafka, not direct in-process publishing:
 
 Session-based auth with optional Google OAuth2 login (`modules/auth`: `application/`,
 `infrastructure/security/`, `web/`). Role-based URL authorization is data-driven, not annotated
-per-controller: `src/main/resources/path/paths-by-role-mappings.json` lists `publicUrls`,
+per-controller: `src/main/resources/path/paths-by-role-mappings.json` lists `publicUrls`, `authenticatedUrls`,
 `adminUrls`, `studentUrls`, `professorUrls` (Ant-style patterns), loaded by
 `infrastructure/config/mapping/PathsByRoleMappings` and wired into
 `modules/auth/infrastructure/security/config/UniJourneyWebSecurityConfig`. When adding an endpoint, add
 its path pattern to the right array in that JSON file rather than using method-level security
 annotations. `paths-by-module-mappings.json` groups the same paths by module (used elsewhere,
 e.g. for module-aware tooling/logging).
+
+One account, many profiles: an account (`user` module, `auth.users` + `auth.user_roles`) holds
+any combination of the roles ADMIN/PROFESSOR/STUDENT, one per profile (`student`, `professor`,
+`admin` modules, keyed by the account id and referencing it by `UserId` only). A session acts
+with one *active role*: the authorities are `ROLE_<ACTIVE>` only (none until a multi-role
+account picks one with `PUT /api/v1/auth/active-role`), and each URL area accepts only its own
+role. Profiles are soft deleted (`deleted` flag, V12) because registers/professor codes are
+referenced by the exam history.
 
 ### Persistence & config
 

@@ -29,6 +29,10 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 
+/**
+ * Account. The profiles (people.students/professors/admins) are entities of their own modules,
+ * keyed by this id: they reference the account by id only.
+ */
 @Entity
 @Table(name = "USERS", schema = "auth")
 // username and tax_code are unique among active users only: partial unique indexes
@@ -36,14 +40,6 @@ import jakarta.persistence.Table;
 // @Version is bound as the second parameter, so the soft delete keeps optimistic locking.
 @SQLDelete(sql = "UPDATE auth.users SET deleted = true, version = version + 1 WHERE id = ? AND version = ?")
 @SQLRestriction("deleted = false")
-/**
- * Account. The profiles (people.students/professors/admins) are entities of their own modules,
- * keyed by this id: they reference the account by id only.
- */
-/**
- * Account. The profiles (people.students/professors/admins) are entities of their own modules,
- * keyed by this id: they reference the account by id only.
- */
 public class UserJpaEntity extends SoftDeletableJpaEntity {
 
     // =========================
