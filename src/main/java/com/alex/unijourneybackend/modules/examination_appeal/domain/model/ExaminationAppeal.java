@@ -4,8 +4,10 @@ import java.time.LocalDate;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
+import com.alex.unijourneybackend.common.domain.exception.ConflictOfInterestException;
 import com.alex.unijourneybackend.common.domain.exception.ResourceOwnershipException;
 import com.alex.unijourneybackend.common.domain.exception.StateConflictException;
 import com.alex.unijourneybackend.common.domain.guard.Guard;
@@ -88,6 +90,15 @@ public final class ExaminationAppeal {
         if (!isCancellable(today))
             throw new StateConflictException("This appeal has already taken place: the booking can no longer be cancelled.");
         registers.remove(register);
+    }
+
+    /**
+     * Conflict of interest: a student who is also a professor cannot book an appeal they manage.
+     * @param bookersProfessorCode the professor code of the booking student's account, empty if not a professor
+     */
+    public void assertNotManagedByBooker(Optional<ProfessorCode> bookersProfessorCode) {
+        if (bookersProfessorCode.filter(professorCode::equals).isPresent())
+            throw new ConflictOfInterestException("You cannot book an appeal you manage as professor.");
     }
 
     // ----- regole lato professore
