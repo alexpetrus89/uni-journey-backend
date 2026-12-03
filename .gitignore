@@ -47,3 +47,6 @@ database-backup/
 
 # Browser "save page as" artifacts
 docker/vault/backend-secrets_files/
+
+### Claude Code (local settings) ###
+.claude/
