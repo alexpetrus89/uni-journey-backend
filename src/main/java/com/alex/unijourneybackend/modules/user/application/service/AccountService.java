@@ -19,6 +19,7 @@ import com.alex.unijourneybackend.modules.user.application.api.AccountSecurity;
 import com.alex.unijourneybackend.modules.user.application.api.AccountSummary;
 import com.alex.unijourneybackend.modules.user.application.api.NewAccount;
 import com.alex.unijourneybackend.modules.user.application.port.out.UserRepositoryPort;
+import com.alex.unijourneybackend.modules.user.domain.event.AccountUnlockedEvent;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
 import com.alex.unijourneybackend.modules.user.domain.port.PasswordEncoderPort;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.Address;
@@ -133,7 +134,7 @@ public class AccountService implements AccountDirectory, AccountManagement {
     @Transactional
     public User unlock(UserId id) {
         User user = load(id);
-        user.unlock();
+        user.unlock(AccountUnlockedEvent.Reason.ADMINISTRATOR);
         port.save(user);
         return user;
     }
@@ -143,7 +144,7 @@ public class AccountService implements AccountDirectory, AccountManagement {
     public User setPassword(UserId id, String rawPassword) {
         User user = load(id);
         user.changePassword(encoder, ruleEngine, rawPassword);
-        user.unlock();
+        user.unlock(AccountUnlockedEvent.Reason.ADMINISTRATOR_SET_PASSWORD);
         port.save(user);
         return user;
     }

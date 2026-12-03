@@ -1,8 +1,8 @@
 package com.alex.unijourneybackend.common.domain.exception;
 
 /**
- * Login fallito. Volutamente un solo codice per credenziali errate, account bloccato,
- * disabilitato o scaduto: risposte diverse permetterebbero di enumerare gli username.
+ * Login fallito. Volutamente un solo codice per credenziali errate, account bloccato o
+ * disabilitato (la password scaduta ha il suo, vedi {@link PasswordExpiredException}): risposte diverse permetterebbero di enumerare gli username.
  */
 public class InvalidCredentialsException extends UniJourneyException {
 

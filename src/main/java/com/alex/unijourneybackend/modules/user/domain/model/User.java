@@ -21,6 +21,7 @@ import com.alex.unijourneybackend.common.events.domain.model.DomainEvent;
 import com.alex.unijourneybackend.common.events.domain.model.HasDomainEvents;
 import com.alex.unijourneybackend.modules.password_policy.domain.policy.PasswordRuleEngine;
 import com.alex.unijourneybackend.modules.user.domain.event.AccountLockedEvent;
+import com.alex.unijourneybackend.modules.user.domain.event.AccountUnlockedEvent;
 import com.alex.unijourneybackend.modules.user.domain.event.PasswordChangedEvent;
 import com.alex.unijourneybackend.modules.user.domain.event.UserRegisteredEvent;
 import com.alex.unijourneybackend.modules.user.domain.port.PasswordEncoderPort;
@@ -140,8 +141,17 @@ public class User implements HasDomainEvents {
         if (credentials.registerFailedLogin())
             registerEvent(AccountLockedEvent.create(id.toString(), username, primaryRole()));
     }
-    /** Lifts the lock and clears the failed attempts. */
-    public void unlock() { credentials.unlock(); }
+    /**
+     * Lifts the lock and clears the failed attempts. If the account was locked, records an
+     * {@link AccountUnlockedEvent} (the holder is told by e-mail).
+     */
+    public void unlock(AccountUnlockedEvent.Reason reason) {
+        Objects.requireNonNull(reason, "reason must not be null");
+        boolean wasLocked = credentials.isLocked();
+        credentials.unlock();
+        if (wasLocked)
+            registerEvent(AccountUnlockedEvent.create(id.toString(), username, primaryRole(), reason));
+    }
     public void resetLoginAttempts() { credentials.resetLoginAttempts(); }
 
 

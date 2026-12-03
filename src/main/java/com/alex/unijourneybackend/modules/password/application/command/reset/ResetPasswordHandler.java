@@ -12,6 +12,7 @@ import com.alex.unijourneybackend.modules.password.application.port.out.Password
 import com.alex.unijourneybackend.modules.password.domain.model.PasswordResetToken;
 import com.alex.unijourneybackend.modules.password_policy.domain.policy.PasswordRuleEngine;
 import com.alex.unijourneybackend.modules.user.application.port.out.UserRepositoryPort;
+import com.alex.unijourneybackend.modules.user.domain.event.AccountUnlockedEvent;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
 import com.alex.unijourneybackend.modules.user.domain.port.PasswordEncoderPort;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
@@ -59,7 +60,7 @@ public class ResetPasswordHandler
             .orElseThrow(() -> new IllegalStateException("User not found for password reset token"));
 
         user.changePassword(encoder, ruleEngine, command.newPassword());
-        user.unlock();   // the e-mail link proves ownership: a reset also lifts a lock from wrong passwords
+        user.unlock(AccountUnlockedEvent.Reason.PASSWORD_RESET);   // the e-mail link proves ownership: a reset also lifts a lock from wrong passwords
         userPort.save(user); // senza questo la modifica andrebbe persa
         publisher.publish(user);
 

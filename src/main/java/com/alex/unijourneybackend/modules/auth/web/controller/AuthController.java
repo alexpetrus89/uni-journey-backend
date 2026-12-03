@@ -6,6 +6,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.CredentialsExpiredException;
 import org.springframework.security.authentication.InternalAuthenticationServiceException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -20,26 +21,28 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.alex.unijourneybackend.modules.auth.application.service.LoginAttemptService;
-import com.alex.unijourneybackend.modules.auth.application.service.RedirectLoginService;
-import com.alex.unijourneybackend.modules.auth.web.support.ClientIpResolver;
-import com.alex.unijourneybackend.modules.auth.infrastructure.security.session.AccountSessionService;
-import com.alex.unijourneybackend.modules.auth.infrastructure.security.session.AccountSessionService.SessionAccount;
-import com.alex.unijourneybackend.modules.auth.web.dto.ActiveRoleRequest;
 import com.alex.unijourneybackend.common.domain.exception.DataAccessServiceException;
 import com.alex.unijourneybackend.common.domain.exception.InvalidCredentialsException;
+import com.alex.unijourneybackend.common.domain.exception.PasswordExpiredException;
 import com.alex.unijourneybackend.common.domain.exception.RoleNotGrantedException;
 import com.alex.unijourneybackend.common.domain.exception.TooManyRequestsException;
+import com.alex.unijourneybackend.modules.auth.application.service.LoginAttemptService;
+import com.alex.unijourneybackend.modules.auth.application.service.RedirectLoginService;
+import com.alex.unijourneybackend.modules.auth.infrastructure.security.session.AccountSessionService.SessionAccount;
+import com.alex.unijourneybackend.modules.auth.infrastructure.security.session.AccountSessionService;
+import com.alex.unijourneybackend.modules.auth.web.dto.ActiveRoleRequest;
+import com.alex.unijourneybackend.modules.auth.web.support.ClientIpResolver;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
 import com.alex.unijourneybackend.modules.user.web.dto.request.LoginRequest;
 import com.alex.unijourneybackend.modules.user.web.dto.response.LoginResponse;
 
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.responses.ApiResponse;
-import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 @Tag(name = "auth", description = "Authentication endpoints")
 @RestController
@@ -155,10 +158,17 @@ public class AuthController {
                 // loggato (con stack trace) dall'handler globale come 503
                 throw new DataAccessServiceException("Authentication service failure", ex);
 
+            } catch (CredentialsExpiredException ex) {
+                // Thrown only AFTER the password matched (post-authentication check of
+                // DaoAuthenticationProvider): the caller knows the password, so a specific answer
+                // reveals nothing and the attempt is not counted as a failure.
+                logger.info("Login with an expired password for ip={}", ip);
+                throw new PasswordExpiredException(ex);
+
             } catch (AuthenticationException ex) {
             /*
-             * Tutti i fallimenti di autenticazione — credenziali errate,
-             * account bloccato, disabilitato, credenziali scadute —
+             * Tutti gli altri fallimenti di autenticazione — credenziali errate,
+             * account bloccato, disabilitato —
              * restituiscono la STESSA risposta generica.
              *
              * Motivo: in Spring Security i controlli di stato account

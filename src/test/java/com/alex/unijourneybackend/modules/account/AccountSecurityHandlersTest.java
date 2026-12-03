@@ -48,10 +48,14 @@ class AccountSecurityHandlersTest {
     }
 
     @Test
-    void anAdministratorUnlocksSomeoneElsesAccount() {
-        new UnlockAccountHandler(administration, management, assembler).handle(new UnlockAccountCommand(ADMIN, TARGET));
+    void anAdministratorUnlocksSomeoneElsesAccountAndTheHolderIsNotified() {
+        User user = mock(User.class);
+        when(management.unlock(any())).thenReturn(user);
+
+        new UnlockAccountHandler(administration, management, assembler, publisher).handle(new UnlockAccountCommand(ADMIN, TARGET));
 
         verify(management).unlock(TARGET);
+        verify(publisher).publish(user);
         verify(assembler).assemble(TARGET, ADMIN_ID);
     }
 
@@ -69,7 +73,7 @@ class AccountSecurityHandlersTest {
 
     @Test
     void nothingCanBeDoneOnOnesOwnAccount() {
-        assertThatThrownBy(() -> new UnlockAccountHandler(administration, management, assembler)
+        assertThatThrownBy(() -> new UnlockAccountHandler(administration, management, assembler, publisher)
             .handle(new UnlockAccountCommand(ADMIN, ADMIN_ID))).isInstanceOf(SelfActionForbiddenException.class);
         assertThatThrownBy(() -> new SetAccountPasswordHandler(administration, management, assembler, publisher)
             .handle(new SetAccountPasswordCommand(ADMIN, ADMIN_ID, "N3w!Password-2026"))).isInstanceOf(SelfActionForbiddenException.class);

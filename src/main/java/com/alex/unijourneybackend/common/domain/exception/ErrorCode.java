@@ -21,6 +21,8 @@ public enum ErrorCode {
     // 401 / 403
     AUTHENTICATION_REQUIRED(ErrorCategory.UNAUTHENTICATED, "Authentication required"),
     INVALID_CREDENTIALS(ErrorCategory.UNAUTHENTICATED, "Invalid username or password"),
+    /** Right password, but older than the validity period: it must be changed (e.g. with a reset). */
+    PASSWORD_EXPIRED(ErrorCategory.UNAUTHENTICATED, "Password expired"),
     ACCOUNT_LOCKED(ErrorCategory.FORBIDDEN, "Account locked"),
     ACCESS_DENIED(ErrorCategory.FORBIDDEN, "Access denied"),
     CSRF_TOKEN_INVALID(ErrorCategory.FORBIDDEN, "Invalid or missing CSRF token"),

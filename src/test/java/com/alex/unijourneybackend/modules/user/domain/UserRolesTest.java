@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import com.alex.unijourneybackend.common.domain.exception.InvalidDomainStateException;
 import com.alex.unijourneybackend.common.domain.exception.LastProfileException;
 import com.alex.unijourneybackend.common.domain.exception.ProfileExistsException;
+import com.alex.unijourneybackend.modules.user.domain.event.AccountUnlockedEvent;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
 import com.alex.unijourneybackend.modules.user.domain.model.UserSnapshot;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.Address;
@@ -31,10 +32,26 @@ class UserRolesTest {
         for (int i = 0; i < User.MAX_FAILED_LOGIN_ATTEMPTS; i++) user.registerFailedLogin();
         assertThat(user.isLocked()).isTrue();
 
-        user.unlock();
+        user.clearEvents();
+        user.unlock(AccountUnlockedEvent.Reason.ADMINISTRATOR);
 
         assertThat(user.isLocked()).isFalse();
         assertThat(user.getFailedLoginAttempts()).isZero();
+        assertThat(user.getDomainEvents()).singleElement()
+            .isInstanceOfSatisfying(AccountUnlockedEvent.class, e -> {
+                assertThat(e.username()).isEqualTo(user.getUsername());
+                assertThat(e.reason()).isEqualTo(AccountUnlockedEvent.Reason.ADMINISTRATOR);
+            });
+    }
+
+    @Test
+    void unlockingAnAccountThatIsNotLockedRecordsNothing() {
+        User user = account(RoleType.STUDENT);
+        user.clearEvents();
+
+        user.unlock(AccountUnlockedEvent.Reason.PASSWORD_RESET);
+
+        assertThat(user.getDomainEvents()).isEmpty();
     }
 
     @Test

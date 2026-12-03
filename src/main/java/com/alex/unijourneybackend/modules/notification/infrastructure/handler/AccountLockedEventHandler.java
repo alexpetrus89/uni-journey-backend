@@ -13,6 +13,7 @@ import com.alex.unijourneybackend.modules.user.application.port.out.UserReposito
 import com.alex.unijourneybackend.modules.user.domain.event.AccountLockedEvent;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
+
 import tools.jackson.databind.ObjectMapper;
 
 @Component
@@ -20,7 +21,9 @@ public class AccountLockedEventHandler
     extends AbstractMultiRecipientNotificationEventHandler<AccountLockedEvent> {
 
     private static final String OWNER_MESSAGE =
-        "Your account has been locked due to too many failed login attempts. Please contact support to unlock it.";
+        "Your UniJourney account has been locked after too many failed sign-in attempts. "
+        + "To unlock it, reset your password with \"Forgot your password?\" on the sign-in page, "
+        + "or ask an administrator. If these attempts weren't yours, reset your password as soon as possible.";
 
     private final UserRepositoryPort port;
 

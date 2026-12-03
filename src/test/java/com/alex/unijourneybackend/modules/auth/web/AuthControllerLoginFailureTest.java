@@ -1,0 +1,84 @@
+package com.alex.unijourneybackend.modules.auth.web;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.CredentialsExpiredException;
+import org.springframework.security.authentication.LockedException;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+
+import com.alex.unijourneybackend.infrastructure.web.error.ErrorLogger;
+import com.alex.unijourneybackend.infrastructure.web.error.GlobalExceptionHandler;
+import com.alex.unijourneybackend.infrastructure.web.error.ProblemDetailFactory;
+import com.alex.unijourneybackend.modules.auth.application.service.LoginAttemptService;
+import com.alex.unijourneybackend.modules.auth.application.service.RedirectLoginService;
+import com.alex.unijourneybackend.modules.auth.infrastructure.security.session.AccountSessionService;
+import com.alex.unijourneybackend.modules.auth.web.controller.AuthController;
+import com.alex.unijourneybackend.modules.auth.web.support.ClientIpResolver;
+
+/** POST /auth/login failures: one generic answer, except an expired (but right) password. */
+class AuthControllerLoginFailureTest {
+
+    private static final String BODY = "{\"username\":\"mario.rossi@example.com\",\"password\":\"Secret!2026x\"}";
+    private static final String IP = "203.0.113.7";
+
+    private final AuthenticationManager manager = mock(AuthenticationManager.class);
+    private final LoginAttemptService attempts = mock(LoginAttemptService.class);
+    private MockMvc mvc;
+
+    @BeforeEach
+    void setUp() {
+        ClientIpResolver ips = mock(ClientIpResolver.class);
+        when(ips.resolve(any())).thenReturn(IP);
+        AuthController controller = new AuthController(manager, mock(RedirectLoginService.class), attempts, ips,
+            new AccountSessionService(mock(UserDetailsService.class)));
+        mvc = MockMvcBuilders.standaloneSetup(controller)
+            .setControllerAdvice(new GlobalExceptionHandler(
+                new ProblemDetailFactory(Clock.fixed(Instant.parse("2026-12-03T12:00:00Z"), ZoneOffset.UTC)), new ErrorLogger()))
+            .build();
+    }
+
+    private void login(Exception failure, String expectedCode) throws Exception {
+        when(manager.authenticate(any())).thenThrow(failure);
+        mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content(BODY))
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.code").value(expectedCode));
+    }
+
+    @Test
+    void anExpiredPasswordGetsItsOwnCodeAndIsNotCountedAsAFailure() throws Exception {
+        login(new CredentialsExpiredException("expired"), "PASSWORD_EXPIRED");
+
+        verify(attempts, never()).onLoginFailure(anyString(), anyString());
+    }
+
+    @Test
+    void aWrongPasswordStaysGenericAndIsCounted() throws Exception {
+        login(new BadCredentialsException("bad"), "INVALID_CREDENTIALS");
+
+        verify(attempts).onLoginFailure(IP, "mario.rossi@example.com");
+    }
+
+    @Test
+    void aLockedAccountLooksLikeAWrongPassword() throws Exception {
+        login(new LockedException("locked"), "INVALID_CREDENTIALS");
+    }
+}
