@@ -21,8 +21,14 @@
         "/v3/api-docs/**",
         "/v3/api-docs"
     ],
+    "authenticatedUrls": [
+        "/api/v1/auth/active-role",
+        "/api/v1/me/**"
+    ],
     "adminUrls": [
+        "/api/v1/accounts/**",
         "/api/v1/admins/**",
+
         "/api/v1/students/**",
         "/api/v1/professors/**",
         "/api/v1/system/**"

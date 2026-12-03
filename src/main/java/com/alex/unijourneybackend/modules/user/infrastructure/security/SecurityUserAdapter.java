@@ -3,23 +3,34 @@ package com.alex.unijourneybackend.modules.user.infrastructure.security;
 import java.io.Serial;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
 
 import org.springframework.security.core.CredentialsContainer;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
+import com.alex.unijourneybackend.common.domain.exception.RoleNotGrantedException;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
 
 /**
- * Spring Security principal.
+ * Spring Security principal of an account.
+ * <p>
+ * An account may hold several roles, but it acts with one at a time: the <em>active role</em>.
+ * The authorities are {@code ROLE_<ACTIVE>} plus the permissions of that role, nothing else; with
+ * no active role the principal is authenticated but has no authority, so every role-protected URL
+ * answers 403. An account with exactly one role gets it as active role at login; with more roles
+ * the user picks one ({@code PUT /api/v1/auth/active-role}, see {@link #withActiveRole}).
  * <p>
  * The HTTP session lives in Redis (Spring Session), so the principal is serialized: everything
- * needed after login (username, roles/permissions, account state) is copied into serializable
- * fields at construction. The {@link User} aggregate stays {@code transient}: it is available
- * only in the login request; after deserialization {@link #getUser()} returns null.
+ * needed after login is copied into serializable fields at construction. The {@link User}
+ * aggregate stays {@code transient}: it is available only in the login request; after
+ * deserialization {@link #getUser()} returns null.
  * <p>
  * Implements {@link CredentialsContainer}: after authentication Spring Security erases the
  * password hash, so it never ends up in Redis.
@@ -27,12 +38,19 @@ import com.alex.unijourneybackend.modules.user.domain.model.User;
 public class SecurityUserAdapter implements UserDetails, CredentialsContainer {
 
     @Serial
+    // Unchanged on purpose: a session serialized before multi-role accounts still deserializes
+    // (roles/activeRole are then null and derived from its single ROLE_ authority).
     private static final long serialVersionUID = 2L;
 
     private final transient User user;
 
     private final String username;
     private String password;
+    /** Role names (RoleType#name) of the account, sorted ADMIN, PROFESSOR, STUDENT. */
+    @SuppressWarnings("serial") // List.copyOf(...) of String at runtime, Serializable
+    private final List<String> roles;
+    /** RoleType#name of the active role, null if none is selected. */
+    private final String activeRole;
     // List.copyOf(...) of SimpleGrantedAuthority at runtime, both Serializable
     @SuppressWarnings("serial")
     private final List<GrantedAuthority> authorities;
@@ -44,22 +62,80 @@ public class SecurityUserAdapter implements UserDetails, CredentialsContainer {
         this.user = Objects.requireNonNull(user);
         this.username = user.getUsername();
         this.password = user.getEncodedPasswordForAuth();
-        this.authorities = authoritiesOf(user);
+        this.roles = RoleType.authoritiesOf(user.getRoles()).stream()
+            .map(a -> a.substring(RoleType.AUTHORITY_PREFIX.length()))
+            .toList();
+        this.activeRole = roles.size() == 1 ? roles.get(0) : null;
+        this.authorities = authoritiesOf(activeRole);
         this.accountNonLocked = !user.isLocked();
         this.enabled = user.isActive();
         this.credentialsNonExpired = user.hasValidCredentials();
     }
 
-    private static List<GrantedAuthority> authoritiesOf(User user) {
-        List<GrantedAuthority> authorities = new ArrayList<>();
-        authorities.add(new SimpleGrantedAuthority(user.primaryRole().authority()));
-        user.primaryRole().permissions()
+    private SecurityUserAdapter(SecurityUserAdapter source, String activeRole) {
+        this.user = source.user;
+        this.username = source.username;
+        this.password = source.password;
+        this.roles = source.roleNames();
+        this.activeRole = activeRole;
+        this.authorities = authoritiesOf(activeRole);
+        this.accountNonLocked = source.accountNonLocked;
+        this.enabled = source.enabled;
+        this.credentialsNonExpired = source.credentialsNonExpired;
+    }
 
+    private static List<GrantedAuthority> authoritiesOf(String activeRole) {
+        if (activeRole == null) return List.of();
+        RoleType role = RoleType.valueOf(activeRole);
+        List<GrantedAuthority> authorities = new ArrayList<>();
+        authorities.add(new SimpleGrantedAuthority(role.authority()));
+        role.permissions()
             .stream()
             .map(p -> new SimpleGrantedAuthority(p.name()))
             .forEach(authorities::add);
         return List.copyOf(authorities);
     }
+
+    /**
+     * The same account acting with {@code role} (null: no active role).
+     *
+     * @throws RoleNotGrantedException if the account does not have {@code role}
+     */
+    public SecurityUserAdapter withActiveRole(RoleType role) {
+        if (role == null) return new SecurityUserAdapter(this, null);
+        if (!hasRole(role)) throw new RoleNotGrantedException(role.authority());
+        return new SecurityUserAdapter(this, role.name());
+    }
+
+    /** All the roles of the account (not only the active one). */
+    public Set<RoleType> getRoles() {
+        Set<RoleType> result = EnumSet.noneOf(RoleType.class);
+        roleNames().forEach(r -> result.add(RoleType.valueOf(r)));
+        return result;
+    }
+
+    public boolean hasRole(RoleType role) {
+        return role != null && roleNames().contains(role.name());
+    }
+
+    public Optional<RoleType> getActiveRole() {
+        if (activeRole != null) return Optional.of(RoleType.valueOf(activeRole));
+        return roles == null ? legacyRoles().stream().findFirst() : Optional.empty();
+    }
+
+    private List<String> roleNames() {
+        return roles != null ? roles : legacyRoles().stream().map(RoleType::name).toList();
+    }
+
+    /** Sessions serialized before multi-role accounts: the single role is in the authorities. */
+    private List<RoleType> legacyRoles() {
+        return authorities.stream()
+            .map(GrantedAuthority::getAuthority)
+            .filter(a -> a != null && a.startsWith(RoleType.AUTHORITY_PREFIX))
+            .flatMap(a -> RoleType.parse(a).stream())
+            .toList();
+    }
+
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {

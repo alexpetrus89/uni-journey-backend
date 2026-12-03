@@ -70,15 +70,20 @@ import tools.jackson.databind.json.JsonMapper;
 class AuthorizationRulesTest {
 
     private static final String ANONYMOUS = "ANONYMOUS";
-    private static final List<String> ROLES = List.of(ANONYMOUS, "STUDENT", "PROFESSOR", "ADMIN");
+    /** Logged in, but no active role chosen yet (multi-role account right after login). */
+    private static final String NO_ACTIVE_ROLE = "NO_ACTIVE_ROLE";
+    private static final List<String> ROLES = List.of(ANONYMOUS, NO_ACTIVE_ROLE, "STUDENT", "PROFESSOR", "ADMIN");
 
-    /** Who may call an endpoint. */
+    /**
+     * Who may call an endpoint. The authorities hold only the ACTIVE role: each area accepts only
+     * its own role (separation of duties, an admin does not get into the student area).
+     */
     private enum Access {
-        PUBLIC(Map.of(ANONYMOUS, 200, "STUDENT", 200, "PROFESSOR", 200, "ADMIN", 200)),
-        AUTHENTICATED(Map.of(ANONYMOUS, 401, "STUDENT", 200, "PROFESSOR", 200, "ADMIN", 200)),
-        STUDENT(Map.of(ANONYMOUS, 401, "STUDENT", 200, "PROFESSOR", 403, "ADMIN", 200)),
-        PROFESSOR(Map.of(ANONYMOUS, 401, "STUDENT", 403, "PROFESSOR", 200, "ADMIN", 200)),
-        ADMIN(Map.of(ANONYMOUS, 401, "STUDENT", 403, "PROFESSOR", 403, "ADMIN", 200));
+        PUBLIC(Map.of(ANONYMOUS, 200, NO_ACTIVE_ROLE, 200, "STUDENT", 200, "PROFESSOR", 200, "ADMIN", 200)),
+        AUTHENTICATED(Map.of(ANONYMOUS, 401, NO_ACTIVE_ROLE, 200, "STUDENT", 200, "PROFESSOR", 200, "ADMIN", 200)),
+        STUDENT(Map.of(ANONYMOUS, 401, NO_ACTIVE_ROLE, 403, "STUDENT", 200, "PROFESSOR", 403, "ADMIN", 403)),
+        PROFESSOR(Map.of(ANONYMOUS, 401, NO_ACTIVE_ROLE, 403, "STUDENT", 403, "PROFESSOR", 200, "ADMIN", 403)),
+        ADMIN(Map.of(ANONYMOUS, 401, NO_ACTIVE_ROLE, 403, "STUDENT", 403, "PROFESSOR", 403, "ADMIN", 200));
 
         final Map<String, Integer> expected;
 
@@ -100,7 +105,10 @@ class AuthorizationRulesTest {
         new Endpoint(HttpMethod.GET, "/api/v1/degree-course/catalog", Access.PUBLIC),
         new Endpoint(HttpMethod.GET, "/api/v1/course/read/public/INGEGNERIA", Access.PUBLIC),
 
-        // any logged-in user
+        // any logged-in account, also with no active role
+        new Endpoint(HttpMethod.PUT, "/api/v1/auth/active-role", Access.AUTHENTICATED),
+        new Endpoint(HttpMethod.POST, "/api/v1/me/profiles/student", Access.AUTHENTICATED),
+        new Endpoint(HttpMethod.POST, "/api/v1/me/profiles/professor", Access.AUTHENTICATED),
         new Endpoint(HttpMethod.GET, "/api/v1/notification/read/all", Access.AUTHENTICATED),
         new Endpoint(HttpMethod.POST, "/api/v1/notification/1/read", Access.AUTHENTICATED),
 
@@ -128,6 +136,10 @@ class AuthorizationRulesTest {
         new Endpoint(HttpMethod.PUT, "/api/v1/teaching/appeals/1/outcomes/100001", Access.PROFESSOR),
 
         // admin
+        new Endpoint(HttpMethod.GET, "/api/v1/accounts/1", Access.ADMIN),
+        new Endpoint(HttpMethod.POST, "/api/v1/accounts/1/profiles/STUDENT", Access.ADMIN),
+        new Endpoint(HttpMethod.POST, "/api/v1/accounts/1/profiles/ADMIN", Access.ADMIN),
+        new Endpoint(HttpMethod.DELETE, "/api/v1/accounts/1/profiles/PROFESSOR", Access.ADMIN),
         new Endpoint(HttpMethod.GET, "/api/v1/admins", Access.ADMIN),
         new Endpoint(HttpMethod.POST, "/api/v1/admins", Access.ADMIN),
         new Endpoint(HttpMethod.GET, "/api/v1/admins/1", Access.ADMIN),
@@ -170,8 +182,11 @@ class AuthorizationRulesTest {
     @MethodSource("cases")
     void accessPolicyIsEnforced(HttpMethod method, String path, String role, int expectedStatus) throws Exception {
         MockHttpServletRequestBuilder request = request(method, path).with(csrf());
-        if (!ANONYMOUS.equals(role))
+        if (NO_ACTIVE_ROLE.equals(role))
+            request = request.with(user("someone").authorities(List.of()));
+        else if (!ANONYMOUS.equals(role))
             request = request.with(user("someone").roles(role));
+
 
         mvc.perform(request).andExpect(status().is(expectedStatus));
     }

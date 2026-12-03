@@ -32,5 +32,11 @@ public class RedirectLoginServiceImpl implements RedirectLoginService {
         };
     }
 
+    @Override
+    public String chooseRoleUrl() {
+        return frontendBaseUrl + "/choose-role";
+    }
+
+
 
 }

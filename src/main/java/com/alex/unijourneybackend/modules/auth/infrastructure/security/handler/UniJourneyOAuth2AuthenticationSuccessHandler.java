@@ -14,7 +14,8 @@ import org.springframework.stereotype.Component;
 
 import com.alex.unijourneybackend.modules.auth.application.service.RedirectLoginService;
 import com.alex.unijourneybackend.modules.auth.infrastructure.security.oauth2.user.FederatedUser;
-import com.alex.unijourneybackend.modules.auth.web.support.RoleConstants;
+import com.alex.unijourneybackend.modules.auth.infrastructure.security.session.AccountSessionService;
+import com.alex.unijourneybackend.modules.auth.infrastructure.security.session.AccountSessionService.SessionAccount;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -98,8 +99,10 @@ public class UniJourneyOAuth2AuthenticationSuccessHandler extends SimpleUrlAuthe
         SecurityContextHolder.setContext(context);
         securityContextRepository.saveContext(context, request, response);   // salvataggio esplicito
 
-        String role = RoleConstants.extractHighestRole(userDetails.getAuthorities());
-        response.sendRedirect(redirectLoginService.resolveRedirectUrlByRole(role));
+        // one role: its home; several: the frontend asks which role to act with
+        SessionAccount account = AccountSessionService.describe(authToken);
+        response.sendRedirect(redirectLoginService.resolveRedirectUrl(account.activeRole(), account.roles().size()));
+
     }
 
 

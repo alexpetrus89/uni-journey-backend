@@ -80,9 +80,15 @@ public class UniJourneyWebSecurityConfig {
 		return http
 			.authorizeHttpRequests(requests -> requests
 				.requestMatchers(registry.getPathsByRoleMappings().publicUrlsArray()).permitAll()
+				// any account, also before it picks the role to act with
+				.requestMatchers(registry.getPathsByRoleMappings().authenticatedUrlsArray()).authenticated()
+				// separation of duties: the authorities hold only the ACTIVE role, and each area
+				// accepts only its own role (an admin who is also a student acts as a student
+				// only after switching role)
 				.requestMatchers(registry.getPathsByRoleMappings().adminUrlsArray()).hasRole(ADMIN)
-				.requestMatchers(registry.getPathsByRoleMappings().studentUrlsArray()).hasAnyRole(STUDENT, ADMIN)
-				.requestMatchers(registry.getPathsByRoleMappings().professorUrlsArray()).hasAnyRole(PROFESSOR, ADMIN)
+				.requestMatchers(registry.getPathsByRoleMappings().studentUrlsArray()).hasRole(STUDENT)
+				.requestMatchers(registry.getPathsByRoleMappings().professorUrlsArray()).hasRole(PROFESSOR)
+
 				.anyRequest()
 				.authenticated()
 			)

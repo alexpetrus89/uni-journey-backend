@@ -6,7 +6,8 @@ import org.springframework.security.web.authentication.AuthenticationSuccessHand
 import org.springframework.stereotype.Component;
 
 import com.alex.unijourneybackend.modules.auth.application.service.RedirectLoginService;
-import com.alex.unijourneybackend.modules.auth.web.support.RoleConstants;
+import com.alex.unijourneybackend.modules.auth.infrastructure.security.session.AccountSessionService;
+import com.alex.unijourneybackend.modules.auth.infrastructure.security.session.AccountSessionService.SessionAccount;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -33,8 +34,9 @@ public class UniJourneyAuthenticationSuccessHandler implements AuthenticationSuc
         HttpServletResponse response,
         Authentication authentication
     ) throws IOException, ServletException {
-        String role = RoleConstants.extractHighestRole(authentication.getAuthorities());
-        response.sendRedirect(redirectLoginService.resolveRedirectUrlByRole(role));
+        SessionAccount account = AccountSessionService.describe(authentication);
+        response.sendRedirect(redirectLoginService.resolveRedirectUrl(account.activeRole(), account.roles().size()));
+
     }
 
 

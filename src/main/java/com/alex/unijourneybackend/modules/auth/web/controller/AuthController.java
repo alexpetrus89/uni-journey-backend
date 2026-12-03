@@ -15,6 +15,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -22,10 +23,14 @@ import org.springframework.web.bind.annotation.RestController;
 import com.alex.unijourneybackend.modules.auth.application.service.LoginAttemptService;
 import com.alex.unijourneybackend.modules.auth.application.service.RedirectLoginService;
 import com.alex.unijourneybackend.modules.auth.web.support.ClientIpResolver;
-import com.alex.unijourneybackend.modules.auth.web.support.RoleConstants;
+import com.alex.unijourneybackend.modules.auth.infrastructure.security.session.AccountSessionService;
+import com.alex.unijourneybackend.modules.auth.infrastructure.security.session.AccountSessionService.SessionAccount;
+import com.alex.unijourneybackend.modules.auth.web.dto.ActiveRoleRequest;
 import com.alex.unijourneybackend.common.domain.exception.DataAccessServiceException;
 import com.alex.unijourneybackend.common.domain.exception.InvalidCredentialsException;
+import com.alex.unijourneybackend.common.domain.exception.RoleNotGrantedException;
 import com.alex.unijourneybackend.common.domain.exception.TooManyRequestsException;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
 import com.alex.unijourneybackend.modules.user.web.dto.request.LoginRequest;
 import com.alex.unijourneybackend.modules.user.web.dto.response.LoginResponse;
 
@@ -47,17 +52,20 @@ public class AuthController {
     private final RedirectLoginService redirectService;
     private final LoginAttemptService attemptService;
     private final ClientIpResolver clientIpResolver;
+    private final AccountSessionService sessions;
 
     public AuthController(
         AuthenticationManager manager,
         RedirectLoginService redirectService,
         LoginAttemptService attemptService,
-        ClientIpResolver clientIpResolver
+        ClientIpResolver clientIpResolver,
+        AccountSessionService sessions
     ) {
         this.manager = manager;
         this.redirectService = redirectService;
         this.attemptService = attemptService;
         this.clientIpResolver = clientIpResolver;
+        this.sessions = sessions;
     }
 
 
@@ -66,14 +74,31 @@ public class AuthController {
     @ApiResponse(responseCode = "200", description = "Authenticated")
     @ApiResponse(responseCode = "401", description = "Not authenticated")
     @GetMapping("/me")
-    public ResponseEntity<LoginResponse> me(Authentication authentication) {
+    public ResponseEntity<LoginResponse> me(Authentication authentication, HttpServletRequest request) {
 
         if (isAnonymous(authentication))
             return ResponseEntity.status(HttpServletResponse.SC_UNAUTHORIZED).build();
 
-        String role = RoleConstants.extractHighestRole(authentication.getAuthorities());
+        // roles are reloaded: a profile added or removed since the login shows up here
+        return ResponseEntity.ok(toResponse(sessions.current(authentication, request), "Authenticated"));
+    }
 
-        return ResponseEntity.ok(new LoginResponse(authentication.getName(), role, "Authenticated"));
+
+    @Operation(summary = "Choose the role the session acts with")
+    @ApiResponse(responseCode = "200", description = "Active role changed")
+    @ApiResponse(responseCode = "401", description = "Not authenticated")
+    @ApiResponse(responseCode = "403", description = "The account does not have that role (ROLE_NOT_GRANTED)")
+    @PutMapping("/active-role")
+    public ResponseEntity<LoginResponse> switchActiveRole(
+        @Valid @RequestBody ActiveRoleRequest body,
+        Authentication authentication,
+        HttpServletRequest request
+    ) {
+        if (isAnonymous(authentication))
+            return ResponseEntity.status(HttpServletResponse.SC_UNAUTHORIZED).build();
+
+        RoleType role = RoleType.parse(body.role()).orElseThrow(() -> new RoleNotGrantedException(body.role()));
+        return ResponseEntity.ok(toResponse(sessions.switchActiveRole(authentication, role, request), "Active role changed"));
     }
 
 
@@ -89,9 +114,9 @@ public class AuthController {
             return;
         }
 
-        // Case: user authenticated → get first role and redirect
-        String role = RoleConstants.extractHighestRole(authentication.getAuthorities());
-        response.sendRedirect(redirectService.resolveRedirectUrlByRole(role));
+        // Case: user authenticated → home of the active role, or the role chooser
+        SessionAccount account = AccountSessionService.describe(authentication);
+        response.sendRedirect(redirectService.resolveRedirectUrl(account.activeRole(), account.roles().size()));
     }
 
 
@@ -120,8 +145,8 @@ public class AuthController {
             saveSecurityContext(authentication, httpRequest);
             attemptService.onLoginSuccess(ip, loginRequest.username());
 
-            String role = RoleConstants.extractHighestRole(authentication.getAuthorities());
-            return ResponseEntity.ok(new LoginResponse(authentication.getName(), role, "Login successful"));
+            // a single role is selected automatically; with several the client asks which one
+            return ResponseEntity.ok(toResponse(AccountSessionService.describe(authentication), "Login successful"));
 
             } catch (InternalAuthenticationServiceException ex) {
                 // NUOVO: errore interno (es. DB non raggiungibile in loadUserByUsername).
@@ -171,7 +196,13 @@ public class AuthController {
     }
 
 
+    private static LoginResponse toResponse(SessionAccount account, String message) {
+        return new LoginResponse(account.username(), account.roles(), account.activeRole(), message);
+    }
+
+
     private boolean isAnonymous(Authentication authentication) {
+
         return authentication == null
             || !authentication.isAuthenticated()
                 || "anonymousUser".equals(authentication.getPrincipal());
