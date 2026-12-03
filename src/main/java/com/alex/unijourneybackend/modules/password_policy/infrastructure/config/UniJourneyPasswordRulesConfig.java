@@ -17,6 +17,7 @@ public class UniJourneyPasswordRulesConfig {
 
     /** The domain stays free of Spring annotations: rules and engine are wired here. */
     @Bean
+    @SuppressWarnings("unused")
     PasswordRuleEngine passwordRuleEngine(List<PasswordRule> rules) {
         return new PasswordRuleEngine(rules);
     }
