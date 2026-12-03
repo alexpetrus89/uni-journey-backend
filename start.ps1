@@ -213,8 +213,7 @@ Write-Host "   Nginx (app)   http://localhost"
 Write-Host "   Kafka UI      http://localhost:9090"
 Write-Host "   Vault UI      http://localhost:8200"
 if (-not $SkipObservability) {
-    Write-Host "   Grafana       http://localhost:3000"
-    Write-Host "   Prometheus    http://localhost:9091"
+    Write-Host "   Monitoring    http://localhost/user_admin/monitoring (sign in as admin)"
 }
 
 if ($InfraOnly) {

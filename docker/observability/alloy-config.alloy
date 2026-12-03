@@ -1,5 +1,5 @@
 // Grafana Alloy: ships logs to Loki (replaces Promtail, which is deprecated).
-// UI / debug: http://localhost:12345
+// UI / debug: http://localhost/observability/alloy/ (through nginx, administrators only)
 
 loki.write "default" {
   endpoint {
