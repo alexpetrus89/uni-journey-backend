@@ -14,6 +14,8 @@ import com.alex.unijourneybackend.modules.course.application.port.out.CourseRepo
 import com.alex.unijourneybackend.modules.course.domain.model.Course;
 import com.alex.unijourneybackend.modules.degree_course.application.port.out.DegreeCourseRepositoryPort;
 import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.DegreeCourseId;
+import com.alex.unijourneybackend.modules.professor.application.port.out.ProfessorRepositoryPort;
+import com.alex.unijourneybackend.modules.professor.domain.model.Professor;
 import com.alex.unijourneybackend.modules.student.application.port.out.CourseBookingsPort;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
@@ -21,6 +23,7 @@ import com.alex.unijourneybackend.modules.student.application.readmodel.StudyPla
 import com.alex.unijourneybackend.modules.student.application.readmodel.StudyPlanViewAssembler;
 import com.alex.unijourneybackend.modules.student.domain.exception.MandatoryCourseException;
 import com.alex.unijourneybackend.modules.student.domain.model.StudyPlan;
+import com.alex.unijourneybackend.modules.student.domain.service.StudyPlanConflictOfInterest;
 
 @Service
 public class SwapCourseHandler
@@ -33,6 +36,7 @@ public class SwapCourseHandler
     private final StudyPlanViewAssembler assembler;
     private final CourseBookingsPort courseBookings;
     private final PendingDomainEventsPublisher publisher;
+    private final ProfessorRepositoryPort professorPort;
 
     public SwapCourseHandler(
         CourseRepositoryPort coursePort,
@@ -40,8 +44,10 @@ public class SwapCourseHandler
         StudentRepositoryPort studentPort,
         StudyPlanViewAssembler assembler,
         CourseBookingsPort courseBookings,
-        PendingDomainEventsPublisher publisher
+        PendingDomainEventsPublisher publisher,
+        ProfessorRepositoryPort professorPort
     ) {
+        this.professorPort = professorPort;
         this.coursePort = coursePort;
         this.degreeCoursePort = degreeCoursePort;
         this.studentPort = studentPort;
@@ -74,6 +80,10 @@ public class SwapCourseHandler
                 Objects.requireNonNull(degreeCourseId, "Degree course id cannot be null"))
             .orElseThrow(() -> new NoSuchElementException("Course not found: " + command.courseToAdd()));
 
+        // a professor who is also a student cannot add a course they teach
+        StudyPlanConflictOfInterest.checkCourseToAdd(
+            professorPort.findById(student.getId()).map(Professor::getProfessorCode), courseToAdd);
+
         if (!courseToAdd.getCfu().equals(courseToRemove.getCfu()))
             throw new StateConflictException("The new course must have the same number of CFU as the course to be replaced.");
 
@@ -82,11 +92,13 @@ public class SwapCourseHandler
             .orElse(Objects.requireNonNull(courseToRemove.getYearOfStudy(), "Year of study cannot be null"));
 
         student.swapCourseInStudyPlan(
-            courseToRemove.getId(), courseToAdd.getId(), slotYear, courseToRemove.getName(), courseToAdd.getName());
+            courseToRemove.getId(), courseToAdd.getId(), slotYear, courseToRemove.getName(), courseToAdd.getName(),
+            command.username());
 
         studentPort.save(student);
 
-        courseBookings.cancelOpenBookings(student, courseToRemove);
+        courseBookings.cancelOpenBookings(student, command.username(), courseToRemove);
+
 
         publisher.publish(student);
 

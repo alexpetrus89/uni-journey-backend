@@ -1,11 +1,11 @@
 package com.alex.unijourneybackend.modules.user.infrastructure.persistence;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import org.hibernate.Hibernate;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -70,14 +70,14 @@ public class UserPersistenceAdapter implements UserRepositoryPort {
         """;
 
     private final UserJpaRepository repository;
-    private final List<UserTypeMapper<?, ?>> typeMappers;
+    private final UserMapper mapper;
 
     @PersistenceContext
     private EntityManager entityManager;
 
-    public UserPersistenceAdapter(UserJpaRepository repository, List<UserTypeMapper<?, ?>> typeMappers) {
+    public UserPersistenceAdapter(UserJpaRepository repository, UserMapper mapper) {
         this.repository = repository;
-        this.typeMappers = typeMappers;
+        this.mapper = mapper;
     }
 
     @Override
@@ -99,6 +99,15 @@ public class UserPersistenceAdapter implements UserRepositoryPort {
     @Override
     public Optional<User> findById(UserId id) {
         return DataAccessGuard.call(FIND_ERROR, () -> repository.findById(UserIdEmbeddable.of(id.id())).map(this::toDomain));
+    }
+
+
+    @Override
+    public List<User> findAllById(Collection<UserId> ids) {
+        if (ids.isEmpty()) return List.of();
+        return DataAccessGuard.call(FIND_ERROR, () -> repository
+            .findAllById(ids.stream().map(id -> UserIdEmbeddable.of(id.id())).toList())
+            .stream().map(this::toDomain).toList());
     }
 
 
@@ -176,31 +185,17 @@ public class UserPersistenceAdapter implements UserRepositoryPort {
             page.getTotalElements());
     }
 
-    @SuppressWarnings({"unchecked", "rawtypes"})
     private UserJpaEntity toEntity(User user) {
-        UserTypeMapper mapper = typeMappers
-            .stream()
-            .filter(m -> m.domainType().isInstance(user))
-            .findFirst()
-            .orElseThrow(() -> new IllegalStateException("No mapper for " + user.getClass().getName()));
-
         // entità già caricata se esiste (versione, cascade, orphan removal), altrimenti nuova
         UserJpaEntity entity = repository
             .findById(UserIdEmbeddable.of(user.getId().id()))
-            .orElseGet(mapper::newEntity);
-        mapper.copyInto(user, entity);
+            .orElseGet(UserJpaEntity::new);
+        mapper.copyInto(user.snapshot(), entity);
         return entity;
     }
 
-    @SuppressWarnings({"unchecked", "rawtypes"})
     private User toDomain(UserJpaEntity entity) {
-        UserJpaEntity real = (UserJpaEntity) Hibernate.unproxy(entity);   // evita i proxy Hibernate
-        UserTypeMapper mapper = typeMappers
-            .stream()
-            .filter(m -> m.entityType().isInstance(real))
-            .findFirst()
-            .orElseThrow(() -> new IllegalStateException("No mapper for " + real.getClass().getName()));
-        return mapper.toDomain(real);
+        return new User(mapper.toSnapshot(entity));
     }
 
 

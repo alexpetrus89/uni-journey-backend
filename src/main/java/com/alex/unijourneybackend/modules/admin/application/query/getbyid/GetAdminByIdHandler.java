@@ -12,6 +12,7 @@ import com.alex.unijourneybackend.modules.admin.application.mapper.AdminMapper;
 import com.alex.unijourneybackend.modules.admin.application.port.out.AdminRepositoryPort;
 import com.alex.unijourneybackend.modules.admin.domain.model.Admin;
 import com.alex.unijourneybackend.modules.admin.application.readmodel.AdminView;
+import com.alex.unijourneybackend.modules.user.application.api.AccountDirectory;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 
 
@@ -22,10 +23,12 @@ public class GetAdminByIdHandler
 
     private final AdminRepositoryPort port;
     private final AdminMapper mapper;
+    private final AccountDirectory accounts;
 
-    public GetAdminByIdHandler(AdminRepositoryPort port, AdminMapper mapper) {
+    public GetAdminByIdHandler(AdminRepositoryPort port, AdminMapper mapper, AccountDirectory accounts) {
         this.port = port;
         this.mapper = mapper;
+        this.accounts = accounts;
     }
 
     @Override
@@ -41,7 +44,8 @@ public class GetAdminByIdHandler
 
     @Override
     protected AdminView toResponse(Admin admin) {
-        return mapper.toResponse(admin);
+        return mapper.toResponse(admin, accounts.requireById(admin.getId()));
+
     }
 
     @Override

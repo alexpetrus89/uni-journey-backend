@@ -4,13 +4,15 @@ import org.springframework.stereotype.Component;
 
 import com.alex.unijourneybackend.modules.degree_course.domain.model.DegreeCourse;
 import com.alex.unijourneybackend.modules.student.application.readmodel.StudentView;
-import com.alex.unijourneybackend.modules.student.domain.model.Student;
 import com.alex.unijourneybackend.modules.student.application.readmodel.StudyPlanView;
+import com.alex.unijourneybackend.modules.student.domain.model.Student;
+import com.alex.unijourneybackend.modules.user.application.api.AccountSummary;
 
 @Component
 public class StudentMapper {
 
-    public StudentView toResponse(Student student, DegreeCourse degreeCourse, StudyPlanView studyPlan) {
+    /** The student profile joined with the data of its account. */
+    public StudentView toResponse(Student student, AccountSummary account, DegreeCourse degreeCourse, StudyPlanView studyPlan) {
         StudentView.DegreeCourse degreeCourseView = degreeCourse == null ? null : new StudentView.DegreeCourse(
             degreeCourse.getId().toString(),
             degreeCourse.getName(),
@@ -18,18 +20,18 @@ public class StudentMapper {
             degreeCourse.getDuration());
         return new StudentView(
             student.getId().toString(),
-            student.getUsername(),
-            student.getFirstName(),
-            student.getLastName(),
-            student.getDob(),
-            student.getAge(),
-            student.getTaxCode().value(),
-            student.getPhoneNumber() == null ? null : student.getPhoneNumber().value(),
+            account.username(),
+            account.firstName(),
+            account.lastName(),
+            account.dob(),
+            account.age(),
+            account.taxCode(),
+            account.phone(),
             student.getRegister().value(),
-            student.getAddress().street(),
-            student.getAddress().city(),
-            student.getAddress().country(),
-            student.getAddress().zipCode(),
+            account.street(),
+            account.city(),
+            account.country(),
+            account.zip(),
             degreeCourseView,
             studyPlan
         );

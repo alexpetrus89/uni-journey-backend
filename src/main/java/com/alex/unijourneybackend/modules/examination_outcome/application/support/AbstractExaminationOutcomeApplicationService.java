@@ -18,15 +18,16 @@ public abstract class AbstractExaminationOutcomeApplicationService {
     /**
      * Publishes an outcome resolved event.
      *
+     * @param username the student's account username (recipient)
      * @param student the student who resolved the outcome
      * @param courseName the course the outcome is for
      * @param message the resolution message
      */
-    protected void publishOutcomeResolvedEvent(Student student, String courseName, String message) {
+    protected void publishOutcomeResolvedEvent(String username, Student student, String courseName, String message) {
         Objects.requireNonNull(student, "Student must not be null");
 
         ExamOutcomeResolvedEvent event = ExamOutcomeResolvedEvent.create(
-            student.getUsername(),
+            Objects.requireNonNull(username, "username must not be null"),
             student.getId().toString(),
             courseName,
             message

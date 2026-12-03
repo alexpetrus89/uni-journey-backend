@@ -24,6 +24,8 @@ import com.alex.unijourneybackend.modules.examination_outcome.domain.model.Exami
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
+import com.alex.unijourneybackend.modules.user.application.api.AccountDirectory;
+import com.alex.unijourneybackend.modules.user.application.api.AccountSummary;
 
 @Service
 public class AcceptGradeHandler
@@ -38,6 +40,7 @@ public class AcceptGradeHandler
     private final CourseRepositoryPort coursePort;
     private final StudentRepositoryPort studentPort;
     private final BookletEntryViewAssembler assembler;
+    private final AccountDirectory accounts;
 
     public AcceptGradeHandler(
         ExaminationRepositoryPort examinationPort,
@@ -46,9 +49,11 @@ public class AcceptGradeHandler
         CourseRepositoryPort coursePort,
         StudentRepositoryPort studentPort,
         BookletEntryViewAssembler assembler,
-        DomainEventPublisher publisher
+        DomainEventPublisher publisher,
+        AccountDirectory accounts
     ) {
         super(publisher);
+        this.accounts = accounts;
         this.examinationPort = examinationPort;
         this.outcomePort = outcomePort;
         this.appealPort = appealPort;
@@ -87,13 +92,15 @@ public class AcceptGradeHandler
         if (examinationPort.existsByRegisterAndCourseId(register, courseId))
             throw new StateConflictException("This course is already registered in the booklet.");
 
-        Examination examination = Objects.requireNonNull(Examination.of(course, student, outcome.getGrade(), outcome.isWithHonors(), appeal.getDate()), "Examination could not be created.");
+        AccountSummary account = accounts.requireById(student.getId());   // names frozen in the booklet
+        Examination examination = Objects.requireNonNull(Examination.of(
+course, register, account.firstName(), account.lastName(), outcome.getGrade(), outcome.isWithHonors(), appeal.getDate()), "Examination could not be created.");
         examinationPort.save(examination);
 
         outcome.resolve(BOOKLET_MESSAGE);
         outcomePort.save(outcome);
 
-        publishExaminationAcceptedEvent(student, examination.getCourseNameSnapshot(), examination.getGrade());
+        publishExaminationAcceptedEvent(command.username(), student, examination.getCourseNameSnapshot(), examination.getGrade());
         return assembler.assemble(examination, course);
     }
 

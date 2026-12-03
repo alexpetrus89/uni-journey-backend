@@ -35,16 +35,10 @@ public interface AdminRepositoryPort {
     Admin create(Admin admin);
 
     /**
-     * Deletes an admin.
-     * @param admin The admin to delete.
+     * Removes an admin profile (soft delete).
+     * @param admin The profile to remove.
      */
     void delete(Admin admin);
-
-    /**
-     * Soft-deletes an admin.
-     * @param admin The admin to soft-delete.
-     */
-    void softDelete(Admin admin);
 
     /**
      * Checks if an admin with the given admin code exists.
@@ -52,6 +46,13 @@ public interface AdminRepositoryPort {
      * @return true if an admin with the given admin code exists, false otherwise.
     */
     boolean existsByAdminCode(AdminCode code);
+
+    /**
+     * Revives the removed admin profile of an account, if there is one (soft-deleted row).
+     * @return true if a removed profile was restored: {@link #findById} returns it from now on
+     */
+    boolean restoreRemoved(UserId id);
+
 
 
 }

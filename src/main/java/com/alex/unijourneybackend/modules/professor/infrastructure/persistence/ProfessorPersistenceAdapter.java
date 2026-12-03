@@ -10,12 +10,14 @@ import org.springframework.transaction.annotation.Transactional;
 import com.alex.unijourneybackend.common.domain.pagination.PageQuery;
 import com.alex.unijourneybackend.common.domain.pagination.PageResult;
 import com.alex.unijourneybackend.common.infrastructure.persistence.DataAccessGuard;
-import com.alex.unijourneybackend.modules.user.infrastructure.persistence.UserUniqueConstraints;
 import com.alex.unijourneybackend.modules.professor.application.port.out.ProfessorRepositoryPort;
 import com.alex.unijourneybackend.modules.professor.domain.model.Professor;
 import com.alex.unijourneybackend.modules.professor.domain.valueobject.ProfessorCode;
+import com.alex.unijourneybackend.modules.user.application.api.AccountDirectory;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
-import com.alex.unijourneybackend.modules.user.infrastructure.persistence.embeddable.UserIdEmbeddable;
+
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 
 @Repository
 @Transactional(readOnly = true)
@@ -25,10 +27,15 @@ public class ProfessorPersistenceAdapter implements ProfessorRepositoryPort {
 
     private final ProfessorJpaRepository repository;
     private final ProfessorTypeMapper mapper;
+    private final AccountDirectory accounts;
 
-    public ProfessorPersistenceAdapter(ProfessorJpaRepository repository, ProfessorTypeMapper mapper) {
+    @PersistenceContext
+    private EntityManager entityManager;
+
+    public ProfessorPersistenceAdapter(ProfessorJpaRepository repository, ProfessorTypeMapper mapper, AccountDirectory accounts) {
         this.repository = repository;
         this.mapper = mapper;
+        this.accounts = accounts;
     }
 
     @Override
@@ -45,7 +52,7 @@ public class ProfessorPersistenceAdapter implements ProfessorRepositoryPort {
     public Optional<Professor> findById(UserId id) {
         return DataAccessGuard.call(
             "Database error while fetching professor by id '%s'.".formatted(id),
-            () -> repository.findById(UserIdEmbeddable.of(id.id())).map(mapper::toDomain));
+            () -> repository.findById(id.id()).map(mapper::toDomain));
     }
 
     @Override
@@ -53,9 +60,10 @@ public class ProfessorPersistenceAdapter implements ProfessorRepositoryPort {
         return DataAccessGuard.call(FIND_ERROR, () -> repository.findByProfessorCode_Value(code.value()).map(mapper::toDomain));
     }
 
+    /** The username belongs to the account (user module): resolved to the account id first. */
     @Override
     public Optional<Professor> findByUsername(String username) {
-        return DataAccessGuard.call(FIND_ERROR, () -> repository.findByUsername(username).map(mapper::toDomain));
+        return accounts.findByUsername(username).flatMap(account -> findById(account.id()));
     }
 
 
@@ -63,15 +71,14 @@ public class ProfessorPersistenceAdapter implements ProfessorRepositoryPort {
     @Transactional
     public Professor create(Professor professor) {
         return DataAccessGuard.call(
-            "Database error while registering professor '%s'.".formatted(professor.getUsername()),
+            "Database error while creating the professor profile of '%s'.".formatted(professor.getId()),
             () -> {
-                ProfessorJpaEntity entity = repository.findById(UserIdEmbeddable.of(professor.getId().id()))
-                    .orElseGet(mapper::newEntity);
+                ProfessorJpaEntity entity = mapper.newEntity();
                 mapper.copyInto(professor, entity);
-                repository.saveAndFlush(entity);
-                return professor;   // stessa istanza: gli eventi registrati restano disponibili
-            },
-            UserUniqueConstraints.translatorFor(professor));
+                entityManager.persist(entity);   // id assigned (the account's): persist, not merge
+                entityManager.flush();
+                return professor;
+            });
     }
 
     @Override
@@ -79,15 +86,22 @@ public class ProfessorPersistenceAdapter implements ProfessorRepositoryPort {
     public void delete(Professor professor) {
         DataAccessGuard.run(
             "Database error while deleting professor with id '%s'.".formatted(professor.getId()),
-            () -> repository.findById(UserIdEmbeddable.of(professor.getId().id())).ifPresent(entity -> {
+            () -> repository.findById(professor.getId().id()).ifPresent(entity -> {
                     entity.markDeleted();
-                    repository.save(entity);
+                    repository.saveAndFlush(entity);
                 }));
     }
 
     @Override
     public boolean existsByProfessorCode(ProfessorCode code) {
         return DataAccessGuard.call("Database error while generating professor code",
-            () -> repository.existsByProfessorCode_Value(code.value()));
+            () -> repository.existsByProfessorCodeIncludingRemoved(code.value()));
+    }
+
+    @Override
+    @Transactional
+    public boolean restoreRemoved(UserId id) {
+        return DataAccessGuard.call("Database error while restoring the professor profile '%s'.".formatted(id),
+            () -> repository.restoreRemoved(id.id()) > 0);
     }
 }

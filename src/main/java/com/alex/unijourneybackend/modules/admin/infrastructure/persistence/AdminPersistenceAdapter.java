@@ -1,6 +1,5 @@
 package com.alex.unijourneybackend.modules.admin.infrastructure.persistence;
 
-import java.util.Objects;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;
@@ -11,13 +10,13 @@ import org.springframework.transaction.annotation.Transactional;
 import com.alex.unijourneybackend.common.domain.pagination.PageQuery;
 import com.alex.unijourneybackend.common.domain.pagination.PageResult;
 import com.alex.unijourneybackend.common.infrastructure.persistence.DataAccessGuard;
-import com.alex.unijourneybackend.modules.user.infrastructure.persistence.UserUniqueConstraints;
 import com.alex.unijourneybackend.modules.admin.application.port.out.AdminRepositoryPort;
 import com.alex.unijourneybackend.modules.admin.domain.model.Admin;
 import com.alex.unijourneybackend.modules.admin.domain.valueobject.AdminCode;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
-import com.alex.unijourneybackend.modules.user.infrastructure.persistence.embeddable.UserIdEmbeddable;
-import java.util.NoSuchElementException;
+
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 
 
 @Repository
@@ -29,6 +28,9 @@ public class AdminPersistenceAdapter implements AdminRepositoryPort {
 
     private final AdminJpaRepository repository;
     private final AdminTypeMapper mapper;
+
+    @PersistenceContext
+    private EntityManager entityManager;
 
     public AdminPersistenceAdapter(AdminJpaRepository repository, AdminTypeMapper mapper) {
         this.repository = repository;
@@ -49,7 +51,7 @@ public class AdminPersistenceAdapter implements AdminRepositoryPort {
     public Optional<Admin> findById(UserId id) {
         return DataAccessGuard.call(
             "Database error while fetching admin by id '%s'.".formatted(id),
-            () -> repository.findById(UserIdEmbeddable.of(id.id())).map(mapper::toDomain)
+            () -> repository.findById(id.id()).map(mapper::toDomain)
         );
     }
 
@@ -57,12 +59,14 @@ public class AdminPersistenceAdapter implements AdminRepositoryPort {
     @Transactional
     public Admin create(Admin admin) {
         return DataAccessGuard.call(
-            "Database error while registering admin '%s'".formatted(admin.getUsername()),
+            "Database error while creating the admin profile of '%s'".formatted(admin.getId()),
             () -> {
-                repository.saveAndFlush(toEntity(admin));
-                return admin; // stessa istanza: gli eventi di dominio restano disponibili
-            },
-            UserUniqueConstraints.translatorFor(admin));
+                AdminJpaEntity entity = mapper.newEntity();
+                mapper.copyInto(admin, entity);
+                entityManager.persist(entity);   // id assigned (the account's): persist, not merge
+                entityManager.flush();
+                return admin;
+            });
     }
 
     @Override
@@ -71,39 +75,23 @@ public class AdminPersistenceAdapter implements AdminRepositoryPort {
         DataAccessGuard.run(
             "Database error while deleting admin with id '%s'.".formatted(admin.getId()),
             () -> repository
-                .findById(Objects.requireNonNull(UserIdEmbeddable.of(admin.getId().id())))
+                .findById(admin.getId().id())
                 .ifPresent(entity -> {
                     entity.markDeleted();
-                    repository.save(entity);
+                    repository.saveAndFlush(entity);
                 }));
     }
 
     @Override
-    @Transactional
-    public void softDelete(Admin admin) {
-        DataAccessGuard.run(
-            "Database error while soft-deleting admin with id '%s'.".formatted(admin.getId()),
-            () -> {
-                AdminJpaEntity entity = repository
-                    .findById(Objects.requireNonNull(UserIdEmbeddable.of(admin.getId().id())))
-                    .orElseThrow(() -> new NoSuchElementException("Admin with id '%s' not found.".formatted(admin.getId())));
-                admin.markDeleted();
-                mapper.copyInto(admin, entity);
-                repository.saveAndFlush(entity);
-            });
+    public boolean existsByAdminCode(AdminCode code) {
+        return DataAccessGuard.call(CODE_ERROR, () -> repository.existsByAdminCodeIncludingRemoved(code.value()));
     }
 
     @Override
-    public boolean existsByAdminCode(AdminCode code) {
-        return DataAccessGuard.call(CODE_ERROR, () -> repository.existsByAdminCode_Value(code.value()));
-    }
-
-    private AdminJpaEntity toEntity(Admin admin) {
-        AdminJpaEntity entity = repository
-            .findById(Objects.requireNonNull(UserIdEmbeddable.of(admin.getId().id())))
-            .orElseGet(mapper::newEntity);
-        mapper.copyInto(admin, entity);
-        return entity;
+    @Transactional
+    public boolean restoreRemoved(UserId id) {
+        return DataAccessGuard.call("Database error while restoring the admin profile '%s'.".formatted(id),
+            () -> repository.restoreRemoved(id.id()) > 0);
     }
 
 

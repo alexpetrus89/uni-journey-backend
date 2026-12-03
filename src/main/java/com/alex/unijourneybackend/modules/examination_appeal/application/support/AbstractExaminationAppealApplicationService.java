@@ -18,12 +18,13 @@ public abstract class AbstractExaminationAppealApplicationService {
 
     /**
      * Publishes an appeal booked event.
+     * @param username the student's account username (recipient)
      */
-    protected void publishAppealBookedEvent(Student student, String courseName) {
+    protected void publishAppealBookedEvent(String username, Student student, String courseName) {
         Objects.requireNonNull(student, "Student must not be null");
 
         ExamAppealBookedEvent event = ExamAppealBookedEvent.create(
-            student.getUsername(),
+            Objects.requireNonNull(username, "username must not be null"),
             student.getId().toString(),
             courseName,
             "Appeal for \"" + courseName + "\" booked successfully."
@@ -34,13 +35,14 @@ public abstract class AbstractExaminationAppealApplicationService {
 
     /**
      * Publishes an appeal booking cancelled event.
+     * @param username the student's account username (recipient)
      */
-    protected void publishAppealBookingCancelledEvent(Student student, String courseName) {
+    protected void publishAppealBookingCancelledEvent(String username, Student student, String courseName) {
         Objects.requireNonNull(student, "Student must not be null");
 
         ExamAppealBookingCancelledEvent event =
             ExamAppealBookingCancelledEvent.create(
-                student.getUsername(),
+                Objects.requireNonNull(username, "username must not be null"),
                 student.getId().toString(),
                 courseName,
                 "Booking for \"" + courseName + "\" cancelled."

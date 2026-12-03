@@ -1,0 +1,159 @@
+package com.alex.unijourneybackend.modules.student.application.service;
+
+import java.util.NoSuchElementException;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.alex.unijourneybackend.common.domain.exception.DataAccessServiceException;
+import com.alex.unijourneybackend.common.domain.exception.ProfileExistsException;
+import com.alex.unijourneybackend.modules.course.application.port.out.CourseRepositoryPort;
+import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
+import com.alex.unijourneybackend.modules.degree_course.application.port.out.DegreeCourseRepositoryPort;
+import com.alex.unijourneybackend.modules.degree_course.domain.model.DegreeCourse;
+import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.DegreeCourseId;
+import com.alex.unijourneybackend.modules.professor.application.port.out.ProfessorRepositoryPort;
+import com.alex.unijourneybackend.modules.professor.domain.model.Professor;
+import com.alex.unijourneybackend.modules.professor.domain.valueobject.ProfessorCode;
+import com.alex.unijourneybackend.modules.student.application.api.StudentProfileSummary;
+import com.alex.unijourneybackend.modules.student.application.api.StudentProfiles;
+import com.alex.unijourneybackend.modules.student.application.factory.StudentFactory;
+import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
+import com.alex.unijourneybackend.modules.student.domain.model.Student;
+import com.alex.unijourneybackend.modules.student.domain.service.RegisterGenerator;
+import com.alex.unijourneybackend.modules.student.domain.service.StudyPlanConflictOfInterest;
+import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
+import com.alex.unijourneybackend.modules.user.application.api.AccountManagement;
+import com.alex.unijourneybackend.modules.user.application.api.AccountManagement.RoleRevocation;
+import com.alex.unijourneybackend.modules.user.domain.model.User;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
+
+/**
+ * Lifecycle of the student profile of an account. Runs in the caller's transaction: the profile
+ * and the account's STUDENT role change together.
+ */
+@Service
+public class StudentProfileService implements StudentProfiles {
+
+    private static final int MAX_STUDENT_REGISTER_GENERATION_ATTEMPTS = 5;
+
+    private final StudentRepositoryPort port;
+    private final DegreeCourseRepositoryPort degreeCoursePort;
+    private final CourseRepositoryPort coursePort;
+    private final ProfessorRepositoryPort professorPort;
+    private final StudentFactory factory;
+    private final RegisterGenerator generator;
+    private final AccountManagement accounts;
+
+    public StudentProfileService(
+        StudentRepositoryPort port,
+        DegreeCourseRepositoryPort degreeCoursePort,
+        CourseRepositoryPort coursePort,
+        ProfessorRepositoryPort professorPort,
+        StudentFactory factory,
+        RegisterGenerator generator,
+        AccountManagement accounts
+    ) {
+        this.port = port;
+        this.degreeCoursePort = degreeCoursePort;
+        this.coursePort = coursePort;
+        this.professorPort = professorPort;
+        this.factory = factory;
+        this.generator = generator;
+        this.accounts = accounts;
+    }
+
+    @Override
+    @Transactional
+    public User addProfile(UserId accountId, String degreeCourseName, String ordering) {
+        Objects.requireNonNull(accountId, "accountId must not be null");
+        if (port.findById(accountId).isPresent())
+            throw new ProfileExistsException(RoleType.STUDENT.name());
+
+        User account = accounts.grantRole(accountId, RoleType.STUDENT);
+        enroll(accountId, degreeCourseName, ordering);
+        return account;
+    }
+
+    /**
+     * Creates the student profile of {@code accountId} (whose STUDENT role is already granted):
+     * register, degree course and the initial study plan (all the courses of the degree course).
+     * A profile removed earlier is revived with its register.
+     */
+    @Transactional
+    public Student enroll(UserId accountId, String degreeCourseName, String ordering) {
+        DegreeCourse degreeCourse = degreeCoursePort
+            .findByName(Objects.requireNonNull(degreeCourseName, "Degree course cannot be null"))
+            .orElseThrow(() -> new NoSuchElementException("Degree course '%s' not found.".formatted(degreeCourseName)));
+        DegreeCourseId degreeCourseId = Objects.requireNonNull(degreeCourse.getId(), "Degree course id cannot be null");
+        Set<CourseId> courseIds = coursePort.findCourseIdsByDegreeCourseId(degreeCourseId);
+
+        checkConflictOfInterest(accountId, courseIds);
+
+        if (port.restoreRemoved(accountId)) {
+            Student student = port.findById(accountId)
+                .orElseThrow(() -> new IllegalStateException("Restored student profile not found: " + accountId));
+            student.reenroll(degreeCourseId, ordering, courseIds);
+            port.save(student);
+            return student;
+        }
+
+        Student student = factory.create(accountId, degreeCourseId, courseIds, generateUniqueRegister(), ordering);
+        return port.create(Objects.requireNonNull(student, "Created student cannot be null"));
+    }
+
+    /** A professor cannot study the courses they teach. */
+    private void checkConflictOfInterest(UserId accountId, Set<CourseId> planCourseIds) {
+        Optional<ProfessorCode> ownCode = professorPort.findById(accountId).map(Professor::getProfessorCode);
+        if (ownCode.isEmpty()) return;
+        StudyPlanConflictOfInterest.checkPlan(ownCode, coursePort.findByProfessorCode(ownCode.get()).content().stream()
+            .filter(course -> planCourseIds.contains(course.getId()))
+            .toList());
+    }
+
+    @Override
+    @Transactional
+    public User removeProfile(UserId accountId) {
+        Student student = require(accountId);
+        User account = accounts.revokeRole(accountId, RoleType.STUDENT);   // LAST_PROFILE
+        port.delete(student);
+        return account;
+    }
+
+    /** Removes the student profile; if it was the last profile, the account is deleted too. */
+    @Transactional
+    public RoleRevocation removeProfileOrCloseAccount(UserId accountId) {
+        Student student = require(accountId);
+        RoleRevocation revocation = accounts.revokeRoleOrClose(accountId, RoleType.STUDENT);
+        port.delete(student);
+        return revocation;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<StudentProfileSummary> findProfile(UserId accountId) {
+        return port.findById(accountId).map(student -> new StudentProfileSummary(
+            student.getRegister().value(),
+            degreeCoursePort.findById(Objects.requireNonNull(student.getDegreeCourseId()))
+                .map(DegreeCourse::getName)
+                .orElse(null)));
+    }
+
+    private Student require(UserId accountId) {
+        return port.findById(Objects.requireNonNull(accountId, "accountId must not be null"))
+            .orElseThrow(() -> new NoSuchElementException("Student with id '%s' not found.".formatted(accountId)));
+    }
+
+    private Register generateUniqueRegister() {
+        for (int attempt = 0; attempt < MAX_STUDENT_REGISTER_GENERATION_ATTEMPTS; attempt++) {
+            Register candidate = generator.generate();
+            Objects.requireNonNull(candidate, "Generated register cannot be null");
+            if (!port.existsByRegister(candidate)) return candidate;
+        }
+        throw new DataAccessServiceException("Unable to generate a unique student code after multiple attempts.");
+    }
+}

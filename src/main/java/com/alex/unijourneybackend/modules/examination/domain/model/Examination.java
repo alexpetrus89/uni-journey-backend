@@ -7,7 +7,6 @@ import com.alex.unijourneybackend.common.domain.guard.Guard;
 import com.alex.unijourneybackend.modules.course.domain.model.Course;
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
 import com.alex.unijourneybackend.modules.examination.domain.valueobject.ExaminationId;
-import com.alex.unijourneybackend.modules.student.domain.model.Student;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
 
 public final class Examination {
@@ -48,14 +47,20 @@ public final class Examination {
         this.date = date;
     }
 
-    /** Registra un esame sul libretto, congelando i dati di corso e studente. */
-    public static Examination of(Course course, Student student, int grade, boolean withHonors, LocalDate date) {
+    /**
+     * Registra un esame sul libretto, congelando i dati di corso e studente (nome e cognome
+     * vengono dall'account dello studente).
+     */
+    public static Examination of(
+        Course course, Register register, String studentFirstName, String studentLastName,
+        int grade, boolean withHonors, LocalDate date
+    ) {
         Objects.requireNonNull(course, "course must not be null");
-        Objects.requireNonNull(student, "student must not be null");
+        Objects.requireNonNull(register, "register must not be null");
         Objects.requireNonNull(date, "date must not be null");
         validateGrade(grade, withHonors);
-        return new Examination(ExaminationId.newId(), course.getId(), course.getName(), student.getRegister(),
-            student.getFirstName(), student.getLastName(), grade, withHonors, date);
+        return new Examination(ExaminationId.newId(), course.getId(), course.getName(), register,
+            studentFirstName, studentLastName, grade, withHonors, date);
     }
 
     public static Examination restore(

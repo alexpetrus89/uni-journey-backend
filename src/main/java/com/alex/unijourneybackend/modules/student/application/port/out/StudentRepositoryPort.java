@@ -27,8 +27,8 @@ public interface StudentRepositoryPort {
     Optional<Student> findById(UserId id);
 
     /**
-     * Retrieves a student by their username.
-     * @param username The student username.
+     * Retrieves the student profile of the account with this username.
+     * @param username The account username.
      * @return The student.
      */
     Optional<Student> findByUsername(String username);
@@ -53,8 +53,8 @@ public interface StudentRepositoryPort {
     void save(Student student);
 
     /**
-     * Deletes a student.
-     * @param student The student to delete.
+     * Removes a student profile (soft delete: the register stays in the exam history).
+     * @param student The profile to remove.
      */
     void delete(Student student);
 
@@ -64,6 +64,12 @@ public interface StudentRepositoryPort {
      * @return true if a student with the given register exists, false otherwise.
     */
     boolean existsByRegister(Register register);
+
+    /**
+     * Revives the removed student profile of an account, if there is one (soft-deleted row).
+     * @return true if a removed profile was restored: {@link #findById} returns it from now on
+     */
+    boolean restoreRemoved(UserId id);
 
 
 }

@@ -1,65 +1,57 @@
 package com.alex.unijourneybackend.modules.professor.application.service;
 
-import java.util.Objects;
-
 import org.springframework.stereotype.Component;
 
 import com.alex.unijourneybackend.common.application.events.PendingDomainEventsPublisher;
-import com.alex.unijourneybackend.common.domain.exception.DataAccessServiceException;
 import com.alex.unijourneybackend.modules.professor.application.command.register.RegisterProfessorCommand;
-import com.alex.unijourneybackend.modules.professor.application.factory.ProfessorFactory;
-import com.alex.unijourneybackend.modules.professor.application.port.out.ProfessorRepositoryPort;
 import com.alex.unijourneybackend.modules.professor.domain.model.Professor;
-import com.alex.unijourneybackend.modules.professor.domain.service.ProfessorCodeGenerator;
-import com.alex.unijourneybackend.modules.professor.domain.valueobject.ProfessorCode;
+import com.alex.unijourneybackend.modules.user.application.api.AccountManagement;
+import com.alex.unijourneybackend.modules.user.application.api.NewAccount;
 import com.alex.unijourneybackend.modules.user.application.command.support.AbstractRegistrationApplicationService;
 import com.alex.unijourneybackend.modules.user.application.readmodel.RegistrationResult;
 import com.alex.unijourneybackend.modules.user.application.readmodel.RegistrationResultFactory;
+import com.alex.unijourneybackend.modules.user.domain.model.User;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
 
 /**
- * Creazione di un professore, condivisa dai due ingressi: l'admin che lo crea direttamente e la
- * registrazione pubblica con invito. Volutamente senza {@code @Transactional}/{@code @Retryable}:
- * gira nella transazione dell'handler chiamante, che decide i confini e i retry.
+ * Creazione di un professore (nuovo account + profilo), condivisa dai due ingressi: l'admin che lo
+ * crea direttamente e la registrazione pubblica con invito. Volutamente senza
+ * {@code @Transactional}/{@code @Retryable}: gira nella transazione dell'handler chiamante, che
+ * decide i confini e i retry.
  */
 @Component
 public class ProfessorRegister extends AbstractRegistrationApplicationService {
 
-    private static final int MAX_PROFESSOR_CODE_GENERATION_ATTEMPTS = 5;
-
-    private final ProfessorRepositoryPort port;
-    private final ProfessorFactory factory;
-    private final ProfessorCodeGenerator generator;
+    private final AccountManagement accounts;
+    private final ProfessorProfileService profiles;
 
     public ProfessorRegister(
-        ProfessorRepositoryPort port,
-        ProfessorFactory factory,
-        ProfessorCodeGenerator generator,
+        AccountManagement accounts,
+        ProfessorProfileService profiles,
         PendingDomainEventsPublisher publisher,
         RegistrationResultFactory responseFactory
     ) {
         super(publisher, responseFactory);
-        this.port = port;
-        this.factory = factory;
-        this.generator = generator;
+        this.accounts = accounts;
+        this.profiles = profiles;
     }
 
     public RegistrationResult register(RegisterProfessorCommand command) {
-        ProfessorCode code = generateUniqueProfessorCode();
+        User account = accounts.open(new NewAccount(
+            command.username(),
+            command.password(),
+            command.firstName(),
+            command.lastName(),
+            command.dob(),
+            command.taxCode(),
+            command.street(),
+            command.city(),
+            command.country(),
+            command.zip(),
+            command.phone()), RoleType.PROFESSOR);
 
-        Professor professor = factory.create(command, code);
-        Objects.requireNonNull(professor, "Professor cannot be null");
-
-        Professor saved = port.create(professor);
-        publishPendingDomainEvents(saved);
-        return buildRegistrationResponse(saved, saved.getProfessorCode().value());
-    }
-
-    private ProfessorCode generateUniqueProfessorCode() {
-        for (int attempt = 0; attempt < MAX_PROFESSOR_CODE_GENERATION_ATTEMPTS; attempt++) {
-            ProfessorCode candidate = generator.generate();
-            Objects.requireNonNull(candidate, "Generated professor code cannot be null");
-            if (!port.existsByProfessorCode(candidate)) return candidate;
-        }
-        throw new DataAccessServiceException("Unable to generate a unique professor code after multiple attempts.");
+        Professor professor = profiles.createProfile(account.getId());
+        publishPendingDomainEvents(account);
+        return buildRegistrationResponse(account, RoleType.PROFESSOR, professor.getProfessorCode().value());
     }
 }

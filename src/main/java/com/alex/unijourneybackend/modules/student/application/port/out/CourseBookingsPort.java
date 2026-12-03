@@ -13,7 +13,9 @@ public interface CourseBookingsPort {
      * Cancels the student's bookings for the still-cancellable appeals of a course that left the
      * study plan.
      *
+     * @param username the student's account username (recipient of the notifications)
      * @return the number of cancelled bookings
      */
-    int cancelOpenBookings(Student student, Course course);
+    int cancelOpenBookings(Student student, String username, Course course);
+
 }

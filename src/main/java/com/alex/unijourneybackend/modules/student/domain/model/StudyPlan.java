@@ -72,6 +72,16 @@ public final class StudyPlan {
 
     public void changeOrdering(String ordering) { this.ordering = validateOrdering(ordering); }
 
+    /** Starts the plan over: new ordering and courses, no swapped-in placements. */
+    public void reset(String ordering, Set<CourseId> courseIds) {
+        Objects.requireNonNull(courseIds, "courseIds must not be null");
+        this.ordering = validateOrdering(ordering);
+        this.courseIds.clear();
+        this.courseIds.addAll(courseIds);
+        this.placements.clear();
+    }
+
+
     public void addCourse(CourseId courseId) {
         Objects.requireNonNull(courseId, COURSE_ID_NOT_NULL);
         if (!courseIds.add(courseId))

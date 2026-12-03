@@ -18,11 +18,13 @@ public abstract class AbstractExaminationApplicationService {
     /**
      * Publishes an examination accepted event.
      *
+     * @param username the student's account username (recipient)
      * @param student the student who accepted the grade
      * @param courseName the course the grade is for
      * @param grade the accepted grade
      */
     protected void publishExaminationAcceptedEvent(
+        String username,
         Student student,
         String courseName,
         int grade
@@ -30,7 +32,7 @@ public abstract class AbstractExaminationApplicationService {
         Objects.requireNonNull(student, "Student must not be null");
 
         ExamOutcomeAcceptedEvent event = ExamOutcomeAcceptedEvent.create(
-            student.getUsername(),
+            Objects.requireNonNull(username, "username must not be null"),
             student.getId().toString(),
             courseName,
             grade,

@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.alex.unijourneybackend.common.application.bus.command.CommandHandler;
+import com.alex.unijourneybackend.common.domain.exception.ConflictOfInterestException;
 import com.alex.unijourneybackend.common.events.application.port.out.DomainEventPublisher;
 import com.alex.unijourneybackend.modules.course.application.port.out.CourseRepositoryPort;
 import com.alex.unijourneybackend.modules.examination_appeal.application.support.ProfessorAppealAccess;
@@ -20,7 +21,10 @@ import com.alex.unijourneybackend.modules.examination_outcome.domain.event.ExamO
 import com.alex.unijourneybackend.modules.examination_outcome.domain.model.ExaminationOutcome;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
+import com.alex.unijourneybackend.modules.professor.domain.model.Professor;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
+import com.alex.unijourneybackend.modules.user.application.api.AccountDirectory;
+import com.alex.unijourneybackend.modules.user.application.api.AccountSummary;
 
 @Service
 public class RecordOutcomeHandler implements CommandHandler<RecordOutcomeCommand, AppealOutcomeRow> {
@@ -32,6 +36,7 @@ public class RecordOutcomeHandler implements CommandHandler<RecordOutcomeCommand
     private final AppealOutcomeRowAssembler assembler;
     private final DomainEventPublisher publisher;
     private final Clock clock;
+    private final AccountDirectory accounts;
 
     public RecordOutcomeHandler(
         ExaminationOutcomeRepositoryPort port,
@@ -40,8 +45,10 @@ public class RecordOutcomeHandler implements CommandHandler<RecordOutcomeCommand
         ProfessorAppealAccess access,
         AppealOutcomeRowAssembler assembler,
         DomainEventPublisher publisher,
-        Clock clock
+        Clock clock,
+        AccountDirectory accounts
     ) {
+        this.accounts = accounts;
         this.port = port;
         this.studentPort = studentPort;
         this.coursePort = coursePort;
@@ -54,10 +61,16 @@ public class RecordOutcomeHandler implements CommandHandler<RecordOutcomeCommand
     @Override
     @Transactional
     public AppealOutcomeRow handle(RecordOutcomeCommand command) {
-        ExaminationAppeal appeal = access.managedAppeal(access.professor(command.username()), command.appealId());
+        Professor professor = access.professor(command.username());
+        ExaminationAppeal appeal = access.managedAppeal(professor, command.appealId());
         Register register = new Register(command.register());
         LocalDate today = LocalDate.now(clock);
         appeal.assertGradable(register, today);
+
+        Student student = studentPort.findByRegisters(List.of(register)).stream().findFirst().orElse(null);
+        // conflict of interest: a professor who is also a student cannot grade themselves
+        if (student != null && student.getId().equals(professor.getId()))
+            throw new ConflictOfInterestException("You cannot record a result for your own register " + register.value() + ".");
 
         ExaminationOutcome outcome = port.findByAppealId(Objects.requireNonNull(appeal.getId())).stream()
             .filter(o -> o.getRegister().equals(register))
@@ -67,12 +80,12 @@ public class RecordOutcomeHandler implements CommandHandler<RecordOutcomeCommand
         outcome.recordResult(command.present(), command.grade(), command.withHonors());   // rifiuta se già chiuso
         ExaminationOutcome saved = port.save(Objects.requireNonNull(outcome));
 
-        Student student = studentPort.findByRegisters(List.of(register)).stream().findFirst().orElse(null);
-        if (student != null) publishOutcomeEvent(student, appeal, saved);
-        return assembler.assembleOne(appeal, saved, student, today);
+        AccountSummary account = student == null ? null : accounts.findById(student.getId()).orElse(null);
+        if (account != null) publishOutcomeEvent(account, appeal, saved);
+        return assembler.assembleOne(appeal, saved, account, today);
     }
 
-    private void publishOutcomeEvent(Student student, ExaminationAppeal appeal, ExaminationOutcome outcome) {
+    private void publishOutcomeEvent(AccountSummary student, ExaminationAppeal appeal, ExaminationOutcome outcome) {
         String courseName = coursePort.findById(Objects.requireNonNull(appeal.getCourseId()))
             .map(course -> course.getName()) // NOSONAR java:S1612
             .orElse("your exam");
@@ -84,7 +97,7 @@ public class RecordOutcomeHandler implements CommandHandler<RecordOutcomeCommand
             result = "absent";
         }
         ExamOutcomeEvent event = ExamOutcomeEvent.create(
-            student.getUsername(),
+            student.username(),
             "Result for \"" + courseName + "\" (" + appeal.getDate() + "): " + result + ".");
         publisher.publish(Objects.requireNonNull(List.of(event)));
     }

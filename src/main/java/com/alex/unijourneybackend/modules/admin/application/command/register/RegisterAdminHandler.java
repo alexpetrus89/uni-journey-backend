@@ -1,7 +1,5 @@
 package com.alex.unijourneybackend.modules.admin.application.command.register;
 
-import java.util.Objects;
-
 import org.springframework.resilience.annotation.Retryable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -9,37 +7,34 @@ import org.springframework.transaction.annotation.Transactional;
 import com.alex.unijourneybackend.common.application.bus.command.CommandHandler;
 import com.alex.unijourneybackend.common.application.events.PendingDomainEventsPublisher;
 import com.alex.unijourneybackend.common.domain.exception.DataAccessServiceException;
-import com.alex.unijourneybackend.modules.admin.application.factory.AdminFactory;
-import com.alex.unijourneybackend.modules.admin.application.port.out.AdminRepositoryPort;
+import com.alex.unijourneybackend.modules.admin.application.service.AdminProfileService;
 import com.alex.unijourneybackend.modules.admin.domain.model.Admin;
-import com.alex.unijourneybackend.modules.admin.domain.service.AdminCodeGenerator;
-import com.alex.unijourneybackend.modules.admin.domain.valueobject.AdminCode;
+import com.alex.unijourneybackend.modules.user.application.api.AccountManagement;
+import com.alex.unijourneybackend.modules.user.application.api.NewAccount;
 import com.alex.unijourneybackend.modules.user.application.command.support.AbstractRegistrationApplicationService;
 import com.alex.unijourneybackend.modules.user.application.readmodel.RegistrationResult;
 import com.alex.unijourneybackend.modules.user.application.readmodel.RegistrationResultFactory;
+import com.alex.unijourneybackend.modules.user.domain.model.User;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
 
+/** An admin creates another admin: a new account and its admin profile, in one transaction. */
 @Service
 public class RegisterAdminHandler
     extends AbstractRegistrationApplicationService
     implements CommandHandler<RegisterAdminCommand, RegistrationResult> {
 
-    private static final int MAX_ADMIN_CODE_GENERATION_ATTEMPTS = 5;
-
-    private final AdminRepositoryPort port;
-    private final AdminFactory factory;
-    private final AdminCodeGenerator generator;
+    private final AccountManagement accounts;
+    private final AdminProfileService profiles;
 
     public RegisterAdminHandler(
-        AdminRepositoryPort port,
-        AdminFactory factory,
-        AdminCodeGenerator generator,
+        AccountManagement accounts,
+        AdminProfileService profiles,
         PendingDomainEventsPublisher publisher,
         RegistrationResultFactory responseFactory
     ) {
         super(publisher, responseFactory);
-        this.port = port;
-        this.factory = factory;
-        this.generator = generator;
+        this.accounts = accounts;
+        this.profiles = profiles;
     }
 
 
@@ -47,35 +42,22 @@ public class RegisterAdminHandler
     @Transactional(rollbackFor = DataAccessServiceException.class)
     @Retryable(includes = DataAccessServiceException.class, maxRetries = 2, delay = 1000, multiplier = 2.0)
     public RegistrationResult handle(RegisterAdminCommand command) {
+        User account = accounts.open(new NewAccount(
+            command.username(),
+            command.password(),
+            command.firstName(),
+            command.lastName(),
+            command.dob(),
+            command.taxCode(),
+            command.street(),
+            command.city(),
+            command.country(),
+            command.zip(),
+            command.phone()), RoleType.ADMIN);
 
-        // 1. generazione codice admin univoco
-        AdminCode code = generateUniqueAdminCode();
-
-        // 2. creazione entità in memoria — nessun accesso al DB, fuori dal wrapper
-        Admin admin = factory.create(command, code);
-
-        Objects.requireNonNull(admin, "Admin cannot be null");
-
-        // 3. persistenza
-        Admin savedAdmin = port.create(admin);
-
-        // 4. pubblicazione eventi
-        publishPendingDomainEvents(savedAdmin);
-
-        // 5. costruzione response
-        return buildRegistrationResponse(savedAdmin, savedAdmin.getAdminCode().value());
-    }
-
-
-    private AdminCode generateUniqueAdminCode() {
-        for (int attempt = 0; attempt < MAX_ADMIN_CODE_GENERATION_ATTEMPTS; attempt++) {
-            AdminCode candidate = generator.generate();
-            Objects.requireNonNull(candidate, "Generated admin code cannot be null");
-
-            if (!port.existsByAdminCode(candidate)) return candidate;
-        }
-
-        throw new DataAccessServiceException("Unable to generate a unique admin code after multiple attempts.");
+        Admin admin = profiles.createProfile(account.getId());
+        publishPendingDomainEvents(account);
+        return buildRegistrationResponse(account, RoleType.ADMIN, admin.getAdminCode().value());
     }
 
 

@@ -1,0 +1,25 @@
+package com.alex.unijourneybackend.modules.student.application.api;
+
+import java.util.Optional;
+
+import com.alex.unijourneybackend.modules.user.domain.model.User;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
+
+/**
+ * Student profile of an existing account. The account gets or loses the STUDENT role in the same
+ * transaction; the returned account carries the updated roles.
+ */
+public interface StudentProfiles {
+
+    /**
+     * Creates the student profile and its study plan, exactly like the student registration.
+     * 409 PROFILE_EXISTS if the account is already a student, 409 CONFLICT_OF_INTEREST if the
+     * initial plan contains a course the same person teaches.
+     */
+    User addProfile(UserId accountId, String degreeCourseName, String ordering);
+
+    /** Removes the student profile: 409 LAST_PROFILE if it is the only profile of the account. */
+    User removeProfile(UserId accountId);
+
+    Optional<StudentProfileSummary> findProfile(UserId accountId);
+}

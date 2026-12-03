@@ -38,7 +38,7 @@ public class AppealBookingService extends AbstractExaminationAppealApplicationSe
      */
     @Override
     @Transactional
-    public int cancelOpenBookings(Student student, Course course) {
+    public int cancelOpenBookings(Student student, String username, Course course) {
         Register register = student.getRegister();
         LocalDate today = LocalDate.now(clock);
 
@@ -52,7 +52,7 @@ public class AppealBookingService extends AbstractExaminationAppealApplicationSe
         for (ExaminationAppeal appeal : toCancel) {
             appeal.cancelBooking(register, today);
             port.save(appeal);
-            publishAppealBookingCancelledEvent(student, course.getName());
+            publishAppealBookingCancelledEvent(username, student, course.getName());
         }
         return toCancel.size();
     }

@@ -19,6 +19,7 @@ import com.alex.unijourneybackend.modules.course.domain.model.Course;
 import com.alex.unijourneybackend.modules.degree_course.application.port.out.DegreeCourseRepositoryPort;
 import com.alex.unijourneybackend.modules.degree_course.domain.model.DegreeCourse;
 import com.alex.unijourneybackend.modules.professor.application.port.out.ProfessorRepositoryPort;
+import com.alex.unijourneybackend.modules.user.application.api.AccountDirectory;
 import com.alex.unijourneybackend.modules.professor.domain.valueobject.ProfessorCode;
 
 @Service
@@ -28,11 +29,15 @@ public class GetCoursesHandler implements QueryHandler<GetCoursesQuery, PageResu
     private final DegreeCourseRepositoryPort degreeCoursePort;
     private final ProfessorRepositoryPort professorPort;
 
+    private final AccountDirectory accounts;
+
     public GetCoursesHandler(
         CourseRepositoryPort port,
         DegreeCourseRepositoryPort degreeCoursePort,
-        ProfessorRepositoryPort professorPort
+        ProfessorRepositoryPort professorPort,
+        AccountDirectory accounts
     ) {
+        this.accounts = accounts;
         this.port = port;
         this.degreeCoursePort = degreeCoursePort;
         this.professorPort = professorPort;
@@ -69,7 +74,8 @@ public class GetCoursesHandler implements QueryHandler<GetCoursesQuery, PageResu
         if (code == null) return null;
         return cache.computeIfAbsent(code, c -> professorPort
                 .findByProfessorCode(Objects.requireNonNull(c, "Professor code must not be null"))
-                .map(p -> new CatalogCourseView.Professor(p.getFirstName(), p.getLastName())))
+                .flatMap(p -> accounts.findById(p.getId()))
+                .map(a -> new CatalogCourseView.Professor(a.firstName(), a.lastName())))
             .orElse(null);
     }
 }

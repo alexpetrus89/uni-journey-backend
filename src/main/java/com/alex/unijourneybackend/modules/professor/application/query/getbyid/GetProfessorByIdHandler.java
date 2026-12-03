@@ -12,6 +12,7 @@ import com.alex.unijourneybackend.modules.professor.application.mapper.Professor
 import com.alex.unijourneybackend.modules.professor.application.port.out.ProfessorRepositoryPort;
 import com.alex.unijourneybackend.modules.professor.domain.model.Professor;
 import com.alex.unijourneybackend.modules.professor.application.readmodel.ProfessorView;
+import com.alex.unijourneybackend.modules.user.application.api.AccountDirectory;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 
 
@@ -22,10 +23,12 @@ public class GetProfessorByIdHandler
 
     private final ProfessorRepositoryPort port;
     private final ProfessorMapper mapper;
+    private final AccountDirectory accounts;
 
-    public GetProfessorByIdHandler(ProfessorRepositoryPort port, ProfessorMapper mapper) {
+    public GetProfessorByIdHandler(ProfessorRepositoryPort port, ProfessorMapper mapper, AccountDirectory accounts) {
         this.port = port;
         this.mapper = mapper;
+        this.accounts = accounts;
     }
 
     @Override
@@ -41,7 +44,8 @@ public class GetProfessorByIdHandler
 
     @Override
     protected ProfessorView toResponse(Professor professor) {
-        return mapper.toResponse(professor);
+        return mapper.toResponse(professor, accounts.requireById(professor.getId()));
+
     }
 
     @Override

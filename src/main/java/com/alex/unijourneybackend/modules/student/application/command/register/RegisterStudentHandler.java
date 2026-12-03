@@ -1,8 +1,6 @@
 package com.alex.unijourneybackend.modules.student.application.command.register;
 
-import java.util.NoSuchElementException;
 import java.util.Objects;
-import java.util.Set;
 
 import org.springframework.resilience.annotation.Retryable;
 import org.springframework.stereotype.Service;
@@ -11,48 +9,34 @@ import org.springframework.transaction.annotation.Transactional;
 import com.alex.unijourneybackend.common.application.bus.command.CommandHandler;
 import com.alex.unijourneybackend.common.application.events.PendingDomainEventsPublisher;
 import com.alex.unijourneybackend.common.domain.exception.DataAccessServiceException;
-import com.alex.unijourneybackend.modules.course.application.port.out.CourseRepositoryPort;
-import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
-import com.alex.unijourneybackend.modules.degree_course.application.port.out.DegreeCourseRepositoryPort;
-import com.alex.unijourneybackend.modules.degree_course.domain.model.DegreeCourse;
-import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.DegreeCourseId;
-import com.alex.unijourneybackend.modules.student.application.factory.StudentFactory;
-import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
+import com.alex.unijourneybackend.modules.student.application.service.StudentProfileService;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
-import com.alex.unijourneybackend.modules.student.domain.service.RegisterGenerator;
-import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
+import com.alex.unijourneybackend.modules.user.application.api.AccountManagement;
+import com.alex.unijourneybackend.modules.user.application.api.NewAccount;
 import com.alex.unijourneybackend.modules.user.application.command.support.AbstractRegistrationApplicationService;
 import com.alex.unijourneybackend.modules.user.application.readmodel.RegistrationResult;
 import com.alex.unijourneybackend.modules.user.application.readmodel.RegistrationResultFactory;
+import com.alex.unijourneybackend.modules.user.domain.model.User;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
 
+/** A new person registers as a student: a new account and its student profile, in one transaction. */
 @Service
 public class RegisterStudentHandler
     extends AbstractRegistrationApplicationService
     implements CommandHandler<RegisterStudentCommand, RegistrationResult> {
 
-    private static final int MAX_STUDENT_REGISTER_GENERATION_ATTEMPTS = 5;
-
-    private final StudentRepositoryPort port;
-    private final DegreeCourseRepositoryPort degreeCoursePort;
-    private final CourseRepositoryPort coursePort;
-    private final StudentFactory factory;
-    private final RegisterGenerator generator;
+    private final AccountManagement accounts;
+    private final StudentProfileService profiles;
 
     public RegisterStudentHandler(
-        StudentRepositoryPort port,
-        DegreeCourseRepositoryPort degreeCoursePort,
-        CourseRepositoryPort coursePort,
-        StudentFactory factory,
-        RegisterGenerator generator,
+        AccountManagement accounts,
+        StudentProfileService profiles,
         PendingDomainEventsPublisher publisher,
         RegistrationResultFactory responseFactory
     ) {
         super(publisher, responseFactory);
-        this.port = port;
-        this.degreeCoursePort = degreeCoursePort;
-        this.coursePort = coursePort;
-        this.factory = factory;
-        this.generator = generator;
+        this.accounts = accounts;
+        this.profiles = profiles;
     }
 
 
@@ -60,32 +44,23 @@ public class RegisterStudentHandler
     @Transactional(rollbackFor = DataAccessServiceException.class)
     @Retryable(includes = DataAccessServiceException.class, maxRetries = 2, delay = 1000, multiplier = 2.0)
     public RegistrationResult handle(RegisterStudentCommand command) {
+        User account = accounts.open(new NewAccount(
+            command.username(),
+            command.password(),
+            command.firstName(),
+            command.lastName(),
+            command.dob(),
+            command.taxCode(),
+            command.street(),
+            command.city(),
+            command.country(),
+            command.zip(),
+            command.phone()), RoleType.STUDENT);
 
-        DegreeCourse degreeCourse = degreeCoursePort
-            .findByName(Objects.requireNonNull(command.degreeCourse(), "Degree course cannot be null"))
-            .orElseThrow(() -> new NoSuchElementException("Degree course '%s' not found.".formatted(command.degreeCourse())));
-
-        DegreeCourseId degreeCourseId = Objects.requireNonNull(degreeCourse.getId(), "Degree course id cannot be null");
-        Set<CourseId> courseIds = coursePort.findCourseIdsByDegreeCourseId(degreeCourseId);
-
-        Register register = generateUniqueRegister();
-        Student student = factory.create(command, degreeCourseId, courseIds, register);
+        Student student = profiles.enroll(account.getId(), command.degreeCourse(), command.ordering());
         Objects.requireNonNull(student, "Created student cannot be null");
-        Student savedStudent = port.create(student);
-        publishPendingDomainEvents(savedStudent);
-        return buildRegistrationResponse(savedStudent, savedStudent.getRegister().value());
-    }
-
-
-    private Register generateUniqueRegister() {
-        for (int attempt = 0; attempt < MAX_STUDENT_REGISTER_GENERATION_ATTEMPTS; attempt++) {
-            Register candidate = generator.generate();
-            Objects.requireNonNull(candidate, "Generated register cannot be null");
-
-            if (!port.existsByRegister(candidate)) return candidate;
-        }
-
-        throw new DataAccessServiceException("Unable to generate a unique student code after multiple attempts.");
+        publishPendingDomainEvents(account);
+        return buildRegistrationResponse(account, RoleType.STUDENT, student.getRegister().value());
     }
 
 

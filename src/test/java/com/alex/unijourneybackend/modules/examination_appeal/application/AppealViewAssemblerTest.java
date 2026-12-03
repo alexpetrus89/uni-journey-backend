@@ -8,6 +8,8 @@ import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -28,6 +30,7 @@ import com.alex.unijourneybackend.modules.professor.application.port.out.Profess
 import com.alex.unijourneybackend.modules.professor.domain.valueobject.ProfessorCode;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
+import com.alex.unijourneybackend.modules.user.application.api.AccountDirectory;
 
 /** The actions (hence the HATEOAS links) follow the domain rules for each viewer. */
 class AppealViewAssemblerTest {
@@ -54,7 +57,11 @@ class AppealViewAssemblerTest {
         StudentRepositoryPort students = mock(StudentRepositoryPort.class);
         when(students.findByRegisters(anyCollection())).thenReturn(List.of());
 
-        assembler = new AppealViewAssembler(courses, degreeCourses, professors, students);
+        // names come from the accounts (user module), not from the profiles
+        AccountDirectory accounts = mock(AccountDirectory.class);
+        when(accounts.findAllById(anyCollection())).thenReturn(Map.of());
+
+        assembler = new AppealViewAssembler(courses, degreeCourses, professors, students, accounts);
     }
 
     private static ExaminationAppeal appeal(Register... booked) {

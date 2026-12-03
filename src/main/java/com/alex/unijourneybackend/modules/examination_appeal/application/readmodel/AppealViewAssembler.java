@@ -9,7 +9,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
@@ -24,6 +23,9 @@ import com.alex.unijourneybackend.modules.professor.application.port.out.Profess
 import com.alex.unijourneybackend.modules.professor.domain.valueobject.ProfessorCode;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
+import com.alex.unijourneybackend.modules.user.application.api.AccountDirectory;
+import com.alex.unijourneybackend.modules.user.application.api.AccountSummary;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
 
 /**
@@ -37,13 +39,16 @@ public class AppealViewAssembler {
     private final DegreeCourseRepositoryPort degreeCoursePort;
     private final ProfessorRepositoryPort professorPort;
     private final StudentRepositoryPort studentPort;
+    private final AccountDirectory accounts;
 
     public AppealViewAssembler(
         CourseRepositoryPort coursePort,
         DegreeCourseRepositoryPort degreeCoursePort,
         ProfessorRepositoryPort professorPort,
-        StudentRepositoryPort studentPort
+        StudentRepositoryPort studentPort,
+        AccountDirectory accounts
     ) {
+        this.accounts = accounts;
         this.coursePort = coursePort;
         this.degreeCoursePort = degreeCoursePort;
         this.professorPort = professorPort;
@@ -67,7 +72,7 @@ public class AppealViewAssembler {
     /** Appeals as seen by the professor who manages them: booked students, delete / record outcomes. */
     public List<AppealView> forProfessor(Collection<ExaminationAppeal> appeals, LocalDate today) {
         Lookups lookups = new Lookups();
-        Map<Register, Student> students = studentsOf(appeals);
+        Map<Register, AccountSummary> students = studentsOf(appeals);
         return appeals
             .stream()
             .map(a -> build(a, lookups, bookedStudents(a, students), professorActions(a, today)))
@@ -118,24 +123,27 @@ public class AppealViewAssembler {
         );
     }
 
-    private Map<Register, Student> studentsOf(Collection<ExaminationAppeal> appeals) {
+    /** The account (names) of each booked student, by register. */
+    private Map<Register, AccountSummary> studentsOf(Collection<ExaminationAppeal> appeals) {
         Set<Register> registers = appeals.stream()
             .flatMap(a -> a.getRegisters().stream())
             .collect(Collectors.toSet());
         if (registers.isEmpty()) return Map.of();
-        return studentPort
-            .findByRegisters(registers).stream()
-            .collect(Collectors.toMap(student -> student.getRegister(), Function.identity(), (a, b) -> a)); // NOSONAR java:S1612
+        List<Student> students = studentPort.findByRegisters(registers);
+        Map<UserId, AccountSummary> byAccount = accounts.findAllById(students.stream().map(Student::getId).toList());
+        return students.stream()
+            .filter(student -> byAccount.containsKey(student.getId()))
+            .collect(Collectors.toMap(Student::getRegister, student -> byAccount.get(student.getId()), (a, b) -> a));
     }
 
-    private static List<AppealView.Student> bookedStudents(ExaminationAppeal appeal, Map<Register, Student> students) {
+    private static List<AppealView.Student> bookedStudents(ExaminationAppeal appeal, Map<Register, AccountSummary> students) {
         return appeal
             .getRegisters()
             .stream()
             .sorted(Comparator.comparing(r -> r.value())) // NOSONAR java:S1612
             .map(r -> {
-                Student s = students.get(r);
-                return new AppealView.Student(r.value(), s != null ? s.getFirstName() : null, s != null ? s.getLastName() : null);
+                AccountSummary s = students.get(r);
+                return new AppealView.Student(r.value(), s != null ? s.firstName() : null, s != null ? s.lastName() : null);
             })
             .toList();
     }
@@ -165,7 +173,8 @@ public class AppealViewAssembler {
             return professorNames
                 .computeIfAbsent(code, c -> professorPort
                     .findByProfessorCode(Objects.requireNonNull(c, "Professor code cannot be null"))
-                    .map(p -> p.getFirstName() + " " + p.getLastName())
+                    .flatMap(p -> accounts.findById(p.getId()))
+                    .map(a -> a.firstName() + " " + a.lastName())
                     .orElse(null));
         }
     }

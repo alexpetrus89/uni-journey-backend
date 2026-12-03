@@ -15,6 +15,7 @@ import com.alex.unijourneybackend.modules.student.application.mapper.StudentMapp
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 import com.alex.unijourneybackend.modules.student.application.readmodel.StudentView;
+import com.alex.unijourneybackend.modules.user.application.api.AccountDirectory;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 
 @Service
@@ -27,14 +28,17 @@ public class GetStudentByIdHandler
     private final DegreeCourseRepositoryPort degreeCoursePort;
     private final StudyPlanViewAssembler assembler;
     private final StudentMapper mapper;
+    private final AccountDirectory accounts;
 
     public GetStudentByIdHandler(
         StudentRepositoryPort port,
         DegreeCourseRepositoryPort degreeCoursePort,
         StudyPlanViewAssembler assembler,
-        StudentMapper mapper
+        StudentMapper mapper,
+        AccountDirectory accounts
     ) {
         this.port = port;
+        this.accounts = accounts;
         this.degreeCoursePort = degreeCoursePort;
         this.assembler = assembler;
         this.mapper = mapper;
@@ -57,7 +61,8 @@ public class GetStudentByIdHandler
         DegreeCourse degreeCourse = degreeCoursePort
             .findById(Objects.requireNonNull(student.getDegreeCourseId(), "Degree course ID cannot be null"))
             .orElse(null);
-        return mapper.toResponse(student, degreeCourse, assembler.plain(student.getStudyPlan()));
+        return mapper.toResponse(student, accounts.requireById(student.getId()), degreeCourse, assembler.plain(student.getStudyPlan()));
+
     }
 
     @Override

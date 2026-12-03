@@ -71,7 +71,7 @@ public class BookAppealHandler
         appeal.book(student.getRegister(), today);      // data futura e non già prenotato
 
         AppealView view = assembler.forStudent(port.save(appeal), student.getRegister(), today);
-        publishAppealBookedEvent(student, view.course());
+        publishAppealBookedEvent(command.username(), student, view.course());
         return view;
     }
 

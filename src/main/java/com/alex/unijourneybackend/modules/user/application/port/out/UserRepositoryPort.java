@@ -1,6 +1,8 @@
 package com.alex.unijourneybackend.modules.user.application.port.out;
 
 import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 
@@ -33,6 +35,10 @@ public interface UserRepositoryPort {
      * @return
      */
     Optional<User> findById(UserId id);
+
+    /** The active users among {@code ids} (missing or deleted ones are skipped). */
+    List<User> findAllById(Collection<UserId> ids);
+
 
     /**
      * find user by his username

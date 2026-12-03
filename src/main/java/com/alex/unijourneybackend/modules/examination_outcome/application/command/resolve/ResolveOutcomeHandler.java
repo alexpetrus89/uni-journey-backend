@@ -55,7 +55,7 @@ public class ResolveOutcomeHandler
         outcome.resolve(command.message());
 
         OutcomeView view = assembler.assemble(port.save(outcome));
-        publishOutcomeResolvedEvent(student, view.appeal().course(), view.message());
+        publishOutcomeResolvedEvent(command.username(), student, view.appeal().course(), view.message());
         return view;
     }
 

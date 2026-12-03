@@ -34,7 +34,7 @@ public interface ProfessorRepositoryPort {
     Optional<Professor> findByProfessorCode(ProfessorCode code);
 
     /**
-     * Retrieves a professor by username (the authenticated principal name).
+     * Retrieves the professor profile of the account with this username (the authenticated principal name).
      */
     Optional<Professor> findByUsername(String username);
 
@@ -46,8 +46,8 @@ public interface ProfessorRepositoryPort {
     Professor create(Professor professor);
 
     /**
-     * Deletes an professor.
-     * @param professor The professor to delete.
+     * Removes a professor profile (soft delete: the code stays referenced by courses and appeals).
+     * @param professor The profile to remove.
      */
     void delete(Professor professor);
 
@@ -57,6 +57,13 @@ public interface ProfessorRepositoryPort {
      * @return true if a professor with the given professor code exists, false otherwise.
     */
     boolean existsByProfessorCode(ProfessorCode code);
+
+    /**
+     * Revives the removed professor profile of an account, if there is one (soft-deleted row).
+     * @return true if a removed profile was restored: {@link #findById} returns it from now on
+     */
+    boolean restoreRemoved(UserId id);
+
 
 
 }

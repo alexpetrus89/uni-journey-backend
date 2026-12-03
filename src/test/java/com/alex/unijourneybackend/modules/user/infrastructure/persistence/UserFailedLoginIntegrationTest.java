@@ -3,7 +3,6 @@ package com.alex.unijourneybackend.modules.user.infrastructure.persistence;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -45,7 +44,7 @@ class UserFailedLoginIntegrationTest {
     static class AdapterConfig {
         @Bean
         UserPersistenceAdapter userPersistenceAdapter(UserJpaRepository repository) {
-            return new UserPersistenceAdapter(repository, List.of());
+            return new UserPersistenceAdapter(repository, new UserMapperImpl());
         }
     }
 

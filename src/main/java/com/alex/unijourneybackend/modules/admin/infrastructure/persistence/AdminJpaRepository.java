@@ -1,24 +1,22 @@
 package com.alex.unijourneybackend.modules.admin.infrastructure.persistence;
 
-import java.util.List;
-import java.util.Optional;
-
+import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
-import com.alex.unijourneybackend.modules.user.infrastructure.persistence.embeddable.UserIdEmbeddable;
+public interface AdminJpaRepository extends JpaRepository<AdminJpaEntity, UUID> {
 
-public interface AdminJpaRepository extends JpaRepository<AdminJpaEntity, UserIdEmbeddable> {
+    /** Admin codes stay unique among removed profiles too (unique constraint on the table). */
+    @Query(value = "select count(*) > 0 from people.admins where admin_code = :code", nativeQuery = true)
+    boolean existsByAdminCodeIncludingRemoved(@Param("code") String code);
 
-    Optional<AdminJpaEntity> findByAdminCode_Value(String value);
-
-    Optional<AdminJpaEntity> findByTaxCode_Value(String value);
-
-    List<AdminJpaEntity> findByFirstNameIgnoreCaseAndLastNameIgnoreCase(String firstName, String lastName);
-
-    boolean existsByAdminCode_Value(String value);
-
-    boolean existsByTaxCode_Value(String value);
+    /** Revives a removed (soft-deleted) profile, invisible to JPA queries: 1 if there was one. */
+    @Modifying(flushAutomatically = true)
+    @Query(value = "update people.admins set deleted = false where id = :id and deleted = true", nativeQuery = true)
+    int restoreRemoved(@Param("id") UUID id);
 
 
 }

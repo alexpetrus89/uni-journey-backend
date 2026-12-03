@@ -6,36 +6,30 @@ import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.Degre
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
 import com.alex.unijourneybackend.modules.student.infrastructure.persistence.embeddable.RegisterEmbeddable;
-import com.alex.unijourneybackend.modules.user.infrastructure.persistence.UserMapper;
-import com.alex.unijourneybackend.modules.user.infrastructure.persistence.UserTypeMapper;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 
+/** Student profile: domain <-> JPA. */
 @Component
-public class StudentTypeMapper implements UserTypeMapper<StudentJpaEntity, Student> {
+public class StudentTypeMapper {
 
-    private final UserMapper userMapper;
     private final StudyPlanPersistenceMapper studyPlanMapper;
 
-    public StudentTypeMapper(UserMapper userMapper, StudyPlanPersistenceMapper studyPlanMapper) {
-        this.userMapper = userMapper;
+    public StudentTypeMapper(StudyPlanPersistenceMapper studyPlanMapper) {
         this.studyPlanMapper = studyPlanMapper;
     }
 
-    @Override public Class<StudentJpaEntity> entityType() { return StudentJpaEntity.class; }
-    @Override public Class<Student> domainType() { return Student.class; }
-    @Override public StudentJpaEntity newEntity() { return new StudentJpaEntity(); }
+    public StudentJpaEntity newEntity() { return new StudentJpaEntity(); }
 
-    @Override
     public Student toDomain(StudentJpaEntity entity) {
         return Student.restore(
-            userMapper.toSnapshot(entity),
+            new UserId(entity.getId()),
             new Register(entity.getRegister().value()),
             new DegreeCourseId(entity.getDegreeCourseId()),
             studyPlanMapper.toDomain(entity.getStudyPlan()));
     }
 
-    @Override
     public void copyInto(Student student, StudentJpaEntity entity) {
-        userMapper.copyInto(student.snapshot(), entity);
+        if (entity.getId() == null) entity.setId(student.getId().id());
         entity.setRegister(new RegisterEmbeddable(student.getRegister().value()));
         entity.setDegreeCourseId(student.getDegreeCourseId().id());
 
@@ -49,4 +43,3 @@ public class StudentTypeMapper implements UserTypeMapper<StudentJpaEntity, Stude
 
 
 }
-

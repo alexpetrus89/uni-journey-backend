@@ -63,7 +63,7 @@ public class CancelAppealBookingHandler
             .map(course -> Objects.requireNonNull(course.getName()))
             .orElse("");
 
-        publishAppealBookingCancelledEvent(student, courseName);
+        publishAppealBookingCancelledEvent(command.username(), student, courseName);
 
         return null;
     }

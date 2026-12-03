@@ -1,0 +1,132 @@
+package com.alex.unijourneybackend.modules.user.application.service;
+
+import java.util.Collection;
+import java.util.Map;
+import java.util.NoSuchElementException;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.alex.unijourneybackend.modules.password_policy.domain.policy.PasswordRuleEngine;
+import com.alex.unijourneybackend.modules.user.application.api.AccountDirectory;
+import com.alex.unijourneybackend.modules.user.application.api.AccountManagement;
+import com.alex.unijourneybackend.modules.user.application.api.AccountSummary;
+import com.alex.unijourneybackend.modules.user.application.api.NewAccount;
+import com.alex.unijourneybackend.modules.user.application.port.out.UserRepositoryPort;
+import com.alex.unijourneybackend.modules.user.domain.model.User;
+import com.alex.unijourneybackend.modules.user.domain.port.PasswordEncoderPort;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.Address;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.PhoneNumber;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.TaxCode;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
+
+/**
+ * Accounts for the profile modules. Write methods join the caller's transaction, which owns the
+ * profile change as well (a profile and its role are created or removed together).
+ */
+@Service
+public class AccountService implements AccountDirectory, AccountManagement {
+
+    private final UserRepositoryPort port;
+    private final PasswordEncoderPort encoder;
+    private final PasswordRuleEngine ruleEngine;
+
+    public AccountService(UserRepositoryPort port, PasswordEncoderPort encoder, PasswordRuleEngine ruleEngine) {
+        this.port = port;
+        this.encoder = encoder;
+        this.ruleEngine = ruleEngine;
+    }
+
+    // =========================
+    // AccountDirectory
+    // =========================
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<AccountSummary> findById(UserId id) {
+        return port.findById(Objects.requireNonNull(id, "id must not be null")).map(AccountSummary::of);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<AccountSummary> findByUsername(String username) {
+        if (username == null) return Optional.empty();
+        return port.findByUsername(username).map(AccountSummary::of);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<UserId, AccountSummary> findAllById(Collection<UserId> ids) {
+        if (ids.isEmpty()) return Map.of();
+        return port.findAllById(ids).stream()
+            .map(AccountSummary::of)
+            .collect(Collectors.toMap(AccountSummary::id, Function.identity(), (a, b) -> a));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean existsByUsernameOrTaxCode(String username, String taxCode) {
+        boolean usernameTaken = username != null && !username.isBlank() && port.existsByUsername(username.trim());
+        return usernameTaken || (taxCode != null && !taxCode.isBlank() && port.existsByTaxCode(new TaxCode(taxCode.trim())));
+    }
+
+    // =========================
+    // AccountManagement
+    // =========================
+    @Override
+    @Transactional
+    public User open(NewAccount data, RoleType role) {
+        Objects.requireNonNull(data, "account data must not be null");
+        User user = new User(
+            data.username(),
+            data.firstName(),
+            data.lastName(),
+            data.dob(),
+            new TaxCode(data.taxCode()),
+            role,
+            new Address(data.street(), data.city(), data.country(), data.zip()));
+        user.changePhone(new PhoneNumber(data.phone()));
+        user.encodePassword(encoder, ruleEngine, data.password());
+        return port.create(user);   // same instance: the UserRegisteredEvent stays on it
+    }
+
+    @Override
+    @Transactional
+    public User grantRole(UserId id, RoleType role) {
+        User user = load(id);
+        user.grantRole(role);
+        port.save(user);
+        return user;
+    }
+
+    @Override
+    @Transactional
+    public User revokeRole(UserId id, RoleType role) {
+        User user = load(id);
+        user.revokeRole(role);
+        port.save(user);
+        return user;
+    }
+
+    @Override
+    @Transactional
+    public RoleRevocation revokeRoleOrClose(UserId id, RoleType role) {
+        User user = load(id);
+        if (!user.hasRole(role))
+            throw new NoSuchElementException("The account has no %s profile.".formatted(role.name()));
+        boolean last = user.getRoles().size() == 1;
+        if (last) user.markDeleted();   // the role stays recorded on the deleted account
+        else user.revokeRole(role);
+        port.save(user);
+        return new RoleRevocation(user, last);
+    }
+
+    private User load(UserId id) {
+        return port.findById(Objects.requireNonNull(id, "id must not be null"))
+            .orElseThrow(() -> new NoSuchElementException("Account with id '%s' not found.".formatted(id)));
+    }
+}

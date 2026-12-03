@@ -25,8 +25,6 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
-import jakarta.persistence.Inheritance;
-import jakarta.persistence.InheritanceType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
@@ -35,11 +33,18 @@ import jakarta.persistence.Table;
 @Table(name = "USERS", schema = "auth")
 // username and tax_code are unique among active users only: partial unique indexes
 // uq_user_username / uq_users_tax_code (V9), see UserUniqueConstraints.
-@Inheritance(strategy = InheritanceType.JOINED)
 // @Version is bound as the second parameter, so the soft delete keeps optimistic locking.
 @SQLDelete(sql = "UPDATE auth.users SET deleted = true, version = version + 1 WHERE id = ? AND version = ?")
 @SQLRestriction("deleted = false")
-public abstract class UserJpaEntity extends SoftDeletableJpaEntity {
+/**
+ * Account. The profiles (people.students/professors/admins) are entities of their own modules,
+ * keyed by this id: they reference the account by id only.
+ */
+/**
+ * Account. The profiles (people.students/professors/admins) are entities of their own modules,
+ * keyed by this id: they reference the account by id only.
+ */
+public class UserJpaEntity extends SoftDeletableJpaEntity {
 
     // =========================
     // Primary key
@@ -103,8 +108,13 @@ public abstract class UserJpaEntity extends SoftDeletableJpaEntity {
     private CredentialsJpaEntity credentials;
 
 
+    // creata solo da UserPersistenceAdapter
+    protected UserJpaEntity() { }
+
+
     // =========================
     // Accessors (oggetto di persistenza: nessuna invariante)
+
     // NB: niente getter derivati (es. getPermissions): MapStruct li scambia per proprietà da mappare
     // =========================
     public UserIdEmbeddable getId() { return id; }
