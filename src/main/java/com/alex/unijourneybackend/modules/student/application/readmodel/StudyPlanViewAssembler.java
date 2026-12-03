@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 import org.springframework.stereotype.Component;
@@ -23,6 +24,10 @@ public class StudyPlanViewAssembler {
     static final Comparator<Course> PLAN_ORDER = Comparator
         .comparing((Course c) -> Objects.requireNonNull(c.getYearOfStudy()))
         .thenComparing(c -> Objects.requireNonNull(c.getName()));
+
+    private static final Comparator<StudyPlanCourseView> VIEW_ORDER = Comparator
+        .comparing((StudyPlanCourseView v) -> Objects.requireNonNull(v.yearOfStudy()))
+        .thenComparing(v -> Objects.requireNonNull(v.name()));
 
     private final CourseRepositoryPort coursePort;
     private final DegreeCourseRepositoryPort degreeCoursePort;
@@ -58,20 +63,26 @@ public class StudyPlanViewAssembler {
         Map<DegreeCourseId, String> degreeNames = new HashMap<>();
         List<StudyPlanCourseView> courses = plan.getCourseIds().stream()
             .flatMap(id -> coursePort.findById(Objects.requireNonNull(id, "Course ID cannot be null")).stream())
-            .sorted(PLAN_ORDER)
             .map(c -> view(c,
                 degreeNames.computeIfAbsent(c.getDegreeCourseId(), this::degreeCourseName),
+                // a swapped-in course sits in the year of the course it replaced
+                Optional.ofNullable(c.getId()).flatMap(plan::placementOf).orElse(c.getYearOfStudy()),
                 withActions && !c.isMandatoryCourse() ? EnumSet.of(StudyPlanAction.REPLACE) : Set.of()))
+            .sorted(VIEW_ORDER)
             .toList();
         return new StudyPlanView(plan.getOrdering(), courses);
     }
 
     private static StudyPlanCourseView view(Course course, String degreeCourseName, Set<StudyPlanAction> actions) {
+        return view(course, degreeCourseName, course.getYearOfStudy(), actions);
+    }
+
+    private static StudyPlanCourseView view(Course course, String degreeCourseName, Integer yearOfStudy, Set<StudyPlanAction> actions) {
         return new StudyPlanCourseView(
             course.getName(),
             degreeCourseName,
             course.getCfu(),
-            course.getYearOfStudy(),
+            yearOfStudy,
             course.isMandatoryCourse(),
             course.getType().name(),
             actions);

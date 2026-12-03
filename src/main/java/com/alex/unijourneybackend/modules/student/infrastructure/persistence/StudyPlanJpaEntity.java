@@ -1,7 +1,9 @@
 package com.alex.unijourneybackend.modules.student.infrastructure.persistence;
 
 
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -16,6 +18,7 @@ import jakarta.persistence.ElementCollection;
 import jakarta.persistence.EmbeddedId;
 import jakarta.persistence.Entity;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.MapKeyColumn;
 import jakarta.persistence.Table;
 
 
@@ -39,6 +42,17 @@ public class StudyPlanJpaEntity extends VersionedJpaEntity {
     @Column(name = "course_id")
     private final Set<UUID> courseIds = new HashSet<>();
 
+    /** Year of the courses swapped into another course's slot (V10). */
+    @ElementCollection
+    @CollectionTable(
+        name = "STUDY_PLAN_PLACEMENTS",
+        schema = "study",
+        joinColumns = @JoinColumn(name = "study_plan_id")
+    )
+    @MapKeyColumn(name = "course_id")
+    @Column(name = "year_of_study", nullable = false)
+    private final Map<UUID, Integer> placements = new HashMap<>();
+
     protected StudyPlanJpaEntity() { }
 
     public StudyPlanIdEmbeddable getId() { return id; }
@@ -46,6 +60,7 @@ public class StudyPlanJpaEntity extends VersionedJpaEntity {
     public String getOrdering() { return ordering; }
     public void setOrdering(String ordering) { this.ordering = ordering; }
     public Set<UUID> getCourseIds() { return courseIds; }   // set vivo: lo sincronizza il mapper
+    public Map<UUID, Integer> getPlacements() { return placements; }
 
 
 }

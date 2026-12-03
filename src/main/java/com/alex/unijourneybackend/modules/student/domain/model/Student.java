@@ -84,6 +84,7 @@ public class Student extends User {
     public void swapCourseInStudyPlan(
         CourseId courseToRemove,
         CourseId courseToAdd,
+        int yearOfStudy,
         String courseRemoved,
         String courseAdded
     ) {
@@ -98,8 +99,7 @@ public class Student extends User {
         if (studyPlan.containsCourse(courseToAdd))
             throw new IllegalArgumentException("Course to add already belongs to the study plan.");
 
-        studyPlan.removeCourse(courseToRemove);
-        studyPlan.addCourse(courseToAdd);
+        studyPlan.replaceCourse(courseToRemove, courseToAdd, yearOfStudy);
 
         registerEvent(StudyPlanUpdatedEvent.create(UUID.randomUUID() , getUsername(), getId().toString(), courseRemoved, courseAdded));
     }

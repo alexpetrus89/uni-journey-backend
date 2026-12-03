@@ -77,7 +77,12 @@ public class SwapCourseHandler
         if (!courseToAdd.getCfu().equals(courseToRemove.getCfu()))
             throw new StateConflictException("The new course must have the same number of CFU as the course to be replaced.");
 
-        student.swapCourseInStudyPlan(courseToRemove.getId(), courseToAdd.getId(), courseToRemove.getName(), courseToAdd.getName());
+        // the new course takes the slot of the replaced one: same year of the student's plan
+        int slotYear = student.getStudyPlan().placementOf(courseToRemove.getId())
+            .orElse(Objects.requireNonNull(courseToRemove.getYearOfStudy(), "Year of study cannot be null"));
+
+        student.swapCourseInStudyPlan(
+            courseToRemove.getId(), courseToAdd.getId(), slotYear, courseToRemove.getName(), courseToAdd.getName());
 
         studentPort.save(student);
 
