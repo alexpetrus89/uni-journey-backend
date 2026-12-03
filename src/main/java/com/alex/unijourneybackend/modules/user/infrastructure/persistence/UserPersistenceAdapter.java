@@ -46,7 +46,7 @@ public class UserPersistenceAdapter implements UserRepositoryPort {
             SELECT c.user_id, c.locked AS was_locked, u.username, u.role
             FROM auth.credentials c
             JOIN auth.users u ON u.id = c.user_id
-            WHERE u.username = :username
+            WHERE u.username = :username AND u.deleted = false
             FOR UPDATE OF c
         )
         UPDATE auth.credentials c
@@ -62,7 +62,7 @@ public class UserPersistenceAdapter implements UserRepositoryPort {
         UPDATE auth.credentials c
         SET failed_login_attempts = 0
         FROM auth.users u
-        WHERE u.id = c.user_id AND u.username = :username AND c.failed_login_attempts <> 0
+        WHERE u.id = c.user_id AND u.username = :username AND u.deleted = false AND c.failed_login_attempts <> 0
         """;
 
     private final UserJpaRepository repository;

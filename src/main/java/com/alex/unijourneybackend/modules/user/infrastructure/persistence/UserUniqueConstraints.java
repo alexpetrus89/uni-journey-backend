@@ -8,8 +8,8 @@ import com.alex.unijourneybackend.common.infrastructure.persistence.ConstraintVi
 import com.alex.unijourneybackend.modules.user.domain.model.User;
 
 /**
- * Vincoli UNIQUE della tabella auth.USERS e loro traduzione in eccezioni di dominio.
- * I nomi devono coincidere con quelli di V1__initial_schema.sql e di 01_constrains.sql.
+ * Indici UNIQUE parziali di auth.USERS (solo utenti non cancellati) e loro traduzione in eccezioni di dominio.
+ * I nomi devono coincidere con quelli di V9__unique_active_users.sql.
  */
 public final class UserUniqueConstraints {
 

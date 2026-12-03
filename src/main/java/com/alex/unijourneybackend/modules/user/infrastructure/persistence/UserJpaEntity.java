@@ -25,17 +25,11 @@ import jakarta.persistence.Inheritance;
 import jakarta.persistence.InheritanceType;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
-import jakarta.persistence.UniqueConstraint;
 
 @Entity
-@Table(
-    name = "USERS",
-    schema = "auth",
-    uniqueConstraints = {
-        @UniqueConstraint(name = UserUniqueConstraints.USERNAME, columnNames = "username"),
-        @UniqueConstraint(name = UserUniqueConstraints.TAX_CODE, columnNames = "tax_code")
-    }
-)
+@Table(name = "USERS", schema = "auth")
+// username and tax_code are unique among active users only: partial unique indexes
+// uq_user_username / uq_users_tax_code (V9), see UserUniqueConstraints.
 @Inheritance(strategy = InheritanceType.JOINED)
 // @Version is bound as the second parameter, so the soft delete keeps optimistic locking.
 @SQLDelete(sql = "UPDATE auth.users SET deleted = true, version = version + 1 WHERE id = ? AND version = ?")
