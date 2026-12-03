@@ -9,6 +9,7 @@ import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -67,6 +68,7 @@ public class UniJourneyStateMetrics implements MeterBinder {
     private Map<String, Double> snapshot = Map.of();
     private Instant takenAt = Instant.EPOCH;
 
+    @Autowired   // two constructors: Spring must be told which one to use
     public UniJourneyStateMetrics(JdbcTemplate jdbc) {
         this(jdbc, Clock.systemUTC());
     }
