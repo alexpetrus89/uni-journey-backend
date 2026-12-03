@@ -71,7 +71,10 @@ public class AccountService implements AccountDirectory, AccountManagement {
     @Transactional(readOnly = true)
     public boolean existsByUsernameOrTaxCode(String username, String taxCode) {
         boolean usernameTaken = username != null && !username.isBlank() && port.existsByUsername(username.trim());
-        return usernameTaken || (taxCode != null && !taxCode.isBlank() && port.existsByTaxCode(new TaxCode(taxCode.trim())));
+        // a malformed tax code cannot belong to an account (the request validation reports it)
+        boolean validTaxCode = taxCode != null && taxCode.trim().matches("\\w{" + TaxCode.LENGTH + "}");
+        return usernameTaken || (validTaxCode && port.existsByTaxCode(new TaxCode(taxCode.trim())));
+
     }
 
     // =========================
