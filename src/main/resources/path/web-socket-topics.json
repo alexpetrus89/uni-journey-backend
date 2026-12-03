@@ -9,6 +9,11 @@
         "USER_REGISTERED": "/topic/user-registered",
         "USER_DELETED": "/topic/user-deleted",
         "ACCOUNT_LOCKED": "/topic/account-locked",
-        "STUDY_PLAN_UPDATED": "/topic/study-plan-updated"
+        "STUDY_PLAN_UPDATED": "/topic/study-plan-updated",
+        "ACCOUNT_UNLOCKED": "/topic/account-unlocked",
+        "EXAM_APPEAL_BOOKED": "/topic/exam-appeal-booked",
+        "EXAM_APPEAL_BOOKING_CANCELLED": "/topic/exam-appeal-booking-cancelled",
+        "EXAM_OUTCOME_RESOLVED": "/topic/exam-outcome-resolved",
+        "EXAMINATION_ACCEPTED": "/topic/examination-accepted"
     }
 }
