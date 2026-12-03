@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.alex.unijourneybackend.common.application.bus.command.CommandHandler;
 import com.alex.unijourneybackend.common.application.events.PendingDomainEventsPublisher;
+import com.alex.unijourneybackend.common.domain.exception.DomainValidationException;
 import com.alex.unijourneybackend.modules.password.application.port.out.PasswordResetTokenRepositoryPort;
 import com.alex.unijourneybackend.modules.password.domain.model.PasswordResetToken;
 import com.alex.unijourneybackend.modules.password_policy.domain.policy.PasswordRuleEngine;
@@ -14,7 +15,6 @@ import com.alex.unijourneybackend.modules.user.application.port.out.UserReposito
 import com.alex.unijourneybackend.modules.user.domain.model.User;
 import com.alex.unijourneybackend.modules.user.domain.port.PasswordEncoderPort;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
-import com.alex.unijourneybackend.common.domain.exception.DomainValidationException;
 
 @Service
 public class ResetPasswordHandler
@@ -59,6 +59,7 @@ public class ResetPasswordHandler
             .orElseThrow(() -> new IllegalStateException("User not found for password reset token"));
 
         user.changePassword(encoder, ruleEngine, command.newPassword());
+        user.unlock();   // the e-mail link proves ownership: a reset also lifts a lock from wrong passwords
         userPort.save(user); // senza questo la modifica andrebbe persa
         publisher.publish(user);
 

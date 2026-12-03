@@ -4,15 +4,18 @@ import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
 import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
 
 import java.security.Principal;
+import java.util.List;
 import java.util.Locale;
 import java.util.NoSuchElementException;
 
+import org.springframework.hateoas.CollectionModel;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -22,10 +25,16 @@ import com.alex.unijourneybackend.common.application.bus.query.QueryBus;
 import com.alex.unijourneybackend.common.web.hateoas.Rels;
 import com.alex.unijourneybackend.modules.account.application.command.addprofile.AddAccountProfileCommand;
 import com.alex.unijourneybackend.modules.account.application.command.removeprofile.RemoveAccountProfileCommand;
+import com.alex.unijourneybackend.modules.account.application.command.setpassword.SetAccountPasswordCommand;
+import com.alex.unijourneybackend.modules.account.application.command.unlock.UnlockAccountCommand;
 import com.alex.unijourneybackend.modules.account.application.query.getaccount.GetAccountQuery;
+import com.alex.unijourneybackend.modules.account.application.query.getlocked.GetLockedAccountsQuery;
 import com.alex.unijourneybackend.modules.account.application.readmodel.AccountView;
+import com.alex.unijourneybackend.modules.account.application.readmodel.LockedAccountView;
 import com.alex.unijourneybackend.modules.account.web.dto.AccountProfileRequest;
+import com.alex.unijourneybackend.modules.account.web.dto.SetPasswordRequest;
 import com.alex.unijourneybackend.modules.account.web.model.AccountModel;
+import com.alex.unijourneybackend.modules.account.web.model.LockedAccountModel;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 
@@ -46,6 +55,16 @@ public class AccountController {
     public AccountController(CommandBus commandBus, QueryBus queryBus) {
         this.commandBus = commandBus;
         this.queryBus = queryBus;
+    }
+
+    /** Accounts locked by wrong passwords, most recent first. */
+    @GetMapping("/locked")
+    public ResponseEntity<CollectionModel<LockedAccountModel>> getLockedAccounts(Principal principal) {
+        List<LockedAccountModel> items = queryBus.dispatch(new GetLockedAccountsQuery(nameOf(principal))).stream()
+            .map(AccountController::toModel)
+            .toList();
+        return ResponseEntity.ok(CollectionModel.of(items,
+            linkTo(methodOn(AccountController.class).getLockedAccounts(null)).withSelfRel()));
     }
 
     @GetMapping("/{id}")
@@ -74,6 +93,28 @@ public class AccountController {
         return ResponseEntity.ok(toModel(commandBus.dispatch(new RemoveAccountProfileCommand(nameOf(principal), id, parse(role)))));
     }
 
+    /** Lifts the lock left by wrong passwords (403 on one's own account). */
+    @PostMapping("/{id}/unlock")
+    public ResponseEntity<AccountModel> unlock(@PathVariable UserId id, Principal principal) {
+        return ResponseEntity.ok(toModel(commandBus.dispatch(new UnlockAccountCommand(nameOf(principal), id))));
+    }
+
+    /** Sets the password (policy and history apply) and unlocks the account (403 on one's own). */
+    @PutMapping("/{id}/password")
+    public ResponseEntity<AccountModel> setPassword(@PathVariable UserId id, @RequestBody SetPasswordRequest body, Principal principal) {
+        return ResponseEntity.ok(toModel(commandBus.dispatch(
+            new SetAccountPasswordCommand(nameOf(principal), id, body == null ? null : body.password()))));
+    }
+
+    private static LockedAccountModel toModel(LockedAccountView view) {
+        UserId id = new UserId(view.id());
+        LockedAccountModel model = new LockedAccountModel(view);
+        model.add(linkTo(methodOn(AccountController.class).getAccount(id, null)).withRel("account"));
+        if (view.canUnlock())
+            model.add(linkTo(methodOn(AccountController.class).unlock(id, null)).withRel(Rels.UNLOCK));
+        return model;
+    }
+
     private AccountModel toModel(AccountView view) {
         UserId id = new UserId(view.id());
         AccountModel model = new AccountModel(view);
@@ -84,6 +125,10 @@ public class AccountController {
         for (RoleType role : view.removable())
             model.add(linkTo(methodOn(AccountController.class).removeProfile(id, role.name(), null))
                 .withRel(Rels.REMOVE_PROFILE_PREFIX + role.name().toLowerCase(Locale.ROOT)));
+        if (view.canUnlock())
+            model.add(linkTo(methodOn(AccountController.class).unlock(id, null)).withRel(Rels.UNLOCK));
+        if (view.canSetPassword())
+            model.add(linkTo(methodOn(AccountController.class).setPassword(id, null, null)).withRel(Rels.SET_PASSWORD));
         return model;
     }
 

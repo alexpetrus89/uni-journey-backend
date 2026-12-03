@@ -42,11 +42,6 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 
-import com.alex.unijourneybackend.modules.auth.infrastructure.security.config.UniJourneyWebSecurityConfig;
-import com.alex.unijourneybackend.modules.auth.infrastructure.security.handler.UniJourneyAccessDeniedHandler;
-import com.alex.unijourneybackend.modules.auth.infrastructure.security.handler.UniJourneyAuthenticationEntryPoint;
-import com.alex.unijourneybackend.modules.auth.infrastructure.security.handler.UniJourneyOAuth2AuthenticationSuccessHandler;
-import com.alex.unijourneybackend.modules.auth.infrastructure.security.oauth2.provider.OAuth2UserServiceProvider;
 import com.alex.unijourneybackend.infrastructure.config.mapping.PathsByModuleMappings;
 import com.alex.unijourneybackend.infrastructure.config.mapping.PathsByRoleMappings;
 import com.alex.unijourneybackend.infrastructure.config.mapping.WebSocketTopics;
@@ -55,6 +50,11 @@ import com.alex.unijourneybackend.infrastructure.web.error.ErrorLogger;
 import com.alex.unijourneybackend.infrastructure.web.error.ProblemDetailFactory;
 import com.alex.unijourneybackend.infrastructure.web.error.ProblemDetailResponseWriter;
 import com.alex.unijourneybackend.infrastructure.web.registry.UniJourneyPathsRegistry;
+import com.alex.unijourneybackend.modules.auth.infrastructure.security.config.UniJourneyWebSecurityConfig;
+import com.alex.unijourneybackend.modules.auth.infrastructure.security.handler.UniJourneyAccessDeniedHandler;
+import com.alex.unijourneybackend.modules.auth.infrastructure.security.handler.UniJourneyAuthenticationEntryPoint;
+import com.alex.unijourneybackend.modules.auth.infrastructure.security.handler.UniJourneyOAuth2AuthenticationSuccessHandler;
+import com.alex.unijourneybackend.modules.auth.infrastructure.security.oauth2.provider.OAuth2UserServiceProvider;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -110,6 +110,9 @@ class AuthorizationRulesTest {
         new Endpoint(HttpMethod.POST, "/api/v1/me/profiles/student", Access.AUTHENTICATED),
         new Endpoint(HttpMethod.POST, "/api/v1/me/profiles/professor", Access.AUTHENTICATED),
         new Endpoint(HttpMethod.GET, "/api/v1/me/account", Access.AUTHENTICATED),
+        new Endpoint(HttpMethod.GET, "/api/v1/accounts/locked", Access.ADMIN),
+        new Endpoint(HttpMethod.POST, "/api/v1/accounts/00000000-0000-0000-0000-000000000001/unlock", Access.ADMIN),
+        new Endpoint(HttpMethod.PUT, "/api/v1/accounts/00000000-0000-0000-0000-000000000001/password", Access.ADMIN),
         new Endpoint(HttpMethod.PUT, "/api/v1/me/account/contact", Access.AUTHENTICATED),
         new Endpoint(HttpMethod.GET, "/api/v1/notification/read/all", Access.AUTHENTICATED),
         new Endpoint(HttpMethod.POST, "/api/v1/notification/1/read", Access.AUTHENTICATED),

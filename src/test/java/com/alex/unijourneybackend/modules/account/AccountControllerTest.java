@@ -10,12 +10,15 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.security.Principal;
 import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.EnumSet;
 import java.util.List;
 
@@ -31,8 +34,12 @@ import com.alex.unijourneybackend.infrastructure.web.error.ErrorLogger;
 import com.alex.unijourneybackend.infrastructure.web.error.GlobalExceptionHandler;
 import com.alex.unijourneybackend.infrastructure.web.error.ProblemDetailFactory;
 import com.alex.unijourneybackend.modules.account.application.command.addprofile.AddAccountProfileCommand;
+import com.alex.unijourneybackend.modules.account.application.command.setpassword.SetAccountPasswordCommand;
+import com.alex.unijourneybackend.modules.account.application.command.unlock.UnlockAccountCommand;
 import com.alex.unijourneybackend.modules.account.application.query.getaccount.GetAccountQuery;
+import com.alex.unijourneybackend.modules.account.application.query.getlocked.GetLockedAccountsQuery;
 import com.alex.unijourneybackend.modules.account.application.readmodel.AccountView;
+import com.alex.unijourneybackend.modules.account.application.readmodel.LockedAccountView;
 import com.alex.unijourneybackend.modules.account.web.controller.AccountController;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
@@ -53,7 +60,10 @@ class AccountControllerTest {
             new AccountView.StudentProfile("100001", "INGEGNERIA INFORMATICA"),
             new AccountView.ProfessorProfile("PROF0001"),
             EnumSet.of(RoleType.ADMIN),
-            EnumSet.of(RoleType.STUDENT, RoleType.PROFESSOR));
+            EnumSet.of(RoleType.STUDENT, RoleType.PROFESSOR),
+            new AccountView.Security(true, 5, Instant.parse("2026-12-03T09:00:00Z"), LocalDate.of(2027, 3, 1), false),
+            true,
+            true);
     }
 
     @BeforeEach
@@ -105,6 +115,39 @@ class AccountControllerTest {
 
         verify(commandBus).dispatch(new AddAccountProfileCommand(
             "admin@example.com", ID, RoleType.STUDENT, "INGEGNERIA INFORMATICA", "ORD270"));
+    }
+
+    @Test
+    void aLockedAccountOffersUnlockAndSetPassword() throws Exception {
+        mvc.perform(get("/api/v1/accounts/{id}", ID).principal(ADMIN))
+            .andExpect(jsonPath("$.security.locked").value(true))
+            .andExpect(jsonPath("$.security.failedLoginAttempts").value(5))
+            .andExpect(jsonPath("$.links[*].rel").value(hasItem("unlock")))
+            .andExpect(jsonPath("$.links[*].rel").value(hasItem("set-password")));
+    }
+
+    @Test
+    void unlockAndSetPasswordReachTheirCommands() throws Exception {
+        mvc.perform(post("/api/v1/accounts/{id}/unlock", ID).principal(ADMIN)).andExpect(status().isOk());
+        mvc.perform(put("/api/v1/accounts/{id}/password", ID).principal(ADMIN)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"password\":\"N3w!Password-2026\"}"))
+            .andExpect(status().isOk());
+
+        verify(commandBus).dispatch(new UnlockAccountCommand("admin@example.com", ID));
+        verify(commandBus).dispatch(new SetAccountPasswordCommand("admin@example.com", ID, "N3w!Password-2026"));
+    }
+
+    @Test
+    void lockedAccountsAreListedWithAccountAndUnlockLinks() throws Exception {
+        when(queryBus.dispatch(any(GetLockedAccountsQuery.class))).thenReturn(List.of(
+            new LockedAccountView(ID.toString(), "x@example.com", "Mario", "Rossi", List.of("ROLE_STUDENT"),
+                5, Instant.parse("2026-12-03T09:00:00Z"), true)));
+
+        mvc.perform(get("/api/v1/accounts/locked").principal(ADMIN))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$..username").value(hasItem("x@example.com")))
+            .andExpect(jsonPath("$..links[*].rel").value(hasItem("unlock")))
+            .andExpect(jsonPath("$..links[*].rel").value(hasItem("account")));
     }
 
     @Test

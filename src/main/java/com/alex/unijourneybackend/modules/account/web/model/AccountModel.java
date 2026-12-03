@@ -6,13 +6,13 @@ import org.springframework.hateoas.RepresentationModel;
 import org.springframework.hateoas.server.core.Relation;
 
 import com.alex.unijourneybackend.modules.account.application.readmodel.AccountView;
-
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 /**
  * HAL representation of an account: {@code id, username, firstName, lastName, taxCode, roles},
  * {@code student} / {@code professor} only when the account has that profile, and the links
- * {@code self}, {@code add-profile-<role>}, {@code remove-profile-<role>} (only when allowed).
+ * {@code self}, {@code add-profile-<role>}, {@code remove-profile-<role>}, {@code unlock},
+ * {@code set-password} (only when allowed). {@code security}: lock state and password expiry.
  */
 @Relation(itemRelation = "account", collectionRelation = "accounts")
 public class AccountModel extends RepresentationModel<AccountModel> {
@@ -35,4 +35,7 @@ public class AccountModel extends RepresentationModel<AccountModel> {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public AccountView.ProfessorProfile getProfessor() { return view.professor(); }
+
+    /** Lock state, failed sign-ins, password expiry. */
+    public AccountView.Security getSecurity() { return view.security(); }
 }

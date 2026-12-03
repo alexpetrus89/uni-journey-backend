@@ -5,7 +5,6 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
-
 import com.alex.unijourneybackend.common.domain.pagination.PageQuery;
 import com.alex.unijourneybackend.common.domain.pagination.PageResult;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
@@ -56,6 +55,9 @@ public interface UserRepositoryPort {
 
     /** Persiste lo stato di un utente già esistente (o nuovo). Gli eventi restano sull'istanza passata. */
     void save(User user);
+
+    /** Ids of the active accounts whose credentials are locked, most recent failed sign-in first. */
+    List<UserId> findLockedIds();
 
     /**
      * Check if a user with the given username exists

@@ -1,6 +1,7 @@
 package com.alex.unijourneybackend.modules.user.application.service;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
@@ -14,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.alex.unijourneybackend.modules.password_policy.domain.policy.PasswordRuleEngine;
 import com.alex.unijourneybackend.modules.user.application.api.AccountDirectory;
 import com.alex.unijourneybackend.modules.user.application.api.AccountManagement;
+import com.alex.unijourneybackend.modules.user.application.api.AccountSecurity;
 import com.alex.unijourneybackend.modules.user.application.api.AccountSummary;
 import com.alex.unijourneybackend.modules.user.application.api.NewAccount;
 import com.alex.unijourneybackend.modules.user.application.port.out.UserRepositoryPort;
@@ -69,6 +71,18 @@ public class AccountService implements AccountDirectory, AccountManagement {
 
     @Override
     @Transactional(readOnly = true)
+    public Optional<AccountSecurity> securityOf(UserId id) {
+        return port.findById(Objects.requireNonNull(id, "id must not be null")).map(AccountSecurity::of);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<UserId> findLocked() {
+        return port.findLockedIds();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public boolean existsByUsernameOrTaxCode(String username, String taxCode) {
         boolean usernameTaken = username != null && !username.isBlank() && port.existsByUsername(username.trim());
         // a malformed tax code cannot belong to an account (the request validation reports it)
@@ -111,6 +125,25 @@ public class AccountService implements AccountDirectory, AccountManagement {
     public User revokeRole(UserId id, RoleType role) {
         User user = load(id);
         user.revokeRole(role);
+        port.save(user);
+        return user;
+    }
+
+    @Override
+    @Transactional
+    public User unlock(UserId id) {
+        User user = load(id);
+        user.unlock();
+        port.save(user);
+        return user;
+    }
+
+    @Override
+    @Transactional
+    public User setPassword(UserId id, String rawPassword) {
+        User user = load(id);
+        user.changePassword(encoder, ruleEngine, rawPassword);
+        user.unlock();
         port.save(user);
         return user;
     }

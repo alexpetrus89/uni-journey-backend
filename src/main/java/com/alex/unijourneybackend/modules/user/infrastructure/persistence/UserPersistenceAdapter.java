@@ -103,6 +103,11 @@ public class UserPersistenceAdapter implements UserRepositoryPort {
 
 
     @Override
+    public List<UserId> findLockedIds() {
+        return DataAccessGuard.call(FIND_ERROR, () -> repository.findLockedIds().stream().map(UserId::new).toList());
+    }
+
+    @Override
     public List<User> findAllById(Collection<UserId> ids) {
         if (ids.isEmpty()) return List.of();
         return DataAccessGuard.call(FIND_ERROR, () -> repository

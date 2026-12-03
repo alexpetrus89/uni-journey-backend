@@ -9,7 +9,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.Set;
 
@@ -31,6 +34,7 @@ import com.alex.unijourneybackend.modules.professor.application.api.ProfessorPro
 import com.alex.unijourneybackend.modules.student.application.api.StudentProfileSummary;
 import com.alex.unijourneybackend.modules.student.application.api.StudentProfiles;
 import com.alex.unijourneybackend.modules.user.application.api.AccountDirectory;
+import com.alex.unijourneybackend.modules.user.application.api.AccountSecurity;
 import com.alex.unijourneybackend.modules.user.application.api.AccountSummary;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
@@ -48,7 +52,9 @@ class AccountProfilesTest {
     private final AdminProfiles admins = mock(AdminProfiles.class);
 
     private final AccountAdministration administration = new AccountAdministration(accounts);
-    private final AccountViewAssembler assembler = new AccountViewAssembler(accounts, students, professors);
+    private static final Instant NOW = Instant.parse("2026-12-03T10:00:00Z");
+    private final AccountViewAssembler assembler =
+        new AccountViewAssembler(accounts, students, professors, Clock.fixed(NOW, ZoneOffset.UTC));
 
     private static AccountSummary summary(UserId id, String username, RoleType... roles) {
         return new AccountSummary(id, username, "Mario", "Rossi", LocalDate.of(1980, 5, 15), 46,
@@ -57,6 +63,8 @@ class AccountProfilesTest {
 
     @BeforeEach
     void setUp() {
+        when(accounts.securityOf(any())).thenAnswer(inv ->
+            Optional.of(new AccountSecurity(inv.getArgument(0), false, true, 0, null, null)));
         AccountSummary admin = summary(ADMIN_ID, ADMIN, RoleType.ADMIN, RoleType.STUDENT);
         when(accounts.requireByUsername(ADMIN)).thenReturn(admin);
         when(accounts.requireById(ADMIN_ID)).thenReturn(admin);

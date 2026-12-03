@@ -26,6 +26,18 @@ class UserRolesTest {
     }
 
     @Test
+    void unlockingLiftsTheLockAndClearsTheFailedAttempts() {
+        User user = account(RoleType.STUDENT);
+        for (int i = 0; i < User.MAX_FAILED_LOGIN_ATTEMPTS; i++) user.registerFailedLogin();
+        assertThat(user.isLocked()).isTrue();
+
+        user.unlock();
+
+        assertThat(user.isLocked()).isFalse();
+        assertThat(user.getFailedLoginAttempts()).isZero();
+    }
+
+    @Test
     void aNewAccountHasExactlyItsFirstRole() {
         User user = account(RoleType.STUDENT);
 

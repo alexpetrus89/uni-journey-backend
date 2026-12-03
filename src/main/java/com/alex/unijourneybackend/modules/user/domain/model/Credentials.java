@@ -7,12 +7,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
+import com.alex.unijourneybackend.common.domain.exception.DomainValidationException;
 import com.alex.unijourneybackend.common.domain.exception.PasswordAlreadyUsedException;
 import com.alex.unijourneybackend.modules.password_policy.domain.policy.PasswordRuleEngine;
 import com.alex.unijourneybackend.modules.password_policy.domain.policy.PasswordValidationResult;
 import com.alex.unijourneybackend.modules.user.domain.port.PasswordEncoderPort;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.AccountState;
-import com.alex.unijourneybackend.common.domain.exception.DomainValidationException;
 
 final class Credentials {
 
@@ -62,6 +62,7 @@ final class Credentials {
     boolean hasValidCredentials() { return accountState.credentialsValid(); }
     int failedLoginAttempts() { return failedLoginAttempts; }
     Instant lastFailedLogin() { return lastFailedLogin; }
+    LocalDate passwordExpiresOn() { return accountState.credentialsExpirationDate(); }
 
     // ----- password
     void changePassword(PasswordEncoderPort encoder, PasswordRuleEngine ruleEngine, String rawPassword) {

@@ -25,6 +25,16 @@ public interface AccountManagement {
     /** The holder changes address and phone (identity data and profile codes never change here). */
     User updateContactDetails(UserId id, Address address, PhoneNumber phone);
 
+    /** Lifts the lock and clears the failed sign-ins. */
+    User unlock(UserId id);
+
+    /**
+     * An administrator sets the password: same rules and history as any password change, and the
+     * account is unlocked. The returned user carries a PasswordChangedEvent (the holder is told):
+     * the caller publishes it.
+     */
+    User setPassword(UserId id, String rawPassword);
+
     /** Removes {@code role}; if it was the last one the account is soft deleted instead. */
     RoleRevocation revokeRoleOrClose(UserId id, RoleType role);
 

@@ -1,6 +1,9 @@
 package com.alex.unijourneybackend.modules.account.application.support;
 
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.EnumSet;
+import java.util.NoSuchElementException;
 import java.util.Set;
 
 import org.springframework.stereotype.Component;
@@ -10,6 +13,7 @@ import com.alex.unijourneybackend.modules.account.application.readmodel.MyAccoun
 import com.alex.unijourneybackend.modules.professor.application.api.ProfessorProfiles;
 import com.alex.unijourneybackend.modules.student.application.api.StudentProfiles;
 import com.alex.unijourneybackend.modules.user.application.api.AccountDirectory;
+import com.alex.unijourneybackend.modules.user.application.api.AccountSecurity;
 import com.alex.unijourneybackend.modules.user.application.api.AccountSummary;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
@@ -21,11 +25,13 @@ public class AccountViewAssembler {
     private final AccountDirectory accounts;
     private final StudentProfiles students;
     private final ProfessorProfiles professors;
+    private final Clock clock;
 
-    public AccountViewAssembler(AccountDirectory accounts, StudentProfiles students, ProfessorProfiles professors) {
+    public AccountViewAssembler(AccountDirectory accounts, StudentProfiles students, ProfessorProfiles professors, Clock clock) {
         this.accounts = accounts;
         this.students = students;
         this.professors = professors;
+        this.clock = clock;
     }
 
     /**
@@ -34,6 +40,7 @@ public class AccountViewAssembler {
     public AccountView assemble(UserId accountId, UserId actorId) {
         AccountSummary account = accounts.requireById(accountId);
         boolean self = account.id().equals(actorId);
+        AccountView.Security security = security(accountId);
 
         Set<RoleType> addable = EnumSet.noneOf(RoleType.class);
         Set<RoleType> removable = EnumSet.noneOf(RoleType.class);
@@ -58,7 +65,18 @@ public class AccountViewAssembler {
                 .map(p -> new AccountView.ProfessorProfile(p.professorCode()))
                 .orElse(null),
             addable,
-            removable);
+            removable,
+            security,
+            !self && security.locked(),
+            !self);
+    }
+
+    /** Sign-in state for the admin view. */
+    public AccountView.Security security(UserId accountId) {
+        AccountSecurity s = accounts.securityOf(accountId)
+            .orElseThrow(() -> new NoSuchElementException("Account with id '%s' not found.".formatted(accountId)));
+        return new AccountView.Security(s.locked(), s.failedLoginAttempts(), s.lastFailedLogin(), s.passwordExpiresOn(),
+            s.passwordExpired(LocalDate.now(clock)));
     }
 
     /** The account of {@code username}, for its holder ({@code GET /me/account}). */

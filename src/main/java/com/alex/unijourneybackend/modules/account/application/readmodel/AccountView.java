@@ -1,5 +1,7 @@
 package com.alex.unijourneybackend.modules.account.application.readmodel;
 
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 
@@ -13,6 +15,9 @@ import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
  * @param professor the professor profile, null if the account is not a professor
  * @param addable the profiles the caller may add now (none on their own account)
  * @param removable the profiles the caller may remove now (never the last one, none on their own account)
+ * @param security lock state, failed sign-ins and password expiry
+ * @param canUnlock the account is locked and is not the caller's
+ * @param canSetPassword the account is not the caller's (they use the normal password flows)
  */
 public record AccountView(
     String id,
@@ -24,8 +29,23 @@ public record AccountView(
     StudentProfile student,
     ProfessorProfile professor,
     Set<RoleType> addable,
-    Set<RoleType> removable
+    Set<RoleType> removable,
+    Security security,
+    boolean canUnlock,
+    boolean canSetPassword
 ) {
+
+    /**
+     * @param passwordExpiresOn null if the password never expires
+     * @param passwordExpired true from that day on: the holder can sign in again only after a reset
+     */
+    public record Security(
+        boolean locked,
+        int failedLoginAttempts,
+        Instant lastFailedLogin,
+        LocalDate passwordExpiresOn,
+        boolean passwordExpired
+    ) {}
 
     public record StudentProfile(String register, String degreeCourse) {}
 

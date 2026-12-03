@@ -12,15 +12,16 @@ import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Set;
 
+import com.alex.unijourneybackend.common.domain.exception.DomainValidationException;
 import com.alex.unijourneybackend.common.domain.exception.InvalidDomainStateException;
 import com.alex.unijourneybackend.common.domain.exception.LastProfileException;
 import com.alex.unijourneybackend.common.domain.exception.ProfileExistsException;
+import com.alex.unijourneybackend.common.domain.guard.Guard;
 import com.alex.unijourneybackend.common.events.domain.model.DomainEvent;
 import com.alex.unijourneybackend.common.events.domain.model.HasDomainEvents;
-import com.alex.unijourneybackend.common.domain.guard.Guard;
-import com.alex.unijourneybackend.modules.user.domain.event.PasswordChangedEvent;
 import com.alex.unijourneybackend.modules.password_policy.domain.policy.PasswordRuleEngine;
 import com.alex.unijourneybackend.modules.user.domain.event.AccountLockedEvent;
+import com.alex.unijourneybackend.modules.user.domain.event.PasswordChangedEvent;
 import com.alex.unijourneybackend.modules.user.domain.event.UserRegisteredEvent;
 import com.alex.unijourneybackend.modules.user.domain.port.PasswordEncoderPort;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.Address;
@@ -28,7 +29,6 @@ import com.alex.unijourneybackend.modules.user.domain.valueobject.PhoneNumber;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.TaxCode;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
-import com.alex.unijourneybackend.common.domain.exception.DomainValidationException;
 
 /**
  * The account of a person: identity, personal data, credentials and the set of roles it holds.
@@ -140,6 +140,7 @@ public class User implements HasDomainEvents {
         if (credentials.registerFailedLogin())
             registerEvent(AccountLockedEvent.create(id.toString(), username, primaryRole()));
     }
+    /** Lifts the lock and clears the failed attempts. */
     public void unlock() { credentials.unlock(); }
     public void resetLoginAttempts() { credentials.resetLoginAttempts(); }
 
@@ -152,6 +153,8 @@ public class User implements HasDomainEvents {
     public boolean hasValidCredentials() { return credentials.hasValidCredentials(); }
     public Instant getLastFailedLogin() { return credentials.lastFailedLogin(); }
     public int getFailedLoginAttempts() { return credentials.failedLoginAttempts(); }
+    /** Day the password stops working (null: never set); after it the holder must reset it. */
+    public LocalDate getPasswordExpiresOn() { return credentials.passwordExpiresOn(); }
 
     /**
      * Exposed exclusively for authentication infrastructure
