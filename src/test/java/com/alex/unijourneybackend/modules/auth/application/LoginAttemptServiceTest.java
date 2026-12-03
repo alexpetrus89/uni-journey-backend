@@ -16,9 +16,11 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -40,17 +42,24 @@ class LoginAttemptServiceTest {
 
     private static final Instant NOW = Instant.parse("2026-12-02T10:00:00Z");
 
-    /** In-memory counter with the same semantics as the Redis adapter. */
+    /** In-memory counter with the same semantics as the Redis adapter (time is not simulated). */
     static final class InMemoryCounter implements LoginAttemptCounter {
         final Map<String, Long> counts = new HashMap<>();
+        final Set<String> blocked = new HashSet<>();
         Duration lastWindow;
+        Duration lastBlock;
 
-        @Override public long increment(String key, Duration window) {
+        @Override public long recordFailure(String key, Duration window, int maxAttempts, Duration blockFor) {
             lastWindow = window;
-            return counts.merge(key, 1L, (a, b) -> a + b); // NOSONAR java:S1612
+            lastBlock = blockFor;
+            long attempts = counts.merge(key, 1L, (a, b) -> a + b); // NOSONAR java:S1612
+            if (attempts >= maxAttempts) {
+                blocked.add(key);
+                counts.remove(key);
+            }
+            return attempts;
         }
-        @Override public long current(String key) { return counts.getOrDefault(key, 0L); }
-        @Override public void reset(String key) { counts.remove(key); }
+        @Override public boolean isBlocked(String key) { return blocked.contains(key); }
     }
 
     private final InMemoryCounter counter = new InMemoryCounter();
@@ -75,17 +84,31 @@ class LoginAttemptServiceTest {
 
         assertThat(service.isIpBlocked("10.0.0.1")).isTrue();
         assertThat(service.isIpBlocked("10.0.0.2")).isFalse();
-        assertThat(counter.lastWindow).isEqualTo(Duration.ofMinutes(30));
+        assertThat(counter.lastWindow).isEqualTo(Duration.ofMinutes(15));
+        assertThat(counter.lastBlock).isEqualTo(Duration.ofMinutes(30));
     }
 
     @Test
-    void successfulLoginResetsBothCounters() {
+    void successfulLoginClearsTheAccountCountButNotTheIpOne() {
         service.onLoginFailure("10.0.0.1", "mario");
 
         service.onLoginSuccess("10.0.0.1", "mario");
 
-        assertThat(counter.current("ip:10.0.0.1")).isZero();
+        assertThat(counter.counts).containsEntry("ip:10.0.0.1", 1L);
         verify(users).resetFailedLogins("mario");
+    }
+
+    @Test
+    void aValidAccountCannotBeUsedToResetTheIpLimit() {
+        // the attacker guesses other people's passwords and signs in with their own in between
+        service.onLoginFailure("10.0.0.1", "victim1");
+        service.onLoginFailure("10.0.0.1", "victim2");
+        service.onLoginSuccess("10.0.0.1", "attacker");
+        service.onLoginFailure("10.0.0.1", "victim3");
+
+        assertThat(service.isIpBlocked("10.0.0.1")).isTrue();
+        service.onLoginSuccess("10.0.0.1", "attacker");
+        assertThat(service.isIpBlocked("10.0.0.1")).isTrue();
     }
 
     @Test

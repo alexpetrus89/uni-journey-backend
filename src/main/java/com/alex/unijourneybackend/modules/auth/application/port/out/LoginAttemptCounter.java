@@ -3,16 +3,21 @@ package com.alex.unijourneybackend.modules.auth.application.port.out;
 import java.time.Duration;
 
 /**
- * Failed-login counter per key (e.g. IP), shared by every backend instance. The window is
- * renewed on every failed attempt.
+ * Failed-login counter per key (e.g. an IP), shared by every backend instance.
+ * <p>
+ * Failures are counted in a fixed window opened by the first one; the failure that reaches the
+ * limit turns the key into a block for {@code blockFor}. A successful login does NOT clear it:
+ * otherwise whoever owns one valid account could reset the limit at will.
  */
 public interface LoginAttemptCounter {
 
-    /** Increments the counter and renews its expiry; returns the new value. */
-    long increment(String key, Duration window);
+    /**
+     * Records a failure atomically.
+     *
+     * @return the failures counted in the current window (the limit when this one blocked the key)
+     */
+    long recordFailure(String key, Duration window, int maxAttempts, Duration blockFor);
 
-    /** Failed attempts still valid for the key (0 if none or expired). */
-    long current(String key);
-
-    void reset(String key);
+    /** True while the key is blocked. */
+    boolean isBlocked(String key);
 }

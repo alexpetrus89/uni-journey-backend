@@ -18,8 +18,10 @@ import com.alex.unijourneybackend.modules.user.domain.model.User;
 /**
  * Brute-force protection on two levels:
  * <ul>
- *   <li>per IP: shared counter (Redis), blocked after {@code maxAttempts} failed attempts for
- *       {@code lockDuration} since the last attempt;</li>
+ *   <li>per IP: shared counter (Redis). {@code maxAttempts} failures within {@code attemptWindow}
+ *       block the IP for {@code lockDuration}. A successful login does not lift the block nor
+ *       clear the count: an attacker with one valid account could otherwise interleave a
+ *       successful login and keep guessing other people's passwords;</li>
  *   <li>per account: counter and lock on the credentials, updated with a single atomic SQL
  *       statement so that concurrent failures neither lose increments nor conflict on the
  *       User version.</li>
@@ -54,8 +56,8 @@ public class LoginAttemptService {
     @Transactional
     public void onLoginFailure(String ip, String username) {
         Objects.requireNonNull(username);
-        // 1. per-IP attempts: atomic INCR on Redis, safe with concurrent requests
-        counter.increment(ipKey(ip), policy.lockDuration());
+        // 1. per-IP attempts: one atomic Redis script (count, window, block)
+        counter.recordFailure(ipKey(ip), policy.attemptWindow(), policy.maxAttempts(), policy.lockDuration());
 
         // 2. if the username exists, count the failure on the account too
         port.recordFailedLogin(username, User.MAX_FAILED_LOGIN_ATTEMPTS, clock.instant())
@@ -64,15 +66,15 @@ public class LoginAttemptService {
                 AccountLockedEvent.create(outcome.userId().toString(), outcome.username(), outcome.role()))));
     }
 
+    /** Clears the account's failure count only; the per-IP count keeps running (see above). */
     @Transactional
     public void onLoginSuccess(String ip, String username) {
         Objects.requireNonNull(username);
-        counter.reset(ipKey(ip));
         port.resetFailedLogins(username);
     }
 
     public boolean isIpBlocked(String ip) {
-        return counter.current(ipKey(ip)) >= policy.maxAttempts();
+        return counter.isBlocked(ipKey(ip));
     }
 
     private static String ipKey(String ip) {

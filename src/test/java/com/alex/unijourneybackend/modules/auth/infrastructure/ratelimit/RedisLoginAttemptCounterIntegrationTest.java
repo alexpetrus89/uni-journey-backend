@@ -1,0 +1,95 @@
+package com.alex.unijourneybackend.modules.auth.infrastructure.ratelimit;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.Duration;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.stream.IntStream;
+
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
+import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+/** The Lua script against a real Redis: limit, block, window and concurrency. Requires Docker. */
+@Testcontainers
+class RedisLoginAttemptCounterIntegrationTest {
+
+    @Container
+    static final GenericContainer<?> REDIS = new GenericContainer<>("redis:7.4-alpine").withExposedPorts(6379);
+
+    private static LettuceConnectionFactory factory;
+    private static StringRedisTemplate redis;
+    private RedisLoginAttemptCounter counter;
+
+    @BeforeAll
+    static void connect() {
+        factory = new LettuceConnectionFactory(new RedisStandaloneConfiguration(REDIS.getHost(), REDIS.getMappedPort(6379)));
+        factory.afterPropertiesSet();
+        redis = new StringRedisTemplate(factory);
+        redis.afterPropertiesSet();
+    }
+
+    @AfterAll
+    static void disconnect() {
+        factory.destroy();
+    }
+
+    @BeforeEach
+    void setUp() {
+        redis.getRequiredConnectionFactory().getConnection().serverCommands().flushAll();
+        counter = new RedisLoginAttemptCounter(redis);
+    }
+
+    @Test
+    void theFailureThatReachesTheLimitBlocksTheKeyForTheBlockDuration() {
+        counter.recordFailure("ip:1", Duration.ofMinutes(15), 3, Duration.ofMinutes(30));
+        counter.recordFailure("ip:1", Duration.ofMinutes(15), 3, Duration.ofMinutes(30));
+        assertThat(counter.isBlocked("ip:1")).isFalse();
+
+        counter.recordFailure("ip:1", Duration.ofMinutes(15), 3, Duration.ofMinutes(30));
+
+        assertThat(counter.isBlocked("ip:1")).isTrue();
+        assertThat(counter.isBlocked("ip:2")).isFalse();
+        assertThat(redis.getExpire("unijourney:login-blocked:ip:1")).isBetween(29L * 60, 30L * 60);
+        assertThat(redis.hasKey("unijourney:login-attempts:ip:1")).isFalse();
+    }
+
+    @Test
+    void failuresOutsideTheWindowStartAgainFromOne() throws InterruptedException {
+        counter.recordFailure("ip:1", Duration.ofMillis(300), 3, Duration.ofMinutes(30));
+        counter.recordFailure("ip:1", Duration.ofMillis(300), 3, Duration.ofMinutes(30));
+        Thread.sleep(500);
+
+        assertThat(counter.recordFailure("ip:1", Duration.ofMillis(300), 3, Duration.ofMinutes(30))).isEqualTo(1);
+        assertThat(counter.isBlocked("ip:1")).isFalse();
+    }
+
+    @Test
+    void theBlockEndsByItself() throws InterruptedException {
+        IntStream.range(0, 3).forEach(i -> counter.recordFailure("ip:1", Duration.ofMinutes(15), 3, Duration.ofMillis(300)));
+        assertThat(counter.isBlocked("ip:1")).isTrue();
+
+        Thread.sleep(500);
+
+        assertThat(counter.isBlocked("ip:1")).isFalse();
+    }
+
+    @Test
+    void concurrentFailuresAreAllCountedAndEveryKeyExpires() throws InterruptedException {
+        try (ExecutorService pool = Executors.newFixedThreadPool(8)) {
+            IntStream.range(0, 40).forEach(i ->
+                pool.submit(() -> counter.recordFailure("ip:1", Duration.ofMinutes(15), 1000, Duration.ofMinutes(30))));
+        }
+
+        assertThat(redis.opsForValue().get("unijourney:login-attempts:ip:1")).isEqualTo("40");
+        assertThat(redis.getExpire("unijourney:login-attempts:ip:1")).isPositive();
+    }
+}

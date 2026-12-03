@@ -20,6 +20,8 @@ public record LoginPolicy(
             throw new IllegalArgumentException("password history size must be >= 1");
         if (lockDuration.isNegative() || lockDuration.isZero())
             throw new IllegalArgumentException("lock duration must be positive");
+        if (attemptWindow.isNegative() || attemptWindow.isZero())
+            throw new IllegalArgumentException("attempt window must be positive");
     }
 
 
