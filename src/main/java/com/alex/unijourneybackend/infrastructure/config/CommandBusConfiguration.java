@@ -9,6 +9,9 @@ import com.alex.unijourneybackend.common.application.bus.command.CommandBus;
 import com.alex.unijourneybackend.common.application.bus.command.CommandHandler;
 import com.alex.unijourneybackend.common.application.bus.command.CustomCommandBus;
 import com.alex.unijourneybackend.common.application.bus.command.ValidatingCommandBus;
+import com.alex.unijourneybackend.infrastructure.metrics.MeteredCommandBus;
+
+import io.micrometer.core.instrument.MeterRegistry;
 
 import jakarta.validation.Validator;
 
@@ -17,7 +20,7 @@ import jakarta.validation.Validator;
  * il decorator piu' esterno riceve il comando per primo.
  *
  * <pre>
- *   controller -> ValidatingCommandBus -> CustomCommandBus -> handler (@Transactional, @Retryable)
+ *   controller -> MeteredCommandBus -> ValidatingCommandBus -> CustomCommandBus -> handler (@Transactional, @Retryable)
  * </pre>
  *
  * Per aggiungere un comportamento trasversale basta avvolgere un livello in piu' qui, ad esempio
@@ -28,9 +31,10 @@ import jakarta.validation.Validator;
 public class CommandBusConfiguration {
 
     @Bean
-    CommandBus commandBus(List<CommandHandler<?, ?>> handlers, Validator validator) {
+    CommandBus commandBus(List<CommandHandler<?, ?>> handlers, Validator validator, MeterRegistry meterRegistry) {
         CommandBus dispatching = new CustomCommandBus(handlers);
-        return new ValidatingCommandBus(dispatching, validator);
+        // metrics outermost: invalid commands are counted too (error=VALIDATION_FAILED)
+        return new MeteredCommandBus(new ValidatingCommandBus(dispatching, validator), meterRegistry);
     }
 
 
