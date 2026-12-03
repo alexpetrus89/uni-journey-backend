@@ -10,7 +10,6 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
-import com.alex.unijourneybackend.modules.user.domain.valueobject.TaxCode;
 import com.alex.unijourneybackend.modules.user.infrastructure.persistence.embeddable.UserIdEmbeddable;
 
 
@@ -84,7 +83,7 @@ public interface UserJpaRepository
      * @param taxCode the tax code to check
      * @return true if the user exists, false otherwise
      */
-    boolean existsByTaxCode(TaxCode taxCode);
+    boolean existsByTaxCode_Value(String taxCode);
 
 
     /**

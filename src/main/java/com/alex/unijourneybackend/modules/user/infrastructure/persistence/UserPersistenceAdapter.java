@@ -157,7 +157,7 @@ public class UserPersistenceAdapter implements UserRepositoryPort {
 
     @Override
     public boolean existsByTaxCode(TaxCode taxCode) {
-        return DataAccessGuard.call(TAX_CODE_CHECK_ERROR, () -> repository.existsByTaxCode(taxCode));
+        return DataAccessGuard.call(TAX_CODE_CHECK_ERROR, () -> repository.existsByTaxCode_Value(taxCode.value()));
     }
 
 
