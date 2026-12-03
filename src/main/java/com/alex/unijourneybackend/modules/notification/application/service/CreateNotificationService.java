@@ -77,7 +77,7 @@ public class CreateNotificationService implements CreateNotificationUseCase {
                 eventId,
                 recipientUserId,
                 recipient.emailAddress(),
-                command.type(),
+                NotificationSubjects.of(command.type()),   // e-mail subject; the type stays the notification key
                 command.message(),
                 deliveryTime
             );
