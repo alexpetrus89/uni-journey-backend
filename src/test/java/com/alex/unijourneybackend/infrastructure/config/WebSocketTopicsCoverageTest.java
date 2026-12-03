@@ -27,9 +27,10 @@ class WebSocketTopicsCoverageTest {
 
     @Test
     void everyNotifiedEventTypeHasATopic() throws Exception {
-        Map<?, ?> topics;
+        Map<String, Object> topics;
         try (InputStream in = getClass().getResourceAsStream("/path/web-socket-topics.json")) {
-            topics = (Map<?, ?>) new ObjectMapper().readValue(in, Map.class).get("topics");
+            @SuppressWarnings("unchecked") Map<String, Map<String, Object>> root = new ObjectMapper().readValue(in, Map.class);
+            topics = root.get("topics");
         }
 
         assertThat(topics).containsKeys(
