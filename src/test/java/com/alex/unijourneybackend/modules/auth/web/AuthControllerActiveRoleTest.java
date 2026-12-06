@@ -24,7 +24,6 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -93,7 +92,7 @@ class AuthControllerActiveRoleTest {
         SecurityContext context = (SecurityContext) session.getAttribute(
             HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY);
         assertThat(context).as("security context saved in the session").isNotNull();
-        return context.getAuthentication().getAuthorities().stream().map(GrantedAuthority::getAuthority).toList();
+        return context.getAuthentication().getAuthorities().stream().map(granted -> granted.getAuthority()).toList();
     }
 
     @Test

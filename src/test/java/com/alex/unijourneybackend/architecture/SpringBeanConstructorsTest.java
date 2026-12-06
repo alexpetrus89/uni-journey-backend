@@ -6,7 +6,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import com.tngtech.archunit.core.domain.JavaClass;
-import com.tngtech.archunit.core.domain.JavaConstructor;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
@@ -33,7 +32,7 @@ class SpringBeanConstructorsTest {
                 var constructors = bean.getConstructors();
                 if (constructors.size() <= 1) return;
                 long autowired = constructors.stream().filter(c -> c.isAnnotatedWith(Autowired.class)).count();
-                boolean hasNoArg = constructors.stream().map(JavaConstructor::getRawParameterTypes).anyMatch(p -> p.isEmpty());
+                boolean hasNoArg = constructors.stream().anyMatch(constructor -> constructor.getRawParameterTypes().isEmpty());
                 if (autowired != 1 && !hasNoArg)
                     events.add(SimpleConditionEvent.violated(bean,
                         bean.getName() + " has " + constructors.size() + " constructors and " + autowired + " marked @Autowired"));
