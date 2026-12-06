@@ -58,7 +58,7 @@ public class CustomOidcUser
         return userDetails
             .getAuthorities()
             .stream()
-            .map(GrantedAuthority::getAuthority)
+            .map(granted -> granted.getAuthority())
             .filter(r -> r.startsWith("ROLE_"))
             .findFirst()
             .orElse("ROLE_GUEST");

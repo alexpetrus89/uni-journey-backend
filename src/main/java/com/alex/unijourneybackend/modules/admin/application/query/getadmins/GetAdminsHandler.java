@@ -34,7 +34,7 @@ public class GetAdminsHandler implements QueryHandler<GetAdminsQuery, PageResult
     @Transactional(readOnly = true)
     public PageResult<AdminView> handle(GetAdminsQuery query) {
         PageResult<Admin> page = port.findAll(Objects.requireNonNull(query.pageQuery(), "pageQuery cannot be null"));
-        Map<UserId, AccountSummary> byId = accounts.findAllById(page.content().stream().map(Admin::getId).toList());
+        Map<UserId, AccountSummary> byId = accounts.findAllById(page.content().stream().map(admin -> admin.getId()).toList());
         return page.map(admin -> mapper.toResponse(admin,
             Objects.requireNonNull(byId.get(admin.getId()), () -> "Account of admin " + admin.getId() + " not found")));
     }

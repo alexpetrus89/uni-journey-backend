@@ -37,10 +37,10 @@ public class AppealOutcomeRowAssembler {
         Map<Register, ExaminationOutcome> byRegister = outcomes.stream()
             .collect(Collectors.toMap(outcome -> outcome.getRegister(), Function.identity(), (a, b) -> a)); // NOSONAR java:S1612
         List<Student> booked = studentPort.findByRegisters(appeal.getRegisters());
-        Map<UserId, AccountSummary> byAccount = accounts.findAllById(booked.stream().map(Student::getId).toList());
+        Map<UserId, AccountSummary> byAccount = accounts.findAllById(booked.stream().map(booker -> booker.getId()).toList());
         Map<Register, AccountSummary> students = booked.stream()
             .filter(student -> byAccount.containsKey(student.getId()))
-            .collect(Collectors.toMap(Student::getRegister, student -> byAccount.get(student.getId()), (a, b) -> a));
+            .collect(Collectors.toMap(booker -> booker.getRegister(), student -> byAccount.get(student.getId()), (a, b) -> a));
         return appeal.getRegisters().stream()
             .sorted(Comparator.comparing(r -> r.value())) // NOSONAR java:S1612
             .map(r -> toRow(appeal, r, students.get(r), byRegister.get(r), today))

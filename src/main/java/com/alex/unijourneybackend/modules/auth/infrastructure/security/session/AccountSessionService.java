@@ -59,14 +59,14 @@ public class AccountSessionService {
         // other principals carry only their authorities
         List<String> roles = RoleType.authoritiesOf(rolesIn(authentication.getAuthorities()));
         return new SessionAccount(authentication.getName(), roles, activeRoleOf(authentication.getAuthorities())
-            .map(RoleType::authority).orElse(null));
+            .map(role -> role.authority()).orElse(null));
     }
 
     public static SessionAccount describe(SecurityUserAdapter principal) {
         return new SessionAccount(
             principal.getUsername(),
             RoleType.authoritiesOf(principal.getRoles()),
-            principal.getActiveRole().map(RoleType::authority).orElse(null));
+            principal.getActiveRole().map(role -> role.authority()).orElse(null));
     }
 
     /**
@@ -159,6 +159,6 @@ public class AccountSessionService {
     }
 
     private static Set<String> names(Collection<? extends GrantedAuthority> authorities) {
-        return authorities.stream().map(GrantedAuthority::getAuthority).collect(Collectors.toSet());
+        return authorities.stream().map(granted -> granted.getAuthority()).collect(Collectors.toSet());
     }
 }

@@ -46,7 +46,7 @@ public class OutboxStateService {
     @Transactional
     public void markSent(UUID id, UUID claimToken) {
         findCurrentClaim(id, claimToken)
-            .ifPresentOrElse(OutboxMessage::markSent, () -> logStaleCallback(id, claimToken, "markSent"));
+            .ifPresentOrElse(claimed -> claimed.markSent(), () -> logStaleCallback(id, claimToken, "markSent"));
     }
 
     @Transactional

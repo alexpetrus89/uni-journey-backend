@@ -69,7 +69,7 @@ public class StudentPersistenceAdapter implements StudentRepositoryPort {
     public List<Student> findByRegisters(Collection<Register> registers) {
         if (registers.isEmpty()) return List.of();
         return DataAccessGuard.call(FIND_ERROR, () -> repository
-            .findByRegister_ValueIn(registers.stream().map(Register::value).toList())
+            .findByRegister_ValueIn(registers.stream().map(reg -> reg.value()).toList())
             .stream().map(mapper::toDomain).toList());
     }
 

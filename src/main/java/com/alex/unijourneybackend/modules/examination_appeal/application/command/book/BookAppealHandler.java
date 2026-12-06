@@ -18,7 +18,6 @@ import com.alex.unijourneybackend.modules.examination_appeal.application.readmod
 import com.alex.unijourneybackend.modules.examination_appeal.application.support.AbstractExaminationAppealApplicationService;
 import com.alex.unijourneybackend.modules.examination_appeal.domain.model.ExaminationAppeal;
 import com.alex.unijourneybackend.modules.professor.application.port.out.ProfessorRepositoryPort;
-import com.alex.unijourneybackend.modules.professor.domain.model.Professor;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 
@@ -65,7 +64,7 @@ public class BookAppealHandler
             .orElseThrow(() -> new NoSuchElementException("Examination appeal with id '%s' not found.".formatted(command.appealId())));
 
         // conflict of interest: the same person as professor of this appeal
-        appeal.assertNotManagedByBooker(professorPort.findById(student.getId()).map(Professor::getProfessorCode));
+        appeal.assertNotManagedByBooker(professorPort.findById(student.getId()).map(professor -> professor.getProfessorCode()));
 
         if (!student.hasCourseInStudyPlan(appeal.getCourseId()))
             throw new StateConflictException("The course of this appeal is not in the student's study plan.");

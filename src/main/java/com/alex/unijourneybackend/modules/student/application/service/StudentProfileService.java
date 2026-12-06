@@ -16,7 +16,6 @@ import com.alex.unijourneybackend.modules.degree_course.application.port.out.Deg
 import com.alex.unijourneybackend.modules.degree_course.domain.model.DegreeCourse;
 import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.DegreeCourseId;
 import com.alex.unijourneybackend.modules.professor.application.port.out.ProfessorRepositoryPort;
-import com.alex.unijourneybackend.modules.professor.domain.model.Professor;
 import com.alex.unijourneybackend.modules.professor.domain.valueobject.ProfessorCode;
 import com.alex.unijourneybackend.modules.student.application.api.StudentProfileSummary;
 import com.alex.unijourneybackend.modules.student.application.api.StudentProfiles;
@@ -108,7 +107,7 @@ public class StudentProfileService implements StudentProfiles {
 
     /** A professor cannot study the courses they teach. */
     private void checkConflictOfInterest(UserId accountId, Set<CourseId> planCourseIds) {
-        Optional<ProfessorCode> ownCode = professorPort.findById(accountId).map(Professor::getProfessorCode);
+        Optional<ProfessorCode> ownCode = professorPort.findById(accountId).map(professor -> professor.getProfessorCode());
         if (ownCode.isEmpty()) return;
         StudyPlanConflictOfInterest.checkPlan(ownCode, coursePort.findByProfessorCode(ownCode.get()).content().stream()
             .filter(course -> planCourseIds.contains(course.getId()))
@@ -139,7 +138,7 @@ public class StudentProfileService implements StudentProfiles {
         return port.findById(accountId).map(student -> new StudentProfileSummary(
             student.getRegister().value(),
             degreeCoursePort.findById(Objects.requireNonNull(student.getDegreeCourseId()))
-                .map(DegreeCourse::getName)
+                .map(degree -> degree.getName())
                 .orElse(null)));
     }
 

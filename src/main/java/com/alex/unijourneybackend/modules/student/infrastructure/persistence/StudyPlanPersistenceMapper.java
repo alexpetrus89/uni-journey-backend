@@ -23,7 +23,7 @@ public class StudyPlanPersistenceMapper {
             e.getOrdering(),
             e.getCourseIds().stream().map(CourseId::new).collect(Collectors.toSet()),
             e.getPlacements().entrySet().stream()
-                .collect(Collectors.toMap(p -> new CourseId(p.getKey()), Map.Entry::getValue)));
+                .collect(Collectors.toMap(p -> new CourseId(p.getKey()), entry -> entry.getValue())));
     }
 
     public void copyInto(StudyPlan plan, StudyPlanJpaEntity e) {
@@ -34,13 +34,13 @@ public class StudyPlanPersistenceMapper {
         Set<UUID> wanted = plan
             .getCourseIds()
             .stream()
-            .map(CourseId::id)
+            .map(courseId -> courseId.id())
             .collect(Collectors.toSet());
         e.getCourseIds().retainAll(wanted);
         e.getCourseIds().addAll(wanted);
 
         Map<UUID, Integer> placements = plan.getPlacements().entrySet().stream()
-            .collect(Collectors.toMap(p -> p.getKey().id(), Map.Entry::getValue));
+            .collect(Collectors.toMap(p -> p.getKey().id(), entry -> entry.getValue()));
         e.getPlacements().keySet().retainAll(placements.keySet());
         e.getPlacements().putAll(placements);
     }

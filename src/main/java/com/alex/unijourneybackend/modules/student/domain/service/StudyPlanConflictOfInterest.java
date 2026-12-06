@@ -27,7 +27,7 @@ public final class StudyPlanConflictOfInterest {
         if (ownProfessorCode.isEmpty()) return;
         List<String> taught = planCourses.stream()
             .filter(course -> ownProfessorCode.get().equals(course.getProfessorCode()))
-            .map(Course::getName)
+            .map(course -> course.getName())
             .sorted()
             .toList();
         if (!taught.isEmpty())

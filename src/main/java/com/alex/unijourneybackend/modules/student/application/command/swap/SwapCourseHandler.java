@@ -15,7 +15,6 @@ import com.alex.unijourneybackend.modules.course.domain.model.Course;
 import com.alex.unijourneybackend.modules.degree_course.application.port.out.DegreeCourseRepositoryPort;
 import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.DegreeCourseId;
 import com.alex.unijourneybackend.modules.professor.application.port.out.ProfessorRepositoryPort;
-import com.alex.unijourneybackend.modules.professor.domain.model.Professor;
 import com.alex.unijourneybackend.modules.student.application.port.out.CourseBookingsPort;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
@@ -82,7 +81,7 @@ public class SwapCourseHandler
 
         // a professor who is also a student cannot add a course they teach
         StudyPlanConflictOfInterest.checkCourseToAdd(
-            professorPort.findById(student.getId()).map(Professor::getProfessorCode), courseToAdd);
+            professorPort.findById(student.getId()).map(professor -> professor.getProfessorCode()), courseToAdd);
 
         if (!courseToAdd.getCfu().equals(courseToRemove.getCfu()))
             throw new StateConflictException("The new course must have the same number of CFU as the course to be replaced.");

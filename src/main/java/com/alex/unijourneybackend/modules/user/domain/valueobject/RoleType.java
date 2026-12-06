@@ -31,7 +31,7 @@ public enum RoleType {
     public static final String AUTHORITY_PREFIX = "ROLE_";
 
     /** Display order of the roles: ADMIN, PROFESSOR, STUDENT. */
-    public static final Comparator<RoleType> BY_PRIORITY = Comparator.comparingInt(RoleType::priority);
+    public static final Comparator<RoleType> BY_PRIORITY = Comparator.comparingInt(role -> role.priority());
 
     private final int priority;
     private final Set<Permission> permissions;
@@ -66,7 +66,7 @@ public enum RoleType {
 
     /** The roles sorted ADMIN, PROFESSOR, STUDENT, as authorities. */
     public static List<String> authoritiesOf(Collection<RoleType> roles) {
-        return roles.stream().sorted(BY_PRIORITY).map(RoleType::authority).toList();
+        return roles.stream().sorted(BY_PRIORITY).map(role -> role.authority()).toList();
     }
 
 

@@ -67,7 +67,7 @@ public class AccountService implements AccountDirectory, AccountManagement {
         if (ids.isEmpty()) return Map.of();
         return port.findAllById(ids).stream()
             .map(AccountSummary::of)
-            .collect(Collectors.toMap(AccountSummary::id, Function.identity(), (a, b) -> a));
+            .collect(Collectors.toMap(summary -> summary.id(), Function.identity(), (a, b) -> a));
     }
 
     @Override

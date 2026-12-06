@@ -130,10 +130,10 @@ public class AppealViewAssembler {
             .collect(Collectors.toSet());
         if (registers.isEmpty()) return Map.of();
         List<Student> students = studentPort.findByRegisters(registers);
-        Map<UserId, AccountSummary> byAccount = accounts.findAllById(students.stream().map(Student::getId).toList());
+        Map<UserId, AccountSummary> byAccount = accounts.findAllById(students.stream().map(booker -> booker.getId()).toList());
         return students.stream()
             .filter(student -> byAccount.containsKey(student.getId()))
-            .collect(Collectors.toMap(Student::getRegister, student -> byAccount.get(student.getId()), (a, b) -> a));
+            .collect(Collectors.toMap(booker -> booker.getRegister(), student -> byAccount.get(student.getId()), (a, b) -> a));
     }
 
     private static List<AppealView.Student> bookedStudents(ExaminationAppeal appeal, Map<Register, AccountSummary> students) {
