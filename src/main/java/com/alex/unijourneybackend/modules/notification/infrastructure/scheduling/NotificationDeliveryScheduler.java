@@ -1,4 +1,4 @@
-package com.alex.unijourneybackend.infrastructure.scheduling;
+package com.alex.unijourneybackend.modules.notification.infrastructure.scheduling;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
