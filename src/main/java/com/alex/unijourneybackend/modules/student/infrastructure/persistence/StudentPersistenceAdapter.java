@@ -4,6 +4,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import java.util.Objects;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -69,7 +70,7 @@ public class StudentPersistenceAdapter implements StudentRepositoryPort {
     public List<Student> findByRegisters(Collection<Register> registers) {
         if (registers.isEmpty()) return List.of();
         return DataAccessGuard.call(FIND_ERROR, () -> repository
-            .findByRegister_ValueIn(registers.stream().map(reg -> reg.value()).toList())
+            .findByRegister_ValueIn(registers.stream().map(reg -> Objects.requireNonNull(reg).value()).toList())
             .stream().map(mapper::toDomain).toList());
     }
 

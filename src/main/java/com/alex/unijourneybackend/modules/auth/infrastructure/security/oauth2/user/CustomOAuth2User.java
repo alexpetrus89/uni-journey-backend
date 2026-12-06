@@ -4,6 +4,7 @@ import java.io.Serializable;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -53,7 +54,7 @@ public class CustomOAuth2User
         return userDetails
             .getAuthorities()
             .stream()
-            .map(granted -> granted.getAuthority())
+            .map(granted -> Objects.requireNonNull(granted).getAuthority())
             .filter(r -> r.startsWith("ROLE_"))
             .findFirst()
             .orElse("ROLE_GUEST");

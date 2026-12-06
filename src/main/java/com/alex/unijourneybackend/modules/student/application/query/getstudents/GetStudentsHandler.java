@@ -46,7 +46,7 @@ public class GetStudentsHandler implements QueryHandler<GetStudentsQuery, PageRe
     @Transactional(readOnly = true)
     public PageResult<StudentView> handle(GetStudentsQuery query) {
         PageResult<Student> page = port.findAll(Objects.requireNonNull(query.pageQuery(), "pageQuery cannot be null"));
-        Map<UserId, AccountSummary> byId = accounts.findAllById(page.content().stream().map(student -> student.getId()).toList());
+        Map<UserId, AccountSummary> byId = accounts.findAllById(page.content().stream().map(student -> Objects.requireNonNull(student).getId()).toList());
         return page.map(student -> mapper.toResponse(
             student,
             Objects.requireNonNull(byId.get(student.getId()), () -> "Account of student " + student.getId() + " not found"),

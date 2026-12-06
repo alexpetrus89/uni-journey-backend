@@ -34,7 +34,7 @@ public class GetProfessorsHandler implements QueryHandler<GetProfessorsQuery, Pa
     @Transactional(readOnly = true)
     public PageResult<ProfessorView> handle(GetProfessorsQuery query) {
         PageResult<Professor> page = port.findAll(Objects.requireNonNull(query.pageQuery(), "pageQuery cannot be null"));
-        Map<UserId, AccountSummary> byId = accounts.findAllById(page.content().stream().map(professor -> professor.getId()).toList());
+        Map<UserId, AccountSummary> byId = accounts.findAllById(page.content().stream().map(professor -> Objects.requireNonNull(professor).getId()).toList());
         return page.map(professor -> mapper.toResponse(professor,
             Objects.requireNonNull(byId.get(professor.getId()), () -> "Account of professor " + professor.getId() + " not found")));
     }

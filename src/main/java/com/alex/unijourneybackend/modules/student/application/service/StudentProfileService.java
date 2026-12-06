@@ -107,7 +107,7 @@ public class StudentProfileService implements StudentProfiles {
 
     /** A professor cannot study the courses they teach. */
     private void checkConflictOfInterest(UserId accountId, Set<CourseId> planCourseIds) {
-        Optional<ProfessorCode> ownCode = professorPort.findById(accountId).map(professor -> professor.getProfessorCode());
+        Optional<ProfessorCode> ownCode = professorPort.findById(accountId).map(professor -> Objects.requireNonNull(professor).getProfessorCode());
         if (ownCode.isEmpty()) return;
         StudyPlanConflictOfInterest.checkPlan(ownCode, coursePort.findByProfessorCode(ownCode.get()).content().stream()
             .filter(course -> planCourseIds.contains(course.getId()))
@@ -138,7 +138,7 @@ public class StudentProfileService implements StudentProfiles {
         return port.findById(accountId).map(student -> new StudentProfileSummary(
             student.getRegister().value(),
             degreeCoursePort.findById(Objects.requireNonNull(student.getDegreeCourseId()))
-                .map(degree -> degree.getName())
+                .map(degree -> Objects.requireNonNull(degree).getName())
                 .orElse(null)));
     }
 

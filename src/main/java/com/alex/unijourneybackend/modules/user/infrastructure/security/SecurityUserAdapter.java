@@ -124,13 +124,13 @@ public class SecurityUserAdapter implements UserDetails, CredentialsContainer {
     }
 
     private List<String> roleNames() {
-        return roles != null ? roles : legacyRoles().stream().map(role -> role.name()).toList();
+        return roles != null ? roles : legacyRoles().stream().map(role -> Objects.requireNonNull(role).name()).toList();
     }
 
     /** Sessions serialized before multi-role accounts: the single role is in the authorities. */
     private List<RoleType> legacyRoles() {
         return authorities.stream()
-            .map(granted -> granted.getAuthority())
+            .map(granted -> Objects.requireNonNull(granted).getAuthority())
             .filter(a -> a != null && a.startsWith(RoleType.AUTHORITY_PREFIX))
             .flatMap(a -> RoleType.parse(a).stream())
             .toList();

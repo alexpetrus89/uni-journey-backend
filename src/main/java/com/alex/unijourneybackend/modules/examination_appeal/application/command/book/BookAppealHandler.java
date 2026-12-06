@@ -64,7 +64,7 @@ public class BookAppealHandler
             .orElseThrow(() -> new NoSuchElementException("Examination appeal with id '%s' not found.".formatted(command.appealId())));
 
         // conflict of interest: the same person as professor of this appeal
-        appeal.assertNotManagedByBooker(professorPort.findById(student.getId()).map(professor -> professor.getProfessorCode()));
+        appeal.assertNotManagedByBooker(professorPort.findById(student.getId()).map(professor -> Objects.requireNonNull(professor).getProfessorCode()));
 
         if (!student.hasCourseInStudyPlan(appeal.getCourseId()))
             throw new StateConflictException("The course of this appeal is not in the student's study plan.");

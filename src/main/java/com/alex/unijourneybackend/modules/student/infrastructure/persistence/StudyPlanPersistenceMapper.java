@@ -4,6 +4,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.Objects;
 
 import org.springframework.stereotype.Component;
 
@@ -23,7 +24,7 @@ public class StudyPlanPersistenceMapper {
             e.getOrdering(),
             e.getCourseIds().stream().map(CourseId::new).collect(Collectors.toSet()),
             e.getPlacements().entrySet().stream()
-                .collect(Collectors.toMap(p -> new CourseId(p.getKey()), entry -> entry.getValue())));
+                .collect(Collectors.toMap(p -> new CourseId(p.getKey()), entry -> Objects.requireNonNull(entry).getValue())));
     }
 
     public void copyInto(StudyPlan plan, StudyPlanJpaEntity e) {
@@ -34,13 +35,13 @@ public class StudyPlanPersistenceMapper {
         Set<UUID> wanted = plan
             .getCourseIds()
             .stream()
-            .map(courseId -> courseId.id())
+            .map(courseId -> Objects.requireNonNull(courseId).id())
             .collect(Collectors.toSet());
         e.getCourseIds().retainAll(wanted);
         e.getCourseIds().addAll(wanted);
 
         Map<UUID, Integer> placements = plan.getPlacements().entrySet().stream()
-            .collect(Collectors.toMap(p -> p.getKey().id(), entry -> entry.getValue()));
+            .collect(Collectors.toMap(p -> p.getKey().id(), entry -> Objects.requireNonNull(entry).getValue()));
         e.getPlacements().keySet().retainAll(placements.keySet());
         e.getPlacements().putAll(placements);
     }

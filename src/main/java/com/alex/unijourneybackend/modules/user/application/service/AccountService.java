@@ -67,7 +67,7 @@ public class AccountService implements AccountDirectory, AccountManagement {
         if (ids.isEmpty()) return Map.of();
         return port.findAllById(ids).stream()
             .map(AccountSummary::of)
-            .collect(Collectors.toMap(summary -> summary.id(), Function.identity(), (a, b) -> a));
+            .collect(Collectors.toMap(summary -> Objects.requireNonNull(summary).id(), Function.identity(), (a, b) -> a));
     }
 
     @Override
@@ -87,9 +87,12 @@ public class AccountService implements AccountDirectory, AccountManagement {
     public boolean existsByUsernameOrTaxCode(String username, String taxCode) {
         boolean usernameTaken = username != null && !username.isBlank() && port.existsByUsername(username.trim());
         // a malformed tax code cannot belong to an account (the request validation reports it)
-        boolean validTaxCode = taxCode != null && taxCode.trim().matches("\\w{" + TaxCode.LENGTH + "}");
-        return usernameTaken || (validTaxCode && port.existsByTaxCode(new TaxCode(taxCode.trim())));
-
+        if (usernameTaken || taxCode == null) {
+            return usernameTaken;
+        }
+        String trimmedTaxCode = taxCode.trim();
+        return trimmedTaxCode.matches("\\w{" + TaxCode.LENGTH + "}")
+                && port.existsByTaxCode(new TaxCode(trimmedTaxCode));
     }
 
     // =========================

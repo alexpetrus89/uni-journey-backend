@@ -16,6 +16,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.Objects;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -92,7 +93,7 @@ class AuthControllerActiveRoleTest {
         SecurityContext context = (SecurityContext) session.getAttribute(
             HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY);
         assertThat(context).as("security context saved in the session").isNotNull();
-        return context.getAuthentication().getAuthorities().stream().map(granted -> granted.getAuthority()).toList();
+        return context.getAuthentication().getAuthorities().stream().map(granted -> Objects.requireNonNull(granted).getAuthority()).toList();
     }
 
     @Test

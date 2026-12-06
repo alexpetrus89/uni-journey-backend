@@ -49,7 +49,7 @@ public class GetProfessorCoursesHandler implements QueryHandler<GetProfessorCour
             .findByProfessorCode(Objects.requireNonNull(professor.getProfessorCode()))
             .content()
             .stream()
-            .sorted(Comparator.comparing((Course course) -> course.getYearOfStudy()).thenComparing(course -> course.getName()))
+            .sorted(Comparator.comparing((Course course) -> Objects.requireNonNull(course).getYearOfStudy()).thenComparing(course -> Objects.requireNonNull(course).getName()))
             .map(c -> new TeachingCourseView(
                 c.getId().toString(),
                 c.getName(),

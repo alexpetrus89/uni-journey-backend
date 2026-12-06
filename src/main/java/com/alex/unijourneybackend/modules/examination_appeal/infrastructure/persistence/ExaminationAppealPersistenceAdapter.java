@@ -5,6 +5,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import java.util.Objects;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -67,7 +68,7 @@ public class ExaminationAppealPersistenceAdapter implements ExaminationAppealRep
     @SuppressWarnings("null")
     public List<ExaminationAppeal> findByCourseIds(List<CourseId> courseIds) {
         return DataAccessGuard.call(FIND_ERROR, () -> repository
-            .findByCourseIdIn(courseIds.stream().map(courseId -> courseId.id()).toList()).stream().map(mapper::toDomain).toList());
+            .findByCourseIdIn(courseIds.stream().map(courseId -> Objects.requireNonNull(courseId).id()).toList()).stream().map(mapper::toDomain).toList());
     }
 
     @Override
@@ -75,7 +76,7 @@ public class ExaminationAppealPersistenceAdapter implements ExaminationAppealRep
     public List<ExaminationAppeal> findAvailableFor(Register register, Collection<CourseId> courseIds, LocalDate today) {
         if (courseIds.isEmpty()) return List.of();
         return DataAccessGuard.call(FIND_ERROR, () -> repository
-            .findAvailable(courseIds.stream().map(courseId -> courseId.id()).toList(), today, register.value())
+            .findAvailable(courseIds.stream().map(courseId -> Objects.requireNonNull(courseId).id()).toList(), today, register.value())
             .stream().map(mapper::toDomain).toList());
     }
 

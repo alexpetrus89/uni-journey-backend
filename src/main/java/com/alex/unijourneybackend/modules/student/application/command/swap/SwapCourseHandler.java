@@ -81,7 +81,7 @@ public class SwapCourseHandler
 
         // a professor who is also a student cannot add a course they teach
         StudyPlanConflictOfInterest.checkCourseToAdd(
-            professorPort.findById(student.getId()).map(professor -> professor.getProfessorCode()), courseToAdd);
+            professorPort.findById(student.getId()).map(professor -> Objects.requireNonNull(professor).getProfessorCode()), courseToAdd);
 
         if (!courseToAdd.getCfu().equals(courseToRemove.getCfu()))
             throw new StateConflictException("The new course must have the same number of CFU as the course to be replaced.");
