@@ -35,6 +35,8 @@ import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 @Service
 public class AccountService implements AccountDirectory, AccountManagement {
 
+    private static final String ID_NOT_NULL = "id must not be null";
+
     private final UserRepositoryPort port;
     private final PasswordEncoderPort encoder;
     private final PasswordRuleEngine ruleEngine;
@@ -51,7 +53,7 @@ public class AccountService implements AccountDirectory, AccountManagement {
     @Override
     @Transactional(readOnly = true)
     public Optional<AccountSummary> findById(UserId id) {
-        return port.findById(Objects.requireNonNull(id, "id must not be null")).map(AccountSummary::of);
+        return port.findById(Objects.requireNonNull(id, ID_NOT_NULL)).map(AccountSummary::of);
     }
 
     @Override
@@ -65,7 +67,9 @@ public class AccountService implements AccountDirectory, AccountManagement {
     @Transactional(readOnly = true)
     public Map<UserId, AccountSummary> findAllById(Collection<UserId> ids) {
         if (ids.isEmpty()) return Map.of();
-        return port.findAllById(ids).stream()
+        return port
+            .findAllById(ids)
+            .stream()
             .map(AccountSummary::of)
             .collect(Collectors.toMap(summary -> Objects.requireNonNull(summary).id(), Function.identity(), (a, b) -> a));
     }
@@ -73,7 +77,7 @@ public class AccountService implements AccountDirectory, AccountManagement {
     @Override
     @Transactional(readOnly = true)
     public Optional<AccountSecurity> securityOf(UserId id) {
-        return port.findById(Objects.requireNonNull(id, "id must not be null")).map(AccountSecurity::of);
+        return port.findById(Objects.requireNonNull(id, ID_NOT_NULL)).map(AccountSecurity::of);
     }
 
     @Override
@@ -91,8 +95,7 @@ public class AccountService implements AccountDirectory, AccountManagement {
             return usernameTaken;
         }
         String trimmedTaxCode = taxCode.trim();
-        return trimmedTaxCode.matches("\\w{" + TaxCode.LENGTH + "}")
-                && port.existsByTaxCode(new TaxCode(trimmedTaxCode));
+        return trimmedTaxCode.matches("\\w{" + TaxCode.LENGTH + "}") && port.existsByTaxCode(new TaxCode(trimmedTaxCode));
     }
 
     // =========================
@@ -175,7 +178,10 @@ public class AccountService implements AccountDirectory, AccountManagement {
     }
 
     private User load(UserId id) {
-        return port.findById(Objects.requireNonNull(id, "id must not be null"))
+        return port
+            .findById(Objects.requireNonNull(id, ID_NOT_NULL))
             .orElseThrow(() -> new NoSuchElementException("Account with id '%s' not found.".formatted(id)));
     }
+
+
 }

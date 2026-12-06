@@ -18,15 +18,9 @@ public enum RoleType {
         Permission.ADMIN_DELETE
     )),
 
-    STUDENT(2, Set.of(
-        Permission.USER_READ,
-        Permission.STUDENT_ENROLL
-    )),
+    STUDENT(2, Set.of(Permission.USER_READ, Permission.STUDENT_ENROLL)),
 
-    PROFESSOR(1, Set.of(
-        Permission.USER_READ,
-        Permission.PROFESSOR_GRADE
-    ));
+    PROFESSOR(1, Set.of(Permission.USER_READ, Permission.PROFESSOR_GRADE));
 
     /** Prefix of the Spring Security authority of a role ({@code ROLE_STUDENT}). */
     public static final String AUTHORITY_PREFIX = "ROLE_";

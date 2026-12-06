@@ -19,7 +19,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 import com.alex.unijourneybackend.common.domain.exception.RoleNotGrantedException;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
@@ -35,7 +35,7 @@ import jakarta.servlet.http.HttpServletRequest;
  * the session (Spring Session) is replaced whenever its authorities must change.
  * Works the same for form and OAuth2 logins: both keep the account's username as principal name.
  */
-@Component
+@Service
 public class AccountSessionService {
 
     private static final Logger log = LoggerFactory.getLogger(AccountSessionService.class);
@@ -115,7 +115,7 @@ public class AccountSessionService {
             if (!(details instanceof SecurityUserAdapter principal)) return Optional.empty();
             principal.eraseCredentials();   // the session lives in Redis: no password hash there
             return Optional.of(principal);
-        } catch (UsernameNotFoundException e) {
+        } catch (UsernameNotFoundException _) {
             return Optional.empty();
         }
     }
