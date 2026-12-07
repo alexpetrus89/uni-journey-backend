@@ -89,6 +89,12 @@
     </pluginRepositories>
 
     <dependencies>
+        <!-- Tracing: Micrometer Tracing over OpenTelemetry, spans exported with OTLP (to Tempo) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-opentelemetry</artifactId>
+        </dependency>
+
         <!-- ShedLock: a scheduled job runs on one instance at a time (lock row in Postgres) -->
         <dependency>
             <groupId>net.javacrumbs.shedlock</groupId>

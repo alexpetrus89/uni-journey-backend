@@ -48,6 +48,20 @@ services:
       start_period: 10s
     restart: unless-stopped
 
+  tempo:
+    # Trace store: the backend (on the host) sends spans over OTLP to 127.0.0.1:4318.
+    image: grafana/tempo:2.10.10
+    container_name: unijourney-tempo
+    profiles: [observability]
+    command: ["-config.file=/etc/tempo.yaml"]
+    user: "0"   # writes to the named volume
+    ports:
+      - "127.0.0.1:4318:4318"   # OTLP over HTTP
+    volumes:
+      - ./tempo.yaml:/etc/tempo.yaml:ro
+      - tempo_data:/var/tempo
+    restart: unless-stopped
+
   prometheus:
     image: prom/prometheus:v2.54.1
     container_name: unijourney-prometheus
@@ -115,6 +129,8 @@ services:
         condition: service_healthy
       prometheus:
         condition: service_healthy
+      tempo:
+        condition: service_started
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/observability/grafana/api/health"]
       interval: 10s
@@ -131,3 +147,5 @@ volumes:
   grafana_data:
     name: observability_grafana_data
   alloy_data:
+  tempo_data:
+    name: observability_tempo_data

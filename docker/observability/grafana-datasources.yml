@@ -1,15 +1,44 @@
 # observability/grafana-datasources.yml
+# Fixed uids: dashboards and the links between logs and traces refer to them.
 apiVersion: 1
 
 datasources:
 - name: Loki
+  uid: Loki
   type: loki
   access: proxy
   url: http://loki:3100
   isDefault: false
+  jsonData:
+    # backend log lines carry the trace id right after the thread: "[main] [<traceId>] INFO ..."
+    derivedFields:
+      - name: traceId
+        matcherRegex: '\] \[([0-9a-f]{32})\]'
+        url: '$${__value.raw}'
+        datasourceUid: tempo
+        urlDisplayLabel: Open trace
 
 - name: Prometheus
+  uid: Prometheus
   type: prometheus
   access: proxy
   url: http://prometheus:9090
   isDefault: true
+
+- name: Tempo
+  uid: tempo
+  type: tempo
+  access: proxy
+  url: http://tempo:3200
+  jsonData:
+    # from a span to the backend logs written while it ran
+    tracesToLogsV2:
+      datasourceUid: Loki
+      spanStartTimeShift: '-1m'
+      spanEndTimeShift: '1m'
+      filterByTraceID: true
+      customQuery: false
+    serviceMap:
+      datasourceUid: Prometheus
+    nodeGraph:
+      enabled: true

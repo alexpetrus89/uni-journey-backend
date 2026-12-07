@@ -58,6 +58,10 @@ public class OutboxMessage {
     @Column(name = "claim_token")
     private UUID claimToken;
 
+    /** W3C traceparent of the transaction that stored the event; null when it wasn't traced. */
+    @Column(name = "trace_parent", length = 55)
+    private String traceParent;
+
     @Version
     private Long version;
 
@@ -69,6 +73,11 @@ public class OutboxMessage {
      * @param eventId stable identifier assigned to the domain event
      */
     public static OutboxMessage create(String eventType, String payload, UUID eventId) {
+        return create(eventType, payload, eventId, null);
+    }
+
+    /** @param traceParent W3C traceparent to hand on to the consumers, or null */
+    public static OutboxMessage create(String eventType, String payload, UUID eventId, String traceParent) {
 
         Objects.requireNonNull(eventType, "eventType cannot be null");
         Objects.requireNonNull(payload, "payload cannot be null");
@@ -88,6 +97,7 @@ public class OutboxMessage {
         message.payload = Objects.requireNonNull(payload);
         message.eventId = Objects.requireNonNull(eventId);
         message.status = OutboxMessageStatus.PENDING;
+        message.traceParent = traceParent;
         message.retryCount = 0;
         message.createdAt = now;
         message.nextAttemptAt = now;
@@ -134,6 +144,8 @@ public class OutboxMessage {
     public String getPayload() { return payload; }
     public UUID getEventId() { return eventId; }
     public OutboxMessageStatus getStatus() { return status; }
+
+    public String getTraceParent() { return traceParent; }
     public int getRetryCount() { return retryCount; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getLastAttemptAt() { return lastAttemptAt; }

@@ -6,12 +6,16 @@ import java.util.UUID;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.alex.unijourneybackend.common.events.application.port.out.DomainEventPublisher;
 import com.alex.unijourneybackend.common.events.domain.model.DomainEvent;
+
+import io.micrometer.tracing.TraceContext;
+import io.micrometer.tracing.Tracer;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
@@ -26,11 +30,13 @@ public class OutboxDomainEventPublisher implements DomainEventPublisher {
 
     private final OutboxMessageRepository repository;
     private final ObjectMapper mapper;
+    private final ObjectProvider<Tracer> tracer;
 
     @SuppressWarnings("unused")
-    OutboxDomainEventPublisher(OutboxMessageRepository repository, ObjectMapper mapper) {
+    OutboxDomainEventPublisher(OutboxMessageRepository repository, ObjectMapper mapper, ObjectProvider<Tracer> tracer) {
         this.repository = repository;
         this.mapper = mapper;
+        this.tracer = tracer;
     }
 
     @Override
@@ -53,7 +59,7 @@ public class OutboxDomainEventPublisher implements DomainEventPublisher {
             }
             return;
         }
-        repository.save(Objects.requireNonNull(OutboxMessage.create(event.eventType(), payload, eventId)));
+        repository.save(Objects.requireNonNull(OutboxMessage.create(event.eventType(), payload, eventId, currentTraceParent())));
     }
 
     private String serialize(DomainEvent event) {
@@ -62,6 +68,15 @@ public class OutboxDomainEventPublisher implements DomainEventPublisher {
         } catch (JacksonException e) {
             throw new IllegalStateException("Event serialization failed: " + event.eventType(), e);
         }
+    }
+
+    /** W3C traceparent of the current span ("00-traceId-spanId-flags"), or null outside a trace. */
+    private String currentTraceParent() {
+        Tracer current = tracer.getIfAvailable();
+        if (current == null) return null;
+        TraceContext context = current.currentTraceContext().context();
+        if (context == null) return null;
+        return "00-%s-%s-%s".formatted(context.traceId(), context.spanId(), Boolean.TRUE.equals(context.sampled()) ? "01" : "00");
     }
 
     private static UUID generateEventIdUuid(DomainEvent event) {

@@ -14,6 +14,8 @@ import com.alex.unijourneybackend.infrastructure.events.outbox.OutboxMessageSend
 @Component
 public class KafkaOutboxMessageSender implements OutboxMessageSender {
 
+    static final String TRACEPARENT_HEADER = "traceparent";
+
     private final KafkaTemplate<String, String> kafkaTemplate;
 
     public KafkaOutboxMessageSender(KafkaTemplate<String, String> kafkaTemplate) {
@@ -29,6 +31,9 @@ public class KafkaOutboxMessageSender implements OutboxMessageSender {
         producerRecord
             .headers()
             .add(KafkaTopics.HEADER_EVENT_TYPE, message.eventType().getBytes(StandardCharsets.UTF_8));
+        // the listener's observation reads it: consumer spans join the trace that raised the event
+        if (message.traceParent() != null)
+            producerRecord.headers().add(TRACEPARENT_HEADER, message.traceParent().getBytes(StandardCharsets.UTF_8));
 
         return kafkaTemplate.send(producerRecord).thenApply(result -> null);
     }
