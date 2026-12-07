@@ -53,5 +53,5 @@ correct for exactly one instance (the e2e workflow uses it).
 5. Kafka splits a topic by partition: with fewer partitions than instances, some instances
    consume nothing (still correct, just not balanced).
 
-To check the WebSocket path: RabbitMQ UI http://localhost:15672 > Connections shows one
+To check the WebSocket path: RabbitMQ UI http://localhost/observability/rabbitmq/ (admins; System → Message broker in the app) > Connections shows one
 connection per open browser tab plus one "system" connection per instance.

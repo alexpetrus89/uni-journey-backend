@@ -18,6 +18,8 @@ default_user_tags.administrator = true
 listeners.tcp.default = 5672
 stomp.listeners.tcp.1 = 61613
 management.tcp.port = 15672
+# The UI is reached through nginx at http://localhost/observability/rabbitmq/ (admins only)
+management.path_prefix = /observability/rabbitmq
 prometheus.tcp.port = 15692
 # One metric series per queue/connection would explode with one queue per browser session.
 prometheus.return_per_object_metrics = false

@@ -164,6 +164,7 @@ class AuthorizationRulesTest {
         new Endpoint(HttpMethod.DELETE, "/api/v1/professors/1", Access.ADMIN),
         new Endpoint(HttpMethod.POST, "/api/v1/professors/invitations", Access.ADMIN),
         new Endpoint(HttpMethod.GET, "/api/v1/system/observability/authorize", Access.ADMIN),
+        new Endpoint(HttpMethod.GET, "/api/v1/system/websocket", Access.ADMIN),
         new Endpoint(HttpMethod.POST, "/api/v1/system/restart", Access.ADMIN),
         new Endpoint(HttpMethod.POST, "/api/v1/system/shutdown", Access.ADMIN),
 

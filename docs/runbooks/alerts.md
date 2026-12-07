@@ -49,7 +49,7 @@ in real time. Nothing is lost: notifications are stored in the database and show
 next page load. The rest of the application works.
 
 1. `docker ps --filter name=unijourney-rabbitmq` and `docker logs unijourney-rabbitmq`.
-2. Management UI http://localhost:15672: connections (one per open browser session plus one
+2. Management UI http://localhost/observability/rabbitmq/ (admins; System → Message broker in the app): connections (one per open browser session plus one
    "system" connection per backend instance), memory and disk alarms.
 3. Backend logs: `StompBrokerRelayMessageHandler` reports `BrokerAvailabilityEvent[available=false]`
    and reconnects every few seconds by itself.

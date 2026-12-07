@@ -222,7 +222,7 @@ Write-Host ""
 Write-Host "✅ All containers are healthy:"
 Write-Host "   Nginx (app)   http://localhost"
 Write-Host "   Kafka UI      http://localhost:9090"
-Write-Host "   RabbitMQ UI   http://localhost:15672"
+Write-Host "   RabbitMQ UI   http://localhost/observability/rabbitmq/"
 Write-Host "   Vault UI      http://localhost:8200"
 if (-not $SkipObservability) {
     Write-Host "   Monitoring    http://localhost/user_admin/monitoring (sign in as admin)"

@@ -7,6 +7,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.alex.unijourneybackend.infrastructure.websocket.WebSocketBrokerStatus;
+import com.alex.unijourneybackend.infrastructure.websocket.WebSocketBrokerStatusService;
+
 /**
  * Admin-only operations on the running process.
  * <p>
@@ -16,6 +19,18 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/system")
 public class UniJourneySystemController {
+
+    private final WebSocketBrokerStatusService webSocketBroker;
+
+    public UniJourneySystemController(WebSocketBrokerStatusService webSocketBroker) {
+        this.webSocketBroker = webSocketBroker;
+    }
+
+    /** State of the WebSocket (STOMP) broker, for the admin "Message broker" page. */
+    @GetMapping("/websocket")
+    public ResponseEntity<WebSocketBrokerStatus> webSocketBroker() {
+        return ResponseEntity.ok(webSocketBroker.status());
+    }
 
     /**
      * Gate for the monitoring tools (Grafana, Prometheus, Alloy) behind nginx {@code auth_request}:
