@@ -244,13 +244,6 @@
             <artifactId>micrometer-registry-prometheus</artifactId>
         </dependency>
 
-        <!-- LOKI - Json encoder -->
-        <dependency>
-            <groupId>com.github.loki4j</groupId>
-            <artifactId>loki-logback-appender</artifactId>
-            <version>1.5.2</version>
-        </dependency>
-
         <!-- Vault Configuration (version managed by the spring-cloud-dependencies BOM above) -->
         <dependency>
             <groupId>org.springframework.cloud</groupId>

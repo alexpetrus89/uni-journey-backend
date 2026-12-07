@@ -89,8 +89,10 @@ public class UniJourneyWebSecurityConfig {
 				.requestMatchers(registry.getPathsByRoleMappings().studentUrlsArray()).hasRole(STUDENT)
 				.requestMatchers(registry.getPathsByRoleMappings().professorUrlsArray()).hasRole(PROFESSOR)
 
+				// deny by default: an endpoint missing from paths-by-role-mappings.json is refused
+				// (EndpointAccessMappingTest fails the build before that happens)
 				.anyRequest()
-				.authenticated()
+				.denyAll()
 			)
 
 			// 🔐 FORM LOGIN (SPA)

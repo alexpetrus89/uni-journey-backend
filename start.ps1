@@ -3,7 +3,7 @@
 # waits for every service to be healthy, then starts Spring Boot on the host.
 #
 #   .\start.ps1                     # Vault, Postgres, Redis, Kafka(+UI), RabbitMQ, Nginx, observability, Spring Boot
-#   .\start.ps1 -SkipObservability  # same, without Loki/Promtail/Prometheus/cAdvisor/Grafana
+#   .\start.ps1 -SkipObservability  # same, without Loki/Alloy/Tempo/Prometheus/cAdvisor/Grafana/redis-exporter
 #   .\start.ps1 -InfraOnly          # containers only, don't start Spring Boot
 #
 # Vault is never unsealed automatically: if it's sealed the script tells you how and exits.

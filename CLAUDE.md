@@ -36,6 +36,11 @@ Tests (`src/test/java`):
 - `architecture/ModularityTests` (Spring Modulith) verifies module boundaries and writes the module docs.
 - `infrastructure/persistence/FlywaySchemaIntegrationTest` (Testcontainers, needs Docker) migrates an
   empty Postgres with schema + dev seed and starts Hibernate with `ddl-auto=validate`.
+- Other Testcontainers tests (need Docker): Redis (`RedisLoginAttemptCounterIntegrationTest`),
+  Postgres (`UserFailedLoginIntegrationTest`), RabbitMQ (`StompRelayMultiInstanceIntegrationTest`:
+  two Spring instances share one broker).
+- `architecture/EndpointAccessMappingTest` fails when a controller endpoint is missing from
+  `paths-by-role-mappings.json` (security denies unlisted paths).
 - `UniJourneyBackendApplicationTests` loads the full context and needs the whole local stack.
 
 ## Architecture
@@ -46,7 +51,8 @@ Each business capability lives under `src/main/java/com/alex/unijourneybackend/m
 (`user`, `admin`, `professor`, `student` (incl. the study plan, part of the Student aggregate),
 `registration`, `account` (admin management of accounts and their profiles), `auth`, `password`
 (reset flow), `password_policy`, `degree_course`, `course`,
-`examination` (booklet), `examination_appeal`, `examination_outcome`, `notification`). Every module
+`examination` (booklet), `examination_appeal`, `examination_outcome`, `notification`, `audit`
+(append-only audit trail of commands and sign-ins), `privacy` (personal data export)). Every module
 follows the same four-layer split:
 
 - `domain/` — entities, value objects, domain services, domain exceptions. No Spring, no JPA,
@@ -70,8 +76,9 @@ Top-level packages under `com.alex.unijourneybackend`:
   depends on `modules` or on the root `infrastructure` (ArchUnit `COMMON_IS_SHARED_KERNEL`).
   Put something here only if at least two modules use it.
 - `infrastructure/` — app-wide adapters and bootstrap: `config/` (Spring configuration, path
-  mappings, resilience), `system/` (process control), events outbox/inbox/Kafka, cache,
-  notification delivery, Vault DB credentials, web registry.
+  mappings, resilience), `system/` (process control, broker status), events outbox/inbox/Kafka, cache,
+  notification delivery, `websocket/` (STOMP broker), `audit/`, `logging/` (PII masking),
+  Vault DB credentials, web registry.
 
 ### Spring Modulith
 
@@ -133,8 +140,9 @@ per-controller: `src/main/resources/path/paths-by-role-mappings.json` lists `pub
 `infrastructure/config/mapping/PathsByRoleMappings` and wired into
 `modules/auth/infrastructure/security/config/UniJourneyWebSecurityConfig`. When adding an endpoint, add
 its path pattern to the right array in that JSON file rather than using method-level security
-annotations. `paths-by-module-mappings.json` groups the same paths by module (used elsewhere,
-e.g. for module-aware tooling/logging).
+annotations. Anything not listed is denied (`anyRequest().denyAll()`); `architecture/EndpointAccessMappingTest`
+fails the build for a controller endpoint missing from the file, and `AuthorizationRulesTest`
+checks who gets which status on each area.
 
 One account, many profiles: an account (`user` module, `auth.users` + `auth.user_roles`) holds
 any combination of the roles ADMIN/PROFESSOR/STUDENT, one per profile (`student`, `professor`,
@@ -175,8 +183,8 @@ referenced by the exam history.
   readable only by AppRole `postgres-bootstrap`, not by the backend). The one-shot `postgres-secrets`
   Vault Agent renders them into a Docker volume before Postgres starts — never write them to host files.
   Setup: `docker/vault/setup-postgres-bootstrap.ps1`.
-- Local infra (Postgres, Redis, Kafka+Kafka UI, RabbitMQ, Nginx, Vault+proxy, Loki/Alloy/Prometheus/
-  Grafana/cAdvisor) is a single Compose project `unijourney`: `docker/compose.yaml` `include`s one
+- Local infra (Postgres, Redis, Kafka+Kafka UI, RabbitMQ, Nginx, Vault+proxy, Loki/Alloy/Tempo/Prometheus/
+  Grafana/cAdvisor/redis-exporter, nightly postgres-backup) is a single Compose project `unijourney`: `docker/compose.yaml` `include`s one
   `docker/<area>/compose.yaml` per area, all on the same network (reach services by service name).
   Observability services are behind the `observability` profile, the backend container behind `app`.
   Ports are published on `127.0.0.1` only. Named volumes keep their pre-merge names

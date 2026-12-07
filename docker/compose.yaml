@@ -9,7 +9,7 @@
 # 127.0.0.1 only, for the Spring Boot app running on the host and for local tools.
 #
 # Container names are kept explicit (unijourney-*): the Grafana dashboard and the
-# Promtail labels select containers by that prefix.
+# Alloy log labels select containers by that prefix.
 name: unijourney
 
 include:

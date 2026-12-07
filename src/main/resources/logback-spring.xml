@@ -1,153 +1,105 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Logs go to the console and to files under ./logs. Nothing is pushed from here: Grafana Alloy
+  ships them to Loki (docker/observability/alloy-config.alloy), tailing ./logs/*.log while the
+  backend runs on the host, or reading the container output when it runs in Docker.
+-->
 <configuration scan="true">
 
-    <!-- =============================== -->
-    <!-- Directory dei log -->
-    <!-- =============================== -->
     <property name="LOG_DIR" value="./logs"/>
 
-    <!-- Pattern comune per log -->
-    <!-- %maskedMsg: the message with e-mails and tax codes masked (MaskingMessageConverter) -->
+    <!-- %maskedMsg: the message with e-mails and tax codes masked (MaskingMessageConverter).
+         The trace id right after the thread is parsed by Alloy and linked to Tempo by Grafana. -->
     <conversionRule conversionWord="maskedMsg"
                     class="com.alex.unijourneybackend.infrastructure.logging.MaskingMessageConverter"/>
     <property name="LOG_PATTERN" value="%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] [%X{traceId:-}] %-5level %logger{36} - %maskedMsg%n"/>
 
-
-    <!-- =============================== -->
-    <!-- Appender generici (RollingFile) -->
-    <!-- =============================== -->
-
-    <!-- Console Appender: stampa tutto in console -->
     <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
         <encoder>
             <pattern>${LOG_PATTERN}</pattern>
         </encoder>
     </appender>
 
-    <!-- Root / generico -->
+    <!-- Everything not routed below -->
     <appender name="ROOT_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
         <file>${LOG_DIR}/application.log</file>
         <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
-            <fileNamePattern>${LOG_DIR}/application-%d{yyyy-MM-dd}.log</fileNamePattern>
+            <!-- rotated files go to archive/: Alloy tails ${LOG_DIR}/*.log only, so a renamed
+                 file is never shipped twice -->
+            <fileNamePattern>${LOG_DIR}/archive/application-%d{yyyy-MM-dd}.log.gz</fileNamePattern>
             <maxHistory>30</maxHistory>
+            <totalSizeCap>1GB</totalSizeCap>
         </rollingPolicy>
         <encoder>
             <pattern>${LOG_PATTERN}</pattern>
         </encoder>
     </appender>
 
-    <!-- Sicurezza -->
+    <!-- Spring Security -->
     <appender name="SECURITY_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
         <file>${LOG_DIR}/security.log</file>
         <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
-            <fileNamePattern>${LOG_DIR}/security-%d{yyyy-MM-dd}.log</fileNamePattern>
+            <!-- rotated files go to archive/: Alloy tails ${LOG_DIR}/*.log only, so a renamed
+                 file is never shipped twice -->
+            <fileNamePattern>${LOG_DIR}/archive/security-%d{yyyy-MM-dd}.log.gz</fileNamePattern>
             <maxHistory>30</maxHistory>
+            <totalSizeCap>1GB</totalSizeCap>
         </rollingPolicy>
         <encoder>
             <pattern>${LOG_PATTERN}</pattern>
         </encoder>
     </appender>
 
-    <!-- Database / Hibernate -->
+    <!-- Hibernate -->
     <appender name="DB_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
         <file>${LOG_DIR}/database.log</file>
         <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
-            <fileNamePattern>${LOG_DIR}/database-%d{yyyy-MM-dd}.log</fileNamePattern>
+            <!-- rotated files go to archive/: Alloy tails ${LOG_DIR}/*.log only, so a renamed
+                 file is never shipped twice -->
+            <fileNamePattern>${LOG_DIR}/archive/database-%d{yyyy-MM-dd}.log.gz</fileNamePattern>
             <maxHistory>30</maxHistory>
+            <totalSizeCap>1GB</totalSizeCap>
         </rollingPolicy>
         <encoder>
             <pattern>${LOG_PATTERN}</pattern>
         </encoder>
     </appender>
 
-    <!-- Web / Controllers -->
+    <!-- Spring MVC -->
     <appender name="WEB_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
         <file>${LOG_DIR}/web.log</file>
         <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
-            <fileNamePattern>${LOG_DIR}/web-%d{yyyy-MM-dd}.log</fileNamePattern>
+            <!-- rotated files go to archive/: Alloy tails ${LOG_DIR}/*.log only, so a renamed
+                 file is never shipped twice -->
+            <fileNamePattern>${LOG_DIR}/archive/web-%d{yyyy-MM-dd}.log.gz</fileNamePattern>
             <maxHistory>30</maxHistory>
+            <totalSizeCap>1GB</totalSizeCap>
         </rollingPolicy>
         <encoder>
             <pattern>${LOG_PATTERN}</pattern>
         </encoder>
     </appender>
 
-    <!-- Service -->
-    <appender name="SERVICE_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
-        <file>${LOG_DIR}/service.log</file>
-        <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
-            <fileNamePattern>${LOG_DIR}/service-%d{yyyy-MM-dd}.log</fileNamePattern>
-            <maxHistory>30</maxHistory>
-        </rollingPolicy>
-        <encoder>
-            <pattern>${LOG_PATTERN}</pattern>
-        </encoder>
-    </appender>
-
-    <!-- Repository -->
-    <appender name="REPO_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
-        <file>${LOG_DIR}/repository.log</file>
-        <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
-            <fileNamePattern>${LOG_DIR}/repository-%d{yyyy-MM-dd}.log</fileNamePattern>
-            <maxHistory>30</maxHistory>
-        </rollingPolicy>
-        <encoder>
-            <pattern>${LOG_PATTERN}</pattern>
-        </encoder>
-    </appender>
-
-    <!-- =============================== -->
-    <!-- Loki Appender -->
-    <!-- =============================== -->
-    <appender name="LOKI" class="com.github.loki4j.logback.Loki4jAppender">
-        <http>
-            <url>http://localhost:3100/loki/api/v1/push</url>
-        </http>
-        <format>
-            <label>
-                <pattern>app=unijourney-backend,host=${HOSTNAME},level=%level</pattern>
-            </label>
-            <message>
-                <pattern>${LOG_PATTERN}</pattern>
-            </message>
-        </format>
-    </appender>
-
-    <!-- =============================== -->
-    <!-- Logger per area -->
-    <!-- =============================== -->
+    <!-- Noisy framework areas get their own file. They also go to the console, which is what
+         Alloy reads when the backend runs in a container. -->
     <logger name="org.springframework.security" level="INFO" additivity="false">
+        <appender-ref ref="CONSOLE"/>
         <appender-ref ref="SECURITY_FILE"/>
-        <appender-ref ref="LOKI"/>
     </logger>
 
     <logger name="org.hibernate" level="WARN" additivity="false">
+        <appender-ref ref="CONSOLE"/>
         <appender-ref ref="DB_FILE"/>
-        <appender-ref ref="LOKI"/>
     </logger>
 
     <logger name="org.springframework.web" level="INFO" additivity="false">
+        <appender-ref ref="CONSOLE"/>
         <appender-ref ref="WEB_FILE"/>
-        <appender-ref ref="LOKI"/>
     </logger>
 
-    <logger name="com.alex.unijourneybackend.service" level="INFO" additivity="false">
-        <appender-ref ref="SERVICE_FILE"/>
-        <appender-ref ref="LOKI"/>
-    </logger>
-
-    <logger name="com.alex.unijourneybackend.repository" level="INFO" additivity="false">
-        <appender-ref ref="REPO_FILE"/>
-        <appender-ref ref="LOKI"/>
-    </logger>
-
-    <!-- =============================== -->
-    <!-- Root logger -->
-    <!-- =============================== -->
     <root level="INFO">
         <appender-ref ref="CONSOLE"/>
         <appender-ref ref="ROOT_FILE"/>
-        <appender-ref ref="LOKI"/>
     </root>
 
 </configuration>

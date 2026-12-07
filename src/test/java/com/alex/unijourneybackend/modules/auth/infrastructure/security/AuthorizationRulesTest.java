@@ -42,7 +42,6 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 
-import com.alex.unijourneybackend.infrastructure.config.mapping.PathsByModuleMappings;
 import com.alex.unijourneybackend.infrastructure.config.mapping.PathsByRoleMappings;
 import com.alex.unijourneybackend.infrastructure.config.mapping.WebSocketTopics;
 import com.alex.unijourneybackend.infrastructure.config.paths.UniJourneyPathsConfig;
@@ -83,7 +82,9 @@ class AuthorizationRulesTest {
         AUTHENTICATED(Map.of(ANONYMOUS, 401, NO_ACTIVE_ROLE, 200, "STUDENT", 200, "PROFESSOR", 200, "ADMIN", 200)),
         STUDENT(Map.of(ANONYMOUS, 401, NO_ACTIVE_ROLE, 403, "STUDENT", 200, "PROFESSOR", 403, "ADMIN", 403)),
         PROFESSOR(Map.of(ANONYMOUS, 401, NO_ACTIVE_ROLE, 403, "STUDENT", 403, "PROFESSOR", 200, "ADMIN", 403)),
-        ADMIN(Map.of(ANONYMOUS, 401, NO_ACTIVE_ROLE, 403, "STUDENT", 403, "PROFESSOR", 403, "ADMIN", 200));
+        ADMIN(Map.of(ANONYMOUS, 401, NO_ACTIVE_ROLE, 403, "STUDENT", 403, "PROFESSOR", 403, "ADMIN", 200)),
+        /** Not listed in paths-by-role-mappings.json: denied by default, whoever asks. */
+        DENIED(Map.of(ANONYMOUS, 401, NO_ACTIVE_ROLE, 403, "STUDENT", 403, "PROFESSOR", 403, "ADMIN", 403));
 
         final Map<String, Integer> expected;
 
@@ -121,6 +122,10 @@ class AuthorizationRulesTest {
         new Endpoint(HttpMethod.PUT, "/api/v1/me/account/contact", Access.AUTHENTICATED),
         new Endpoint(HttpMethod.GET, "/api/v1/notification/read/all", Access.AUTHENTICATED),
         new Endpoint(HttpMethod.POST, "/api/v1/notification/1/read", Access.AUTHENTICATED),
+
+        // deny by default: a path nobody mapped
+        new Endpoint(HttpMethod.GET, "/api/v1/not-mapped", Access.DENIED),
+        new Endpoint(HttpMethod.GET, "/actuator/env", Access.DENIED),
 
         // student
         new Endpoint(HttpMethod.GET, "/api/v1/examination-appeal/available", Access.STUDENT),
@@ -219,8 +224,8 @@ class AuthorizationRulesTest {
     static class SecurityTestConfig {
 
         @Bean
-        UniJourneyPathsRegistry pathsRegistry(PathsByRoleMappings roles, PathsByModuleMappings modules) {
-            return new UniJourneyPathsRegistry(roles, modules, mock(WebSocketTopics.class));
+        UniJourneyPathsRegistry pathsRegistry(PathsByRoleMappings roles) {
+            return new UniJourneyPathsRegistry(roles, mock(WebSocketTopics.class));
         }
 
         @Bean
