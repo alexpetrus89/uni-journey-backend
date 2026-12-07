@@ -45,6 +45,32 @@ services:
       start_period: 10s
     restart: unless-stopped
 
+  # Nightly pg_dump into ./backups/postgres (host folder, git-ignored), 14 days kept.
+  # Restore or test a restore with docker/postgres/restore.ps1.
+  postgres-backup:
+    image: postgres:16.15-alpine
+    container_name: unijourney-postgres-backup
+    entrypoint: ["/bin/sh", "/usr/local/bin/backup.sh"]
+    environment:
+      POSTGRES_DB: ${DB_NAME:-uni_journey}
+      BACKUP_INTERVAL_SECONDS: ${BACKUP_INTERVAL_SECONDS:-86400}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
+    volumes:
+      - ./backup.sh:/usr/local/bin/backup.sh:ro
+      - postgres_secrets:/run/secrets/postgres:ro
+      - ../../backups/postgres:/backups
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      # healthy while the newest dump is younger than two intervals
+      test: ["CMD-SHELL", "test -n \"$$(find /backups -name '*.dump' -mmin -$$(( $${BACKUP_INTERVAL_SECONDS} / 30 )) | head -1)\""]
+      interval: 1m
+      timeout: 10s
+      retries: 3
+      start_period: 5m
+    restart: unless-stopped
+
 volumes:
   postgres_data:
     name: postgres_postgres_data

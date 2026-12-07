@@ -53,3 +53,6 @@ docker/vault/backend-secrets_files/
 
 ### Visual Studio ###
 .vs/
+
+# Database backups (personal data: never commit them)
+backups/
