@@ -1,6 +1,7 @@
 package com.alex.unijourneybackend.modules.notification.infrastructure.persistence;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 
@@ -35,6 +36,12 @@ public class NotificationPersistenceAdapter implements NotificationRepositoryPor
     @Override
     public Optional<Notification> findById(Long id) {
         return DataAccessGuard.call(FIND_ERROR, () -> repository.findById(id).map(mapper::toDomain));
+    }
+
+    @Override
+    public List<Notification> findAllByUserId(UserId userId) {
+        return DataAccessGuard.call(FIND_ERROR, () ->
+            repository.findByUserIdOrderByCreatedAtDesc(userId.id()).stream().map(mapper::toDomain).toList());
     }
 
     @Override

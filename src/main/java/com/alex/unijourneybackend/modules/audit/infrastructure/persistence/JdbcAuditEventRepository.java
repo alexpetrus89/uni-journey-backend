@@ -108,6 +108,17 @@ public class JdbcAuditEventRepository implements AuditEventRepositoryPort {
     }
 
     @Override
+    public List<AuditEntryView> concerning(String username, String accountId, int limit) {
+        MapSqlParameterSource params = new MapSqlParameterSource("username", username)
+            .addValue("accountId", accountId).addValue("limit", limit);
+        return DataAccessGuard.call("Failed to read the audit history of an account", () -> jdbc.query("""
+            SELECT * FROM audit.audit_event
+            WHERE actor = :username OR (target_type = 'ACCOUNT' AND target_id IN (:username, :accountId))
+            ORDER BY occurred_at DESC LIMIT :limit
+            """, params, (rs, i) -> toView(rs)));
+    }
+
+    @Override
     public List<String> actions() {
         return DataAccessGuard.call("Failed to list audit actions", () ->
             jdbc.queryForList("SELECT DISTINCT action FROM audit.audit_event ORDER BY action", Map.of(), String.class));

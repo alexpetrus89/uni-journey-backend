@@ -1,8 +1,8 @@
 package com.alex.unijourneybackend.modules.notification.application.port.out;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
-
 
 import com.alex.unijourneybackend.common.domain.pagination.PageQuery;
 import com.alex.unijourneybackend.common.domain.pagination.PageResult;
@@ -35,6 +35,9 @@ public interface NotificationRepositoryPort {
      * @param notification
      * @return Notification
      */
+    /** Every notification of a user, newest first (personal data export). */
+    List<Notification> findAllByUserId(UserId userId);
+
     Notification save(Notification notification);
 
 

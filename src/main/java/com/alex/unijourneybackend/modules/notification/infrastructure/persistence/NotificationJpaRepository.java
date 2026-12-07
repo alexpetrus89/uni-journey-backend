@@ -1,6 +1,7 @@
 package com.alex.unijourneybackend.modules.notification.infrastructure.persistence;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.data.domain.Page;
@@ -12,6 +13,8 @@ import org.springframework.data.repository.query.Param;
 
 
 public interface NotificationJpaRepository extends JpaRepository<NotificationJpaEntity, Long> {
+
+    List<NotificationJpaEntity> findByUserIdOrderByCreatedAtDesc(UUID userId);
 
     Page<NotificationJpaEntity> findByUserIdAndReadFalseAndExpiresAtAfterOrderByCreatedAtDesc(UUID userId, LocalDateTime now, Pageable pageable);
 

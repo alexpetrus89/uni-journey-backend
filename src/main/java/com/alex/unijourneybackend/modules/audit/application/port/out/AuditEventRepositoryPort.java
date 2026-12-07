@@ -16,6 +16,9 @@ public interface AuditEventRepositoryPort {
     /** Newest first. */
     PageResult<AuditEntryView> search(AuditSearch search, PageQuery page);
 
+    /** Records whose actor is {@code username} or whose target id is the username or the account id. */
+    List<AuditEntryView> concerning(String username, String accountId, int limit);
+
     /** The distinct actions recorded so far, for the search form. */
     List<String> actions();
 

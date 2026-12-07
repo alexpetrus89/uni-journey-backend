@@ -3,14 +3,21 @@ package com.alex.unijourneybackend.infrastructure.persistence;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.Duration;
+
+import javax.sql.DataSource;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+
+import com.alex.unijourneybackend.modules.user.infrastructure.scheduling.DeletedAccountAnonymizer;
 
 import jakarta.persistence.EntityManager;
 
@@ -37,6 +44,9 @@ class FlywaySchemaIntegrationTest {
 
     @Autowired
     private EntityManager em;
+
+    @Autowired
+    private DataSource dataSource;
 
     @Test
     void migrationsApplyInOrderAndMatchTheJpaMapping() {
@@ -77,6 +87,25 @@ class FlywaySchemaIntegrationTest {
         insertAuditRecord("now() - interval '2 years'");
 
         assertThat(em.createNativeQuery("delete from audit.audit_event").executeUpdate()).isEqualTo(1);
+    }
+
+    @Test
+    void accountsDeletedLongAgoLoseTheirPersonalData() {
+        Object id = em.createNativeQuery("select id from auth.users order by username limit 1").getSingleResult();
+        em.createNativeQuery("update auth.users set deleted = true, updated_at = now() - interval '3 years' where id = :id")
+            .setParameter("id", id).executeUpdate();
+
+        int anonymized = new DeletedAccountAnonymizer(new NamedParameterJdbcTemplate(dataSource), Duration.ofDays(730)).anonymize();
+
+        assertThat(anonymized).isEqualTo(1);
+        Object[] row = (Object[]) em.createNativeQuery("select username, first_name, tax_code, phone from auth.users where id = :id")
+            .setParameter("id", id).getSingleResult();
+        assertThat((String) row[0]).startsWith("deleted-").endsWith("@anonymized.invalid");
+        assertThat(row[1]).isEqualTo("Deleted");
+        assertThat((String) row[2]).startsWith("ANON");
+        assertThat(row[3]).isNull();
+        // a second run finds nothing left to do
+        assertThat(new DeletedAccountAnonymizer(new NamedParameterJdbcTemplate(dataSource), Duration.ofDays(730)).anonymize()).isZero();
     }
 
     private void insertAuditRecord(String occurredAt) {
