@@ -123,6 +123,7 @@ services:
       - grafana_data:/var/lib/grafana
       - ./grafana-datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml:ro
       - ./grafana-dashboards-provider.yml:/etc/grafana/provisioning/dashboards/provider.yaml:ro
+      - ./grafana-alerting.yml:/etc/grafana/provisioning/alerting/unijourney.yaml:ro
       - ./dashboards:/var/lib/grafana/dashboards:ro
     depends_on:
       loki:
