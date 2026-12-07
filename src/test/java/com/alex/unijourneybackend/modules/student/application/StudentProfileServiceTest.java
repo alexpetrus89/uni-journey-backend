@@ -115,7 +115,7 @@ class StudentProfileServiceTest {
     void aRemovedProfileIsRevivedWithItsRegisterAndANewPlan() {
         Student removed = student();
         when(students.restoreRemoved(ACCOUNT)).thenReturn(true);
-        when(students.findById(ACCOUNT)).thenReturn(Optional.empty(), Optional.of(removed));
+        when(students.findById(ACCOUNT)).thenReturn(Optional.empty()).thenReturn(Optional.of(removed));
 
         service.addProfile(ACCOUNT, DEGREE, "ORD509");
 

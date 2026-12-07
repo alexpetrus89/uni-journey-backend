@@ -37,8 +37,7 @@ public final class ValidatingCommandBus implements CommandBus {
 
         Set<ConstraintViolation<Command<R>>> violations = validator.validate(command);
         if (!violations.isEmpty())
-            throw new ConstraintViolationException(
-                "Invalid command " + command.getClass().getSimpleName(), violations);
+            throw new ConstraintViolationException("Invalid command " + command.getClass().getSimpleName(), violations);
 
         return delegate.dispatch(command);
     }

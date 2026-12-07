@@ -1,6 +1,7 @@
 package com.alex.unijourneybackend.modules.auth.infrastructure.ratelimit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import java.time.Duration;
 import java.util.concurrent.ExecutorService;
@@ -23,7 +24,14 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 class RedisLoginAttemptCounterIntegrationTest {
 
     @Container
-    static final GenericContainer<?> REDIS = new GenericContainer<>("redis:7.4-alpine").withExposedPorts(6379);
+    static final GenericContainer<?> REDIS = new GenericContainer<>("redis:7.4-alpine");
+
+    static {
+        // Configured on the field, not via the fluent withExposedPorts(): its return value is
+        // a "new" Closeable to the compiler, which then flags the constructed instance as leaked.
+        // The @Container extension stops the container after all tests.
+        REDIS.addExposedPort(6379);
+    }
 
     private static LettuceConnectionFactory factory;
     private static StringRedisTemplate redis;
@@ -63,27 +71,25 @@ class RedisLoginAttemptCounterIntegrationTest {
     }
 
     @Test
-    void failuresOutsideTheWindowStartAgainFromOne() throws InterruptedException {
+    void failuresOutsideTheWindowStartAgainFromOne() {
         counter.recordFailure("ip:1", Duration.ofMillis(300), 3, Duration.ofMinutes(30));
         counter.recordFailure("ip:1", Duration.ofMillis(300), 3, Duration.ofMinutes(30));
-        Thread.sleep(500);
-
+        await().atMost(Duration.ofSeconds(5)).until(() -> !Boolean.TRUE.equals(redis.hasKey("unijourney:login-attempts:ip:1")));
+    
         assertThat(counter.recordFailure("ip:1", Duration.ofMillis(300), 3, Duration.ofMinutes(30))).isEqualTo(1);
         assertThat(counter.isBlocked("ip:1")).isFalse();
     }
 
     @Test
-    void theBlockEndsByItself() throws InterruptedException {
+    void theBlockEndsByItself() {
         IntStream.range(0, 3).forEach(i -> counter.recordFailure("ip:1", Duration.ofMinutes(15), 3, Duration.ofMillis(300)));
         assertThat(counter.isBlocked("ip:1")).isTrue();
 
-        Thread.sleep(500);
-
-        assertThat(counter.isBlocked("ip:1")).isFalse();
+        await().atMost(Duration.ofSeconds(5)).until(() -> !counter.isBlocked("ip:1"));
     }
 
     @Test
-    void concurrentFailuresAreAllCountedAndEveryKeyExpires() throws InterruptedException {
+    void concurrentFailuresAreAllCountedAndEveryKeyExpires() {
         try (ExecutorService pool = Executors.newFixedThreadPool(8)) {
             IntStream.range(0, 40).forEach(i ->
                 pool.submit(() -> counter.recordFailure("ip:1", Duration.ofMinutes(15), 1000, Duration.ofMinutes(30))));
