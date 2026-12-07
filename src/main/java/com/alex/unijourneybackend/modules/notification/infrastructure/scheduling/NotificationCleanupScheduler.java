@@ -7,6 +7,8 @@ import org.springframework.stereotype.Component;
 
 import com.alex.unijourneybackend.modules.notification.application.service.NotificationService;
 
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
+
 @Component
 public class NotificationCleanupScheduler {
 
@@ -16,8 +18,9 @@ public class NotificationCleanupScheduler {
 
     public NotificationCleanupScheduler(NotificationService service) { this.service = service; }
 
-    /** Ogni notte alle 2:00 (fuso orario del server). */
+    /** Every night at 02:00 (server time zone), on one instance only. */
     @Scheduled(cron = "0 0 2 * * ?")
+    @SchedulerLock(name = "notification-cleanup", lockAtLeastFor = "PT1M")
     public void cleanExpiredNotifications() {
         int deleted = service.cleanExpiredNotifications();
         log.info("Deleted {} expired notifications", deleted);

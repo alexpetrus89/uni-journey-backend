@@ -7,6 +7,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
+
 /** Periodically forwards pending outbox messages to the message broker. */
 @Component
 public class OutboxRelay {
@@ -21,12 +23,15 @@ public class OutboxRelay {
         this.sender = sender;
     }
 
+    /** Runs on every instance: claimPendingBatch splits the rows with FOR UPDATE SKIP LOCKED. */
     @Scheduled(fixedDelay = 5000)
     public void relayPendingMessages() {
         stateService.claimPendingBatch().forEach(this::relay);
     }
 
+    /** Every night at 02:30, on one instance only. */
     @Scheduled(cron = "0 30 2 * * ?")
+    @SchedulerLock(name = "outbox-purge", lockAtLeastFor = "PT1M")
     public void purgeSentMessages() {
         int deleted = stateService.purgeSent(Duration.ofDays(7));
         log.info("Purged {} sent outbox messages", deleted);
