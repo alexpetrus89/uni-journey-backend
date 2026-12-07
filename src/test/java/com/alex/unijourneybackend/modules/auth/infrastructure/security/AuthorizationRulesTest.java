@@ -123,10 +123,6 @@ class AuthorizationRulesTest {
         new Endpoint(HttpMethod.GET, "/api/v1/notification/read/all", Access.AUTHENTICATED),
         new Endpoint(HttpMethod.POST, "/api/v1/notification/1/read", Access.AUTHENTICATED),
 
-        // deny by default: a path nobody mapped
-        new Endpoint(HttpMethod.GET, "/api/v1/not-mapped", Access.DENIED),
-        new Endpoint(HttpMethod.GET, "/actuator/env", Access.DENIED),
-
         // student
         new Endpoint(HttpMethod.GET, "/api/v1/examination-appeal/available", Access.STUDENT),
         new Endpoint(HttpMethod.GET, "/api/v1/examination-appeal/booked", Access.STUDENT),
@@ -173,8 +169,9 @@ class AuthorizationRulesTest {
         new Endpoint(HttpMethod.POST, "/api/v1/system/restart", Access.ADMIN),
         new Endpoint(HttpMethod.POST, "/api/v1/system/shutdown", Access.ADMIN),
 
-        // anything not mapped explicitly needs at least a login
-        new Endpoint(HttpMethod.GET, "/api/v1/not-mapped-anywhere", Access.AUTHENTICATED)
+        // deny by default: a path nobody mapped is refused, whoever asks
+        new Endpoint(HttpMethod.GET, "/api/v1/not-mapped-anywhere", Access.DENIED),
+        new Endpoint(HttpMethod.GET, "/actuator/env", Access.DENIED)
     );
 
     static Stream<Arguments> cases() {

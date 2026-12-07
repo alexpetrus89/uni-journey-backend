@@ -67,11 +67,15 @@ class EndpointAccessMappingTest {
                     continue;
                 for (String prefix : pathsOf(base))
                     for (String suffix : pathsOf(mapping))
-                        paths.add((prefix + suffix).replaceAll("\\{[^}]+}", "x"));
+                        paths.add(prefix + suffix);
             }
         }
-        // server.error.path is a placeholder, resolved at runtime ("/error", which is public)
-        return paths.stream().filter(path -> !path.startsWith("${")).distinct().toList();
+        // ${server.error.path:...} is resolved at runtime ("/error", which is public)
+        return paths.stream()
+            .filter(path -> !path.contains("${"))
+            .map(path -> path.replaceAll("\\{[^}]+}", "x"))
+            .distinct()
+            .toList();
     }
 
     private static String[] pathsOf(RequestMapping mapping) {
