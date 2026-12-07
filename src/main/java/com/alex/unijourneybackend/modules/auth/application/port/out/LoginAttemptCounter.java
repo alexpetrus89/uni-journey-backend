@@ -1,6 +1,7 @@
 package com.alex.unijourneybackend.modules.auth.application.port.out;
 
 import java.time.Duration;
+import java.util.List;
 
 /**
  * Failed-login counter per key (e.g. an IP), shared by every backend instance.
@@ -20,4 +21,13 @@ public interface LoginAttemptCounter {
 
     /** True while the key is blocked. */
     boolean isBlocked(String key);
+
+    /** The keys starting with {@code keyPrefix} that are blocked now, with the block's remaining time. */
+    List<BlockedKey> findBlocked(String keyPrefix);
+
+    /** Lifts the block on the key and clears its failure count; false if it was not blocked. */
+    boolean unblock(String key);
+
+    /** A blocked key and how long its block still lasts. */
+    record BlockedKey(String key, Duration remaining) {}
 }

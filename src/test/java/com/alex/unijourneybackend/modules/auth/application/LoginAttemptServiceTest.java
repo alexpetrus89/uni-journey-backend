@@ -1,6 +1,7 @@
 package com.alex.unijourneybackend.modules.auth.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -26,11 +27,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
-import com.alex.unijourneybackend.modules.auth.application.policy.LoginPolicy;
-import com.alex.unijourneybackend.modules.auth.application.port.out.LoginAttemptCounter;
-import com.alex.unijourneybackend.modules.auth.application.service.LoginAttemptService;
 import com.alex.unijourneybackend.common.events.application.port.out.DomainEventPublisher;
 import com.alex.unijourneybackend.common.events.domain.model.DomainEvent;
+import com.alex.unijourneybackend.modules.auth.application.policy.LoginPolicy;
+import com.alex.unijourneybackend.modules.auth.application.port.out.LoginAttemptCounter;
+import com.alex.unijourneybackend.modules.auth.application.readmodel.BlockedIpView;
+import com.alex.unijourneybackend.modules.auth.application.service.LoginAttemptService;
 import com.alex.unijourneybackend.modules.user.application.port.out.FailedLoginOutcome;
 import com.alex.unijourneybackend.modules.user.application.port.out.UserRepositoryPort;
 import com.alex.unijourneybackend.modules.user.domain.event.AccountLockedEvent;
@@ -60,6 +62,15 @@ class LoginAttemptServiceTest {
             return attempts;
         }
         @Override public boolean isBlocked(String key) { return blocked.contains(key); }
+        @Override public List<BlockedKey> findBlocked(String keyPrefix) {
+            return blocked.stream().filter(k -> k.startsWith(keyPrefix))
+                .map(k -> new BlockedKey(k, remaining.getOrDefault(k, Duration.ofMinutes(30)))).toList();
+        }
+        @Override public boolean unblock(String key) {
+            counts.remove(key);
+            return blocked.remove(key);
+        }
+        final Map<String, Duration> remaining = new HashMap<>();
     }
 
     private final InMemoryCounter counter = new InMemoryCounter();
@@ -135,5 +146,31 @@ class LoginAttemptServiceTest {
                 assertThat(e.username()).isEqualTo("mario");
                 assertThat(e.userId()).isEqualTo(id.toString());
             });
+    }
+
+    @Test
+    void blockedIpsAreListedWithTheirExpiryTheLongestBlockFirst() {
+        counter.blocked.addAll(List.of("ip:10.0.0.1", "ip:10.0.0.2", "other:x"));
+        counter.remaining.put("ip:10.0.0.1", Duration.ofMinutes(5));
+        counter.remaining.put("ip:10.0.0.2", Duration.ofMinutes(20));
+
+        assertThat(service.blockedIps())
+            .extracting(BlockedIpView::ip, BlockedIpView::blockedUntil)
+            .containsExactly(
+                tuple("10.0.0.2", NOW.plus(Duration.ofMinutes(20))),
+                tuple("10.0.0.1", NOW.plus(Duration.ofMinutes(5))));
+    }
+
+    @Test
+    void unblockingLiftsTheBlockSoTheIpCanSignInAgain() {
+        service.onLoginFailure("10.0.0.1", "nobody");
+        service.onLoginFailure("10.0.0.1", "nobody");
+        service.onLoginFailure("10.0.0.1", "nobody");
+        assertThat(service.isIpBlocked("10.0.0.1")).isTrue();
+
+        assertThat(service.unblockIp("10.0.0.1")).isTrue();
+
+        assertThat(service.isIpBlocked("10.0.0.1")).isFalse();
+        assertThat(service.unblockIp("10.0.0.1")).isFalse();
     }
 }

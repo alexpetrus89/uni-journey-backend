@@ -98,4 +98,31 @@ class RedisLoginAttemptCounterIntegrationTest {
         assertThat(redis.opsForValue().get("unijourney:login-attempts:ip:1")).isEqualTo("40");
         assertThat(redis.getExpire("unijourney:login-attempts:ip:1")).isPositive();
     }
+
+    @Test
+    void blockedKeysAreFoundByPrefixWithTheirRemainingTime() {
+        IntStream.range(0, 3).forEach(i -> counter.recordFailure("ip:10.0.0.1", Duration.ofMinutes(15), 3, Duration.ofMinutes(30)));
+        IntStream.range(0, 3).forEach(i -> counter.recordFailure("user:x", Duration.ofMinutes(15), 3, Duration.ofMinutes(30)));
+        counter.recordFailure("ip:10.0.0.2", Duration.ofMinutes(15), 3, Duration.ofMinutes(30));
+
+        assertThat(counter.findBlocked("ip:"))
+            .singleElement()
+            .satisfies(b -> {
+                assertThat(b.key()).isEqualTo("ip:10.0.0.1");
+                assertThat(b.remaining()).isBetween(Duration.ofMinutes(29), Duration.ofMinutes(30));
+            });
+    }
+
+    @Test
+    void unblockDropsTheBlockAndTheCount() {
+        IntStream.range(0, 3).forEach(i -> counter.recordFailure("ip:1", Duration.ofMinutes(15), 3, Duration.ofMinutes(30)));
+        counter.recordFailure("ip:2", Duration.ofMinutes(15), 3, Duration.ofMinutes(30));
+
+        assertThat(counter.unblock("ip:1")).isTrue();
+        assertThat(counter.isBlocked("ip:1")).isFalse();
+        assertThat(counter.unblock("ip:1")).isFalse();
+
+        assertThat(counter.unblock("ip:2")).isFalse();
+        assertThat(redis.hasKey("unijourney:login-attempts:ip:2")).isFalse();
+    }
 }

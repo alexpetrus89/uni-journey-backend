@@ -1,16 +1,19 @@
 package com.alex.unijourneybackend.modules.auth.application.service;
 
 import java.time.Clock;
+import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.alex.unijourneybackend.modules.auth.application.policy.LoginPolicy;
-import com.alex.unijourneybackend.modules.auth.application.port.out.LoginAttemptCounter;
 import com.alex.unijourneybackend.common.events.application.port.out.DomainEventPublisher;
 import com.alex.unijourneybackend.common.events.domain.model.DomainEvent;
+import com.alex.unijourneybackend.modules.auth.application.policy.LoginPolicy;
+import com.alex.unijourneybackend.modules.auth.application.port.out.LoginAttemptCounter;
+import com.alex.unijourneybackend.modules.auth.application.readmodel.BlockedIpView;
 import com.alex.unijourneybackend.modules.user.application.port.out.UserRepositoryPort;
 import com.alex.unijourneybackend.modules.user.domain.event.AccountLockedEvent;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
@@ -75,6 +78,20 @@ public class LoginAttemptService {
 
     public boolean isIpBlocked(String ip) {
         return counter.isBlocked(ipKey(ip));
+    }
+
+    /** The IPs blocked now, the ones whose block ends last first. */
+    public List<BlockedIpView> blockedIps() {
+        Instant now = clock.instant();
+        return counter.findBlocked(IP_KEY_PREFIX).stream()
+            .map(b -> new BlockedIpView(b.key().substring(IP_KEY_PREFIX.length()), now.plus(b.remaining())))
+            .sorted(Comparator.comparing(BlockedIpView::blockedUntil).reversed())
+            .toList();
+    }
+
+    /** Lifts the block on the IP (and its failure count); false if it was not blocked. */
+    public boolean unblockIp(String ip) {
+        return counter.unblock(ipKey(ip));
     }
 
     private static String ipKey(String ip) {

@@ -8,7 +8,8 @@ package com.alex.unijourneybackend.common.web.hateoas;
  * The HTTP method is fixed per relation:
  * <pre>
  *   self, outcomes, booklet, replace, first/prev/next/last  GET
- *   book, accept, resolve, create-appeal, unlock   POST
+ *   book, accept, resolve, create-appeal, unlock,  POST
+ *   unblock
  *   record, swap, update-contact, set-password     PUT
  *   cancel-booking, delete                         DELETE
  * </pre>
@@ -49,6 +50,8 @@ public final class Rels {
     public static final String UNLOCK = "unlock";
     /** Admin: set the password of an account. PUT /accounts/{id}/password, body {"password": "..."}. */
     public static final String SET_PASSWORD = "set-password";
+    /** Admin: lift the block on an IP (failed sign-ins). POST /auth/blocked-ips/{ip}/unblock, no body. */
+    public static final String UNBLOCK = "unblock";
 
 
     private Rels() {}
