@@ -53,6 +53,36 @@ jobs:
           path: target/surefire-reports/
           retention-days: 7
 
+  infra-config:
+    name: Validate local stack configuration
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      # Same images (tags) as the Compose files, so the checks match what runs locally.
+      - name: Compose files
+        # external volumes and Vault-provided values are not needed to validate the model
+        run: docker compose -f docker/compose.yaml --profile observability --profile app config --quiet
+
+      - name: Prometheus configuration
+        run: >
+          docker run --rm -v "$PWD/docker/observability:/cfg:ro" --entrypoint promtool
+          prom/prometheus:v2.54.1 check config /cfg/prometheus.yml
+
+      - name: Alloy configuration
+        run: >
+          docker run --rm -v "$PWD/docker/observability:/cfg:ro"
+          grafana/alloy:v1.22.0 fmt /cfg/alloy-config.alloy > /dev/null
+
+      - name: nginx configuration
+        run: >
+          docker run --rm --add-host host.docker.internal:127.0.0.1
+          -v "$PWD/docker/nginx/nginx.conf:/etc/nginx/nginx.conf:ro"
+          -v "$PWD/docker/nginx/security-headers.conf:/etc/nginx/security-headers.conf:ro"
+          -v "$PWD/docker/nginx/proxy-headers.conf:/etc/nginx/proxy-headers.conf:ro"
+          nginx:1.27-alpine nginx -t
+
   image:
     name: Image scan and SBOM
     runs-on: ubuntu-latest
