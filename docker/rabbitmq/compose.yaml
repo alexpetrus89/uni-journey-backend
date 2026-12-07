@@ -1,0 +1,61 @@
+services:
+  # One-shot Vault Agent: renders rabbitmq.conf (with the broker user from
+  # secret/uni-journey/rabbitmq, AppRole rabbitmq-bootstrap) into the rabbitmq_config volume,
+  # then exits. Nothing is written on the host. Same pattern as postgres-secrets.
+  rabbitmq-secrets:
+    image: hashicorp/vault:1.20
+    container_name: unijourney-rabbitmq-secrets
+    entrypoint:
+      - sh
+      - -c
+      - chown vault:vault /vault/secrets && exec su-exec vault vault agent -config=/vault/config/rabbitmq-secrets.hcl
+    volumes:
+      - ../vault/agent/rabbitmq-secrets.hcl:/vault/config/rabbitmq-secrets.hcl:ro
+      - ./rabbitmq.conf.ctmpl:/vault/templates/rabbitmq.conf.ctmpl:ro
+      - rabbitmq_bootstrap_approle:/vault/approle
+      - rabbitmq_config:/vault/secrets
+    depends_on:
+      vault:
+        condition: service_healthy
+    restart: "no"
+
+  # STOMP broker behind Spring's broker relay: every backend instance relays the WebSocket
+  # subscriptions and messages here, so a notification sent by one instance reaches a
+  # browser connected to another one.
+  rabbitmq:
+    image: rabbitmq:4.4-management-alpine
+    container_name: unijourney-rabbitmq
+    # The node name (rabbit@<hostname>) names the data directory: keep the hostname fixed.
+    hostname: rabbitmq
+    environment:
+      # Read the .conf files rendered by rabbitmq-secrets instead of /etc/rabbitmq/conf.d
+      # (whose image defaults would create the guest user).
+      RABBITMQ_CONFIG_FILES: /etc/rabbitmq/unijourney.d
+    ports:
+      - "127.0.0.1:61613:61613"   # STOMP, for the backend running on the host
+      - "127.0.0.1:15672:15672"   # management UI
+      # 5672 (AMQP) and 15692 (Prometheus metrics) stay inside the Compose network.
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+      - rabbitmq_config:/etc/rabbitmq/unijourney.d:ro
+      - ./enabled_plugins:/etc/rabbitmq/enabled_plugins:ro
+    depends_on:
+      rabbitmq-secrets:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_listener", "61613"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
+    restart: unless-stopped
+
+volumes:
+  rabbitmq_data:
+    name: rabbitmq_rabbitmq_data
+  # Rendered by rabbitmq-secrets; Docker-internal, never on the host filesystem.
+  rabbitmq_config:
+  rabbitmq_bootstrap_approle:
+    # Provisioned by docker/vault/setup-rabbitmq.ps1 (role-id / secret-id).
+    name: rabbitmq_bootstrap_approle
+    external: true

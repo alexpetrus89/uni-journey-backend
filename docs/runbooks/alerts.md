@@ -38,6 +38,22 @@ Redis holds the HTTP sessions, the sign-in IP limit and the cache. While it is d
 3. Restart: `docker compose -f docker/compose.yaml up -d redis`. Data comes back from the AOF
    (at most ~1 s lost); the backend reconnects by itself.
 
+## rabbitmq-down
+
+**Rule:** `up{job="rabbitmq"} < 1` for 1 minute (warning). Also fires when Prometheus has no data
+for it.
+
+RabbitMQ is the STOMP broker behind the WebSocket relay. While it is down the browsers'
+WebSocket sessions are closed (the frontend keeps reconnecting) and no notification arrives
+in real time. Nothing is lost: notifications are stored in the database and show up on the
+next page load. The rest of the application works.
+
+1. `docker ps --filter name=unijourney-rabbitmq` and `docker logs unijourney-rabbitmq`.
+2. Management UI http://localhost:15672: connections (one per open browser session plus one
+   "system" connection per backend instance), memory and disk alarms.
+3. Backend logs: `StompBrokerRelayMessageHandler` reports `BrokerAvailabilityEvent[available=false]`
+   and reconnects every few seconds by itself.
+
 ## server-errors
 
 **Rule:** more than 0.1 HTTP 5xx per second over 5 minutes (critical).

@@ -5,6 +5,11 @@ path "secret/data/uni-journey/backend" {
   capabilities = ["read"]
 }
 
+# RabbitMQ user for the STOMP broker relay (RABBITMQ_STOMP_USERNAME / RABBITMQ_STOMP_PASSWORD).
+path "secret/data/uni-journey/rabbitmq" {
+  capabilities = ["read"]
+}
+
 # Dynamic PostgreSQL credentials (database secrets engine, role uni-journey-backend).
 path "database/creds/uni-journey-backend" {
   capabilities = ["read"]

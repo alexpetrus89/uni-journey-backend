@@ -1,0 +1,23 @@
+# Rendered by the rabbitmq-secrets Vault Agent (docker/vault/agent/rabbitmq-secrets.hcl).
+# The user, vhost and permissions are created on the FIRST start only (empty data volume);
+# later changes go through the management UI or rabbitmqctl.
+
+# Everything UniJourney uses lives in its own virtual host.
+default_vhost = unijourney
+{{ with secret "secret/data/uni-journey/rabbitmq" }}
+default_user = {{ .Data.data.RABBITMQ_STOMP_USERNAME }}
+default_pass = {{ .Data.data.RABBITMQ_STOMP_PASSWORD }}
+{{ end }}
+default_permissions.configure = .*
+default_permissions.read = .*
+default_permissions.write = .*
+# Local stack: the same user opens the management UI. In production give the backend a
+# user without tags and keep an administrator apart.
+default_user_tags.administrator = true
+
+listeners.tcp.default = 5672
+stomp.listeners.tcp.1 = 61613
+management.tcp.port = 15672
+prometheus.tcp.port = 15692
+# One metric series per queue/connection would explode with one queue per browser session.
+prometheus.return_per_object_metrics = false

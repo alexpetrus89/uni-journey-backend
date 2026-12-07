@@ -2,7 +2,7 @@
 # Brings up the local stack (single Compose project "unijourney", see docker/compose.yaml),
 # waits for every service to be healthy, then starts Spring Boot on the host.
 #
-#   .\start.ps1                     # Vault, Postgres, Redis, Kafka(+UI), Nginx, observability, Spring Boot
+#   .\start.ps1                     # Vault, Postgres, Redis, Kafka(+UI), RabbitMQ, Nginx, observability, Spring Boot
 #   .\start.ps1 -SkipObservability  # same, without Loki/Promtail/Prometheus/cAdvisor/Grafana
 #   .\start.ps1 -InfraOnly          # containers only, don't start Spring Boot
 #
@@ -196,6 +196,17 @@ if (-not $proxyOk) {
 
 Write-Host "✅ Vault Proxy can access application secrets."
 
+# RabbitMQ (STOMP broker for WebSocket) gets its user from Vault through the one-shot
+# rabbitmq-secrets agent, which needs the AppRole written by setup-rabbitmq.ps1.
+docker volume inspect rabbitmq_bootstrap_approle *> $null
+if ($LASTEXITCODE -ne 0) {
+    Write-Host ""
+    Write-Host "🛑 RabbitMQ is not set up yet. Run once (it asks for a Vault admin token):"
+    Write-Host ""
+    Write-Host "   .\docker\vault\setup-rabbitmq.ps1"
+    exit 1
+}
+
 
 
 # ============================================================
@@ -211,6 +222,7 @@ Write-Host ""
 Write-Host "✅ All containers are healthy:"
 Write-Host "   Nginx (app)   http://localhost"
 Write-Host "   Kafka UI      http://localhost:9090"
+Write-Host "   RabbitMQ UI   http://localhost:15672"
 Write-Host "   Vault UI      http://localhost:8200"
 if (-not $SkipObservability) {
     Write-Host "   Monitoring    http://localhost/user_admin/monitoring (sign in as admin)"

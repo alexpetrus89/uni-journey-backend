@@ -22,7 +22,7 @@ Use the Maven wrapper, not a system `mvn`, on Windows: `.\mvnw.cmd` (bash: `./mv
 - Run the app with Maven only (requires Postgres/Redis/Kafka/Vault already reachable,
   and the datasource/mail/OAuth2/etc. env vars from `application.properties` set):
   `.\mvnw.cmd spring-boot:run`
-- Run the app with the full local stack (brings up Vault, Postgres, Redis, Kafka(+UI), Nginx
+- Run the app with the full local stack (brings up Vault, Postgres, Redis, Kafka(+UI), RabbitMQ, Nginx
   and the observability stack from `docker/compose.yaml`, waits for health, then
   launches Spring Boot): `.\start.ps1` (`-SkipObservability`, `-InfraOnly` to skip Spring Boot)
 - Containers only: `docker compose -f docker/compose.yaml [--profile observability] [--profile app] up -d --wait`
@@ -118,6 +118,11 @@ Delivery is outbox/inbox + Kafka, not direct in-process publishing:
    `infrastructure/events/dispatch/DomainEventDispatcher` fans events out to handlers.
 5. The `modules/notification` module + `infrastructure/notification/{email,websocket}` turn
    events into actual email/WebSocket notifications to users.
+6. WebSocket (STOMP) goes through Spring's broker relay to RabbitMQ (`app.websocket.broker=relay`,
+   `infrastructure/websocket/UniJourneyWebSocketConfig`), so it works across backend instances;
+   `simple` is the in-memory broker for a single instance. RabbitMQ's user comes from Vault
+   (`secret/uni-journey/rabbitmq`, `docker/vault/setup-rabbitmq.ps1`). Running several instances:
+   `docs/runbooks/multiple-instances.md`.
 
 ### Security / authorization
 
@@ -170,7 +175,7 @@ referenced by the exam history.
   readable only by AppRole `postgres-bootstrap`, not by the backend). The one-shot `postgres-secrets`
   Vault Agent renders them into a Docker volume before Postgres starts — never write them to host files.
   Setup: `docker/vault/setup-postgres-bootstrap.ps1`.
-- Local infra (Postgres, Redis, Kafka+Kafka UI, Nginx, Vault+proxy, Loki/Alloy/Prometheus/
+- Local infra (Postgres, Redis, Kafka+Kafka UI, RabbitMQ, Nginx, Vault+proxy, Loki/Alloy/Prometheus/
   Grafana/cAdvisor) is a single Compose project `unijourney`: `docker/compose.yaml` `include`s one
   `docker/<area>/compose.yaml` per area, all on the same network (reach services by service name).
   Observability services are behind the `observability` profile, the backend container behind `app`.

@@ -150,6 +150,12 @@
             <artifactId>spring-boot-starter-websocket</artifactId>
         </dependency>
 
+        <!-- TCP client used by the STOMP broker relay to talk to RabbitMQ (version from the Boot BOM) -->
+        <dependency>
+            <groupId>io.projectreactor.netty</groupId>
+            <artifactId>reactor-netty-core</artifactId>
+        </dependency>
+
         <!-- HATEOAS: HAL representations whose links tell the client which actions are allowed -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

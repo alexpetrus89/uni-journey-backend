@@ -13,6 +13,16 @@ import com.alex.unijourneybackend.modules.notification.application.port.out.WebS
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
+/**
+ * Pushes a notification over STOMP to the user's {@code /user/topic/...} destination.
+ *
+ * <p>With the RabbitMQ relay ({@code app.websocket.broker=relay}) the injected
+ * {@link SimpUserRegistry} is Spring's {@code MultiServerUserRegistry}: it merges the users
+ * connected to this instance with those the other instances broadcast every few seconds, so
+ * {@link #isConnected} is true wherever the browser is connected, and the message reaches it
+ * through the broker. A browser that connected in the last ~10 s may not be visible yet on the
+ * other instances: the delivery is then SKIPPED and the notification shows up on the next load.
+ */
 @Component
 public class WebSocketNotificationTransportAdapter
     implements WebSocketNotificationTransport {
