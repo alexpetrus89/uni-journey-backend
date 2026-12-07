@@ -1,0 +1,96 @@
+# Alerts runbook
+
+The rules are provisioned from `docker/observability/grafana-alerting.yml` and appear in
+Grafana > Alerting (folder *UniJourney*). They notify nobody until a contact point (e-mail,
+Slack, ...) and a notification policy are added in Grafana.
+
+Each section says what the alert means, what users notice, and what to check first.
+
+## backend-down
+
+**Rule:** `up{job="spring-boot-actuator"} < 1` for 2 minutes (critical).
+
+Prometheus cannot scrape `/actuator/prometheus`: the backend is stopped, crashed or too busy
+to answer.
+
+1. `docker ps` / the `start.ps1` window: is the process alive?
+2. Backend logs in Grafana > Explore > Loki (`{container="unijourney-backend"}` or the host log
+   files): look for the last `ERROR` before the stop.
+3. If it is alive but not answering: check the [heap](#heap) and [db-pool](#db-pool) alerts.
+
+## redis-down
+
+**Rule:** `min(redis_up) * min(up{job="redis"}) < 1` for 1 minute (critical). Also fires when
+the exporter has no data at all.
+
+Redis holds the HTTP sessions, the sign-in IP limit and the cache. While it is down:
+
+- every signed-in request fails (no session store): users see errors and must sign in again
+  afterwards;
+- sign-ins still work but the per-IP limit is skipped (fail open, counted by
+  `unijourney_login_ip_limit_unavailable_total`); the per-account lock and nginx `limit_req`
+  still apply;
+- the cache falls back to the database (slower, logged as warnings).
+
+1. `docker ps --filter name=unijourney-redis` and `docker logs unijourney-redis`.
+2. Memory: `docker exec unijourney-redis redis-cli INFO memory` (`used_memory_human`,
+   `maxmemory`). An out-of-memory Redis refuses writes.
+3. Restart: `docker compose -f docker/compose.yaml up -d redis`. Data comes back from the AOF
+   (at most ~1 s lost); the backend reconnects by itself.
+
+## server-errors
+
+**Rule:** more than 0.1 HTTP 5xx per second over 5 minutes (critical).
+
+1. Grafana > Explore > Loki, level `ERROR`, same time range: the stack trace names the cause.
+2. Follow the `traceId` of a failing request into Tempo to see which call failed (DB, Kafka,
+   Redis).
+3. Check whether a dependency alert fired at the same time ([redis-down](#redis-down),
+   [db-pool](#db-pool)).
+
+## outbox-lag
+
+**Rule:** the oldest unsent outbox message is older than 300 seconds for 5 minutes (warning).
+
+Domain events are not reaching Kafka, so e-mails and WebSocket notifications are late.
+
+1. Is Kafka up? `docker ps --filter name=unijourney-kafka`, Kafka UI.
+2. Backend logs for `OutboxRelay` / `KafkaOutboxMessageSender` errors.
+3. Events are not lost: once Kafka is back the relay sends them in order.
+
+## outbox-failed
+
+**Rule:** at least one outbox message in status `FAILED` (warning).
+
+A message gave up after every retry. It will not be sent again by itself.
+
+1. `SELECT id, event_type, retry_count, error_message FROM events.outbox_message WHERE status = 'FAILED';`
+2. Fix the cause (usually a payload the consumer cannot read), then set the row back to `PENDING` with `next_attempt_at = now()`
+   to have it sent again.
+
+## client-errors
+
+**Rule:** more than 20 browser errors in 10 minutes (warning), from `POST /api/v1/client-errors`.
+
+Usually a frontend release with a bug, or an API change the frontend does not expect.
+
+1. Backend logs for `ClientErrorController`: message, URL and user agent of each report.
+2. If it started with a release, roll the frontend image back to the previous tag.
+
+## heap
+
+**Rule:** JVM heap above 90% of its maximum for 10 minutes (warning).
+
+1. Grafana dashboard *Observability*: does the heap drop after each GC (high but healthy load)
+   or keep growing (leak)?
+2. A leak: take a heap dump (`jcmd <pid> GC.heap_dump /tmp/heap.hprof`) before restarting.
+
+## db-pool
+
+**Rule:** requests waiting for a database connection (`hikaricp_connections_pending > 0`) for
+5 minutes (warning).
+
+1. Slow queries: `SELECT pid, now() - query_start AS running, query FROM pg_stat_activity
+   WHERE state <> 'idle' ORDER BY running DESC;`
+2. Locks held by long transactions (same view, `wait_event_type = 'Lock'`).
+3. Vault credential rotation: look for `VaultDatabaseCredentialsRotator` errors in the logs.

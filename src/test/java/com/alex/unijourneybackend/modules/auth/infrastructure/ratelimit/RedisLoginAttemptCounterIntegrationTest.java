@@ -19,6 +19,8 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+
 /** The Lua script against a real Redis: limit, block, window and concurrency. Requires Docker. */
 @Testcontainers
 class RedisLoginAttemptCounterIntegrationTest {
@@ -53,7 +55,7 @@ class RedisLoginAttemptCounterIntegrationTest {
     @BeforeEach
     void setUp() {
         redis.getRequiredConnectionFactory().getConnection().serverCommands().flushAll();
-        counter = new RedisLoginAttemptCounter(redis);
+        counter = new RedisLoginAttemptCounter(redis, new SimpleMeterRegistry());
     }
 
     @Test

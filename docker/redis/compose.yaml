@@ -2,7 +2,9 @@ services:
   redis:
     image: redis:7.4-alpine
     container_name: unijourney-redis
-    command: redis-server --save 60 1 --loglevel warning
+    # AOF (append-only file) fsync'd every second: a restart loses at most ~1 s of sessions and
+    # sign-in counters. The RDB snapshot (--save) stays as a compact second copy.
+    command: redis-server --appendonly yes --appendfsync everysec --save 60 1 --loglevel warning
     ports:
       # No password configured: never publish beyond localhost.
       - "127.0.0.1:6379:6379"

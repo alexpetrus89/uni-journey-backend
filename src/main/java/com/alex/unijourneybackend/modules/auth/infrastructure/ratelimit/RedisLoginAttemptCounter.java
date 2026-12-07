@@ -6,6 +6,9 @@ import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.Cursor;
 import org.springframework.data.redis.core.ScanOptions;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -14,9 +17,18 @@ import org.springframework.stereotype.Component;
 
 import com.alex.unijourneybackend.modules.auth.application.port.out.LoginAttemptCounter;
 
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+
 /**
  * Redis-backed counter, shared by all instances behind nginx. One Lua script does the whole
  * update, so concurrent requests can neither lose increments nor leave a key without expiry.
+ *
+ * <p>Sign-in path fails open: if Redis cannot be reached, {@link #recordFailure} and
+ * {@link #isBlocked} log, count {@value #UNAVAILABLE_METRIC} and let the sign-in go on, so a
+ * Redis outage does not also lock everybody out. Brute force stays limited meanwhile by the
+ * per-account lock (database) and by nginx's {@code limit_req} on the login URL. The admin
+ * operations ({@link #findBlocked}, {@link #unblock}) still fail, so the page shows the error.
  */
 @Component
 public class RedisLoginAttemptCounter implements LoginAttemptCounter {
@@ -51,14 +63,39 @@ public class RedisLoginAttemptCounter implements LoginAttemptCounter {
     /** Keys asked per SCAN round trip: SCAN never blocks Redis the way KEYS would. */
     private static final int SCAN_BATCH = 500;
 
-    private final StringRedisTemplate redis;
+    static final String UNAVAILABLE_METRIC = "unijourney.login.ip.limit.unavailable";
 
-    public RedisLoginAttemptCounter(StringRedisTemplate redis) {
+    private static final Logger log = LoggerFactory.getLogger(RedisLoginAttemptCounter.class);
+
+    private final StringRedisTemplate redis;
+    private final Counter recordUnavailable;
+    private final Counter checkUnavailable;
+
+    public RedisLoginAttemptCounter(StringRedisTemplate redis, MeterRegistry meters) {
         this.redis = redis;
+        this.recordUnavailable = unavailableCounter(meters, "record-failure");
+        this.checkUnavailable = unavailableCounter(meters, "is-blocked");
+    }
+
+    private static Counter unavailableCounter(MeterRegistry meters, String operation) {
+        return Counter.builder(UNAVAILABLE_METRIC)
+            .description("Sign-in IP limit skipped because Redis could not be reached")
+            .tag("operation", operation)
+            .register(meters);
     }
 
     @Override
     public long recordFailure(String key, Duration window, int maxAttempts, Duration blockFor) {
+        try {
+            return doRecordFailure(key, window, maxAttempts, blockFor);
+        } catch (DataAccessException e) {
+            recordUnavailable.increment();
+            log.warn("Redis unavailable, failed sign-in not counted for the IP limit: {}", e.getMessage());
+            return 0;
+        }
+    }
+
+    private long doRecordFailure(String key, Duration window, int maxAttempts, Duration blockFor) {
         Long attempts = redis.execute(
             RECORD_FAILURE,
             List.of(KEY_PREFIX + required(key), BLOCK_PREFIX + key),
@@ -70,7 +107,14 @@ public class RedisLoginAttemptCounter implements LoginAttemptCounter {
 
     @Override
     public boolean isBlocked(String key) {
-        return Boolean.TRUE.equals(redis.hasKey(BLOCK_PREFIX + required(key)));
+        String blockKey = BLOCK_PREFIX + required(key);
+        try {
+            return Boolean.TRUE.equals(redis.hasKey(blockKey));
+        } catch (DataAccessException e) {
+            checkUnavailable.increment();
+            log.warn("Redis unavailable, IP limit not checked (fail open): {}", e.getMessage());
+            return false;
+        }
     }
 
     @Override
