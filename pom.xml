@@ -29,6 +29,11 @@
         <!-- Latest GA. 2.2 targets Boot 4.2; we only use the structure model (api/core/docs), which
             doesn't depend on Boot's version-specific APIs. Move to 2.2.x once it is GA. -->
         <spring.modulith.version>2.1.2</spring.modulith.version>
+        <jacoco.version>0.8.16</jacoco.version>
+        <!-- Line coverage below which `verify` fails: a ratchet, raise it as tests grow. -->
+        <jacoco.line.minimum>0.00</jacoco.line.minimum>
+        <!-- Filled by jacoco:prepare-agent; empty when JaCoCo is skipped. -->
+        <argLine></argLine>
     </properties>
 
     <dependencyManagement>
@@ -355,8 +360,52 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
-                    <argLine>-javaagent:${org.mockito:mockito-core:jar} -Xshare:off</argLine>
+                    <argLine>@{argLine} -javaagent:${org.mockito:mockito-core:jar} -Xshare:off</argLine>
                 </configuration>
+            </plugin>
+
+            <!-- Test coverage: report in target/site/jacoco, `verify` fails below jacoco.line.minimum -->
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>${jacoco.version}</version>
+                <configuration>
+                    <excludes>
+                        <!-- generated MapStruct mappers and the application entry point -->
+                        <exclude>**/*MapperImpl.class</exclude>
+                        <exclude>**/UniJourneyBackendApplication.class</exclude>
+                    </excludes>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>prepare-agent</id>
+                        <goals><goal>prepare-agent</goal></goals>
+                    </execution>
+                    <execution>
+                        <id>report</id>
+                        <phase>verify</phase>
+                        <goals><goal>report</goal></goals>
+                    </execution>
+                    <execution>
+                        <id>check</id>
+                        <phase>verify</phase>
+                        <goals><goal>check</goal></goals>
+                        <configuration>
+                            <rules>
+                                <rule>
+                                    <element>BUNDLE</element>
+                                    <limits>
+                                        <limit>
+                                            <counter>LINE</counter>
+                                            <value>COVEREDRATIO</value>
+                                            <minimum>${jacoco.line.minimum}</minimum>
+                                        </limit>
+                                    </limits>
+                                </rule>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
 
             <!-- Spring Boot Maven Plugin -->

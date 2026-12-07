@@ -1,0 +1,36 @@
+# Dependabot reads this file from the default branch (main): it takes effect once merged there.
+# Updates open pull requests against develop, grouped to keep the noise down.
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
+    groups:
+      spring:
+        patterns: ["org.springframework*", "io.micrometer*"]
+      testing:
+        patterns: ["org.testcontainers*", "com.tngtech.archunit*", "org.mockito*", "org.junit*", "org.assertj*"]
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: docker
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: docker-compose
+    directories: ["/docker/**"]
+    target-branch: develop
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
