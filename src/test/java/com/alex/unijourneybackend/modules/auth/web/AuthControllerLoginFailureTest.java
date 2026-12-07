@@ -28,6 +28,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import com.alex.unijourneybackend.infrastructure.web.error.ErrorLogger;
 import com.alex.unijourneybackend.infrastructure.web.error.GlobalExceptionHandler;
 import com.alex.unijourneybackend.infrastructure.web.error.ProblemDetailFactory;
+import com.alex.unijourneybackend.modules.auth.application.service.AuthenticationAudit;
 import com.alex.unijourneybackend.modules.auth.application.service.LoginAttemptService;
 import com.alex.unijourneybackend.modules.auth.application.service.RedirectLoginService;
 import com.alex.unijourneybackend.modules.auth.infrastructure.security.session.AccountSessionService;
@@ -49,7 +50,7 @@ class AuthControllerLoginFailureTest {
         ClientIpResolver ips = mock(ClientIpResolver.class);
         when(ips.resolve(any())).thenReturn(IP);
         AuthController controller = new AuthController(manager, mock(RedirectLoginService.class), attempts, ips,
-            new AccountSessionService(mock(UserDetailsService.class)));
+            new AccountSessionService(mock(UserDetailsService.class)), mock(AuthenticationAudit.class));
         mvc = MockMvcBuilders.standaloneSetup(controller)
             .setControllerAdvice(new GlobalExceptionHandler(
                 new ProblemDetailFactory(Clock.fixed(Instant.parse("2026-12-03T12:00:00Z"), ZoneOffset.UTC)), new ErrorLogger()))

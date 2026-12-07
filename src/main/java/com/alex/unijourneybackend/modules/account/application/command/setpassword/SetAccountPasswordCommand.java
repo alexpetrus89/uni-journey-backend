@@ -1,5 +1,7 @@
 package com.alex.unijourneybackend.modules.account.application.command.setpassword;
 
+import com.alex.unijourneybackend.common.application.audit.AuditTarget;
+import com.alex.unijourneybackend.common.application.audit.Audited;
 import com.alex.unijourneybackend.common.application.bus.command.Command;
 import com.alex.unijourneybackend.modules.account.application.readmodel.AccountView;
 import com.alex.unijourneybackend.modules.password_policy.application.validation.ValidPassword;
@@ -16,7 +18,13 @@ public record SetAccountPasswordCommand(
     @NotNull String actorUsername,
     @NotNull UserId id,
     @NotBlank(message = "Password is required") @ValidPassword String password
-) implements Command<AccountView> {
+) implements Command<AccountView>, Audited {
+
+    @Override
+    public AuditTarget auditTarget() {
+        return AuditTarget.of("ACCOUNT", id);
+    }
+
 
     /** Never log the password. */
     @Override

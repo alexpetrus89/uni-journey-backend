@@ -1,5 +1,7 @@
 package com.alex.unijourneybackend.modules.professor.application.command.invite;
 
+import com.alex.unijourneybackend.common.application.audit.AuditTarget;
+import com.alex.unijourneybackend.common.application.audit.Audited;
 import com.alex.unijourneybackend.common.application.bus.command.Command;
 import com.alex.unijourneybackend.modules.professor.application.readmodel.ProfessorInvitationView;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
@@ -17,4 +19,10 @@ public record CreateProfessorInvitationCommand(
 
     @NotBlank
     String issuedBy
-) implements Command<ProfessorInvitationView> {}
+) implements Command<ProfessorInvitationView>, Audited {
+
+    @Override
+    public AuditTarget auditTarget() {
+        return AuditTarget.of("INVITATION", email);
+    }
+}

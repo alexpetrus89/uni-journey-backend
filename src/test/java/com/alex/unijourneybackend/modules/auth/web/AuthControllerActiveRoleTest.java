@@ -14,9 +14,9 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.Objects;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,6 +35,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import com.alex.unijourneybackend.infrastructure.web.error.ErrorLogger;
 import com.alex.unijourneybackend.infrastructure.web.error.GlobalExceptionHandler;
 import com.alex.unijourneybackend.infrastructure.web.error.ProblemDetailFactory;
+import com.alex.unijourneybackend.modules.auth.application.service.AuthenticationAudit;
 import com.alex.unijourneybackend.modules.auth.application.service.LoginAttemptService;
 import com.alex.unijourneybackend.modules.auth.application.service.RedirectLoginService;
 import com.alex.unijourneybackend.modules.auth.infrastructure.security.session.AccountSessionService;
@@ -66,7 +67,8 @@ class AuthControllerActiveRoleTest {
             mock(RedirectLoginService.class),
             mock(LoginAttemptService.class),
             mock(ClientIpResolver.class),
-            new AccountSessionService(uds));
+            new AccountSessionService(uds),
+            mock(AuthenticationAudit.class));
 
         Clock clock = Clock.fixed(Instant.parse("2026-12-03T12:00:00Z"), ZoneOffset.UTC);
         mvc = MockMvcBuilders.standaloneSetup(controller)

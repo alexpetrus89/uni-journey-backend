@@ -1,5 +1,7 @@
 package com.alex.unijourneybackend.modules.examination_outcome.application.command.resolve;
 
+import com.alex.unijourneybackend.common.application.audit.AuditTarget;
+import com.alex.unijourneybackend.common.application.audit.Audited;
 import com.alex.unijourneybackend.common.application.bus.command.Command;
 import com.alex.unijourneybackend.modules.examination_outcome.application.readmodel.OutcomeView;
 
@@ -13,4 +15,10 @@ import com.alex.unijourneybackend.modules.examination_outcome.application.readmo
  * @param id       l'id dell'outcome
  * @param message  motivazione/etichetta della chiusura (es. "Refused by the student")
  */
-public record ResolveOutcomeCommand(String username, Long id, String message) implements Command<OutcomeView> {}
+public record ResolveOutcomeCommand(String username, Long id, String message) implements Command<OutcomeView>, Audited {
+
+    @Override
+    public AuditTarget auditTarget() {
+        return AuditTarget.of("OUTCOME", id);
+    }
+}

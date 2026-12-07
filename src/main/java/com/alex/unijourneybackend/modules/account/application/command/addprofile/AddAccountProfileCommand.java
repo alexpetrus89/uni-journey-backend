@@ -1,5 +1,9 @@
 package com.alex.unijourneybackend.modules.account.application.command.addprofile;
 
+import java.util.Map;
+
+import com.alex.unijourneybackend.common.application.audit.AuditTarget;
+import com.alex.unijourneybackend.common.application.audit.Audited;
 import com.alex.unijourneybackend.common.application.bus.command.Command;
 import com.alex.unijourneybackend.modules.account.application.readmodel.AccountView;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
@@ -18,4 +22,15 @@ public record AddAccountProfileCommand(
     @NotNull RoleType role,
     String degreeCourseName,
     String ordering
-) implements Command<AccountView> {}
+) implements Command<AccountView>, Audited {
+
+    @Override
+    public AuditTarget auditTarget() {
+        return AuditTarget.of("ACCOUNT", accountId);
+    }
+
+    @Override
+    public Map<String, String> auditDetails() {
+        return Map.of("role", String.valueOf(role));
+    }
+}

@@ -1,6 +1,7 @@
 package com.alex.unijourneybackend.infrastructure.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -53,6 +54,36 @@ class FlywaySchemaIntegrationTest {
         assertThat(count("study.study_plan_courses")).isPositive();
         assertThat(count("people.students")).isPositive();
         assertThat(count("academic.examination_appeals")).isPositive();
+    }
+
+    @Test
+    void auditRecordsCannotBeChanged() {
+        insertAuditRecord("now()");
+
+        assertThatThrownBy(() -> em.createNativeQuery("update audit.audit_event set actor = 'someone else'").executeUpdate())
+            .hasStackTraceContaining("append-only");
+    }
+
+    @Test
+    void recentAuditRecordsCannotBeDeleted() {
+        insertAuditRecord("now() - interval '1 day'");
+
+        assertThatThrownBy(() -> em.createNativeQuery("delete from audit.audit_event").executeUpdate())
+            .hasStackTraceContaining("younger than one year");
+    }
+
+    @Test
+    void auditRecordsPastTheMinimumRetentionCanBeDeleted() {
+        insertAuditRecord("now() - interval '2 years'");
+
+        assertThat(em.createNativeQuery("delete from audit.audit_event").executeUpdate()).isEqualTo(1);
+    }
+
+    private void insertAuditRecord(String occurredAt) {
+        em.createNativeQuery("""
+            insert into audit.audit_event (id, occurred_at, actor, action, target_type, target_id, outcome)
+            values (gen_random_uuid(), %s, 'admin@example.com', 'UNLOCK_ACCOUNT', 'ACCOUNT', 'x', 'SUCCESS')
+            """.formatted(occurredAt)).executeUpdate();
     }
 
     private long count(String table) {

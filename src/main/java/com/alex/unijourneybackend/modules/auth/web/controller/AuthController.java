@@ -26,6 +26,7 @@ import com.alex.unijourneybackend.common.domain.exception.InvalidCredentialsExce
 import com.alex.unijourneybackend.common.domain.exception.PasswordExpiredException;
 import com.alex.unijourneybackend.common.domain.exception.RoleNotGrantedException;
 import com.alex.unijourneybackend.common.domain.exception.TooManyRequestsException;
+import com.alex.unijourneybackend.modules.auth.application.service.AuthenticationAudit;
 import com.alex.unijourneybackend.modules.auth.application.service.LoginAttemptService;
 import com.alex.unijourneybackend.modules.auth.application.service.RedirectLoginService;
 import com.alex.unijourneybackend.modules.auth.infrastructure.security.session.AccountSessionService.SessionAccount;
@@ -56,19 +57,22 @@ public class AuthController {
     private final LoginAttemptService attemptService;
     private final ClientIpResolver clientIpResolver;
     private final AccountSessionService sessions;
+    private final AuthenticationAudit audit;
 
     public AuthController(
         AuthenticationManager manager,
         RedirectLoginService redirectService,
         LoginAttemptService attemptService,
         ClientIpResolver clientIpResolver,
-        AccountSessionService sessions
+        AccountSessionService sessions,
+        AuthenticationAudit audit
     ) {
         this.manager = manager;
         this.redirectService = redirectService;
         this.attemptService = attemptService;
         this.clientIpResolver = clientIpResolver;
         this.sessions = sessions;
+        this.audit = audit;
     }
 
 
@@ -101,7 +105,9 @@ public class AuthController {
             return ResponseEntity.status(HttpServletResponse.SC_UNAUTHORIZED).build();
 
         RoleType role = RoleType.parse(body.role()).orElseThrow(() -> new RoleNotGrantedException(body.role()));
-        return ResponseEntity.ok(toResponse(sessions.switchActiveRole(authentication, role, request), "Active role changed"));
+        SessionAccount account = sessions.switchActiveRole(authentication, role, request);
+        audit.activeRoleChanged(account.username(), role.name(), clientIpResolver.resolve(request));
+        return ResponseEntity.ok(toResponse(account, "Active role changed"));
     }
 
 
@@ -147,6 +153,7 @@ public class AuthController {
 
             saveSecurityContext(authentication, httpRequest);
             attemptService.onLoginSuccess(ip, loginRequest.username());
+            audit.signedIn(authentication.getName(), "password", ip);
 
             // a single role is selected automatically; with several the client asks which one
             return ResponseEntity.ok(toResponse(AccountSessionService.describe(authentication), "Login successful"));
@@ -163,6 +170,7 @@ public class AuthController {
                 // DaoAuthenticationProvider): the caller knows the password, so a specific answer
                 // reveals nothing and the attempt is not counted as a failure.
                 logger.info("Login with an expired password for ip={}", ip);
+                audit.signInFailed(loginRequest.username(), "PASSWORD_EXPIRED", ip);
                 throw new PasswordExpiredException(ex);
 
             } catch (AuthenticationException ex) {
@@ -183,6 +191,8 @@ public class AuthController {
              */
             logger.warn("Login failed for ip={} reason={}", ip, ex.getClass().getSimpleName());
             attemptService.onLoginFailure(ip, loginRequest.username());
+            // the audit keeps the real reason (bad password, locked, ...); the client never sees it
+            audit.signInFailed(loginRequest.username(), ex.getClass().getSimpleName(), ip);
             throw new InvalidCredentialsException(ex);
         }
     }

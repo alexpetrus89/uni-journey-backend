@@ -111,6 +111,7 @@ class AuthorizationRulesTest {
         new Endpoint(HttpMethod.POST, "/api/v1/me/profiles/professor", Access.AUTHENTICATED),
         new Endpoint(HttpMethod.GET, "/api/v1/me/account", Access.AUTHENTICATED),
         new Endpoint(HttpMethod.GET, "/api/v1/accounts/locked", Access.ADMIN),
+        new Endpoint(HttpMethod.GET, "/api/v1/audit-events", Access.ADMIN),
         new Endpoint(HttpMethod.POST, "/api/v1/accounts/00000000-0000-0000-0000-000000000001/unlock", Access.ADMIN),
         new Endpoint(HttpMethod.PUT, "/api/v1/accounts/00000000-0000-0000-0000-000000000001/password", Access.ADMIN),
         new Endpoint(HttpMethod.PUT, "/api/v1/me/account/contact", Access.AUTHENTICATED),

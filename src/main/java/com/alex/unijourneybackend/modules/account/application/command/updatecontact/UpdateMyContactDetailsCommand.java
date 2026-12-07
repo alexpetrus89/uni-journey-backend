@@ -1,5 +1,7 @@
 package com.alex.unijourneybackend.modules.account.application.command.updatecontact;
 
+import com.alex.unijourneybackend.common.application.audit.AuditTarget;
+import com.alex.unijourneybackend.common.application.audit.Audited;
 import com.alex.unijourneybackend.common.application.bus.command.Command;
 import com.alex.unijourneybackend.modules.account.application.readmodel.MyAccountView;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.Address;
@@ -36,4 +38,10 @@ public record UpdateMyContactDetailsCommand(
     @NotBlank(message = "Phone number is required")
     @Pattern(regexp = PhoneNumber.REGEX, message = PhoneNumber.FORMAT_MESSAGE)
     String phone
-) implements Command<MyAccountView> {}
+) implements Command<MyAccountView>, Audited {
+
+    @Override
+    public AuditTarget auditTarget() {
+        return AuditTarget.of("ACCOUNT", username);
+    }
+}

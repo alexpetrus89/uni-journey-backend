@@ -1,5 +1,9 @@
 package com.alex.unijourneybackend.modules.student.application.command.addprofile;
 
+import java.util.Map;
+
+import com.alex.unijourneybackend.common.application.audit.AuditTarget;
+import com.alex.unijourneybackend.common.application.audit.Audited;
 import com.alex.unijourneybackend.common.application.bus.command.Command;
 import com.alex.unijourneybackend.modules.user.application.readmodel.AccountRolesView;
 
@@ -15,4 +19,15 @@ public record AddMyStudentProfileCommand(
 
     @NotBlank(message = "ordering is required")
     String ordering
-) implements Command<AccountRolesView> {}
+) implements Command<AccountRolesView>, Audited {
+
+    @Override
+    public AuditTarget auditTarget() {
+        return AuditTarget.of("ACCOUNT", username);
+    }
+
+    @Override
+    public Map<String, String> auditDetails() {
+        return Map.of("role", "STUDENT");
+    }
+}

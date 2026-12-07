@@ -28,6 +28,7 @@
     "adminUrls": [
         "/api/v1/accounts/**",
         "/api/v1/admins/**",
+        "/api/v1/audit-events/**",
 
         "/api/v1/students/**",
         "/api/v1/professors/**",

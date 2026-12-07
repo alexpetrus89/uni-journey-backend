@@ -7,15 +7,17 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.web.authentication.SimpleUrlAuthenticationSuccessHandler;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.stereotype.Component;
 
+import com.alex.unijourneybackend.modules.auth.application.service.AuthenticationAudit;
 import com.alex.unijourneybackend.modules.auth.application.service.RedirectLoginService;
 import com.alex.unijourneybackend.modules.auth.infrastructure.security.oauth2.user.FederatedUser;
-import com.alex.unijourneybackend.modules.auth.infrastructure.security.session.AccountSessionService;
 import com.alex.unijourneybackend.modules.auth.infrastructure.security.session.AccountSessionService.SessionAccount;
+import com.alex.unijourneybackend.modules.auth.infrastructure.security.session.AccountSessionService;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -63,11 +65,13 @@ public class UniJourneyOAuth2AuthenticationSuccessHandler extends SimpleUrlAuthe
 
     // instance variables
     private final RedirectLoginService redirectLoginService;
+    private final AuthenticationAudit audit;
     private final SecurityContextRepository securityContextRepository = new HttpSessionSecurityContextRepository();
 
     // constructor
-    public UniJourneyOAuth2AuthenticationSuccessHandler(RedirectLoginService redirectLoginService) {
+    public UniJourneyOAuth2AuthenticationSuccessHandler(RedirectLoginService redirectLoginService, AuthenticationAudit audit) {
         this.redirectLoginService = redirectLoginService;
+        this.audit = audit;
     }
 
     @Override
@@ -98,11 +102,19 @@ public class UniJourneyOAuth2AuthenticationSuccessHandler extends SimpleUrlAuthe
         context.setAuthentication(authToken);
         SecurityContextHolder.setContext(context);
         securityContextRepository.saveContext(context, request, response);   // salvataggio esplicito
+        audit.signedIn(userDetails.getUsername(), providerOf(authentication), request.getRemoteAddr());
 
         // one role: its home; several: the frontend asks which role to act with
         SessionAccount account = AccountSessionService.describe(authToken);
         response.sendRedirect(redirectLoginService.resolveRedirectUrl(account.activeRole(), account.roles().size()));
 
+    }
+
+    /** "google" / "github": the registration id of the OAuth2 client used to sign in. */
+    private static String providerOf(Authentication authentication) {
+        return authentication instanceof OAuth2AuthenticationToken oauth
+            ? oauth.getAuthorizedClientRegistrationId()
+            : "oauth2";
     }
 
 
