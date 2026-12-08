@@ -1,0 +1,20 @@
+# Redis node configuration, rendered by the redis-secrets Vault Agent. node-entrypoint.sh copies
+# it to /data/redis.conf at every start and keeps only the node's role (the "replicaof" line,
+# which Sentinel rewrites after a failover).
+port 6379
+protected-mode no
+
+# Users and permissions: users.acl (no anonymous "default" user).
+aclfile /config/users.acl
+
+# Persistence: AOF fsync'd every second (a crash loses at most ~1 s), plus an RDB snapshot.
+appendonly yes
+appendfsync everysec
+save 60 1
+loglevel notice
+
+# How a replica logs in to the primary (ACL user "replication").
+masteruser replication
+{{- with secret "secret/data/uni-journey/redis-internal" }}
+masterauth {{ .Data.data.REDIS_REPLICATION_PASSWORD }}
+{{- end }}

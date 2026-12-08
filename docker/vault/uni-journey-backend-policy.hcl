@@ -5,6 +5,12 @@ path "secret/data/uni-journey/backend" {
   capabilities = ["read"]
 }
 
+# Redis user and Sentinel password (REDIS_USERNAME / REDIS_PASSWORD / REDIS_SENTINEL_PASSWORD).
+# Not redis-internal: replication, Sentinel-to-node and exporter passwords stay with the agent.
+path "secret/data/uni-journey/redis" {
+  capabilities = ["read"]
+}
+
 # RabbitMQ user for the STOMP broker relay (RABBITMQ_STOMP_USERNAME / RABBITMQ_STOMP_PASSWORD).
 path "secret/data/uni-journey/rabbitmq" {
   capabilities = ["read"]

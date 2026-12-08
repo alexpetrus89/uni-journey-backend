@@ -50,13 +50,13 @@ groups:
             params:
             - 1
   - uid: uj-redis-down
-    title: Redis down
+    title: Redis has no primary
     condition: C
     for: 1m
     noDataState: Alerting
     execErrState: Error
     annotations:
-      summary: Redis does not answer (sessions and sign-ins fail)
+      summary: No reachable Redis primary (sessions and sign-ins fail)
       runbook_url: docs/runbooks/alerts.md#redis-down
     labels:
       severity: critical
@@ -69,7 +69,49 @@ groups:
       datasourceUid: Prometheus
       model:
         refId: A
-        expr: min(redis_up) * min(up{job="redis"})
+        expr: sum(redis_instance_info{role="master"} * on(instance) group_left redis_up)
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: lt
+            params:
+            - 1
+  - uid: uj-redis-node-down
+    title: Redis node down
+    condition: C
+    for: 2m
+    noDataState: Alerting
+    execErrState: Error
+    annotations:
+      summary: A Redis node does not answer (less redundancy, no outage yet)
+      runbook_url: docs/runbooks/alerts.md#redis-node-down
+    labels:
+      severity: warning
+      service: unijourney-redis
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: Prometheus
+      model:
+        refId: A
+        expr: min(redis_up)
         instant: true
         intervalMs: 1000
         maxDataPoints: 43200

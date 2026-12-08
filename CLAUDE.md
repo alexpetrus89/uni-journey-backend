@@ -36,7 +36,9 @@ Tests (`src/test/java`):
 - `architecture/ModularityTests` (Spring Modulith) verifies module boundaries and writes the module docs.
 - `infrastructure/persistence/FlywaySchemaIntegrationTest` (Testcontainers, needs Docker) migrates an
   empty Postgres with schema + dev seed and starts Hibernate with `ddl-auto=validate`.
-- Other Testcontainers tests (need Docker): Redis (`RedisLoginAttemptCounterIntegrationTest`),
+- Other Testcontainers tests (need Docker): Redis (`RedisLoginAttemptCounterIntegrationTest`,
+  `RedisAclIntegrationTest`: the real ACL file; `RedisSentinelFailoverIntegrationTest`: a real
+  failover with the real templates and entrypoints),
   Postgres (`UserFailedLoginIntegrationTest`), RabbitMQ (`StompRelayMultiInstanceIntegrationTest`:
   two Spring instances share one broker).
 - `architecture/EndpointAccessMappingTest` fails when a controller endpoint is missing from
@@ -168,6 +170,12 @@ referenced by the exam history.
 - HTTP sessions live in Redis (Spring Session), so session attributes and the security principal
   (`SecurityUserAdapter`, `CustomOidcUser`, `CustomOAuth2User`) must stay `Serializable`.
   Per-IP login attempts are counted in Redis (`RedisLoginAttemptCounter`).
+- Redis runs as a primary + two replicas + three Sentinels (`docker/redis/`); the backend reaches it
+  through Sentinel with profile `redis-sentinel` (set by `start.ps1` and the `app` container),
+  standalone otherwise (tests, e2e). ACL users from Vault (`secret/uni-journey/redis`, setup
+  `docker/vault/setup-redis.ps1`): the backend user may touch only `unijourney:*` keys and no
+  `@dangerous` command, so every key the backend writes must start with `unijourney:` (cache keys
+  get `unijourney:cache:`) and never use `KEYS`. Runbook: `docs/runbooks/redis-sentinel.md`.
 - Caching: Redis `CacheManager` in `infrastructure/cache/redis`; cache read models (records),
   not domain objects or web DTOs.
 - Secrets (DB, mail, OAuth2, Redis, etc.) are sourced from HashiCorp Vault
@@ -183,7 +191,7 @@ referenced by the exam history.
   readable only by AppRole `postgres-bootstrap`, not by the backend). The one-shot `postgres-secrets`
   Vault Agent renders them into a Docker volume before Postgres starts — never write them to host files.
   Setup: `docker/vault/setup-postgres-bootstrap.ps1`.
-- Local infra (Postgres, Redis, Kafka+Kafka UI, RabbitMQ, Nginx, Vault+proxy, Loki/Alloy/Tempo/Prometheus/
+- Local infra (Postgres, Redis+Sentinel, Kafka+Kafka UI, RabbitMQ, Nginx, Vault+proxy, Loki/Alloy/Tempo/Prometheus/
   Grafana/cAdvisor/redis-exporter, nightly postgres-backup) is a single Compose project `unijourney`: `docker/compose.yaml` `include`s one
   `docker/<area>/compose.yaml` per area, all on the same network (reach services by service name).
   Observability services are behind the `observability` profile, the backend container behind `app`.

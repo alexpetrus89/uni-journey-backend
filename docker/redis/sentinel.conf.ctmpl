@@ -1,0 +1,26 @@
+# Sentinel configuration, rendered by the redis-secrets Vault Agent. sentinel-entrypoint.sh
+# copies it to /data/sentinel.conf only the first time: Sentinel then rewrites that file with what
+# it learns (current primary, replicas, other sentinels, epochs), which must survive a restart.
+port 26379
+
+# Docker: nodes and sentinels are known by service name, not by container IP.
+sentinel resolve-hostnames yes
+sentinel announce-hostnames yes
+
+# Clients (the backend) and the other sentinels must authenticate to this sentinel.
+{{- with secret "secret/data/uni-journey/redis" }}
+requirepass {{ .Data.data.REDIS_SENTINEL_PASSWORD }}
+sentinel sentinel-pass {{ .Data.data.REDIS_SENTINEL_PASSWORD }}
+{{- end }}
+
+# Watch the primary "unijourney", first at redis-1. Quorum 2: two of the three sentinels must
+# agree that it is down before a failover starts.
+sentinel monitor unijourney redis-1 6379 2
+{{- with secret "secret/data/uni-journey/redis-internal" }}
+sentinel auth-user unijourney sentinel
+sentinel auth-pass unijourney {{ .Data.data.REDIS_SENTINEL_NODE_PASSWORD }}
+{{- end }}
+# Down after 5 s without a valid answer; one replica resyncs at a time after a failover.
+sentinel down-after-milliseconds unijourney 5000
+sentinel failover-timeout unijourney 30000
+sentinel parallel-syncs unijourney 1

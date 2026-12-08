@@ -196,6 +196,17 @@ if (-not $proxyOk) {
 
 Write-Host "✅ Vault Proxy can access application secrets."
 
+# Redis (ACL users, Sentinel passwords) and RabbitMQ get their credentials from Vault through
+# one-shot agents, which need the AppRoles written by the setup scripts.
+docker volume inspect redis_bootstrap_approle *> $null
+if ($LASTEXITCODE -ne 0) {
+    Write-Host ""
+    Write-Host "🛑 Redis is not set up yet. Run once (it asks for a Vault admin token):"
+    Write-Host ""
+    Write-Host "   .\docker\vault\setup-redis.ps1"
+    exit 1
+}
+
 # RabbitMQ (STOMP broker for WebSocket) gets its user from Vault through the one-shot
 # rabbitmq-secrets agent, which needs the AppRole written by setup-rabbitmq.ps1.
 docker volume inspect rabbitmq_bootstrap_approle *> $null
@@ -216,7 +227,9 @@ if ($LASTEXITCODE -ne 0) {
 Write-Host ""
 Write-Host "🚀 Starting the rest of the stack and waiting until it's healthy..."
 
-Invoke-Compose @("up", "-d", "--wait", "--wait-timeout", "$waitTimeoutSeconds")
+# --remove-orphans: containers of services that no longer exist (e.g. the former single "redis",
+# now redis-1..3 + sentinels) would otherwise keep running and hold their ports.
+Invoke-Compose @("up", "-d", "--wait", "--wait-timeout", "$waitTimeoutSeconds", "--remove-orphans")
 
 Write-Host ""
 Write-Host "✅ All containers are healthy:"
@@ -239,8 +252,9 @@ Write-Host ""
 Write-Host "🟢 Starting Spring Boot..."
 
 Set-Location $scriptDir
-# dev profile: adds the demo/QA data in db/seed to the Flyway migrations.
-if (-not $env:SPRING_PROFILES_ACTIVE) { $env:SPRING_PROFILES_ACTIVE = "dev" }
+# dev: adds the demo/QA data in db/seed to the Flyway migrations.
+# redis-sentinel: Redis through the three sentinels (application-redis-sentinel.properties).
+if (-not $env:SPRING_PROFILES_ACTIVE) { $env:SPRING_PROFILES_ACTIVE = "dev,redis-sentinel" }
 # traces go to Tempo only when it runs (observability profile)
 if (-not $env:TRACING_EXPORT_ENABLED) { $env:TRACING_EXPORT_ENABLED = if ($SkipObservability) { "false" } else { "true" } }
 & "$scriptDir\mvnw.cmd" clean spring-boot:run

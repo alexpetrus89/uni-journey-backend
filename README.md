@@ -7,8 +7,8 @@ The frontend (Angular) lives in `uni-journey-frontend`.
 - **Architecture:** modular monolith, hexagonal modules with CQRS (command/query bus), Spring
   Modulith boundaries checked by tests, HATEOAS (HAL) APIs. Details for contributors in
   [`CLAUDE.md`](CLAUDE.md).
-- **Data:** PostgreSQL with Flyway (the only source of truth for the schema), Redis for HTTP
-  sessions, sign-in rate limits and cache.
+- **Data:** PostgreSQL with Flyway (the only source of truth for the schema), Redis (primary,
+  two replicas, Sentinel failover, ACL users) for HTTP sessions, sign-in rate limits and cache.
 - **Events:** transactional outbox, then Kafka, then an idempotent inbox, then e-mail and
   WebSocket notifications. WebSocket goes through RabbitMQ (STOMP relay), so it works with more
   than one instance.
@@ -42,6 +42,7 @@ The secrets never live in files: Vault holds them. Do these steps once:
    - `.\docker\vault\setup-postgres-bootstrap.ps1`: the Postgres superuser, readable only by the
      Postgres bootstrap agent;
    - `.\docker\vault\setup-database-engine.ps1`: dynamic Postgres users for the backend;
+   - `.\docker\vault\setup-redis.ps1`: Redis users (ACL) and Sentinel passwords;
    - `.\docker\vault\setup-rabbitmq.ps1`: the RabbitMQ user.
 
 ## Everyday
@@ -67,3 +68,4 @@ After every restart of the Vault container, unseal it again (`start.ps1` tells y
 - [Alerts runbook](docs/runbooks/alerts.md): what each Grafana alert means and what to check
 - [Backup and restore](docs/runbooks/backup-and-restore.md)
 - [Running more than one instance](docs/runbooks/multiple-instances.md)
+- [Redis: ACL and Sentinel](docs/runbooks/redis-sentinel.md)

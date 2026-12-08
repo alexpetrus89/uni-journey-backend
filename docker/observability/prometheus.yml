@@ -7,9 +7,23 @@ scrape_configs:
   static_configs:
   - targets: [ 'cadvisor:8080' ]
 
+# One exporter, three Redis nodes: Prometheus asks redis-exporter:9121/scrape?target=<node>.
+# The ACL user is part of the target: the exporter looks its password up by this exact URI.
 - job_name: redis
+  metrics_path: /scrape
   static_configs:
-  - targets: [ 'redis-exporter:9121' ]
+  - targets:
+    - redis://redis-exporter@redis-1:6379
+    - redis://redis-exporter@redis-2:6379
+    - redis://redis-exporter@redis-3:6379
+  relabel_configs:
+  - source_labels: [ __address__ ]
+    target_label: __param_target
+  - source_labels: [ __param_target ]
+    regex: 'redis://[^@]+@([^:]+):.*'
+    target_label: instance
+  - target_label: __address__
+    replacement: redis-exporter:9121
 
 - job_name: rabbitmq
   static_configs:

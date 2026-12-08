@@ -1,22 +1,218 @@
+# Redis with high availability: one primary and two replicas, watched by three Sentinels.
+# If the primary stops answering, the sentinels agree (quorum 2) and promote a replica; the
+# backend asks the sentinels where the primary is (spring.data.redis.sentinel.*, profile
+# redis-sentinel). Operations: docs/runbooks/redis-sentinel.md.
+#
+# Users and passwords: ACL (users.acl) from Vault, rendered by the one-shot redis-secrets agent
+# into Docker volumes. Setup once: docker/vault/setup-redis.ps1.
 services:
-  redis:
+  redis-secrets:
+    image: hashicorp/vault:1.20
+    container_name: unijourney-redis-secrets
+    entrypoint:
+      - sh
+      - -c
+      - chown vault:vault /vault/secrets /vault/exporter && exec su-exec vault vault agent -config=/vault/config/redis-secrets.hcl
+    volumes:
+      - ../vault/agent/redis-secrets.hcl:/vault/config/redis-secrets.hcl:ro
+      - ./users.acl.ctmpl:/vault/templates/users.acl.ctmpl:ro
+      - ./redis.conf.ctmpl:/vault/templates/redis.conf.ctmpl:ro
+      - ./sentinel.conf.ctmpl:/vault/templates/sentinel.conf.ctmpl:ro
+      - ./exporter-passwords.json.ctmpl:/vault/templates/exporter-passwords.json.ctmpl:ro
+      - redis_bootstrap_approle:/vault/approle
+      - redis_config:/vault/secrets
+      - redis_exporter_config:/vault/exporter
+    depends_on:
+      vault:
+        condition: service_healthy
+    restart: "no"
+
+  redis-1:
     image: redis:7.4-alpine
-    container_name: unijourney-redis
-    # AOF (append-only file) fsync'd every second: a restart loses at most ~1 s of sessions and
-    # sign-in counters. The RDB snapshot (--save) stays as a compact second copy.
-    command: redis-server --appendonly yes --appendfsync everysec --save 60 1 --loglevel warning
+    container_name: unijourney-redis-1
+    command: ["sh", "/scripts/node-entrypoint.sh"]
+    environment:
+      ANNOUNCE_HOST: redis-1
     ports:
-      # No password configured: never publish beyond localhost.
-      - "127.0.0.1:6379:6379"
+      - "127.0.0.1:6379:6379"   # for the backend running on the host (see app.redis.address-mapping)
     volumes:
       - redis_data:/data
+      - redis_config:/config:ro
+      - ./node-entrypoint.sh:/scripts/node-entrypoint.sh:ro
+    depends_on:
+      redis-secrets:
+        condition: service_completed_successfully
     healthcheck:
-      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      # The process answers; with no anonymous user it answers NOAUTH, which is fine here.
+      test: ["CMD-SHELL", "redis-cli ping 2>&1 | grep -qE 'PONG|NOAUTH'"]
       interval: 5s
       timeout: 3s
       retries: 10
     restart: unless-stopped
 
+  redis-2:
+    image: redis:7.4-alpine
+    container_name: unijourney-redis-2
+    command: ["sh", "/scripts/node-entrypoint.sh"]
+    environment:
+      ANNOUNCE_HOST: redis-2
+      REPLICA_OF: redis-1
+    ports:
+      - "127.0.0.1:6380:6379"   # for the backend running on the host (see app.redis.address-mapping)
+    volumes:
+      - redis_2_data:/data
+      - redis_config:/config:ro
+      - ./node-entrypoint.sh:/scripts/node-entrypoint.sh:ro
+    depends_on:
+      redis-secrets:
+        condition: service_completed_successfully
+    healthcheck:
+      # The process answers; with no anonymous user it answers NOAUTH, which is fine here.
+      test: ["CMD-SHELL", "redis-cli ping 2>&1 | grep -qE 'PONG|NOAUTH'"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  redis-3:
+    image: redis:7.4-alpine
+    container_name: unijourney-redis-3
+    command: ["sh", "/scripts/node-entrypoint.sh"]
+    environment:
+      ANNOUNCE_HOST: redis-3
+      REPLICA_OF: redis-1
+    ports:
+      - "127.0.0.1:6381:6379"   # for the backend running on the host (see app.redis.address-mapping)
+    volumes:
+      - redis_3_data:/data
+      - redis_config:/config:ro
+      - ./node-entrypoint.sh:/scripts/node-entrypoint.sh:ro
+    depends_on:
+      redis-secrets:
+        condition: service_completed_successfully
+    healthcheck:
+      # The process answers; with no anonymous user it answers NOAUTH, which is fine here.
+      test: ["CMD-SHELL", "redis-cli ping 2>&1 | grep -qE 'PONG|NOAUTH'"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  sentinel-1:
+    image: redis:7.4-alpine
+    container_name: unijourney-sentinel-1
+    command: ["sh", "/scripts/sentinel-entrypoint.sh"]
+    environment:
+      ANNOUNCE_HOST: sentinel-1
+    ports:
+      - "127.0.0.1:26379:26379"
+    volumes:
+      - redis_sentinel_1_data:/data
+      - redis_config:/config:ro
+      - ./sentinel-entrypoint.sh:/scripts/sentinel-entrypoint.sh:ro
+    depends_on:
+      # started, not healthy: after a failover any node may be the one that is down
+      redis-1:
+        condition: service_started
+      redis-2:
+        condition: service_started
+      redis-3:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -p 26379 ping 2>&1 | grep -qE 'PONG|NOAUTH'"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  sentinel-2:
+    image: redis:7.4-alpine
+    container_name: unijourney-sentinel-2
+    command: ["sh", "/scripts/sentinel-entrypoint.sh"]
+    environment:
+      ANNOUNCE_HOST: sentinel-2
+    ports:
+      - "127.0.0.1:26380:26379"
+    volumes:
+      - redis_sentinel_2_data:/data
+      - redis_config:/config:ro
+      - ./sentinel-entrypoint.sh:/scripts/sentinel-entrypoint.sh:ro
+    depends_on:
+      # started, not healthy: after a failover any node may be the one that is down
+      redis-1:
+        condition: service_started
+      redis-2:
+        condition: service_started
+      redis-3:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -p 26379 ping 2>&1 | grep -qE 'PONG|NOAUTH'"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  sentinel-3:
+    image: redis:7.4-alpine
+    container_name: unijourney-sentinel-3
+    command: ["sh", "/scripts/sentinel-entrypoint.sh"]
+    environment:
+      ANNOUNCE_HOST: sentinel-3
+    ports:
+      - "127.0.0.1:26381:26379"
+    volumes:
+      - redis_sentinel_3_data:/data
+      - redis_config:/config:ro
+      - ./sentinel-entrypoint.sh:/scripts/sentinel-entrypoint.sh:ro
+    depends_on:
+      # started, not healthy: after a failover any node may be the one that is down
+      redis-1:
+        condition: service_started
+      redis-2:
+        condition: service_started
+      redis-3:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -p 26379 ping 2>&1 | grep -qE 'PONG|NOAUTH'"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  redis-exporter:
+    # Turns Redis INFO into Prometheus metrics. Multi-target: Prometheus asks /scrape?target=...
+    # for each node (job "redis"); the password per node comes from the Vault-rendered file.
+    image: oliver006/redis_exporter:v1.92.1
+    container_name: unijourney-redis-exporter
+    profiles: [observability]
+    # No published port: scraped by Prometheus on redis-exporter:9121.
+    environment:
+      REDIS_PASSWORD_FILE: /config/exporter-passwords.json
+    volumes:
+      - redis_exporter_config:/config:ro
+    depends_on:
+      redis-secrets:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
 volumes:
   redis_data:
+    # The former single node's data: redis-1 keeps it.
     name: redis_redis_data
+  redis_2_data:
+    name: redis_redis_2_data
+  redis_3_data:
+    name: redis_redis_3_data
+  redis_sentinel_1_data:
+    name: redis_sentinel_1_data
+  redis_sentinel_2_data:
+    name: redis_sentinel_2_data
+  redis_sentinel_3_data:
+    name: redis_sentinel_3_data
+  # Rendered by redis-secrets; Docker-internal, never on the host filesystem.
+  redis_config:
+  redis_exporter_config:
+  redis_bootstrap_approle:
+    # Provisioned by docker/vault/setup-redis.ps1 (role-id / secret-id).
+    name: redis_bootstrap_approle
+    external: true

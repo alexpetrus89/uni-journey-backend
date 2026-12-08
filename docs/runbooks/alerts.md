@@ -20,23 +20,41 @@ to answer.
 
 ## redis-down
 
-**Rule:** `min(redis_up) * min(up{job="redis"}) < 1` for 1 minute (critical). Also fires when
-the exporter has no data at all.
+**Rule:** "Redis has no primary": `sum(redis_instance_info{role="master"} * on(instance) group_left redis_up) < 1`
+for 1 minute (critical). Also fires when the exporter has no data at all.
 
-Redis holds the HTTP sessions, the sign-in IP limit and the cache. While it is down:
+No Redis node answers as primary: Sentinel could not fail over (fewer than 2 sentinels agree, or
+no healthy replica). Redis holds the HTTP sessions, the sign-in IP limit and the cache, so:
 
-- every signed-in request fails (no session store): users see errors and must sign in again
-  afterwards;
+- every signed-in request fails (no session store): users must sign in again afterwards;
 - sign-ins still work but the per-IP limit is skipped (fail open, counted by
   `unijourney_login_ip_limit_unavailable_total`); the per-account lock and nginx `limit_req`
   still apply;
 - the cache falls back to the database (slower, logged as warnings).
 
-1. `docker ps --filter name=unijourney-redis` and `docker logs unijourney-redis`.
-2. Memory: `docker exec unijourney-redis redis-cli INFO memory` (`used_memory_human`,
-   `maxmemory`). An out-of-memory Redis refuses writes.
-3. Restart: `docker compose -f docker/compose.yaml up -d redis`. Data comes back from the AOF
-   (at most ~1 s lost); the backend reconnects by itself.
+1. Which nodes run: `docker ps --filter name=unijourney-redis --filter name=unijourney-sentinel`.
+2. What the sentinels think (password from Vault, `secret/uni-journey/redis`, key
+   `REDIS_SENTINEL_PASSWORD`):
+   `docker exec -it unijourney-sentinel-1 redis-cli -p 26379 --askpass SENTINEL MASTER unijourney`
+   (`flags`, `num-slaves`, `num-other-sentinels`, `quorum`).
+3. Logs of the sentinels (`docker logs unijourney-sentinel-1`): `+sdown` / `+odown` (down for one /
+   for the quorum), `+switch-master` (failover done), `-failover-abort-*` (why it did not happen).
+4. Restart the nodes: `docker compose -f docker/compose.yaml up -d redis-1 redis-2 redis-3`. Data
+   comes back from the AOF (at most ~1 s lost); the sentinels find the primary again and the backend
+   reconnects by itself.
+
+Details: [redis-sentinel.md](redis-sentinel.md).
+
+## redis-node-down
+
+**Rule:** `min(redis_up) < 1` for 2 minutes (warning).
+
+One node (primary or replica) does not answer. If it was the primary, Sentinel has already promoted a
+replica and the application works; what is lost is redundancy: one more failure and Redis is down.
+
+1. `docker ps -a --filter name=unijourney-redis` and the node's logs.
+2. Start it again (`docker compose -f docker/compose.yaml up -d redis-N`): it rejoins as a replica of
+   the current primary (Sentinel reconfigures it).
 
 ## rabbitmq-down
 

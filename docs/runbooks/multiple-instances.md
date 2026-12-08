@@ -4,7 +4,7 @@ Everything an instance shares with the others lives outside the process:
 
 | State | Where | How the instances share it |
 |---|---|---|
-| HTTP sessions, sign-in IP limit, cache | Redis | any instance can serve any request |
+| HTTP sessions, sign-in IP limit, cache | Redis (primary + 2 replicas, Sentinel) | any instance can serve any request |
 | Nightly jobs | ShedLock (`public.shedlock`) | one instance per run |
 | Outbox, notification deliveries | Postgres, `FOR UPDATE SKIP LOCKED` | each row claimed by one instance |
 | Domain events | Kafka consumer group | partitions split across instances; the inbox drops duplicates |

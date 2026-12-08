@@ -1,0 +1,20 @@
+{{- /* Redis ACL users, rendered by the redis-secrets Vault Agent (docker/vault/agent/redis-secrets.hcl).
+   Every node loads the same file (aclfile), so a replica promoted by Sentinel accepts the same users.
+   Least privilege, one user per client:
+   - backend: only its keys (sessions, sign-in limits, cache: all under unijourney:), every command
+     except the @dangerous ones (FLUSHALL, KEYS, CONFIG, DEBUG, SHUTDOWN...) plus INFO for the
+     health check, no Pub/Sub;
+   - replication: what a replica needs to copy the primary;
+   - sentinel: what Sentinel needs to monitor and reconfigure the nodes (Redis docs, "Sentinel and ACL");
+   - redis-exporter: statistics only, never a key or a value;
+   - default: off, otherwise Redis would create it with no password and every right.
+   No comment lines below: this is an ACL file, one user per line. */}}
+{{- with secret "secret/data/uni-journey/redis" }}
+user {{ .Data.data.REDIS_USERNAME }} on >{{ .Data.data.REDIS_PASSWORD }} resetchannels ~unijourney:* +@all -@dangerous +info
+{{- end }}
+{{- with secret "secret/data/uni-journey/redis-internal" }}
+user replication on >{{ .Data.data.REDIS_REPLICATION_PASSWORD }} -@all +psync +replconf +ping
+user sentinel on >{{ .Data.data.REDIS_SENTINEL_NODE_PASSWORD }} allchannels -@all +multi +exec +slaveof +replicaof +ping +subscribe +publish +config|rewrite +role +info +client|setname +client|kill +script|kill
+user redis-exporter on >{{ .Data.data.REDIS_EXPORTER_PASSWORD }} -@all +@connection +info +config|get +slowlog|get +latency|latest +client|list +dbsize
+{{- end }}
+user default off resetpass resetkeys resetchannels -@all

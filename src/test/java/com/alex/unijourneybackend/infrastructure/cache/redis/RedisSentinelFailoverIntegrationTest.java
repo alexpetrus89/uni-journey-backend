@@ -1,0 +1,139 @@
+package com.alex.unijourneybackend.infrastructure.cache.redis;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
+
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.springframework.data.redis.connection.RedisPassword;
+import org.springframework.data.redis.connection.RedisSentinelConfiguration;
+import org.springframework.data.redis.connection.lettuce.LettuceClientConfiguration;
+import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.containers.Network;
+
+import io.lettuce.core.RedisClient;
+import io.lettuce.core.RedisURI;
+import io.lettuce.core.api.StatefulRedisConnection;
+import io.lettuce.core.resource.ClientResources;
+import io.lettuce.core.resource.DefaultClientResources;
+import io.lettuce.core.sentinel.api.StatefulRedisSentinelConnection;
+
+/**
+ * Real failover with the files of docker/redis: a primary, a replica and three sentinels. The
+ * backend's connection (Spring Data Redis + Lettuce, configured like application-redis-sentinel)
+ * keeps working after the primary disappears, against the promoted replica, with the data written
+ * before. The test runs on the host, outside the Docker network, exactly like start.ps1's backend:
+ * the sentinels answer "redis-2:6379" and {@link RedisAddressMapping} turns it into the published
+ * port. Requires Docker; about a minute.
+ */
+class RedisSentinelFailoverIntegrationTest {
+
+    private static Network network;
+    private static GenericContainer<?> redis1;
+    private static GenericContainer<?> redis2;
+    private static List<GenericContainer<?>> sentinels;
+    private static ClientResources clientResources;
+    private static LettuceConnectionFactory connectionFactory;
+    private static RedisClient sentinelClient;
+
+    @BeforeAll
+    static void startTopology() {
+        network = Network.newNetwork();
+        redis1 = RedisStack.node(network, "redis-1", null);
+        redis1.start();
+        redis2 = RedisStack.node(network, "redis-2", "redis-1");
+        redis2.start();
+        sentinels = List.of(
+            RedisStack.sentinel(network, "sentinel-1"),
+            RedisStack.sentinel(network, "sentinel-2"),
+            RedisStack.sentinel(network, "sentinel-3"));
+        sentinels.forEach(GenericContainer::start);
+
+        RedisAddressMapping mapping = RedisAddressMapping.parse(
+            "redis-1:6379=" + redis1.getHost() + ":" + redis1.getMappedPort(6379)
+            + ",redis-2:6379=" + redis2.getHost() + ":" + redis2.getMappedPort(6379));
+        clientResources = DefaultClientResources.builder().socketAddressResolver(mapping.resolver()).build();
+
+        // the sentinels must know each other and the replica before a failover can happen
+        sentinelClient = RedisClient.create(clientResources);
+        await().atMost(Duration.ofSeconds(60)).ignoreExceptions().until(() -> {
+            Map<String, String> master = primaryAsSeenBySentinel();
+            return "2".equals(master.get("num-other-sentinels")) && "1".equals(master.get("num-slaves"));
+        });
+
+        RedisSentinelConfiguration sentinel = new RedisSentinelConfiguration().master(RedisStack.MASTER_NAME);
+        sentinels.forEach(s -> sentinel.sentinel(s.getHost(), s.getMappedPort(26379)));
+        sentinel.setSentinelPassword(RedisPassword.of(RedisStack.SENTINEL_PASSWORD));
+        sentinel.setUsername(RedisStack.BACKEND_USER);
+        sentinel.setPassword(RedisPassword.of(RedisStack.BACKEND_PASSWORD));
+        connectionFactory = new LettuceConnectionFactory(sentinel, LettuceClientConfiguration.builder()
+            .clientResources(clientResources)
+            .commandTimeout(Duration.ofSeconds(2))
+            .build());
+        connectionFactory.afterPropertiesSet();
+        connectionFactory.start();
+    }
+
+    @AfterAll
+    static void stopTopology() {
+        if (connectionFactory != null) connectionFactory.destroy();
+        if (sentinelClient != null) sentinelClient.shutdown();
+        if (clientResources != null) clientResources.shutdown();
+        if (sentinels != null) sentinels.forEach(GenericContainer::stop);
+        if (redis2 != null) redis2.stop();
+        if (redis1 != null) redis1.stop();
+        if (network != null) network.close();
+    }
+
+    @Test
+    void theReplicaTakesOverWhenThePrimaryDisappears() {
+        StringRedisTemplate redis = new StringRedisTemplate(connectionFactory);
+        redis.opsForValue().set("unijourney:failover-test", "written before the failover");
+        assertThat(primaryAsSeenBySentinel()).containsEntry("ip", "redis-1");
+        // the replica has the value (asynchronous replication: wait for it)
+        await().atMost(Duration.ofSeconds(10))
+            .until(() -> "written before the failover".equals(readFromReplica("unijourney:failover-test")));
+
+        redis1.stop();
+
+        // down-after-milliseconds (5 s) + agreement + promotion
+        await().atMost(Duration.ofSeconds(60)).pollInterval(Duration.ofSeconds(1)).ignoreExceptions()
+            .until(() -> "redis-2".equals(primaryAsSeenBySentinel().get("ip")));
+        await().atMost(Duration.ofSeconds(30)).pollInterval(Duration.ofSeconds(1)).ignoreExceptions()
+            .untilAsserted(() -> {
+                assertThat(redis.opsForValue().get("unijourney:failover-test")).isEqualTo("written before the failover");
+                redis.opsForValue().set("unijourney:failover-test", "written after the failover");
+            });
+        assertThat(redis.opsForValue().get("unijourney:failover-test")).isEqualTo("written after the failover");
+    }
+
+    private static Map<String, String> primaryAsSeenBySentinel() {
+        GenericContainer<?> first = sentinels.getFirst();
+        RedisURI uri = RedisURI.builder()
+            .withHost(first.getHost())
+            .withPort(first.getMappedPort(26379))
+            .withPassword(RedisStack.SENTINEL_PASSWORD.toCharArray())
+            .build();
+        try (StatefulRedisSentinelConnection<String, String> connection = sentinelClient.connectSentinel(uri)) {
+            return connection.sync().master(RedisStack.MASTER_NAME);
+        }
+    }
+
+    private static String readFromReplica(String key) {
+        RedisURI uri = RedisURI.builder()
+            .withHost(redis2.getHost())
+            .withPort(redis2.getMappedPort(6379))
+            .withAuthentication(RedisStack.BACKEND_USER, RedisStack.BACKEND_PASSWORD)
+            .build();
+        try (StatefulRedisConnection<String, String> connection = sentinelClient.connect(uri)) {
+            return connection.sync().get(key);
+        }
+    }
+}

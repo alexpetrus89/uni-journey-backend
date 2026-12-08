@@ -91,9 +91,11 @@ Write-Host "🔐 Updating policy uni-journey-backend..."
 Invoke-Vault -Arguments @("policy", "write", "uni-journey-backend", "-") -InputText (Get-Content -Raw $backendPolicyFile) | Out-Null
 Assert-LastExitCode "vault policy write uni-journey-backend"
 
-# The Proxy's token was issued with the old policy: restart it so it logs in again.
-docker restart unijourney-vault-proxy | Out-Null
-Assert-LastExitCode "docker restart unijourney-vault-proxy"
+# The Proxy's token was issued with the old policy: restart it, if it runs, so it logs in again.
+if (docker ps -q --filter "name=^unijourney-vault-proxy$") {
+    docker restart unijourney-vault-proxy | Out-Null
+    Assert-LastExitCode "docker restart unijourney-vault-proxy"
+}
 
 # ------------------------------------------------------------
 # 4. role-id / secret-id into the AppRole volume
