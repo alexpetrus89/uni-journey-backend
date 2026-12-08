@@ -8,6 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
@@ -61,12 +62,11 @@ public final class AuditingCommandBus implements CommandBus {
 
     private void write(Command<?> command, Audited audited, AuditOutcome outcome, String errorCode) {
         try {
-            Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-            boolean signedIn = auth != null && auth.isAuthenticated() && !(auth instanceof AnonymousAuthenticationToken);
-            trail.record(new AuditRecord(
+            Authentication actor = signedInUser();
+            trail.append(new AuditRecord(
                 clock.instant(),
-                signedIn ? auth.getName() : null,
-                signedIn ? activeRole(auth) : null,
+                actor != null ? actor.getName() : null,
+                actor != null ? activeRole(actor) : null,
                 actionOf(command),
                 audited.auditTarget(),
                 outcome,
@@ -91,13 +91,19 @@ public final class AuditingCommandBus implements CommandBus {
         return ex.getClass().getSimpleName();
     }
 
+    /** The current authentication if someone is signed in, {@code null} for anonymous calls. */
+    private static Authentication signedInUser() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated() || auth instanceof AnonymousAuthenticationToken) return null;
+        return auth;
+    }
+
     private static String activeRole(Authentication auth) {
-        return auth.getAuthorities().stream()
-            .map(granted -> granted.getAuthority())
-            .filter(authority -> authority != null && authority.startsWith("ROLE_"))
-            .map(authority -> authority.substring("ROLE_".length()))
-            .findFirst()
-            .orElse(null);
+        for (GrantedAuthority granted : auth.getAuthorities()) {
+            String authority = granted.getAuthority();
+            if (authority != null && authority.startsWith("ROLE_")) return authority.substring("ROLE_".length());
+        }
+        return null;
     }
 
     private static String clientIp() {
@@ -105,4 +111,6 @@ public final class AuditingCommandBus implements CommandBus {
             ? attributes.getRequest().getRemoteAddr()
             : null;
     }
+
+
 }

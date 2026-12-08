@@ -60,7 +60,7 @@ public class AuthenticationAudit {
         Map<String, String> details
     ) {
         try {
-            trail.record(new AuditRecord(clock.instant(), actor, actorRole, action,
+            trail.append(new AuditRecord(clock.instant(), actor, actorRole, action,
                 AuditTarget.of("ACCOUNT", account), outcome, errorCode, clientIp, details));
         } catch (RuntimeException ex) {
             log.error("Audit record not written for {}", action, ex);

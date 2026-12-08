@@ -17,7 +17,6 @@ public record DomainEventEnvelope(String type, UUID eventId, String payload) {
         Objects.requireNonNull(eventId, "event Id must not be null");
         Objects.requireNonNull(payload, "payload must not be null");
 
-
         if (type.isBlank())
             throw new IllegalArgumentException("type must not be blank");
 

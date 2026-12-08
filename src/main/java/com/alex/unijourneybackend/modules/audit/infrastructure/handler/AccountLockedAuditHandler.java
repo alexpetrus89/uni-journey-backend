@@ -43,7 +43,7 @@ public class AccountLockedAuditHandler implements DomainEventHandler {
     @Override
     public void handle(DomainEventEnvelope envelope) {
         AccountLockedEvent event = mapper.readValue(envelope.payload(), AccountLockedEvent.class);
-        trail.record(new AuditRecord(
+        trail.append(new AuditRecord(
             event.occurredAt(),
             null,
             null,

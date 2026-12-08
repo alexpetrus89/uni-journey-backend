@@ -72,7 +72,7 @@ class AuditingCommandBusTest {
 
     private AuditRecord recorded() {
         ArgumentCaptor<AuditRecord> captor = ArgumentCaptor.forClass(AuditRecord.class);
-        verify(trail).record(captor.capture());
+        verify(trail).append(captor.capture());
         return captor.getValue();
     }
 
@@ -125,7 +125,7 @@ class AuditingCommandBusTest {
     @Test
     void aFailingAuditWriteNeverBreaksTheUseCase() {
         when(delegate.dispatch(any())).thenReturn("done");
-        doThrow(new IllegalStateException("db down")).when(trail).record(any());
+        doThrow(new IllegalStateException("db down")).when(trail).append(any());
 
         assertThat(bus.dispatch(new UnlockSomethingCommand("42"))).isEqualTo("done");
     }

@@ -18,4 +18,6 @@ public interface Audited {
     default Map<String, String> auditDetails() {
         return Map.of();
     }
+
+
 }

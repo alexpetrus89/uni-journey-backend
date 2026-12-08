@@ -16,4 +16,6 @@ public record AuditTarget(String type, String id) {
     public static AuditTarget of(String type, Object id) {
         return new AuditTarget(type, id == null ? null : String.valueOf(id));
     }
+
+
 }

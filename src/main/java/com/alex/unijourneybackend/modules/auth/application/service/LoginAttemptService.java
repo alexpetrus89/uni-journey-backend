@@ -6,6 +6,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -63,8 +64,9 @@ public class LoginAttemptService {
         counter.recordFailure(ipKey(ip), policy.attemptWindow(), policy.maxAttempts(), policy.lockDuration());
 
         // 2. if the username exists, count the failure on the account too
-        port.recordFailedLogin(username, User.MAX_FAILED_LOGIN_ATTEMPTS, clock.instant())
-            .filter(outcome -> outcome.newlyLocked())
+        port
+            .recordFailedLogin(username, User.MAX_FAILED_LOGIN_ATTEMPTS, clock.instant())
+            .filter(outcome -> outcome.newlyLocked()) // NOSONAR java:S1612
             .ifPresent(outcome -> publisher.publish(List.<DomainEvent>of(
                 AccountLockedEvent.create(outcome.userId().toString(), outcome.username(), outcome.role()))));
     }
@@ -83,7 +85,9 @@ public class LoginAttemptService {
     /** The IPs blocked now, the ones whose block ends last first. */
     public List<BlockedIpView> blockedIps() {
         Instant now = clock.instant();
-        return counter.findBlocked(IP_KEY_PREFIX).stream()
+        return counter
+            .findBlocked(IP_KEY_PREFIX)
+            .stream()
             .map(b -> new BlockedIpView(b.key().substring(IP_KEY_PREFIX.length()), now.plus(b.remaining())))
             .sorted(Comparator.comparing((BlockedIpView b) -> b.blockedUntil()).reversed()) // NOSONAR java:S1612
             .toList();

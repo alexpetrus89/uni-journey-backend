@@ -30,4 +30,6 @@ public record AuditRecord(
         Objects.requireNonNull(outcome, "outcome must not be null");
         details = details == null ? Map.of() : Map.copyOf(details);
     }
+
+
 }

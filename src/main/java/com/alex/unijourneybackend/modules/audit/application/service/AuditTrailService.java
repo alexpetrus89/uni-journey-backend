@@ -22,7 +22,7 @@ public class AuditTrailService implements AuditTrail {
 
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void record(AuditRecord entry) {
+    public void append(AuditRecord entry) {
         repository.append(Objects.requireNonNull(entry, "entry must not be null"));
     }
 }

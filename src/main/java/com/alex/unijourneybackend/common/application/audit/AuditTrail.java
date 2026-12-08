@@ -8,5 +8,7 @@ package com.alex.unijourneybackend.common.application.audit;
  */
 public interface AuditTrail {
 
-    void record(AuditRecord entry);
+    void append(AuditRecord entry);
+
+
 }
