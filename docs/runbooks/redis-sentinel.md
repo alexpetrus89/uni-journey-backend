@@ -44,8 +44,13 @@ Passwords live in Vault:
 
 - Profile `redis-sentinel` (set by `start.ps1` and the `app` container): the backend asks the
   sentinels for the primary of `unijourney`, and asks again after every reconnection.
-- Running on the host, the backend cannot resolve `redis-2`: `app.redis.address-mapping` maps each
-  node name to the port published for it (6379, 6380, 6381).
+- Nodes and sentinels live on their own Docker network (`redis`, 172.29.83.0/24) with fixed IPs:
+  redis-1..3 = .11/.12/.13, sentinel-1..3 = .21/.22/.23. Sentinel tracks the nodes by IP, never by
+  name: a stopped container's name leaves Docker's DNS, the lookup blocks Sentinel for seconds and
+  sends it into TILT mode (no failover). `RedisSentinelFailoverIntegrationTest` covers exactly that.
+- Running on the host, the backend cannot reach 172.29.83.x: `app.redis.address-mapping` maps each
+  node's IP to the port published for it (6379, 6380, 6381). The backend container joins the
+  `redis` network and needs no mapping.
 - Without the profile (tests, e2e) the backend uses one node at `localhost:6379`.
 
 ## Everyday checks

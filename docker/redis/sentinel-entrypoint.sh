@@ -3,12 +3,11 @@
 # first start: afterwards Sentinel owns /data/sentinel.conf (it records there the current primary,
 # the replicas, the other sentinels and the failover epoch), and resetting it would make it watch
 # a node that may no longer be the primary.
-#   ANNOUNCE_HOST  name the other sentinels use for this one (Compose service)
+#   PRIMARY_HOST  IP of the node to watch as primary on the very first start
 set -eu
 
 if [ ! -f /data/sentinel.conf ]; then
-    cp /config/sentinel.conf /data/sentinel.conf
-    echo "sentinel announce-ip ${ANNOUNCE_HOST}" >> /data/sentinel.conf
+    sed "s/__PRIMARY__/${PRIMARY_HOST}/" /config/sentinel.conf > /data/sentinel.conf
 fi
 
 # redis-server --sentinel = Sentinel mode; the image's entrypoint drops root first.

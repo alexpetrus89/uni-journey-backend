@@ -3,9 +3,10 @@
 # it learns (current primary, replicas, other sentinels, epochs), which must survive a restart.
 port 26379
 
-# Docker: nodes and sentinels are known by service name, not by container IP.
-sentinel resolve-hostnames yes
-sentinel announce-hostnames yes
+# Nodes are addressed by IP, never by name: when a container stops, Docker drops its name from
+# DNS, and Sentinel's (blocking) lookup of the missing name stalls it for seconds at a time, which
+# puts it in TILT mode and the failover never happens. The nodes have fixed IPs on the "redis"
+# network (compose.yaml).
 
 # Clients (the backend) and the other sentinels must authenticate to this sentinel.
 {{- with secret "secret/data/uni-journey/redis" }}
@@ -13,9 +14,10 @@ requirepass {{ .Data.data.REDIS_SENTINEL_PASSWORD }}
 sentinel sentinel-pass {{ .Data.data.REDIS_SENTINEL_PASSWORD }}
 {{- end }}
 
-# Watch the primary "unijourney", first at redis-1. Quorum 2: two of the three sentinels must
-# agree that it is down before a failover starts.
-sentinel monitor unijourney redis-1 6379 2
+# Watch the primary "unijourney", first at redis-1 (__PRIMARY__ = its IP, set by
+# sentinel-entrypoint.sh from PRIMARY_HOST). Quorum 2: two of the three sentinels must agree that
+# it is down before a failover starts.
+sentinel monitor unijourney __PRIMARY__ 6379 2
 {{- with secret "secret/data/uni-journey/redis-internal" }}
 sentinel auth-user unijourney sentinel
 sentinel auth-pass unijourney {{ .Data.data.REDIS_SENTINEL_NODE_PASSWORD }}

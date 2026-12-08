@@ -70,13 +70,12 @@ final class RedisStack {
         }
     }
 
-    /** A node started by node-entrypoint.sh, known as {@code name} on the network. */
+    /** A node started by node-entrypoint.sh; {@code replicaOf} = the primary's IP, null for a primary. */
     static GenericContainer<?> node(Network network, String name, String replicaOf) {
         GenericContainer<?> node = new GenericContainer<>(IMAGE);
         node.setNetwork(network);
         node.setNetworkAliases(List.of(name));
         node.addExposedPort(6379);
-        node.addEnv("ANNOUNCE_HOST", name);
         if (replicaOf != null)
             node.addEnv("REPLICA_OF", replicaOf);
         node.withCopyToContainer(Transferable.of(render("users.acl.ctmpl")), "/config/users.acl");
@@ -90,18 +89,23 @@ final class RedisStack {
         return node;
     }
 
-    /** A sentinel started by sentinel-entrypoint.sh, known as {@code name} on the network. */
-    static GenericContainer<?> sentinel(Network network, String name) {
+    /** A sentinel started by sentinel-entrypoint.sh, watching the primary at {@code primaryIp}. */
+    static GenericContainer<?> sentinel(Network network, String name, String primaryIp) {
         GenericContainer<?> sentinel = new GenericContainer<>(IMAGE);
         sentinel.setNetwork(network);
         sentinel.setNetworkAliases(List.of(name));
         sentinel.addExposedPort(26379);
-        sentinel.addEnv("ANNOUNCE_HOST", name);
+        sentinel.addEnv("PRIMARY_HOST", primaryIp);
         sentinel.withCopyToContainer(Transferable.of(render("sentinel.conf.ctmpl")), "/config/sentinel.conf");
         sentinel.withCopyToContainer(MountableFile.forHostPath("docker/redis/sentinel-entrypoint.sh"), "/scripts/sentinel-entrypoint.sh");
         sentinel.setCommand("sh", "/scripts/sentinel-entrypoint.sh");
         sentinel.withLogConsumer(new Slf4jLogConsumer(LOG).withPrefix(name));
         sentinel.setWaitStrategy(Wait.forLogMessage(".*\\+monitor master " + MASTER_NAME + ".*", 1));
         return sentinel;
+    }
+
+    /** The container's address on the test network: what the sentinels know the nodes by. */
+    static String ipOf(GenericContainer<?> container) {
+        return container.getContainerInfo().getNetworkSettings().getNetworks().values().iterator().next().getIpAddress();
     }
 }

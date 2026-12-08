@@ -4,8 +4,7 @@
 # The rendered file is copied at every start, so rotated passwords are picked up. The only state
 # kept from the previous run is the node's role: Sentinel turns nodes into replicas (or back into
 # the primary) by rewriting "replicaof" in /data/redis.conf, and that must survive a restart.
-#   ANNOUNCE_HOST  name the other nodes and the sentinels use for this node (Compose service)
-#   REPLICA_OF     primary to follow on the very first start (empty = start as primary)
+#   REPLICA_OF  IP of the primary to follow on the very first start (empty = start as primary)
 set -eu
 
 role=""
@@ -16,7 +15,6 @@ elif [ -n "${REPLICA_OF:-}" ]; then
 fi
 
 cp /config/redis.conf /data/redis.conf
-echo "replica-announce-ip ${ANNOUNCE_HOST}" >> /data/redis.conf
 if [ -n "$role" ]; then
     echo "$role" >> /data/redis.conf
 fi

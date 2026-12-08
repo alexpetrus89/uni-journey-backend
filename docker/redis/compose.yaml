@@ -30,9 +30,10 @@ services:
   redis-1:
     image: redis:7.4-alpine
     container_name: unijourney-redis-1
+    networks:
+      redis:
+        ipv4_address: 172.29.83.11
     command: ["sh", "/scripts/node-entrypoint.sh"]
-    environment:
-      ANNOUNCE_HOST: redis-1
     ports:
       - "127.0.0.1:6379:6379"   # for the backend running on the host (see app.redis.address-mapping)
     volumes:
@@ -53,10 +54,12 @@ services:
   redis-2:
     image: redis:7.4-alpine
     container_name: unijourney-redis-2
+    networks:
+      redis:
+        ipv4_address: 172.29.83.12
     command: ["sh", "/scripts/node-entrypoint.sh"]
     environment:
-      ANNOUNCE_HOST: redis-2
-      REPLICA_OF: redis-1
+      REPLICA_OF: 172.29.83.11
     ports:
       - "127.0.0.1:6380:6379"   # for the backend running on the host (see app.redis.address-mapping)
     volumes:
@@ -77,10 +80,12 @@ services:
   redis-3:
     image: redis:7.4-alpine
     container_name: unijourney-redis-3
+    networks:
+      redis:
+        ipv4_address: 172.29.83.13
     command: ["sh", "/scripts/node-entrypoint.sh"]
     environment:
-      ANNOUNCE_HOST: redis-3
-      REPLICA_OF: redis-1
+      REPLICA_OF: 172.29.83.11
     ports:
       - "127.0.0.1:6381:6379"   # for the backend running on the host (see app.redis.address-mapping)
     volumes:
@@ -101,9 +106,12 @@ services:
   sentinel-1:
     image: redis:7.4-alpine
     container_name: unijourney-sentinel-1
+    networks:
+      redis:
+        ipv4_address: 172.29.83.21
     command: ["sh", "/scripts/sentinel-entrypoint.sh"]
     environment:
-      ANNOUNCE_HOST: sentinel-1
+      PRIMARY_HOST: 172.29.83.11
     ports:
       - "127.0.0.1:26379:26379"
     volumes:
@@ -128,9 +136,12 @@ services:
   sentinel-2:
     image: redis:7.4-alpine
     container_name: unijourney-sentinel-2
+    networks:
+      redis:
+        ipv4_address: 172.29.83.22
     command: ["sh", "/scripts/sentinel-entrypoint.sh"]
     environment:
-      ANNOUNCE_HOST: sentinel-2
+      PRIMARY_HOST: 172.29.83.11
     ports:
       - "127.0.0.1:26380:26379"
     volumes:
@@ -155,9 +166,12 @@ services:
   sentinel-3:
     image: redis:7.4-alpine
     container_name: unijourney-sentinel-3
+    networks:
+      redis:
+        ipv4_address: 172.29.83.23
     command: ["sh", "/scripts/sentinel-entrypoint.sh"]
     environment:
-      ANNOUNCE_HOST: sentinel-3
+      PRIMARY_HOST: 172.29.83.11
     ports:
       - "127.0.0.1:26381:26379"
     volumes:
@@ -186,6 +200,7 @@ services:
     container_name: unijourney-redis-exporter
     profiles: [observability]
     # No published port: scraped by Prometheus on redis-exporter:9121.
+    networks: [default, redis]
     environment:
       REDIS_PASSWORD_FILE: /config/exporter-passwords.json
     volumes:
@@ -194,6 +209,15 @@ services:
       redis-secrets:
         condition: service_completed_successfully
     restart: unless-stopped
+
+networks:
+  # Fixed addresses: Sentinel tracks nodes by IP (see sentinel.conf.ctmpl), and the backend on the
+  # host maps these IPs to the published ports (app.redis.address-mapping). Containers that talk to
+  # Redis (backend, exporter) join this network too.
+  redis:
+    ipam:
+      config:
+        - subnet: 172.29.83.0/24
 
 volumes:
   redis_data:

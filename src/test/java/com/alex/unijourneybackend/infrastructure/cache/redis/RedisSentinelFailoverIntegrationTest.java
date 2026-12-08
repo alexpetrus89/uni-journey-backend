@@ -30,8 +30,9 @@ import io.lettuce.core.sentinel.api.StatefulRedisSentinelConnection;
  * backend's connection (Spring Data Redis + Lettuce, configured like application-redis-sentinel)
  * keeps working after the primary disappears, against the promoted replica, with the data written
  * before. The test runs on the host, outside the Docker network, exactly like start.ps1's backend:
- * the sentinels answer "redis-2:6379" and {@link RedisAddressMapping} turns it into the published
- * port. Requires Docker; about a minute.
+ * the sentinels answer with the replica's network IP and {@link RedisAddressMapping} turns it into
+ * the published port. The primary is removed, not paused: its name leaves Docker's DNS, the case
+ * that put hostname-based sentinels in TILT mode. Requires Docker; about a minute.
  */
 class RedisSentinelFailoverIntegrationTest {
 
@@ -48,17 +49,17 @@ class RedisSentinelFailoverIntegrationTest {
         network = Network.newNetwork();
         redis1 = RedisStack.node(network, "redis-1", null);
         redis1.start();
-        redis2 = RedisStack.node(network, "redis-2", "redis-1");
+        redis2 = RedisStack.node(network, "redis-2", RedisStack.ipOf(redis1));
         redis2.start();
         sentinels = List.of(
-            RedisStack.sentinel(network, "sentinel-1"),
-            RedisStack.sentinel(network, "sentinel-2"),
-            RedisStack.sentinel(network, "sentinel-3"));
+            RedisStack.sentinel(network, "sentinel-1", RedisStack.ipOf(redis1)),
+            RedisStack.sentinel(network, "sentinel-2", RedisStack.ipOf(redis1)),
+            RedisStack.sentinel(network, "sentinel-3", RedisStack.ipOf(redis1)));
         sentinels.forEach(GenericContainer::start);
 
         RedisAddressMapping mapping = RedisAddressMapping.parse(
-            "redis-1:6379=" + redis1.getHost() + ":" + redis1.getMappedPort(6379)
-            + ",redis-2:6379=" + redis2.getHost() + ":" + redis2.getMappedPort(6379));
+            RedisStack.ipOf(redis1) + ":6379=" + redis1.getHost() + ":" + redis1.getMappedPort(6379)
+            + "," + RedisStack.ipOf(redis2) + ":6379=" + redis2.getHost() + ":" + redis2.getMappedPort(6379));
         clientResources = DefaultClientResources.builder().socketAddressResolver(mapping.resolver()).build();
 
         // the sentinels must know each other and the replica before a failover can happen
@@ -96,7 +97,8 @@ class RedisSentinelFailoverIntegrationTest {
     void theReplicaTakesOverWhenThePrimaryDisappears() {
         StringRedisTemplate redis = new StringRedisTemplate(connectionFactory);
         redis.opsForValue().set("unijourney:failover-test", "written before the failover");
-        assertThat(primaryAsSeenBySentinel()).containsEntry("ip", "redis-1");
+        String redis1Ip = RedisStack.ipOf(redis1), redis2Ip = RedisStack.ipOf(redis2);
+        assertThat(primaryAsSeenBySentinel()).containsEntry("ip", redis1Ip);
         // the replica has the value (asynchronous replication: wait for it)
         await().atMost(Duration.ofSeconds(10))
             .until(() -> "written before the failover".equals(readFromReplica("unijourney:failover-test")));
@@ -105,7 +107,7 @@ class RedisSentinelFailoverIntegrationTest {
 
         // down-after-milliseconds (5 s) + agreement + promotion
         await().atMost(Duration.ofSeconds(60)).pollInterval(Duration.ofSeconds(1)).ignoreExceptions()
-            .until(() -> "redis-2".equals(primaryAsSeenBySentinel().get("ip")));
+            .until(() -> redis2Ip.equals(primaryAsSeenBySentinel().get("ip")));
         await().atMost(Duration.ofSeconds(30)).pollInterval(Duration.ofSeconds(1)).ignoreExceptions()
             .untilAsserted(() -> {
                 assertThat(redis.opsForValue().get("unijourney:failover-test")).isEqualTo("written before the failover");
