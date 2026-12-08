@@ -11,8 +11,11 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.Network;
+import org.testcontainers.containers.output.Slf4jLogConsumer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.images.builder.Transferable;
 import org.testcontainers.utility.MountableFile;
@@ -40,6 +43,9 @@ final class RedisStack {
         "REDIS_REPLICATION_PASSWORD", "replication-test-password",
         "REDIS_SENTINEL_NODE_PASSWORD", "sentinel-node-test-password",
         "REDIS_EXPORTER_PASSWORD", EXPORTER_PASSWORD);
+
+    /** Container output in the test log: what the sentinels decided, and why, is only there. */
+    private static final Logger LOG = LoggerFactory.getLogger(RedisStack.class);
 
     private static final Pattern VALUE = Pattern.compile("\\{\\{\\s*\\.Data\\.data\\.(\\w+)\\s*}}");
 
@@ -77,6 +83,7 @@ final class RedisStack {
         node.withCopyToContainer(Transferable.of(render("redis.conf.ctmpl")), "/config/redis.conf");
         node.withCopyToContainer(MountableFile.forHostPath("docker/redis/node-entrypoint.sh"), "/scripts/node-entrypoint.sh");
         node.setCommand("sh", "/scripts/node-entrypoint.sh");
+        node.withLogConsumer(new Slf4jLogConsumer(LOG).withPrefix(name));
         node.setWaitStrategy(replicaOf == null
             ? Wait.forLogMessage(".*Ready to accept connections.*", 1)
             : Wait.forLogMessage(".*MASTER <-> REPLICA sync: Finished with success.*", 1));
@@ -93,6 +100,7 @@ final class RedisStack {
         sentinel.withCopyToContainer(Transferable.of(render("sentinel.conf.ctmpl")), "/config/sentinel.conf");
         sentinel.withCopyToContainer(MountableFile.forHostPath("docker/redis/sentinel-entrypoint.sh"), "/scripts/sentinel-entrypoint.sh");
         sentinel.setCommand("sh", "/scripts/sentinel-entrypoint.sh");
+        sentinel.withLogConsumer(new Slf4jLogConsumer(LOG).withPrefix(name));
         sentinel.setWaitStrategy(Wait.forLogMessage(".*\\+monitor master " + MASTER_NAME + ".*", 1));
         return sentinel;
     }
