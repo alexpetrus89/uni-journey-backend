@@ -155,7 +155,7 @@ class LoginAttemptServiceTest {
         counter.remaining.put("ip:10.0.0.2", Duration.ofMinutes(20));
 
         assertThat(service.blockedIps())
-            .extracting(BlockedIpView::ip, BlockedIpView::blockedUntil)
+            .extracting((BlockedIpView b) -> b.ip(), (BlockedIpView b) -> b.blockedUntil()) // NOSONAR java:S1612
             .containsExactly(
                 tuple("10.0.0.2", NOW.plus(Duration.ofMinutes(20))),
                 tuple("10.0.0.1", NOW.plus(Duration.ofMinutes(5))));

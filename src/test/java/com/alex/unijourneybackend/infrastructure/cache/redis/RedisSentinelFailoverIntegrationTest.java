@@ -55,7 +55,7 @@ class RedisSentinelFailoverIntegrationTest {
             RedisStack.sentinel(network, "sentinel-1", RedisStack.ipOf(redis1)),
             RedisStack.sentinel(network, "sentinel-2", RedisStack.ipOf(redis1)),
             RedisStack.sentinel(network, "sentinel-3", RedisStack.ipOf(redis1)));
-        sentinels.forEach(GenericContainer::start);
+        sentinels.forEach(s -> s.start()); // NOSONAR java:S1612
 
         RedisAddressMapping mapping = RedisAddressMapping.parse(
             RedisStack.ipOf(redis1) + ":6379=" + redis1.getHost() + ":" + redis1.getMappedPort(6379)
@@ -87,7 +87,7 @@ class RedisSentinelFailoverIntegrationTest {
         if (connectionFactory != null) connectionFactory.destroy();
         if (sentinelClient != null) sentinelClient.shutdown();
         if (clientResources != null) clientResources.shutdown();
-        if (sentinels != null) sentinels.forEach(GenericContainer::stop);
+        if (sentinels != null) sentinels.forEach(s -> s.stop()); // NOSONAR java:S1612
         if (redis2 != null) redis2.stop();
         if (redis1 != null) redis1.stop();
         if (network != null) network.close();

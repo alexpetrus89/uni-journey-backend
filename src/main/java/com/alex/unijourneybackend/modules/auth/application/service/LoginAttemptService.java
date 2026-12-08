@@ -85,7 +85,7 @@ public class LoginAttemptService {
         Instant now = clock.instant();
         return counter.findBlocked(IP_KEY_PREFIX).stream()
             .map(b -> new BlockedIpView(b.key().substring(IP_KEY_PREFIX.length()), now.plus(b.remaining())))
-            .sorted(Comparator.comparing(BlockedIpView::blockedUntil).reversed())
+            .sorted(Comparator.comparing((BlockedIpView b) -> b.blockedUntil()).reversed()) // NOSONAR java:S1612
             .toList();
     }
 

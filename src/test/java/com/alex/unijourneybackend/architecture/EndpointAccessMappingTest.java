@@ -47,7 +47,7 @@ class EndpointAccessMappingTest {
         try (InputStream json = EndpointAccessMappingTest.class.getResourceAsStream("/path/paths-by-role-mappings.json")) {
             Map<String, List<String>> byRole = JsonMapper.builder().build()
                 .readValue(json, new TypeReference<Map<String, List<String>>>() {});
-            return byRole.values().stream().flatMap(List::stream).toList();
+            return byRole.values().stream().flatMap((List<String> list) -> list.stream()).toList(); // NOSONAR java:S1612
         }
     }
 
