@@ -19,4 +19,6 @@ public interface AdminProfiles {
 
     /** The admin code of the account, if it has an admin profile. */
     Optional<String> findAdminCode(UserId accountId);
+
+
 }
