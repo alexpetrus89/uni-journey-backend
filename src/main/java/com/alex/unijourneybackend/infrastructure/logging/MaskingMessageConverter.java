@@ -16,10 +16,8 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
  */
 public class MaskingMessageConverter extends MessageConverter {
 
-    private static final Pattern EMAIL =
-        Pattern.compile("\\b([A-Za-z0-9._%+-])[A-Za-z0-9._%+-]*@([A-Za-z0-9.-]+\\.[A-Za-z]{2,})\\b");
-    private static final Pattern TAX_CODE =
-        Pattern.compile("\\b[A-Z]{6}[0-9LMNPQRSTUV]{2}[A-Z][0-9LMNPQRSTUV]{2}[A-Z][0-9LMNPQRSTUV]{3}[A-Z]\\b");
+    private static final Pattern EMAIL = Pattern.compile("\\b([A-Za-z0-9._%+-])[A-Za-z0-9._%+-]*@([A-Za-z0-9.-]+\\.[A-Za-z]{2,})\\b");
+    private static final Pattern TAX_CODE = Pattern.compile("\\b[A-Z]{6}[0-9LMNPQRSTUV]{2}[A-Z][0-9LMNPQRSTUV]{2}[A-Z][0-9LMNPQRSTUV]{3}[A-Z]\\b");
 
     @Override
     public String convert(ILoggingEvent event) {
@@ -31,4 +29,6 @@ public class MaskingMessageConverter extends MessageConverter {
         String masked = EMAIL.matcher(message).replaceAll("$1***@$2");
         return TAX_CODE.matcher(masked).replaceAll("[tax code]");
     }
+
+
 }
