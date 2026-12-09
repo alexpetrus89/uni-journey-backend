@@ -33,4 +33,6 @@ public record AddAccountProfileCommand(
     public Map<String, String> auditDetails() {
         return Map.of("role", String.valueOf(role));
     }
+
+
 }
