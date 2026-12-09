@@ -50,4 +50,6 @@ public record AccountView(
     public record StudentProfile(String register, String degreeCourse) {}
 
     public record ProfessorProfile(String professorCode) {}
+
+
 }
