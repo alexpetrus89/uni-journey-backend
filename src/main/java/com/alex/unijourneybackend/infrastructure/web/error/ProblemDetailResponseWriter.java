@@ -27,8 +27,7 @@ public class ProblemDetailResponseWriter {
     }
 
     public void write(HttpServletResponse response, ProblemDetail problem) throws IOException {
-        if (response.isCommitted())
-            return;
+        if (response.isCommitted()) return;
         response.setStatus(problem.getStatus());
         response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
