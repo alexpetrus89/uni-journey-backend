@@ -24,4 +24,6 @@ public class GetAccountHandler implements QueryHandler<GetAccountQuery, AccountV
     public AccountView handle(GetAccountQuery query) {
         return assembler.assemble(query.id(), administration.actor(query.actorUsername()));
     }
+
+
 }
