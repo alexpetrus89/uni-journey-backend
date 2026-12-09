@@ -37,4 +37,6 @@ public class InboxRetentionScheduler {
             Timestamp.from(Clock.systemUTC().instant().minus(retention)));
         if (deleted > 0) log.info("Deleted {} inbox entries older than {} days", deleted, retention.toDays());
     }
+
+
 }
