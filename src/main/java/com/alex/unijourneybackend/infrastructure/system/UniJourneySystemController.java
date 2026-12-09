@@ -7,6 +7,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.alex.unijourneybackend.common.application.bus.command.CommandBus;
+import com.alex.unijourneybackend.infrastructure.system.application.RestartApplicationCommand;
+import com.alex.unijourneybackend.infrastructure.system.application.ShutdownApplicationCommand;
 import com.alex.unijourneybackend.infrastructure.websocket.WebSocketBrokerStatus;
 import com.alex.unijourneybackend.infrastructure.websocket.WebSocketBrokerStatusService;
 
@@ -21,9 +24,11 @@ import com.alex.unijourneybackend.infrastructure.websocket.WebSocketBrokerStatus
 public class UniJourneySystemController {
 
     private final WebSocketBrokerStatusService webSocketBroker;
+    private final CommandBus commandBus;
 
-    public UniJourneySystemController(WebSocketBrokerStatusService webSocketBroker) {
+    public UniJourneySystemController(WebSocketBrokerStatusService webSocketBroker, CommandBus commandBus) {
         this.webSocketBroker = webSocketBroker;
+        this.commandBus = commandBus;
     }
 
     /** State of the WebSocket (STOMP) broker, for the admin "Message broker" page. */
@@ -43,15 +48,19 @@ public class UniJourneySystemController {
         return ResponseEntity.noContent().header("X-Auth-User", authentication.getName()).build();
     }
 
+    /**
+     * Stops this instance with an exit code that asks its supervisor (Docker restart policy) to
+     * start it again; see {@link UniJourneySystemManager}.
+     */
     @PostMapping("/restart")
     public ResponseEntity<String> restartApp() {
-        UniJourneySystemManager.restartWithScript();
-        return ResponseEntity.accepted().body("Restart triggered. Check logs for progress.");
+        commandBus.dispatch(new RestartApplicationCommand());
+        return ResponseEntity.accepted().body("Restart triggered: the instance stops and its supervisor starts it again.");
     }
 
     @PostMapping("/shutdown")
     public ResponseEntity<String> shutdownApp() {
-        UniJourneySystemManager.shutdown();
+        commandBus.dispatch(new ShutdownApplicationCommand());
         return ResponseEntity.accepted().body("Shutdown triggered. Application will exit.");
     }
 

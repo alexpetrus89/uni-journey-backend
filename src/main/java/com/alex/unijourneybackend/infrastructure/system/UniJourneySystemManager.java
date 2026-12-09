@@ -1,190 +1,79 @@
 package com.alex.unijourneybackend.infrastructure.system;
 
-import java.io.File;
-import java.io.IOException;
-import java.net.URISyntaxException;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
+import java.time.Duration;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringApplication;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.stereotype.Component;
 
-import com.alex.unijourneybackend.UniJourneyBackendApplication;
-
+/**
+ * Stops this backend instance on request of an administrator.
+ * <p>
+ * The process is stopped on a thread of its own, a moment after the request: stopping the
+ * application from the request thread would make the graceful shutdown wait for that very request
+ * (and the client would never get its answer).
+ * <p>
+ * The application does not restart itself: relaunching Maven or a JVM from inside the process
+ * fails in a container (no Maven, no sources) and leaves an orphan process elsewhere. A restart
+ * stops the process with {@link #RESTART_EXIT_CODE}, and the supervisor starts it again: Docker's
+ * {@code restart: unless-stopped} (docker/backend/compose.yaml) or any other process manager.
+ * Under {@code start.ps1} / {@code mvnw spring-boot:run} nothing restarts it.
+ */
 @Component
 public class UniJourneySystemManager {
 
+    /** EX_TEMPFAIL (sysexits.h): "try again", i.e. start the process again. */
+    public static final int RESTART_EXIT_CODE = 75;
+    public static final int SHUTDOWN_EXIT_CODE = 0;
+
+    static final Duration DELAY = Duration.ofMillis(500);
 
     private static final Logger logger = LoggerFactory.getLogger(UniJourneySystemManager.class);
 
-    private static final String APPLICATION_CONTEXT_ERROR = "No application context available to restart.";
+    private final ConfigurableApplicationContext context;
+    private final ProcessExit exit;
 
-    private static ConfigurableApplicationContext context;
-    private static String[] args;
-
-    private UniJourneySystemManager() {
-        // Private constructor to prevent instantiation
+    @Autowired
+    public UniJourneySystemManager(ConfigurableApplicationContext context) {
+        this(context, System::exit);
     }
 
-    public static void setContext(ConfigurableApplicationContext ctx) {
-        context = ctx;
+    UniJourneySystemManager(ConfigurableApplicationContext context, ProcessExit exit) {
+        this.context = context;
+        this.exit = exit;
     }
 
-    public static void setArgs(String[] mainArgs) {
-        args = mainArgs;
+    /** Stops the process; the supervisor is expected to start it again. */
+    public void restart() {
+        logger.warn("Restart requested: stopping with exit code {} so that the supervisor starts the backend again", RESTART_EXIT_CODE);
+        stopLater(RESTART_EXIT_CODE);
     }
 
-
-    public static synchronized void restartByJVM() throws URISyntaxException, IOException {
-
-        if (context == null) {
-            logger.warn(APPLICATION_CONTEXT_ERROR);
-            return;
-        }
-
-        try {
-            File currentJar = new File(
-                UniJourneySystemManager.class
-                    .getProtectionDomain()
-                    .getCodeSource()
-                    .getLocation()
-                    .toURI()
-            );
-
-            boolean isJar = currentJar.getName().endsWith(".jar");
-
-            if (!isJar) {
-                logger.warn("Running from IDE (not a jar). Restarting in-process...");
-                new Thread(() -> {
-                    try {
-                        SpringApplication app = new SpringApplication(UniJourneyBackendApplication.class);
-                        app.setAdditionalProfiles(context.getEnvironment().getActiveProfiles());
-                        app.run(args);
-                    } catch (Exception e) {
-                        logger.error("Failed to restart application in IDE", e);
-                    }
-                },"In-IDE-Restart-Thread").start();
-
-                SpringApplication.exit(context, () -> 0);
-                return;
-            }
-
-            logger.info("Running from jar. Restarting via new JVM process...");
-            List<String> command = new ArrayList<>();
-            command.add(System.getProperty("java.home") + "/bin/java");
-            command.add("-jar");
-            command.add(currentJar.getPath());
-            command.addAll(Arrays.asList(args));
-
-            new ProcessBuilder(command)
-                .inheritIO() // mostra log della nuova JVM
-                .start();
-
-            SpringApplication.exit(context, () -> 0);
-
-        } catch (URISyntaxException e) {
-            logger.error("Failed to determine application jar location", e);
-        } catch (IOException e) {
-            logger.error("Failed to restart application", e);
-        }
+    /** Stops the process. */
+    public void shutdown() {
+        logger.warn("Shutdown requested: stopping the backend");
+        stopLater(SHUTDOWN_EXIT_CODE);
     }
 
-
-    public static synchronized void restartWithScript() {
-        if (context == null) {
-            logger.warn(APPLICATION_CONTEXT_ERROR);
-            return;
-        }
-
-        try {
-            // chiudi il contesto Spring
-            SpringApplication.exit(context, () -> 0);
-            logger.info("Application context closed. Launching restart script...");
-
-            // determina il comando in base al sistema operativo
-            String os = System.getProperty("os.name").toLowerCase();
-            ProcessBuilder pb;
-
-            if (os.contains("win")) {
-                // Windows PowerShell
-                String command = "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe mvn clean spring-boot:run -X -e --debug";
-                pb = new ProcessBuilder("C:\\Windows\\System32\\cmd.exe", "/d", "/c", command);
-            } else {
-                // Linux/macOS
-                String command = "mvn clean spring-boot:run -X -e --debug";
-                pb = new ProcessBuilder("/bin/sh", "-c", command);
-            }
-
-            // Restrict child-process executable lookup to fixed system directories.
-            pb.environment().put("PATH", os.contains("win")
-                ? "C:\\Windows\\System32;C:\\Windows\\System32\\WindowsPowerShell\\v1.0"
-                : "/usr/bin:/bin");
-
-            // opzionale: eredita output console
-            pb.inheritIO();
-            pb.start();
-
-            logger.info("Restart script executed successfully.");
-        } catch (IOException | RuntimeException e) {
-            logger.error("Failed to restart application via script", e);
-        }
-    }
-
-
-
-    /**
-     * Restarts the application gracefully.
-     * Compatible with Spring Boot DevTools.
-     */
-    public static synchronized void restart() {
-        if (context == null) {
-            logger.warn(APPLICATION_CONTEXT_ERROR);
-            return;
-        }
-
-        // Use SpringApplication.exit first, then start a new JVM thread if needed
-        int exitCode = SpringApplication.exit(context, () -> 0);
-        logger.info("Application context closed. Exit code: {}", exitCode);
-
-        // Avoid DevTools classloader issues: start a new JVM process
-        new Thread(() -> {
+    private void stopLater(int exitCode) {
+        Thread.ofPlatform().name("unijourney-stop").daemon(false).start(() -> {
             try {
-                logger.info("Starting new application instance...");
-                SpringApplication app = new SpringApplication(UniJourneyBackendApplication.class);
-
-                // Mantieni i profili attivi
-                if (context != null)
-                    app.setAdditionalProfiles(context.getEnvironment().getActiveProfiles());
-
-                // run app
-                app.run(args); // args salvati in SystemManager
-
-                logger.info("Application restarted successfully.");
-            } catch (Exception e) {
-                logger.error("Failed to restart application", e);
+                Thread.sleep(DELAY);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
             }
-        }, "Spring Boot DevTools Restart Thread").start();
+            int code = SpringApplication.exit(context, () -> exitCode);
+            logger.info("Application context closed, exit code {}", code);
+            exit.exit(code);
+        });
     }
 
-
-    /**
-     * Shuts down the application.
-     */
-    public static void shutdown() {
-        if (context != null) {
-            logger.info("Shutting down application...");
-            int exitCode = SpringApplication.exit(context, () -> 0);
-            logger.info("Exit code: {}", exitCode);
-            System.exit(exitCode);
-        } else {
-            logger.warn("No application context available to shut down.");
-        }
+    /** {@link System#exit}, replaceable in tests. */
+    @FunctionalInterface
+    interface ProcessExit {
+        void exit(int status);
     }
-
-
 }
-
