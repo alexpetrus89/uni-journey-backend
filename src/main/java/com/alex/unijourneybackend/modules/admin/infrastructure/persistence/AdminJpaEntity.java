@@ -28,7 +28,7 @@ public class AdminJpaEntity {
     @Embedded
     private AdminCodeEmbeddable adminCode;
 
-    protected AdminJpaEntity() { }   // per Hibernate e per AdminTypeMapper (stesso package)
+    protected AdminJpaEntity() {}   // per Hibernate e per AdminTypeMapper (stesso package)
 
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
