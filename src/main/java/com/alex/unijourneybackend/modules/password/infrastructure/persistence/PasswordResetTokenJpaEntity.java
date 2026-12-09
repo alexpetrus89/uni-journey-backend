@@ -19,8 +19,9 @@ public class PasswordResetTokenJpaEntity extends VersionedJpaEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "token", nullable = false, unique = true)
-    private String token;
+    /** Hex SHA-256 of the token in the e-mail link (V17): the token itself is never stored. */
+    @Column(name = "token_hash", nullable = false, unique = true)
+    private String tokenHash;
 
     @Column(name = "user_id", nullable = false)
     private UUID userId;
@@ -35,8 +36,8 @@ public class PasswordResetTokenJpaEntity extends VersionedJpaEntity {
 
     public Long getId() { return id; }
 
-    public String getToken() { return token; }
-    public void setToken(String token) { this.token = token; }
+    public String getTokenHash() { return tokenHash; }
+    public void setTokenHash(String tokenHash) { this.tokenHash = tokenHash; }
 
     public UUID getUserId() { return userId; }
     public void setUserId(UUID userId) { this.userId = userId; }

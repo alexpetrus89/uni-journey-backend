@@ -30,8 +30,8 @@ public class PasswordResetTokenPersistenceAdapter implements PasswordResetTokenR
     }
 
     @Override
-    public Optional<PasswordResetToken> findByToken(String token) {
-        return DataAccessGuard.call(FIND_ERROR, () -> repository.findByToken(token).map(mapper::toDomain));
+    public Optional<PasswordResetToken> findByTokenHash(String tokenHash) {
+        return DataAccessGuard.call(FIND_ERROR, () -> repository.findByTokenHash(tokenHash).map(mapper::toDomain));
     }
 
     @Override
@@ -45,7 +45,7 @@ public class PasswordResetTokenPersistenceAdapter implements PasswordResetTokenR
         DataAccessGuard.run(
             SAVE_ERROR, () -> {
                 PasswordResetTokenJpaEntity entity = repository
-                    .findByToken(token.token())
+                    .findByTokenHash(token.tokenHash())
                     .orElseGet(PasswordResetTokenJpaEntity::new);
                 mapper.copyInto(token, entity);
                 repository.saveAndFlush(entity);   // flush here: a version conflict (token used twice) becomes a 409 inside DataAccessGuard

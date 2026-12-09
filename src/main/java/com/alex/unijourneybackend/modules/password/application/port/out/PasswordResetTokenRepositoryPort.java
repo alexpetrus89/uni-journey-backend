@@ -15,7 +15,7 @@ public interface PasswordResetTokenRepositoryPort {
      * @param token
      * @return Optional<PasswordResetToken>
      */
-    Optional<PasswordResetToken> findByToken(String token);
+    Optional<PasswordResetToken> findByTokenHash(String tokenHash);
 
     /**
      * Find all password reset tokens by userId and used false

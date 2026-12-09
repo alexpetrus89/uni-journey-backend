@@ -7,8 +7,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.alex.unijourneybackend.common.application.bus.command.CommandHandler;
 import com.alex.unijourneybackend.common.application.events.PendingDomainEventsPublisher;
+import com.alex.unijourneybackend.common.application.port.out.AccountSessionsPort;
 import com.alex.unijourneybackend.common.domain.exception.DomainValidationException;
 import com.alex.unijourneybackend.modules.password.application.port.out.PasswordResetTokenRepositoryPort;
+import com.alex.unijourneybackend.modules.password.application.support.ResetTokens;
 import com.alex.unijourneybackend.modules.password.domain.model.PasswordResetToken;
 import com.alex.unijourneybackend.modules.password_policy.domain.policy.PasswordRuleEngine;
 import com.alex.unijourneybackend.modules.user.application.port.out.UserRepositoryPort;
@@ -26,19 +28,22 @@ public class ResetPasswordHandler
     private final PasswordEncoderPort encoder;
     private final PasswordRuleEngine ruleEngine;
     private final PendingDomainEventsPublisher publisher;
+    private final AccountSessionsPort sessions;
 
     public ResetPasswordHandler(
         PasswordResetTokenRepositoryPort tokenPort,
         UserRepositoryPort userPort,
         PasswordEncoderPort encoder,
         PasswordRuleEngine ruleEngine,
-        PendingDomainEventsPublisher publisher
+        PendingDomainEventsPublisher publisher,
+        AccountSessionsPort sessions
     ) {
         this.tokenPort = tokenPort;
         this.userPort = userPort;
         this.encoder = encoder;
         this.ruleEngine = ruleEngine;
         this.publisher = publisher;
+        this.sessions = sessions;
     }
 
     @Override
@@ -47,7 +52,7 @@ public class ResetPasswordHandler
         String tokenValue = Objects.requireNonNull(command.token());
 
         PasswordResetToken token = tokenPort
-            .findByToken(tokenValue)
+            .findByTokenHash(ResetTokens.hash(tokenValue))
             .orElseThrow(() -> new DomainValidationException("Invalid token"));
 
         if (!token.isUsable())
@@ -68,6 +73,8 @@ public class ResetPasswordHandler
         tokenPort.save(token);
 
         invalidateOtherTokens(token.userId());
+        // whoever knew the old password is signed out everywhere
+        sessions.endAllSessions(user.getUsername());
         return null;
     }
 

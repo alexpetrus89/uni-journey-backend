@@ -17,8 +17,8 @@ public class PasswordResetTokenWriter {
     }
 
     @Transactional
-    public void save(UserId userId, String tokenValue, int expiryMinutes) {
-        port.save(new PasswordResetToken(tokenValue, userId, expiryMinutes));
+    public void save(UserId userId, String tokenHash, int expiryMinutes) {
+        port.save(new PasswordResetToken(tokenHash, userId, expiryMinutes));
     }
 
 

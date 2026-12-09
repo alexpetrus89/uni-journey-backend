@@ -1,7 +1,6 @@
 package com.alex.unijourneybackend.modules.password.application.command.send;
 
 import java.util.Objects;
-import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -9,6 +8,7 @@ import org.springframework.stereotype.Service;
 import com.alex.unijourneybackend.common.application.bus.command.CommandHandler;
 import com.alex.unijourneybackend.common.application.port.out.EmailSenderPort;
 import com.alex.unijourneybackend.modules.password.application.service.PasswordResetTokenWriter;
+import com.alex.unijourneybackend.modules.password.application.support.ResetTokens;
 import com.alex.unijourneybackend.modules.user.application.port.out.UserRepositoryPort;
 
 
@@ -28,7 +28,7 @@ public class SendPasswordResetHandler
     private final EmailSenderPort emailSender;
     private final UserRepositoryPort userPort;
     private final PasswordResetTokenWriter tokenWriter;
-    @Value("${app.frontend.base-url}") String frontendBaseUrl;
+    private final String frontendBaseUrl;
 
     public SendPasswordResetHandler(
         EmailSenderPort emailSender,
@@ -48,10 +48,10 @@ public class SendPasswordResetHandler
         String email = Objects.requireNonNull(command.email(), "email must not be null"); // command.email();
         // Silenzioso se l'utente non esiste: non riveliamo se l'email è registrata
         userPort.findByUsername(email).ifPresent(user -> {
-            String tokenValue = UUID.randomUUID().toString();
+            String tokenValue = ResetTokens.newToken();
 
-            // transazione reale su bean separato, niente self-invocation
-            tokenWriter.save(user.getId(), tokenValue, TOKEN_EXPIRY_MINUTES);
+            // transazione reale su bean separato, niente self-invocation; only the hash is stored
+            tokenWriter.save(user.getId(), ResetTokens.hash(tokenValue), TOKEN_EXPIRY_MINUTES);
 
             String link = frontendBaseUrl + RESET_PASSWORD_URL + tokenValue;
 

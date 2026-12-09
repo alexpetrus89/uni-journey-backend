@@ -9,7 +9,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface PasswordResetTokenJpaRepository extends JpaRepository<PasswordResetTokenJpaEntity, Long> {
 
-    Optional<PasswordResetTokenJpaEntity> findByToken(String token);
+    Optional<PasswordResetTokenJpaEntity> findByTokenHash(String tokenHash);
 
     List<PasswordResetTokenJpaEntity> findAllByUserIdAndUsedFalse(UUID userId);
 

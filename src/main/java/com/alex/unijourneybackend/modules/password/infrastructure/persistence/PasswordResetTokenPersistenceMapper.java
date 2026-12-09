@@ -9,11 +9,11 @@ import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 public class PasswordResetTokenPersistenceMapper {
 
     public PasswordResetToken toDomain(PasswordResetTokenJpaEntity e) {
-        return PasswordResetToken.restore(e.getToken(), new UserId(e.getUserId()), e.getExpiryDate(), e.isUsed());
+        return PasswordResetToken.restore(e.getTokenHash(), new UserId(e.getUserId()), e.getExpiryDate(), e.isUsed());
     }
 
     public void copyInto(PasswordResetToken token, PasswordResetTokenJpaEntity e) {
-        e.setToken(token.token());
+        e.setTokenHash(token.tokenHash());
         e.setUserId(token.userId().id());
         e.setExpiryDate(token.expiryDate());
         e.setUsed(token.isUsed());
