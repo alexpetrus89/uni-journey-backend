@@ -45,8 +45,7 @@ public class OutboxStateService {
     @SuppressWarnings("null")
     @Transactional
     public void markSent(UUID id, UUID claimToken) {
-        findCurrentClaim(id, claimToken)
-            .ifPresentOrElse(claimed -> Objects.requireNonNull(claimed).markSent(), () -> logStaleCallback(id, claimToken, "markSent"));
+        findCurrentClaim(id, claimToken).ifPresentOrElse(claimed -> Objects.requireNonNull(claimed).markSent(), () -> logStaleCallback(id, claimToken, "markSent"));
     }
 
     @Transactional
@@ -57,16 +56,8 @@ public class OutboxStateService {
         findCurrentClaim(id, claimToken).ifPresentOrElse(message -> {
 
             if (message.hasExceededRetryLimit(MAX_RETRIES)) {
-
                 message.markFailed(error);
-
-                log.error(
-                    "Outbox message permanently failed: id={} type={} error={}",
-                    message.getId(),
-                    message.getEventType(),
-                    error
-                );
-
+                log.error("Outbox message permanently failed: id={} type={} error={}", message.getId(), message.getEventType(), error);
             } else {
                 message.scheduleRetry(error);
             }
