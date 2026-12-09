@@ -56,7 +56,8 @@ public class AdminProfileService implements AdminProfiles {
     @Transactional
     public Admin createProfile(UserId accountId) {
         if (port.restoreRemoved(accountId))
-            return port.findById(accountId)
+            return port
+                .findById(accountId)
                 .orElseThrow(() -> new IllegalStateException("Restored admin profile not found: " + accountId));
         return port.create(new Admin(accountId, generateUniqueAdminCode()));
     }
@@ -86,7 +87,8 @@ public class AdminProfileService implements AdminProfiles {
     }
 
     private Admin require(UserId accountId) {
-        return port.findById(Objects.requireNonNull(accountId, "accountId must not be null"))
+        return port
+            .findById(Objects.requireNonNull(accountId, "accountId must not be null"))
             .orElseThrow(() -> new NoSuchElementException("Admin with id '%s' not found.".formatted(accountId)));
     }
 
@@ -98,4 +100,6 @@ public class AdminProfileService implements AdminProfiles {
         }
         throw new DataAccessServiceException("Unable to generate a unique admin code after multiple attempts.");
     }
+
+
 }
