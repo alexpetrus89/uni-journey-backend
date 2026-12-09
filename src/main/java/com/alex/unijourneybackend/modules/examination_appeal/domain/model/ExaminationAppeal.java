@@ -25,7 +25,7 @@ public final class ExaminationAppeal {
     private final CourseId courseId;
     private final ProfessorCode professorCode; // snapshot: non cambia se il docente del corso cambia
     private String description;
-    private LocalDate date;
+    private final LocalDate date;
     private final Set<Register> registers;
 
     private ExaminationAppeal(
@@ -80,7 +80,12 @@ public final class ExaminationAppeal {
             throw new StateConflictException("This appeal is already booked by the student.");
     }
 
-    public boolean isCancellable(LocalDate today) { return !today.isAfter(date); }
+    /**
+     * Una prenotazione si disdice fino al giorno prima dell'appello, come si prenota. Dal giorno
+     * dell'appello il docente può registrare il voto ({@link #isGradable}): da lì lo studente non
+     * esce più dall'appello, ma decide sull'esito (accettarlo o rifiutarlo, anche se >= 18).
+     */
+    public boolean isCancellable(LocalDate today) { return today.isBefore(date); }
 
     public void cancelBooking(Register register, LocalDate today) {
         Objects.requireNonNull(register, REGISTER_NOT_NULL);
@@ -88,7 +93,7 @@ public final class ExaminationAppeal {
         if (!registers.contains(register))
             throw new StateConflictException("This appeal is not booked by the student.");
         if (!isCancellable(today))
-            throw new StateConflictException("This appeal has already taken place: the booking can no longer be cancelled.");
+            throw new StateConflictException("A booking can be cancelled only before the day of the appeal: from that day the result is accepted or refused instead.");
         registers.remove(register);
     }
 
@@ -130,7 +135,6 @@ public final class ExaminationAppeal {
     public boolean isExpiredAndEmpty(LocalDate today) { return today.isAfter(date) && registers.isEmpty(); }
 
     public void changeDescription(String description) { this.description = validateDescription(description); }
-    public void reschedule(LocalDate date) { this.date = Objects.requireNonNull(date, "date must not be null"); }
 
     private static String validateDescription(String description) {
         if (description == null) return null;

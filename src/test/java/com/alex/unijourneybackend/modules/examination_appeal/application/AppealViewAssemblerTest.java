@@ -76,9 +76,11 @@ class AppealViewAssemblerTest {
     }
 
     @Test
-    void bookedStudentCanCancelUpToTheAppealDay() {
-        assertThat(assembler.forStudent(appeal(STUDENT), STUDENT, APPEAL_DATE).actions())
+    void bookedStudentCanCancelUntilTheDayBeforeTheAppeal() {
+        assertThat(assembler.forStudent(appeal(STUDENT), STUDENT, APPEAL_DATE.minusDays(1)).actions())
             .containsExactly(AppealAction.CANCEL_BOOKING);
+        // from the appeal day the result may be recorded: accepted or refused, no longer cancelled
+        assertThat(assembler.forStudent(appeal(STUDENT), STUDENT, APPEAL_DATE).actions()).isEmpty();
         assertThat(assembler.forStudent(appeal(STUDENT), STUDENT, APPEAL_DATE.plusDays(1)).actions()).isEmpty();
     }
 

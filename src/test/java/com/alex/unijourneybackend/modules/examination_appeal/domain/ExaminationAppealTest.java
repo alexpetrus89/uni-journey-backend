@@ -61,12 +61,27 @@ class ExaminationAppealTest {
     class Cancellation {
 
         @Test
-        void bookingCanBeCancelledUpToTheAppealDay() {
+        void bookingCanBeCancelledUpToTheDayBeforeTheAppeal() {
             ExaminationAppeal appeal = appeal(STUDENT);
 
-            appeal.cancelBooking(STUDENT, APPEAL_DATE);
+            appeal.cancelBooking(STUDENT, APPEAL_DATE.minusDays(1));
 
             assertThat(appeal.isBookedBy(STUDENT)).isFalse();
+        }
+
+        /**
+         * From the appeal day the professor may record the result: the student then accepts or
+         * refuses it (also a passing grade), but no longer drops out of the appeal.
+         */
+        @Test
+        void bookingCannotBeCancelledOnTheAppealDay() {
+            ExaminationAppeal appeal = appeal(STUDENT);
+
+            assertThat(appeal.isCancellable(APPEAL_DATE)).isFalse();
+            assertThat(appeal.isGradable(APPEAL_DATE)).isTrue();
+            assertThatThrownBy(() -> appeal.cancelBooking(STUDENT, APPEAL_DATE))
+                .isInstanceOf(StateConflictException.class);
+            assertThat(appeal.isBookedBy(STUDENT)).isTrue();
         }
 
         @Test
