@@ -30,8 +30,7 @@ public record RedisAddressMapping(Map<HostAndPort, HostAndPort> mappings) {
             for (String entry : spec.split(",")) {
                 String[] fromTo = entry.trim().split("=");
                 if (fromTo.length != 2)
-                    throw new IllegalArgumentException(
-                        "app.redis.address-mapping: expected host:port=host:port, got '" + entry.trim() + "'");
+                    throw new IllegalArgumentException("app.redis.address-mapping: expected host:port=host:port, got '" + entry.trim() + "'");
                 mappings.put(HostAndPort.parse(fromTo[0].trim()), HostAndPort.parse(fromTo[1].trim()));
             }
         }
@@ -50,4 +49,6 @@ public record RedisAddressMapping(Map<HostAndPort, HostAndPort> mappings) {
     public SocketAddressResolver resolver() {
         return MappingSocketAddressResolver.create(this::apply);
     }
+
+
 }

@@ -72,7 +72,8 @@ public class RecordOutcomeHandler implements CommandHandler<RecordOutcomeCommand
         if (student != null && student.getId().equals(professor.getId()))
             throw new ConflictOfInterestException("You cannot record a result for your own register " + register.value() + ".");
 
-        ExaminationOutcome outcome = port.findByAppealId(Objects.requireNonNull(appeal.getId())).stream()
+        ExaminationOutcome outcome = port
+            .findByAppealId(Objects.requireNonNull(appeal.getId())).stream()
             .filter(o -> o.getRegister().equals(register))
             .findFirst()
             .orElseGet(() -> ExaminationOutcome.pending(appeal.getId(), register));
@@ -86,7 +87,8 @@ public class RecordOutcomeHandler implements CommandHandler<RecordOutcomeCommand
     }
 
     private void publishOutcomeEvent(AccountSummary student, ExaminationAppeal appeal, ExaminationOutcome outcome) {
-        String courseName = coursePort.findById(Objects.requireNonNull(appeal.getCourseId()))
+        String courseName = coursePort
+            .findById(Objects.requireNonNull(appeal.getCourseId()))
             .map(course -> course.getName()) // NOSONAR java:S1612
             .orElse("your exam");
         String result;
@@ -96,9 +98,7 @@ public class RecordOutcomeHandler implements CommandHandler<RecordOutcomeCommand
         } else {
             result = "absent";
         }
-        ExamOutcomeEvent event = ExamOutcomeEvent.create(
-            student.username(),
-            "Result for \"" + courseName + "\" (" + appeal.getDate() + "): " + result + ".");
+        ExamOutcomeEvent event = ExamOutcomeEvent.create(student.username(), "Result for \"" + courseName + "\" (" + appeal.getDate() + "): " + result + ".");
         publisher.publish(Objects.requireNonNull(List.of(event)));
     }
 
