@@ -92,7 +92,7 @@ public class RecordOutcomeHandler implements CommandHandler<RecordOutcomeCommand
         String result;
         if (outcome.isPresent()) {
             String honors = outcome.isWithHonors() ? " cum laude" : "";
-            result = outcome.getGrade() + honors + "/30";
+            result = outcome.getGrade() + "/30" + honors;
         } else {
             result = "absent";
         }

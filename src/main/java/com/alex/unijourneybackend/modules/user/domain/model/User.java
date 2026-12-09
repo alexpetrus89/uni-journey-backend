@@ -9,6 +9,7 @@ import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 
@@ -70,7 +71,9 @@ public class User implements HasDomainEvents {
         Address address
     ) {
         this.id = UserId.newId();
-        this.username = validateText(username, "username", USERNAME_MAX_LENGTH);
+        // the username is the e-mail: kept in lower case, so that OAuth2 providers (which report
+        // the address in lower case) and sign-ins typed with capitals find the same account
+        this.username = validateText(username, "username", USERNAME_MAX_LENGTH).toLowerCase(Locale.ROOT);
         this.firstName = validateText(firstName, "firstName", NAME_MAX_LENGTH);
         this.lastName = validateText(lastName, "lastName", NAME_MAX_LENGTH);
         this.dob = Objects.requireNonNull(dob, "dob must not be null");

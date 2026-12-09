@@ -39,6 +39,11 @@ public interface UserJpaRepository
      */
     Optional<UserJpaEntity> findByUsername(String username);
 
+    /** Active accounts whose username equals {@code username} ignoring case (older mixed-case usernames). */
+    List<UserJpaEntity> findAllByUsernameIgnoreCase(String username);
+
+    boolean existsByUsernameIgnoreCase(String username);
+
 
     /**
      * Find user by tax code

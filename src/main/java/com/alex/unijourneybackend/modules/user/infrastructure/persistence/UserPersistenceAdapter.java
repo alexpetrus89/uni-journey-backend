@@ -118,7 +118,10 @@ public class UserPersistenceAdapter implements UserRepositoryPort {
 
     @Override
     public Optional<User> findByUsername(String username) {
-        return DataAccessGuard.call(FIND_ERROR, () -> repository.findByUsername(username).map(this::toDomain));
+        return DataAccessGuard.call(FIND_ERROR, () -> repository
+            .findByUsername(username)
+            .or(() -> uniqueIgnoringCase(username))
+            .map(this::toDomain));
     }
 
 
@@ -170,7 +173,7 @@ public class UserPersistenceAdapter implements UserRepositoryPort {
 
     @Override
     public boolean existsByUsername(String username) {
-        return DataAccessGuard.call(USERNAME_CHECK_ERROR, () -> repository.existsByUsername(username));
+        return DataAccessGuard.call(USERNAME_CHECK_ERROR, () -> repository.existsByUsernameIgnoreCase(username));
     }
 
     @Override
@@ -204,4 +207,14 @@ public class UserPersistenceAdapter implements UserRepositoryPort {
     }
 
 
+
+    /**
+     * New usernames are stored in lower case; older ones may have capitals. An exact match comes
+     * first; otherwise the account whose username differs only in case, if there is exactly one
+     * (two accounts differing only in case stay reachable by their exact username only).
+     */
+    private Optional<UserJpaEntity> uniqueIgnoringCase(String username) {
+        List<UserJpaEntity> matches = repository.findAllByUsernameIgnoreCase(username);
+        return matches.size() == 1 ? Optional.of(matches.get(0)) : Optional.empty();
+    }
 }

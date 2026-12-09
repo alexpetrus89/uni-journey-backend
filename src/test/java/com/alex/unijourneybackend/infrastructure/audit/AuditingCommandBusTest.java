@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -56,6 +57,7 @@ class AuditingCommandBusTest {
     private final AuditTrail trail = mock(AuditTrail.class);
     private final AuditingCommandBus bus = new AuditingCommandBus(delegate, trail, Clock.fixed(NOW, ZoneOffset.UTC));
 
+    @BeforeEach
     @AfterEach
     void clear() {
         SecurityContextHolder.clearContext();
