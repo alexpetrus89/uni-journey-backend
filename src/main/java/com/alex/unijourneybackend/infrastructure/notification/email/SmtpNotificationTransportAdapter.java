@@ -14,17 +14,13 @@ public class SmtpNotificationTransportAdapter implements EmailNotificationTransp
     private final JavaMailSender mailSender;
     private final String from;
 
-    public SmtpNotificationTransportAdapter(
-        JavaMailSender mailSender,
-        @Value("${app.email.from}") String from
-    ) {
+    public SmtpNotificationTransportAdapter(JavaMailSender mailSender, @Value("${app.email.from}") String from) {
         this.mailSender = mailSender;
         this.from = from;
     }
 
     @Override
     public void send(String recipient, String subject, String message) {
-
         SimpleMailMessage mail = new SimpleMailMessage();
         mail.setFrom(from);
         mail.setTo(recipient);
