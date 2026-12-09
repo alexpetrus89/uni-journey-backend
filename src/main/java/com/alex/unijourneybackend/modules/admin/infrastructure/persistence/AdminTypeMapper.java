@@ -14,9 +14,7 @@ public class AdminTypeMapper {
     public AdminJpaEntity newEntity() { return new AdminJpaEntity(); }
 
     public Admin toDomain(AdminJpaEntity entity) {
-        return Admin.restore(
-            new UserId(entity.getId()),
-            new AdminCode(entity.getAdminCode().value()));   // qui gira la validazione
+        return Admin.restore(new UserId(entity.getId()), new AdminCode(entity.getAdminCode().value()));   // qui gira la validazione
     }
 
     public void copyInto(Admin admin, AdminJpaEntity entity) {
