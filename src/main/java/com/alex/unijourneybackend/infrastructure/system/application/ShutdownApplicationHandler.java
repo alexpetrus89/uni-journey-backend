@@ -19,4 +19,6 @@ public class ShutdownApplicationHandler implements CommandHandler<ShutdownApplic
         system.shutdown();
         return null;
     }
+
+
 }
