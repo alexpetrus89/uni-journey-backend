@@ -47,4 +47,6 @@ public class RemoveAccountProfileHandler implements CommandHandler<RemoveAccount
         }
         return assembler.assemble(command.accountId(), actor);
     }
+
+
 }
