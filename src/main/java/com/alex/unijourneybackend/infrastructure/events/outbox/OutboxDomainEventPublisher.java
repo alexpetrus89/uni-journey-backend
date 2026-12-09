@@ -54,9 +54,8 @@ public class OutboxDomainEventPublisher implements DomainEventPublisher {
         UUID eventId = generateEventIdUuid(event);
 
         if (repository.existsByEventId(eventId)) {
-            if (log.isDebugEnabled()) {
+            if (log.isDebugEnabled())
                 log.debug("Duplicate event ignored: type={} key={}", event.eventType(), eventId);
-            }
             return;
         }
         repository.save(Objects.requireNonNull(OutboxMessage.create(event.eventType(), payload, eventId, currentTraceParent())));
