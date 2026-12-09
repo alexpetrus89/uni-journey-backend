@@ -54,5 +54,4 @@ public interface AdminRepositoryPort {
     boolean restoreRemoved(UserId id);
 
 
-
 }
