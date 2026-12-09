@@ -87,7 +87,8 @@ public class RecordOutcomeHandler implements CommandHandler<RecordOutcomeCommand
     }
 
     private void publishOutcomeEvent(AccountSummary student, ExaminationAppeal appeal, ExaminationOutcome outcome) {
-        String courseName = coursePort.findById(Objects.requireNonNull(appeal.getCourseId()))
+        String courseName = coursePort
+            .findById(Objects.requireNonNull(appeal.getCourseId()))
             .map(course -> course.getName()) // NOSONAR java:S1612
             .orElse("your exam");
         String result;
@@ -97,9 +98,7 @@ public class RecordOutcomeHandler implements CommandHandler<RecordOutcomeCommand
         } else {
             result = "absent";
         }
-        ExamOutcomeEvent event = ExamOutcomeEvent.create(
-            student.username(),
-            "Result for \"" + courseName + "\" (" + appeal.getDate() + "): " + result + ".");
+        ExamOutcomeEvent event = ExamOutcomeEvent.create(student.username(), "Result for \"" + courseName + "\" (" + appeal.getDate() + "): " + result + ".");
         publisher.publish(Objects.requireNonNull(List.of(event)));
     }
 
