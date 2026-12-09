@@ -11,4 +11,6 @@ public record ShutdownApplicationCommand() implements Command<Void>, Audited {
     public AuditTarget auditTarget() {
         return AuditTarget.of("APPLICATION", null);
     }
+
+
 }
