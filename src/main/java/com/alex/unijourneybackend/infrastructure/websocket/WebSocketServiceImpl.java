@@ -26,14 +26,8 @@ public class WebSocketServiceImpl implements WebSocketService {
      * @throws MessagingException if an error occurs while sending the message
      */
     @Override
-    public void sendWebSocketMessage(String username, String destination, String message)
-        throws MessagingException
-    {
-        template.convertAndSendToUser(
-            Objects.requireNonNull(username),
-            Objects.requireNonNull(destination),
-            Objects.requireNonNull(message)
-        );
+    public void sendWebSocketMessage(String username, String destination, String message) throws MessagingException {
+        template.convertAndSendToUser(Objects.requireNonNull(username), Objects.requireNonNull(destination), Objects.requireNonNull(message));
     }
 
 
