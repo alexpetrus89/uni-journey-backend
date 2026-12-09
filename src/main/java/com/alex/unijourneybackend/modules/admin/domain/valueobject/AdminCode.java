@@ -8,11 +8,10 @@ public record AdminCode(String value) {
 
     public static final String PREFIX = "ADM";
     public static final int SUFFIX_LENGTH = 8;
-    /** PREFIX + SUFFIX_LENGTH. Letterale perché usato dentro @Column (serve una costante di compilazione). */
     public static final int LENGTH = 11;
 
-    public static final Pattern FORMAT =
-        Pattern.compile("^" + PREFIX + "[A-Z0-9]{" + SUFFIX_LENGTH + "}$");
+    /** PREFIX + SUFFIX_LENGTH. Letterale perché usato dentro @Column (serve una costante di compilazione). */
+    public static final Pattern FORMAT = Pattern.compile("^" + PREFIX + "[A-Z0-9]{" + SUFFIX_LENGTH + "}$");
 
     public AdminCode {
         Guard.notNull(value, "admin code must not be null");
