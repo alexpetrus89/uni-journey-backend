@@ -31,7 +31,8 @@ public class GetLockedAccountsHandler implements QueryHandler<GetLockedAccountsQ
         UserId actor = administration.actor(query.actorUsername());
         List<UserId> ids = accounts.findLocked();
         Map<UserId, AccountSummary> summaries = accounts.findAllById(ids);
-        return ids.stream()
+        return ids
+            .stream()
             .filter(summaries::containsKey)
             .map(id -> view(summaries.get(id), accounts.securityOf(id).orElse(null), actor))
             .filter(v -> v != null)
@@ -48,6 +49,9 @@ public class GetLockedAccountsHandler implements QueryHandler<GetLockedAccountsQ
             account.roleAuthorities(),
             security.failedLoginAttempts(),
             security.lastFailedLogin(),
-            !account.id().equals(actor));
+            !account.id().equals(actor)
+        );
     }
+
+
 }
