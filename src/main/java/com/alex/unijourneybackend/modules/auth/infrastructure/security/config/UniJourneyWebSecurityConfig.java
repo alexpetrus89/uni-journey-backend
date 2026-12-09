@@ -17,7 +17,8 @@ import com.alex.unijourneybackend.modules.auth.infrastructure.security.handler.U
 import com.alex.unijourneybackend.modules.auth.infrastructure.security.handler.UniJourneyAuthenticationEntryPoint;
 import com.alex.unijourneybackend.modules.auth.infrastructure.security.handler.UniJourneyOAuth2AuthenticationSuccessHandler;
 import com.alex.unijourneybackend.modules.auth.infrastructure.security.oauth2.provider.OAuth2UserServiceProvider;
-import com.alex.unijourneybackend.infrastructure.web.registry.UniJourneyPathsRegistry;
+import com.alex.unijourneybackend.infrastructure.config.mapping.PathsByRoleMappings;
+import com.alex.unijourneybackend.infrastructure.websocket.UniJourneyWebSocketConfig;
 
 
 @Configuration
@@ -33,7 +34,7 @@ public class UniJourneyWebSecurityConfig {
 	private static final String LOGOUT_PAGE = "/api/v1/auth/logout";
 
 	// instance variables
-	private final UniJourneyPathsRegistry registry;
+	private final PathsByRoleMappings paths;
 	private final OAuth2UserServiceProvider provider;
 	private final UniJourneyOAuth2AuthenticationSuccessHandler handler;
 	private final UniJourneyAuthenticationEntryPoint authenticationEntryPoint;
@@ -41,13 +42,13 @@ public class UniJourneyWebSecurityConfig {
 
 
 	public UniJourneyWebSecurityConfig(
-		UniJourneyPathsRegistry registry,
+		PathsByRoleMappings paths,
 		OAuth2UserServiceProvider provider,
 		UniJourneyOAuth2AuthenticationSuccessHandler handler,
 		UniJourneyAuthenticationEntryPoint authenticationEntryPoint,
 		UniJourneyAccessDeniedHandler accessDeniedHandler
 	) {
-		this.registry = registry;
+		this.paths = paths;
 		this.provider = provider;
 		this.handler = handler;
 		this.authenticationEntryPoint = authenticationEntryPoint;
@@ -92,15 +93,15 @@ public class UniJourneyWebSecurityConfig {
 	{
 		return http
 			.authorizeHttpRequests(requests -> requests
-				.requestMatchers(registry.getPathsByRoleMappings().publicUrlsArray()).permitAll()
+				.requestMatchers(paths.publicUrlsArray()).permitAll()
 				// any account, also before it picks the role to act with
-				.requestMatchers(registry.getPathsByRoleMappings().authenticatedUrlsArray()).authenticated()
+				.requestMatchers(paths.authenticatedUrlsArray()).authenticated()
 				// separation of duties: the authorities hold only the ACTIVE role, and each area
 				// accepts only its own role (an admin who is also a student acts as a student
 				// only after switching role)
-				.requestMatchers(registry.getPathsByRoleMappings().adminUrlsArray()).hasRole(ADMIN)
-				.requestMatchers(registry.getPathsByRoleMappings().studentUrlsArray()).hasRole(STUDENT)
-				.requestMatchers(registry.getPathsByRoleMappings().professorUrlsArray()).hasRole(PROFESSOR)
+				.requestMatchers(paths.adminUrlsArray()).hasRole(ADMIN)
+				.requestMatchers(paths.studentUrlsArray()).hasRole(STUDENT)
+				.requestMatchers(paths.professorUrlsArray()).hasRole(PROFESSOR)
 
 				// deny by default: an endpoint missing from paths-by-role-mappings.json is refused
 				// (EndpointAccessMappingTest fails the build before that happens)
@@ -139,7 +140,7 @@ public class UniJourneyWebSecurityConfig {
 				// Keep CSRF protection enabled for all normal HTTP requests.
 				// Only disable it for the WebSocket handshake endpoint because the standard
 				// CSRF token exchange is not compatible with WebSocket upgrades.
-				.ignoringRequestMatchers(registry.getWebSocketUrl())
+				.ignoringRequestMatchers(UniJourneyWebSocketConfig.ENDPOINT + "/**")
 			)
 
 

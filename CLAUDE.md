@@ -80,7 +80,7 @@ Top-level packages under `com.alex.unijourneybackend`:
 - `infrastructure/` — app-wide adapters and bootstrap: `config/` (Spring configuration, path
   mappings, resilience), `system/` (process control, broker status), events outbox/inbox/Kafka, cache,
   notification delivery, `websocket/` (STOMP broker), `audit/`, `logging/` (PII masking),
-  Vault DB credentials, web registry.
+  Vault DB credentials.
 
 ### Spring Modulith
 
@@ -138,13 +138,16 @@ Delivery is outbox/inbox + Kafka, not direct in-process publishing:
 Session-based auth with optional Google OAuth2 login (`modules/auth`: `application/`,
 `infrastructure/security/`, `web/`). Role-based URL authorization is data-driven, not annotated
 per-controller: `src/main/resources/path/paths-by-role-mappings.json` lists `publicUrls`, `authenticatedUrls`,
-`adminUrls`, `studentUrls`, `professorUrls` (Ant-style patterns), loaded by
+`adminUrls`, `studentUrls`, `professorUrls` (Ant-style patterns, under `unijourney.security.paths`), loaded by
 `infrastructure/config/mapping/PathsByRoleMappings` and wired into
 `modules/auth/infrastructure/security/config/UniJourneyWebSecurityConfig`. When adding an endpoint, add
 its path pattern to the right array in that JSON file rather than using method-level security
 annotations. Anything not listed is denied (`anyRequest().denyAll()`); `architecture/EndpointAccessMappingTest`
 fails the build for a controller endpoint missing from the file, and `AuthorizationRulesTest`
-checks who gets which status on each area.
+checks who gets which status on each area. WebSocket notification topics by event type are in
+`path/web-socket-topics.json` (`unijourney.websocket.topics`, `WebSocketTopics`). The STOMP endpoint
+path is the constant `UniJourneyWebSocketConfig.ENDPOINT` (a contract with the frontend and nginx,
+so not a property).
 
 One account, many profiles: an account (`user` module, `auth.users` + `auth.user_roles`) holds
 any combination of the roles ADMIN/PROFESSOR/STUDENT, one per profile (`student`, `professor`,

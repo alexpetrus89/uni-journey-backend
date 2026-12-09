@@ -35,6 +35,14 @@ import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerCo
 @EnableWebSocketMessageBroker
 public class UniJourneyWebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
+    /**
+     * STOMP handshake endpoint (SockJS adds sub-paths below it). A contract with the frontend,
+     * nginx ({@code location ^~ /api/v1/ws}) and paths-by-role-mappings.json, so a constant and
+     * not a property: changing it here alone would break the others.
+     */
+    public static final String ENDPOINT = "/api/v1/ws";
+
+
     /** Broker destination prefix: what Spring publishes (server to client). */
     static final String BROKER_PREFIX = "/topic";
     /** A user destination no instance could resolve locally is re-published here for all of them. */
@@ -102,7 +110,7 @@ public class UniJourneyWebSocketConfig implements WebSocketMessageBrokerConfigur
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
         registry
-            .addEndpoint("/api/v1/ws")
+            .addEndpoint(ENDPOINT)
             .setAllowedOriginPatterns(Objects.requireNonNull(allowedOrigins))
             .withSockJS();
     }

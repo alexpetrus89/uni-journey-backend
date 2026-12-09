@@ -5,7 +5,7 @@ import org.springframework.messaging.simp.user.SimpUser;
 import org.springframework.messaging.simp.user.SimpUserRegistry;
 import org.springframework.stereotype.Component;
 
-import com.alex.unijourneybackend.infrastructure.web.registry.UniJourneyPathsRegistry;
+import com.alex.unijourneybackend.infrastructure.config.mapping.WebSocketTopics;
 import com.alex.unijourneybackend.infrastructure.websocket.WebSocketService;
 import com.alex.unijourneybackend.modules.notification.application.dto.NotificationDeliveryMessage;
 import com.alex.unijourneybackend.modules.notification.application.port.out.WebSocketNotificationTransport;
@@ -28,18 +28,18 @@ public class WebSocketNotificationTransportAdapter
     implements WebSocketNotificationTransport {
 
     private final WebSocketService webSocketService;
-    private final UniJourneyPathsRegistry pathsRegistry;
+    private final WebSocketTopics topics;
     private final ObjectMapper objectMapper;
     private final SimpUserRegistry users;
 
     public WebSocketNotificationTransportAdapter(
         WebSocketService webSocketService,
-        UniJourneyPathsRegistry pathsRegistry,
+        WebSocketTopics topics,
         ObjectMapper objectMapper,
         SimpUserRegistry users
     ) {
         this.webSocketService = webSocketService;
-        this.pathsRegistry = pathsRegistry;
+        this.topics = topics;
         this.objectMapper = objectMapper;
         this.users = users;
     }
@@ -53,9 +53,7 @@ public class WebSocketNotificationTransportAdapter
     @Override
     public void send(String username, String eventType, NotificationDeliveryMessage message) {
         try {
-            String destination = pathsRegistry
-                .getWebSocketTopics()
-                .resolveTopic(eventType);
+            String destination = topics.resolveTopic(eventType);
 
             String payload = objectMapper.writeValueAsString(message);
 

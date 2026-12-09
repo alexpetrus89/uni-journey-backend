@@ -42,13 +42,10 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 
-import com.alex.unijourneybackend.infrastructure.config.mapping.PathsByRoleMappings;
-import com.alex.unijourneybackend.infrastructure.config.mapping.WebSocketTopics;
 import com.alex.unijourneybackend.infrastructure.config.paths.UniJourneyPathsConfig;
 import com.alex.unijourneybackend.infrastructure.web.error.ErrorLogger;
 import com.alex.unijourneybackend.infrastructure.web.error.ProblemDetailFactory;
 import com.alex.unijourneybackend.infrastructure.web.error.ProblemDetailResponseWriter;
-import com.alex.unijourneybackend.infrastructure.web.registry.UniJourneyPathsRegistry;
 import com.alex.unijourneybackend.modules.auth.infrastructure.security.config.UniJourneyWebSecurityConfig;
 import com.alex.unijourneybackend.modules.auth.infrastructure.security.handler.UniJourneyAccessDeniedHandler;
 import com.alex.unijourneybackend.modules.auth.infrastructure.security.handler.UniJourneyAuthenticationEntryPoint;
@@ -220,11 +217,6 @@ class AuthorizationRulesTest {
     @EnableWebMvc
     @Import({ UniJourneyWebSecurityConfig.class, UniJourneyPathsConfig.class, AnyEndpoint.class })
     static class SecurityTestConfig {
-
-        @Bean
-        UniJourneyPathsRegistry pathsRegistry(PathsByRoleMappings roles) {
-            return new UniJourneyPathsRegistry(roles, mock(WebSocketTopics.class));
-        }
 
         @Bean
         ProblemDetailFactory problemDetailFactory() { return new ProblemDetailFactory(Clock.systemUTC()); }

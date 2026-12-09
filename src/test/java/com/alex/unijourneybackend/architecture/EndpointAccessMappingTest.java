@@ -45,8 +45,10 @@ class EndpointAccessMappingTest {
 
     private static List<String> rolePatterns() throws IOException {
         try (InputStream json = EndpointAccessMappingTest.class.getResourceAsStream("/path/paths-by-role-mappings.json")) {
-            Map<String, List<String>> byRole = JsonMapper.builder().build()
-                .readValue(json, new TypeReference<Map<String, List<String>>>() {});
+            // { "unijourney": { "security": { "paths": { "<area>Urls": [...] } } } }
+            Map<String, Map<String, Map<String, Map<String, List<String>>>>> root = JsonMapper.builder().build()
+                .readValue(json, new TypeReference<>() {});
+            Map<String, List<String>> byRole = root.get("unijourney").get("security").get("paths");
             return byRole.values().stream().flatMap((List<String> list) -> list.stream()).toList(); // NOSONAR java:S1612
         }
     }

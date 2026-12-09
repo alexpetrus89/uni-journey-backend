@@ -4,7 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
-import com.alex.unijourneybackend.infrastructure.web.registry.UniJourneyPathsRegistry;
+import com.alex.unijourneybackend.infrastructure.config.mapping.WebSocketTopics;
 import com.alex.unijourneybackend.infrastructure.websocket.WebSocketService;
 import com.alex.unijourneybackend.modules.notification.application.port.out.NotificationSender;
 import com.alex.unijourneybackend.modules.notification.domain.model.NotificationChannel;
@@ -15,16 +15,16 @@ public class WebSocketNotificationSender implements NotificationSender {
     private static final Logger log = LoggerFactory.getLogger(WebSocketNotificationSender.class);
 
     private final WebSocketService service;
-    private final UniJourneyPathsRegistry registry;
+    private final WebSocketTopics topics;
 
-    public WebSocketNotificationSender(WebSocketService service, UniJourneyPathsRegistry registry) {
+    public WebSocketNotificationSender(WebSocketService service, WebSocketTopics topics) {
         this.service = service;
-        this.registry = registry;
+        this.topics = topics;
     }
 
     @Override
     public void send(String username, String subject, String message) {
-        String topic = registry.getWebSocketTopics().resolveTopic(subject);
+        String topic = topics.resolveTopic(subject);
         if (topic == null) {
             log.warn("No WebSocket topic mapped for notification type {}", subject);
             return;

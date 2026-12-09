@@ -29,8 +29,8 @@ class WebSocketTopicsCoverageTest {
     void everyNotifiedEventTypeHasATopic() throws Exception {
         Map<String, Object> topics;
         try (InputStream in = getClass().getResourceAsStream("/path/web-socket-topics.json")) {
-            @SuppressWarnings("unchecked") Map<String, Map<String, Object>> root = new ObjectMapper().readValue(in, Map.class);
-            topics = root.get("topics");
+            @SuppressWarnings("unchecked") Map<String, Object> root = new ObjectMapper().readValue(in, Map.class);
+            topics = child(child(child(root, "unijourney"), "websocket"), "topics");
         }
 
         assertThat(topics).containsKeys(
@@ -38,5 +38,10 @@ class WebSocketTopicsCoverageTest {
             ExamAppealScheduledEvent.EVENT_TYPE, ExamAppealBookedEvent.EVENT_TYPE, ExamAppealBookingCancelledEvent.EVENT_TYPE,
             ExamOutcomeEvent.EVENT_TYPE, ExamOutcomeResolvedEvent.EVENT_TYPE, ExamOutcomeAcceptedEvent.EVENT_TYPE,
             FacultyNewsEvent.EVENT_TYPE, "STUDY_PLAN_UPDATED", "PASSWORD_RESET", "USER_REGISTERED");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> child(Map<String, Object> node, String key) {
+        return (Map<String, Object>) node.get(key);
     }
 }
