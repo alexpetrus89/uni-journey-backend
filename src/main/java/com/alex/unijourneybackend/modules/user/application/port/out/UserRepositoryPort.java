@@ -73,6 +73,8 @@ public interface UserRepositoryPort {
      */
     boolean existsByTaxCode(TaxCode taxCode);
 
+    Optional<User> findByTaxCode(TaxCode taxCode);
+
 
     /**
      * Atomically counts a failed login for {@code username} and locks the account once

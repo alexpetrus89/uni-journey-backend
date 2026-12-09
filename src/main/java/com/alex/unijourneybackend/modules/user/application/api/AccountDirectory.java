@@ -24,6 +24,9 @@ public interface AccountDirectory {
     /** Active accounts that are locked now, most recent failed sign-in first. */
     List<UserId> findLocked();
 
+    /** The active account with this tax code; empty for an unknown or malformed one. */
+    Optional<AccountSummary> findByTaxCode(String taxCode);
+
     /** True if an active account already uses this e-mail (username) or this tax code. */
     boolean existsByUsernameOrTaxCode(String username, String taxCode);
 

@@ -1,4 +1,4 @@
-package com.alex.unijourneybackend.modules.password.application.support;
+package com.alex.unijourneybackend.common.application.token;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -9,16 +9,16 @@ import java.util.HexFormat;
 import java.util.Objects;
 
 /**
- * Password reset tokens: 256 random bits for the e-mail link, and their SHA-256, the only thing
- * stored. A token is already unguessable, so a plain (unsalted, fast) hash is enough: it only has
+ * Tokens of the links sent by e-mail (password reset, account activation): 256 random bits for the
+ * link, and their SHA-256, the only thing stored. A token is already unguessable, so a plain (unsalted, fast) hash is enough: it only has
  * to keep a database reader from using pending links.
  */
-public final class ResetTokens {
+public final class OneTimeTokens {
 
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final int TOKEN_BYTES = 32;
 
-    private ResetTokens() { }
+    private OneTimeTokens() { }
 
     /** A new token, URL safe (base64url without padding, 43 characters). */
     public static String newToken() {

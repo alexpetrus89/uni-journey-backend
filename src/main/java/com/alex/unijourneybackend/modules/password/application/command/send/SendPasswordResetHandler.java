@@ -8,7 +8,7 @@ import org.springframework.stereotype.Service;
 import com.alex.unijourneybackend.common.application.bus.command.CommandHandler;
 import com.alex.unijourneybackend.common.application.port.out.EmailSenderPort;
 import com.alex.unijourneybackend.modules.password.application.service.PasswordResetTokenWriter;
-import com.alex.unijourneybackend.modules.password.application.support.ResetTokens;
+import com.alex.unijourneybackend.common.application.token.OneTimeTokens;
 import com.alex.unijourneybackend.modules.user.application.port.out.UserRepositoryPort;
 
 
@@ -48,10 +48,10 @@ public class SendPasswordResetHandler
         String email = Objects.requireNonNull(command.email(), "email must not be null"); // command.email();
         // Silenzioso se l'utente non esiste: non riveliamo se l'email è registrata
         userPort.findByUsername(email).ifPresent(user -> {
-            String tokenValue = ResetTokens.newToken();
+            String tokenValue = OneTimeTokens.newToken();
 
             // transazione reale su bean separato, niente self-invocation; only the hash is stored
-            tokenWriter.save(user.getId(), ResetTokens.hash(tokenValue), TOKEN_EXPIRY_MINUTES);
+            tokenWriter.save(user.getId(), OneTimeTokens.hash(tokenValue), TOKEN_EXPIRY_MINUTES);
 
             String link = frontendBaseUrl + RESET_PASSWORD_URL + tokenValue;
 

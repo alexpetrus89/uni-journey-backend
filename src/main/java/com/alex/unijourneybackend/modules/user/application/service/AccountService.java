@@ -96,6 +96,15 @@ public class AccountService implements AccountDirectory, AccountManagement {
 
     @Override
     @Transactional(readOnly = true)
+    public Optional<AccountSummary> findByTaxCode(String taxCode) {
+        if (taxCode == null) return Optional.empty();
+        String normalized = taxCode.trim().toUpperCase(java.util.Locale.ROOT);
+        if (!normalized.matches("\\w{" + TaxCode.LENGTH + "}")) return Optional.empty();
+        return port.findByTaxCode(new TaxCode(normalized)).map(AccountSummary::of);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public boolean existsByUsernameOrTaxCode(String username, String taxCode) {
         boolean usernameTaken = username != null && !username.isBlank() && port.existsByUsername(username.trim());
         // a malformed tax code cannot belong to an account (the request validation reports it)

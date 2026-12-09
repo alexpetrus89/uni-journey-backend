@@ -163,7 +163,12 @@ referenced by the exam history.
   migrations take the next free number after the last `db/migration` one (dev allows out-of-order).
 - Profiles: `dev` (seed data, Swagger) locally; `prod` (`application-prod.properties`: Secure
   session cookie, no API docs, schema only) for HTTPS deployments.
-- Password reset tokens are stored as SHA-256 (`ResetTokens`, V17); the plain token only travels
+- Public registration is confirmed by e-mail (`modules/registration`): `POST /api/v1/registration`
+  always answers 202 with the same body and stores a pending request (`auth.pending_registrations`,
+  V18, token SHA-256, 24h, purged hourly) without password; an address or tax code that already has
+  an account gets a notice e-mail instead, so the endpoint reveals nothing. `POST
+  /api/v1/registration/activation` (token + password) runs the student/professor use case.
+- Password reset tokens are stored as SHA-256 (`OneTimeTokens`, V17); the plain token only travels
   in the e-mail, which is why that e-mail is sent directly (`@Async`) and not through the outbox.
 - Retries: Spring Framework's `@Retryable` (`org.springframework.resilience.annotation`, enabled by
   `infrastructure/config/UniJourneyResilienceConfig`), never spring-retry. Retry only `DataAccessServiceException`

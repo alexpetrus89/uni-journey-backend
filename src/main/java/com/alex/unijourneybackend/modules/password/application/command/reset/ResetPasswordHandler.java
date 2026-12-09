@@ -10,7 +10,7 @@ import com.alex.unijourneybackend.common.application.events.PendingDomainEventsP
 import com.alex.unijourneybackend.common.application.port.out.AccountSessionsPort;
 import com.alex.unijourneybackend.common.domain.exception.DomainValidationException;
 import com.alex.unijourneybackend.modules.password.application.port.out.PasswordResetTokenRepositoryPort;
-import com.alex.unijourneybackend.modules.password.application.support.ResetTokens;
+import com.alex.unijourneybackend.common.application.token.OneTimeTokens;
 import com.alex.unijourneybackend.modules.password.domain.model.PasswordResetToken;
 import com.alex.unijourneybackend.modules.password_policy.domain.policy.PasswordRuleEngine;
 import com.alex.unijourneybackend.modules.user.application.port.out.UserRepositoryPort;
@@ -52,7 +52,7 @@ public class ResetPasswordHandler
         String tokenValue = Objects.requireNonNull(command.token());
 
         PasswordResetToken token = tokenPort
-            .findByTokenHash(ResetTokens.hash(tokenValue))
+            .findByTokenHash(OneTimeTokens.hash(tokenValue))
             .orElseThrow(() -> new DomainValidationException("Invalid token"));
 
         if (!token.isUsable())

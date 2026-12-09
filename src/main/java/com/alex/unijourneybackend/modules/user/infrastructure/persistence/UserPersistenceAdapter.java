@@ -181,6 +181,11 @@ public class UserPersistenceAdapter implements UserRepositoryPort {
         return DataAccessGuard.call(TAX_CODE_CHECK_ERROR, () -> repository.existsByTaxCode_Value(taxCode.value()));
     }
 
+    @Override
+    public Optional<User> findByTaxCode(TaxCode taxCode) {
+        return DataAccessGuard.call(TAX_CODE_CHECK_ERROR, () -> repository.findByTaxCode_Value(taxCode.value()).map(this::toDomain));
+    }
+
 
     // ===== helper
     private Pageable toPageable(PageQuery query) {

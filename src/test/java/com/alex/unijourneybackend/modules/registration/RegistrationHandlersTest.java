@@ -1,0 +1,137 @@
+package com.alex.unijourneybackend.modules.registration;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.Optional;
+import java.util.Set;
+
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.ObjectProvider;
+
+import com.alex.unijourneybackend.common.application.bus.command.Command;
+import com.alex.unijourneybackend.common.application.bus.command.CommandBus;
+import com.alex.unijourneybackend.common.application.port.out.EmailSenderPort;
+import com.alex.unijourneybackend.common.application.token.OneTimeTokens;
+import com.alex.unijourneybackend.modules.registration.application.InvalidActivationLinkException;
+import com.alex.unijourneybackend.modules.registration.application.command.activate.ActivateRegistrationCommand;
+import com.alex.unijourneybackend.modules.registration.application.command.activate.ActivateRegistrationHandler;
+import com.alex.unijourneybackend.modules.registration.application.command.request.RequestRegistrationCommand;
+import com.alex.unijourneybackend.modules.registration.application.command.request.RequestRegistrationHandler;
+import com.alex.unijourneybackend.modules.registration.application.port.out.PendingRegistrationRepositoryPort;
+import com.alex.unijourneybackend.modules.registration.domain.model.PendingRegistration;
+import com.alex.unijourneybackend.modules.registration.domain.model.RegistrationData;
+import com.alex.unijourneybackend.modules.user.application.api.AccountDirectory;
+import com.alex.unijourneybackend.modules.user.application.api.AccountSummary;
+import com.alex.unijourneybackend.modules.user.application.readmodel.RegistrationResult;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
+
+class RegistrationHandlersTest {
+
+    private static final Instant NOW = Instant.parse("2026-12-09T12:00:00Z");
+    private static final Clock CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
+    private static final String BASE_URL = "https://uni.example";
+
+    private final PendingRegistrationRepositoryPort port = mock(PendingRegistrationRepositoryPort.class);
+    private final AccountDirectory accounts = mock(AccountDirectory.class);
+    private final EmailSenderPort email = mock(EmailSenderPort.class);
+    private final RequestRegistrationHandler request = new RequestRegistrationHandler(port, accounts, email, CLOCK, BASE_URL);
+
+    private static final RegistrationData DATA = new RegistrationData("mario.rossi@example.com", "Mario", "Rossi",
+        LocalDate.of(1980, 5, 15), "RSSMRA80E15H501Z", "Via Roma 1", "Milano", "IT", "20121", "+39021234567",
+        RoleType.STUDENT, "INGEGNERIA INFORMATICA", "ORD270", null);
+
+    @Test
+    void aNewPersonGetsTheActivationLinkAndOnlyTheTokenHashIsStored() {
+        when(accounts.findByUsername(anyString())).thenReturn(Optional.empty());
+        when(accounts.findByTaxCode(anyString())).thenReturn(Optional.empty());
+
+        request.handle(new RequestRegistrationCommand(DATA));
+
+        ArgumentCaptor<PendingRegistration> saved = ArgumentCaptor.forClass(PendingRegistration.class);
+        verify(port).save(saved.capture());
+        ArgumentCaptor<String> body = ArgumentCaptor.forClass(String.class);
+        verify(email).sendEmail(eq("mario.rossi@example.com"), anyString(), body.capture());
+        String token = body.getValue().replaceAll("(?s).*activate-account\\?token=([A-Za-z0-9_-]+).*", "$1");
+        assertThat(saved.getValue().tokenHash()).isEqualTo(OneTimeTokens.hash(token)).isNotEqualTo(token);
+        assertThat(saved.getValue().expiresAt()).isEqualTo(NOW.plus(PendingRegistration.VALIDITY));
+    }
+
+    @Test
+    void anExistingEmailIsToldToSignInAndNothingIsStored() {
+        when(accounts.findByUsername("mario.rossi@example.com")).thenReturn(Optional.of(summary("mario.rossi@example.com")));
+
+        request.handle(new RequestRegistrationCommand(DATA));
+
+        verify(email).sendEmail(eq("mario.rossi@example.com"), anyString(), contains("profile from your account menu"));
+        verify(port, never()).save(any());
+    }
+
+    @Test
+    void aTaxCodeOfAnotherAccountWarnsItsHolderNotTheEnteredAddress() {
+        when(accounts.findByUsername(anyString())).thenReturn(Optional.empty());
+        when(accounts.findByTaxCode("RSSMRA80E15H501Z")).thenReturn(Optional.of(summary("real.mario@example.com")));
+
+        request.handle(new RequestRegistrationCommand(DATA));
+
+        verify(email).sendEmail(eq("real.mario@example.com"), anyString(), contains("your tax code"));
+        verify(email, never()).sendEmail(eq("mario.rossi@example.com"), anyString(), anyString());
+        verify(port, never()).save(any());
+    }
+
+    @Test
+    void aValidLinkCreatesTheAccountAndForgetsTheRequest() {
+        CommandBus bus = mock(CommandBus.class);
+        Command<RegistrationResult> registration = new Command<>() {};
+        when(bus.dispatch(registration)).thenReturn(new RegistrationResult("id", "mario.rossi@example.com", "STUDENT", "ok", "100001"));
+        when(port.findByTokenHashForUpdate(OneTimeTokens.hash("tok"))).thenReturn(Optional.of(pending(NOW.plusSeconds(60))));
+
+        RegistrationResult result = activate(bus).handle(new ActivateRegistrationCommand("tok", registration));
+
+        assertThat(result.referenceCode()).isEqualTo("100001");
+        verify(port).deleteByUsername("mario.rossi@example.com");
+    }
+
+    @Test
+    void anExpiredOrUnknownLinkIsRefusedWithoutCreatingAnything() {
+        CommandBus bus = mock(CommandBus.class);
+        when(port.findByTokenHashForUpdate(OneTimeTokens.hash("old"))).thenReturn(Optional.of(pending(NOW)));
+
+        assertThatThrownBy(() -> activate(bus).handle(new ActivateRegistrationCommand("old", new Command<>() {})))
+            .isInstanceOf(InvalidActivationLinkException.class);
+        assertThatThrownBy(() -> activate(bus).handle(new ActivateRegistrationCommand("unknown", new Command<>() {})))
+            .isInstanceOf(InvalidActivationLinkException.class);
+        verify(bus, never()).dispatch(any());
+        verify(port, never()).deleteByUsername(anyString());
+    }
+
+    @SuppressWarnings("unchecked")
+    private ActivateRegistrationHandler activate(CommandBus bus) {
+        ObjectProvider<CommandBus> provider = mock(ObjectProvider.class);
+        when(provider.getObject()).thenReturn(bus);
+        return new ActivateRegistrationHandler(port, provider, CLOCK);
+    }
+
+    private static PendingRegistration pending(Instant expiresAt) {
+        return new PendingRegistration(1L, "hash", DATA, NOW.minusSeconds(3600), expiresAt);
+    }
+
+    private static AccountSummary summary(String username) {
+        return new AccountSummary(UserId.newId(), username, "Mario", "Rossi", LocalDate.of(1980, 5, 15), 46,
+            "RSSMRA80E15H501Z", "+39021234567", "Via Roma 1", "Milano", "IT", "20121", Set.of(RoleType.STUDENT));
+    }
+}

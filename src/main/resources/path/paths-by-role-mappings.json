@@ -11,6 +11,7 @@
         "/api/v1/auth/logout",
         "/api/v1/auth/profile",
         "/api/v1/registration",
+        "/api/v1/registration/activation",
         "/api/v1/password/forgot",
         "/api/v1/password/reset",
         "/api/v1/password/policy",
