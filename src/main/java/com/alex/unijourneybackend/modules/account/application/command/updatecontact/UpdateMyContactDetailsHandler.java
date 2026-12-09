@@ -33,7 +33,10 @@ public class UpdateMyContactDetailsHandler implements CommandHandler<UpdateMyCon
         management.updateContactDetails(
             accounts.requireByUsername(username).id(),
             new Address(command.street(), command.city(), command.country(), command.zipCode()),
-            new PhoneNumber(command.phone().trim()));
+            new PhoneNumber(command.phone().trim())
+        );
         return assembler.assembleOwn(username);
     }
+
+
 }
