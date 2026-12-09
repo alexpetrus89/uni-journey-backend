@@ -45,7 +45,8 @@ public final class MeteredCommandBus implements CommandBus {
             error = errorOf(ex);
             throw ex;
         } finally {
-            sample.stop(Timer.builder(METRIC)
+            sample.stop(Timer
+                .builder(METRIC)
                 .description("Use cases executed through the command bus")
                 .tag("command", command.getClass().getSimpleName())
                 .tag("outcome", "none".equals(error) ? "success" : "failure")
@@ -60,4 +61,6 @@ public final class MeteredCommandBus implements CommandBus {
         if (ex instanceof ConstraintViolationException) return "VALIDATION_FAILED";
         return ex.getClass().getSimpleName();
     }
+
+
 }
