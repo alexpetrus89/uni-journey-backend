@@ -161,6 +161,10 @@ referenced by the exam history.
   (`application-dev.properties`, enabled by `start.ps1` and the `app` compose service).
   Hibernate runs with `ddl-auto=validate`: every entity change needs a migration. New schema
   migrations take the next free number after the last `db/migration` one (dev allows out-of-order).
+- Profiles: `dev` (seed data, Swagger) locally; `prod` (`application-prod.properties`: Secure
+  session cookie, no API docs, schema only) for HTTPS deployments.
+- Password reset tokens are stored as SHA-256 (`ResetTokens`, V17); the plain token only travels
+  in the e-mail, which is why that e-mail is sent directly (`@Async`) and not through the outbox.
 - Retries: Spring Framework's `@Retryable` (`org.springframework.resilience.annotation`, enabled by
   `infrastructure/config/UniJourneyResilienceConfig`), never spring-retry. Retry only `DataAccessServiceException`
   (enforced by ArchUnit); the retry interceptor wraps `@Transactional`, so each attempt gets a new
@@ -169,6 +173,10 @@ referenced by the exam history.
   `ConcurrentUpdateException` (409 `CONCURRENT_MODIFICATION`) in `DataAccessGuard`.
 - HTTP sessions live in Redis (Spring Session), so session attributes and the security principal
   (`SecurityUserAdapter`, `CustomOidcUser`, `CustomOAuth2User`) must stay `Serializable`.
+  Each account's session ids are indexed in `unijourney:account-sessions:<username>`
+  (`RedisAccountSessionRegistry`); `AccountSessionsPort.endAllSessions` ends them after commit when
+  a profile is removed, the account is closed or the password is set/reset. Any new sign-in path
+  must register its session there.
   Per-IP login attempts are counted in Redis (`RedisLoginAttemptCounter`).
 - Redis runs as a primary + two replicas + three Sentinels (`docker/redis/`); the backend reaches it
   through Sentinel with profile `redis-sentinel` (set by `start.ps1` and the `app` container),

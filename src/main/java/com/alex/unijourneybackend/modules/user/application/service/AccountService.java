@@ -12,6 +12,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.alex.unijourneybackend.common.application.port.out.AccountSessionsPort;
 import com.alex.unijourneybackend.modules.password_policy.domain.policy.PasswordRuleEngine;
 import com.alex.unijourneybackend.modules.user.application.api.AccountDirectory;
 import com.alex.unijourneybackend.modules.user.application.api.AccountManagement;
@@ -40,11 +41,18 @@ public class AccountService implements AccountDirectory, AccountManagement {
     private final UserRepositoryPort port;
     private final PasswordEncoderPort encoder;
     private final PasswordRuleEngine ruleEngine;
+    private final AccountSessionsPort sessions;
 
-    public AccountService(UserRepositoryPort port, PasswordEncoderPort encoder, PasswordRuleEngine ruleEngine) {
+    public AccountService(
+        UserRepositoryPort port,
+        PasswordEncoderPort encoder,
+        PasswordRuleEngine ruleEngine,
+        AccountSessionsPort sessions
+    ) {
         this.port = port;
         this.encoder = encoder;
         this.ruleEngine = ruleEngine;
+        this.sessions = sessions;
     }
 
     // =========================
@@ -133,6 +141,8 @@ public class AccountService implements AccountDirectory, AccountManagement {
         User user = load(id);
         user.revokeRole(role);
         port.save(user);
+        // the session may act with the removed role: the holder signs in again with the others
+        sessions.endAllSessions(user.getUsername());
         return user;
     }
 
@@ -152,6 +162,7 @@ public class AccountService implements AccountDirectory, AccountManagement {
         user.changePassword(encoder, ruleEngine, rawPassword);
         user.unlock(AccountUnlockedEvent.Reason.ADMINISTRATOR_SET_PASSWORD);
         port.save(user);
+        sessions.endAllSessions(user.getUsername());
         return user;
     }
 
@@ -174,6 +185,7 @@ public class AccountService implements AccountDirectory, AccountManagement {
         if (last) user.markDeleted();   // the role stays recorded on the deleted account
         else user.revokeRole(role);
         port.save(user);
+        sessions.endAllSessions(user.getUsername());
         return new RoleRevocation(user, last);
     }
 

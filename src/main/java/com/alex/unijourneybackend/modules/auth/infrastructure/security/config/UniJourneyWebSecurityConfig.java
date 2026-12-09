@@ -10,6 +10,7 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 
 import com.alex.unijourneybackend.modules.auth.infrastructure.security.handler.UniJourneyAccessDeniedHandler;
@@ -67,6 +68,18 @@ public class UniJourneyWebSecurityConfig {
 
 
 	/**
+	 * XSRF-TOKEN cookie readable by the SPA. A bean, because the login controller rotates the
+	 * token after signing in.
+	 */
+	@Bean
+	@SuppressWarnings({"unused", "java:S3330"})
+	CsrfTokenRepository csrfTokenRepository() {
+		// HttpOnly=false is intentional: Angular reads XSRF-TOKEN to send it as X-XSRF-TOKEN.
+		return CookieCsrfTokenRepository.withHttpOnlyFalse();
+	}
+
+
+	/**
 	 * Configures the security filter chain for the application.
 	 * @param http the HttpSecurity object
 	 * @return SecurityFilterChain for the application
@@ -74,7 +87,7 @@ public class UniJourneyWebSecurityConfig {
 	 */
     @Bean
 	@SuppressWarnings({"unused", "java:S4502", "java:S3372", "java:S2092"})
-	SecurityFilterChain securityFilterChain(HttpSecurity http, UserDetailsService uds)
+	SecurityFilterChain securityFilterChain(HttpSecurity http, UserDetailsService uds, CsrfTokenRepository csrfTokenRepository)
 		throws Exception
 	{
 		return http
@@ -121,7 +134,7 @@ public class UniJourneyWebSecurityConfig {
 			.csrf(csrf -> csrf
 				// HttpOnly=false is intentional: Angular SPA needs to read XSRF-TOKEN
     			// via JavaScript to inject it as X-XSRF-TOKEN request header (RFC standard).
-				.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
+				.csrfTokenRepository(csrfTokenRepository)
 				.csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
 				// Keep CSRF protection enabled for all normal HTTP requests.
 				// Only disable it for the WebSocket handshake endpoint because the standard

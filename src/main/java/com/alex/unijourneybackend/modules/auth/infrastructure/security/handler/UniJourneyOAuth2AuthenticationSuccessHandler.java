@@ -66,12 +66,18 @@ public class UniJourneyOAuth2AuthenticationSuccessHandler extends SimpleUrlAuthe
     // instance variables
     private final RedirectLoginService redirectLoginService;
     private final AuthenticationAudit audit;
+    private final AccountSessionService sessions;
     private final SecurityContextRepository securityContextRepository = new HttpSessionSecurityContextRepository();
 
     // constructor
-    public UniJourneyOAuth2AuthenticationSuccessHandler(RedirectLoginService redirectLoginService, AuthenticationAudit audit) {
+    public UniJourneyOAuth2AuthenticationSuccessHandler(
+        RedirectLoginService redirectLoginService,
+        AuthenticationAudit audit,
+        AccountSessionService sessions
+    ) {
         this.redirectLoginService = redirectLoginService;
         this.audit = audit;
+        this.sessions = sessions;
     }
 
     @Override
@@ -102,6 +108,7 @@ public class UniJourneyOAuth2AuthenticationSuccessHandler extends SimpleUrlAuthe
         context.setAuthentication(authToken);
         SecurityContextHolder.setContext(context);
         securityContextRepository.saveContext(context, request, response);   // salvataggio esplicito
+        sessions.registerSession(authToken, request);   // so that it can be ended later (account closed, password reset)
         audit.signedIn(userDetails.getUsername(), providerOf(authentication), request.getRemoteAddr());
 
         // one role: its home; several: the frontend asks which role to act with

@@ -3,6 +3,7 @@ package com.alex.unijourneybackend.modules.auth.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -28,6 +29,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -39,6 +41,8 @@ import com.alex.unijourneybackend.modules.auth.application.service.Authenticatio
 import com.alex.unijourneybackend.modules.auth.application.service.LoginAttemptService;
 import com.alex.unijourneybackend.modules.auth.application.service.RedirectLoginService;
 import com.alex.unijourneybackend.modules.auth.infrastructure.security.session.AccountSessionService;
+import com.alex.unijourneybackend.modules.auth.infrastructure.security.session.RedisAccountSessionRegistry;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
 import com.alex.unijourneybackend.modules.auth.web.controller.AuthController;
 import com.alex.unijourneybackend.modules.auth.web.support.ClientIpResolver;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
@@ -55,20 +59,26 @@ class AuthControllerActiveRoleTest {
     /** The account as stored in the database (roles may change while the session is open). */
     private final AtomicReference<User> stored = new AtomicReference<>();
 
+    private final RedisAccountSessionRegistry registry = mock(RedisAccountSessionRegistry.class);
+
     private MockMvc mvc;
 
     @BeforeEach
     void setUp() {
         UserDetailsService uds = mock(UserDetailsService.class);
-        when(uds.loadUserByUsername(anyString())).thenAnswer(inv -> new SecurityUserAdapter(stored.get()));
+        when(uds.loadUserByUsername(anyString())).thenAnswer(inv -> {
+            if (stored.get() == null) throw new UsernameNotFoundException("user not found");
+            return new SecurityUserAdapter(stored.get());
+        });
 
         AuthController controller = new AuthController(
             mock(AuthenticationManager.class),
             mock(RedirectLoginService.class),
             mock(LoginAttemptService.class),
             mock(ClientIpResolver.class),
-            new AccountSessionService(uds),
-            mock(AuthenticationAudit.class));
+            new AccountSessionService(uds, registry),
+            mock(AuthenticationAudit.class),
+            mock(CsrfTokenRepository.class));
 
         Clock clock = Clock.fixed(Instant.parse("2026-12-03T12:00:00Z"), ZoneOffset.UTC);
         mvc = MockMvcBuilders.standaloneSetup(controller)
@@ -110,6 +120,29 @@ class AuthControllerActiveRoleTest {
             .andExpect(jsonPath("$.roles[0]").value("ROLE_PROFESSOR"))
             .andExpect(jsonPath("$.roles[1]").value("ROLE_STUDENT"))
             .andExpect(jsonPath("$.activeRole").doesNotExist());
+    }
+
+    @Test
+    void aClosedAccountLosesItsSession() throws Exception {
+        stored.set(account(RoleType.STUDENT));
+        Authentication auth = login();
+        stored.set(null);   // soft deleted meanwhile: no longer found
+        MockHttpSession session = new MockHttpSession();
+
+        mvc.perform(get("/api/v1/auth/me").principal(auth).session(session))
+            .andExpect(status().isUnauthorized());
+
+        assertThat(session.isInvalid()).isTrue();
+    }
+
+    @Test
+    void meRecordsTheSessionForRevocation() throws Exception {
+        stored.set(account(RoleType.ADMIN));
+        MockHttpSession session = new MockHttpSession();
+
+        mvc.perform(get("/api/v1/auth/me").principal(login()).session(session)).andExpect(status().isOk());
+
+        verify(registry).register(USERNAME, session.getId());
     }
 
     @Test

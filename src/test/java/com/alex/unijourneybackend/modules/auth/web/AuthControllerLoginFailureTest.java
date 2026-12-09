@@ -32,6 +32,8 @@ import com.alex.unijourneybackend.modules.auth.application.service.Authenticatio
 import com.alex.unijourneybackend.modules.auth.application.service.LoginAttemptService;
 import com.alex.unijourneybackend.modules.auth.application.service.RedirectLoginService;
 import com.alex.unijourneybackend.modules.auth.infrastructure.security.session.AccountSessionService;
+import com.alex.unijourneybackend.modules.auth.infrastructure.security.session.RedisAccountSessionRegistry;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
 import com.alex.unijourneybackend.modules.auth.web.controller.AuthController;
 import com.alex.unijourneybackend.modules.auth.web.support.ClientIpResolver;
 
@@ -50,7 +52,8 @@ class AuthControllerLoginFailureTest {
         ClientIpResolver ips = mock(ClientIpResolver.class);
         when(ips.resolve(any())).thenReturn(IP);
         AuthController controller = new AuthController(manager, mock(RedirectLoginService.class), attempts, ips,
-            new AccountSessionService(mock(UserDetailsService.class)), mock(AuthenticationAudit.class));
+            new AccountSessionService(mock(UserDetailsService.class), mock(RedisAccountSessionRegistry.class)),
+            mock(AuthenticationAudit.class), mock(CsrfTokenRepository.class));
         mvc = MockMvcBuilders.standaloneSetup(controller)
             .setControllerAdvice(new GlobalExceptionHandler(
                 new ProblemDetailFactory(Clock.fixed(Instant.parse("2026-12-03T12:00:00Z"), ZoneOffset.UTC)), new ErrorLogger()))

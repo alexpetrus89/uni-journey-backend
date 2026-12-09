@@ -10,10 +10,8 @@ import org.springframework.security.authentication.CredentialsExpiredException;
 import org.springframework.security.authentication.InternalAuthenticationServiceException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.core.AuthenticationException;
-import org.springframework.security.core.context.SecurityContext;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -58,6 +56,7 @@ public class AuthController {
     private final ClientIpResolver clientIpResolver;
     private final AccountSessionService sessions;
     private final AuthenticationAudit audit;
+    private final CsrfTokenRepository csrfTokens;
 
     public AuthController(
         AuthenticationManager manager,
@@ -65,7 +64,8 @@ public class AuthController {
         LoginAttemptService attemptService,
         ClientIpResolver clientIpResolver,
         AccountSessionService sessions,
-        AuthenticationAudit audit
+        AuthenticationAudit audit,
+        CsrfTokenRepository csrfTokens
     ) {
         this.manager = manager;
         this.redirectService = redirectService;
@@ -73,6 +73,7 @@ public class AuthController {
         this.clientIpResolver = clientIpResolver;
         this.sessions = sessions;
         this.audit = audit;
+        this.csrfTokens = csrfTokens;
     }
 
 
@@ -86,8 +87,11 @@ public class AuthController {
         if (isAnonymous(authentication))
             return ResponseEntity.status(HttpServletResponse.SC_UNAUTHORIZED).build();
 
-        // roles are reloaded: a profile added or removed since the login shows up here
-        return ResponseEntity.ok(toResponse(sessions.current(authentication, request), "Authenticated"));
+        // roles are reloaded: a profile added or removed since the login shows up here;
+        // a closed or disabled account loses its session
+        return sessions.current(authentication, request)
+            .map(account -> ResponseEntity.ok(toResponse(account, "Authenticated")))
+            .orElseGet(() -> ResponseEntity.status(HttpServletResponse.SC_UNAUTHORIZED).build());
     }
 
 
@@ -136,7 +140,8 @@ public class AuthController {
     @PostMapping("/login")
     public ResponseEntity<LoginResponse> login(
         @Valid @RequestBody LoginRequest loginRequest,
-        HttpServletRequest httpRequest
+        HttpServletRequest httpRequest,
+        HttpServletResponse httpResponse
     ) {
 
         String ip = clientIpResolver.resolve(httpRequest);
@@ -151,8 +156,9 @@ public class AuthController {
 
             Authentication authentication = manager.authenticate(token);
 
-            saveSecurityContext(authentication, httpRequest);
-            attemptService.onLoginSuccess(ip, loginRequest.username());
+            sessions.signIn(authentication, httpRequest);
+            rotateCsrfToken(httpRequest, httpResponse);
+            attemptService.onLoginSuccess(ip, authentication.getName());   // the stored username (case may differ from the typed one)
             audit.signedIn(authentication.getName(), "password", ip);
 
             // a single role is selected automatically; with several the client asks which one
@@ -200,19 +206,18 @@ public class AuthController {
 
 
 
+    // =========================
+    // private methods
+    // =========================
     /**
-     * PRIVATE METHODS
+     * A new CSRF token after signing in, as Spring's CsrfAuthenticationStrategy does for its own
+     * login filters (this login is a controller, so the strategy does not run): a token seen
+     * before the login is useless afterwards. The new XSRF-TOKEN cookie goes out with this
+     * response, the SPA sends it from its next request on.
      */
-    private void saveSecurityContext(Authentication authentication, HttpServletRequest request) {
-        // protezione da session fixation
-        if (request.getSession(false) != null)
-            request.changeSessionId();
-        // Salva nel SecurityContext
-        SecurityContext context = SecurityContextHolder.createEmptyContext();
-        context.setAuthentication(authentication);
-        SecurityContextHolder.setContext(context);
-        // Persisti la sessione HTTP
-        request.getSession(true).setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, context);
+    private void rotateCsrfToken(HttpServletRequest request, HttpServletResponse response) {
+        csrfTokens.saveToken(null, request, response);
+        csrfTokens.saveToken(csrfTokens.generateToken(request), request, response);
     }
 
 

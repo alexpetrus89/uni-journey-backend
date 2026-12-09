@@ -26,6 +26,7 @@ import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
 import com.alex.unijourneybackend.modules.user.infrastructure.security.SecurityUserAdapter;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 
 /**
  * The account of the current session and its <em>active role</em>.
@@ -47,9 +48,32 @@ public class AccountSessionService {
     }
 
     private final UserDetailsService userDetailsService;
+    private final RedisAccountSessionRegistry registry;
 
-    public AccountSessionService(UserDetailsService userDetailsService) {
+    public AccountSessionService(UserDetailsService userDetailsService, RedisAccountSessionRegistry registry) {
         this.userDetailsService = userDetailsService;
+        this.registry = registry;
+    }
+
+    /**
+     * Saves a fresh sign-in in the HTTP session under a new session id (session fixation) and
+     * records the session for revocation.
+     */
+    public void signIn(Authentication authentication, HttpServletRequest request) {
+        if (request.getSession(false) != null)
+            request.changeSessionId();
+        SecurityContext context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(authentication);
+        SecurityContextHolder.setContext(context);
+        HttpSession session = request.getSession(true);
+        session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, context);
+        registry.register(authentication.getName(), session.getId());
+    }
+
+    /** Records the current session of an authentication made elsewhere (OAuth2 sign-in). */
+    public void registerSession(Authentication authentication, HttpServletRequest request) {
+        HttpSession session = request.getSession(false);
+        if (session != null) registry.register(authentication.getName(), session.getId());
     }
 
     /** Describes an authentication as it is, without reloading anything (e.g. right after login). */
@@ -73,10 +97,20 @@ public class AccountSessionService {
      * The session's account with its current roles. The active role is kept while the account
      * still has it; an account left with a single role acts with it. If that changes the
      * authorities, the session's authentication is replaced.
+     * <p>
+     * Empty, and the session is invalidated, when the account no longer exists (closed, soft
+     * deleted) or has been disabled: the session must not outlive the account.
      */
-    public SessionAccount current(Authentication authentication, HttpServletRequest request) {
+    public Optional<SessionAccount> current(Authentication authentication, HttpServletRequest request) {
         Optional<SecurityUserAdapter> fresh = reload(authentication.getName());
-        if (fresh.isEmpty()) return describe(authentication);
+        if (fresh.isEmpty() || !fresh.get().isEnabled()) {
+            log.info("Session of {} ended: the account is closed or disabled", authentication.getName());
+            SecurityContextHolder.clearContext();
+            HttpSession session = request.getSession(false);
+            if (session != null) session.invalidate();
+            return Optional.empty();
+        }
+        registerSession(authentication, request);
 
         Optional<RoleType> active = activeRoleOf(authentication.getAuthorities());
         SecurityUserAdapter principal = active.filter(fresh.get()::hasRole)
@@ -87,7 +121,7 @@ public class AccountSessionService {
             log.info("Roles of {} changed: active role now {}", principal.getUsername(), principal.getActiveRole().orElse(null));
             store(principal, authentication, request, false);
         }
-        return describe(principal);
+        return Optional.of(describe(principal));
     }
 
     /**
@@ -124,7 +158,7 @@ public class AccountSessionService {
      * Replaces the authentication in the security context and in the HTTP session (the login
      * controller saves the context explicitly as well). A privilege change gets a new session id.
      */
-    private static void store(SecurityUserAdapter principal, Authentication previous, HttpServletRequest request, boolean newSessionId) {
+    private void store(SecurityUserAdapter principal, Authentication previous, HttpServletRequest request, boolean newSessionId) {
         UsernamePasswordAuthenticationToken token =
             UsernamePasswordAuthenticationToken.authenticated(principal, null, principal.getAuthorities());
         token.setDetails(previous.getDetails());
@@ -135,7 +169,9 @@ public class AccountSessionService {
 
         if (newSessionId && request.getSession(false) != null)
             request.changeSessionId();
-        request.getSession(true).setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, context);
+        HttpSession session = request.getSession(true);
+        session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, context);
+        if (newSessionId) registry.register(principal.getUsername(), session.getId());
     }
 
     /** The active role is the (only) {@code ROLE_} authority of the authentication. */
