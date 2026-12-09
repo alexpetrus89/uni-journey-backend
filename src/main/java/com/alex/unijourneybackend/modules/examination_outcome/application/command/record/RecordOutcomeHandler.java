@@ -72,7 +72,8 @@ public class RecordOutcomeHandler implements CommandHandler<RecordOutcomeCommand
         if (student != null && student.getId().equals(professor.getId()))
             throw new ConflictOfInterestException("You cannot record a result for your own register " + register.value() + ".");
 
-        ExaminationOutcome outcome = port.findByAppealId(Objects.requireNonNull(appeal.getId())).stream()
+        ExaminationOutcome outcome = port
+            .findByAppealId(Objects.requireNonNull(appeal.getId())).stream()
             .filter(o -> o.getRegister().equals(register))
             .findFirst()
             .orElseGet(() -> ExaminationOutcome.pending(appeal.getId(), register));
