@@ -45,20 +45,23 @@ public class UniJourneyStateMetrics implements MeterBinder {
         join auth.users u on u.id = r.user_id
         where u.deleted = false
         group by r.role""";
+    
     private static final String MULTI_ROLE_ACCOUNTS = """
         select count(*) from (
             select r.user_id from auth.user_roles r
             join auth.users u on u.id = r.user_id
             where u.deleted = false
             group by r.user_id having count(*) > 1) multi""";
-    private static final String UPCOMING_APPEALS =
-        "select count(*) from academic.examination_appeals where date >= current_date";
+    
+    private static final String UPCOMING_APPEALS = "select count(*) from academic.examination_appeals where date >= current_date";
+    
     private static final String UPCOMING_BOOKINGS = """
         select count(*) from academic.examination_appeal_registers r
         join academic.examination_appeals a on a.examination_appeal_id = r.examination_appeal_id
         where a.date >= current_date""";
-    private static final String OUTBOX_BY_STATUS =
-        "select status, count(*) from events.outbox_message group by status";
+    
+    private static final String OUTBOX_BY_STATUS = "select status, count(*) from events.outbox_message group by status";
+
     private static final String OLDEST_UNSENT_AGE = """
         select coalesce(extract(epoch from (now() - min(created_at))), 0) from events.outbox_message
         where status in ('PENDING', 'PROCESSING')""";
@@ -131,4 +134,6 @@ public class UniJourneyStateMetrics implements MeterBinder {
         Number n = jdbc.queryForObject(sql, Number.class);
         return n == null ? 0d : n.doubleValue();
     }
+
+
 }
