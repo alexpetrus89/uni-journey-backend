@@ -41,9 +41,7 @@ public class AdminPersistenceAdapter implements AdminRepositoryPort {
     public PageResult<Admin> findAll(PageQuery query) {
         return DataAccessGuard.call(FIND_ERROR, () -> {
             Page<AdminJpaEntity> page = repository.findAll(PageRequest.of(query.page(), query.size()));
-            return new PageResult<>(
-                page.getContent().stream().map(mapper::toDomain).toList(),
-                page.getTotalElements());
+            return new PageResult<>(page.getContent().stream().map(mapper::toDomain).toList(), page.getTotalElements());
         });
     }
 
@@ -90,8 +88,7 @@ public class AdminPersistenceAdapter implements AdminRepositoryPort {
     @Override
     @Transactional
     public boolean restoreRemoved(UserId id) {
-        return DataAccessGuard.call("Database error while restoring the admin profile '%s'.".formatted(id),
-            () -> repository.restoreRemoved(id.id()) > 0);
+        return DataAccessGuard.call("Database error while restoring the admin profile '%s'.".formatted(id), () -> repository.restoreRemoved(id.id()) > 0);
     }
 
 
