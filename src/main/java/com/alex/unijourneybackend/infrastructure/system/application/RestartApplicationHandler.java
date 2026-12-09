@@ -19,4 +19,6 @@ public class RestartApplicationHandler implements CommandHandler<RestartApplicat
         system.restart();
         return null;
     }
+
+
 }
