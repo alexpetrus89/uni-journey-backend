@@ -15,4 +15,6 @@ public record UnlockAccountCommand(@NotNull String actorUsername, @NotNull UserI
     public AuditTarget auditTarget() {
         return AuditTarget.of("ACCOUNT", id);
     }
+
+
 }
