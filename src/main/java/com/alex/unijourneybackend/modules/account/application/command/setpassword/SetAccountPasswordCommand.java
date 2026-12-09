@@ -25,10 +25,11 @@ public record SetAccountPasswordCommand(
         return AuditTarget.of("ACCOUNT", id);
     }
 
-
     /** Never log the password. */
     @Override
     public String toString() {
         return "SetAccountPasswordCommand[actorUsername=" + actorUsername + ", id=" + id + ", password=***]";
     }
+
+
 }
