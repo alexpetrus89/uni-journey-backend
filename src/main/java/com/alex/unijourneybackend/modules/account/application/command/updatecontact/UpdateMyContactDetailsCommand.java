@@ -44,4 +44,6 @@ public record UpdateMyContactDetailsCommand(
     public AuditTarget auditTarget() {
         return AuditTarget.of("ACCOUNT", username);
     }
+
+
 }
