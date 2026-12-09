@@ -46,4 +46,6 @@ public class ClientErrorController {
     static String oneLine(String value) {
         return value == null ? "-" : value.replaceAll("\\p{Cntrl}", " ");
     }
+
+
 }
