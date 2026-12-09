@@ -74,8 +74,7 @@ public class AdminController {
     @PostMapping
     public ResponseEntity<EntityModel<RegistrationResult>> register(@Valid @RequestBody RegistrationRequest request) {
         RegistrationResult result = commandBus.dispatch(mapper.toCommand(request));
-        EntityModel<RegistrationResult> model = EntityModel.of(result,
-            linkTo(methodOn(AdminController.class).getById(new UserId(result.id()))).withSelfRel());
+        EntityModel<RegistrationResult> model = EntityModel.of(result, linkTo(methodOn(AdminController.class).getById(new UserId(result.id()))).withSelfRel());
         return ResponseEntity.created(model.getRequiredLink("self").toUri()).body(model);
     }
 
