@@ -37,7 +37,10 @@ public class SetAccountPasswordHandler implements CommandHandler<SetAccountPassw
     public AccountView handle(SetAccountPasswordCommand command) {
         UserId actor = administration.requireOtherAccount(command.actorUsername(), command.id());
         User user = management.setPassword(command.id(), command.password());
-        publisher.publish(user);   // PasswordChangedEvent: the holder is told by e-mail
+        // PasswordChangedEvent: the holder is told by e-mail
+        publisher.publish(user);   
         return assembler.assemble(command.id(), actor);
     }
+
+
 }
