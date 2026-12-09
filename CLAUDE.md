@@ -221,6 +221,11 @@ referenced by the exam history.
 - Keep the domain layer (`domain/` in every module, plus `common/domain`) free of Spring/JPA/web
   dependencies.
 - Controllers call only `CommandBus`/`QueryBus`.
+- Mappers: flat field-to-field ones (web request -> command, domain -> view/DTO) are MapStruct
+  interfaces with `@Mapper(config = UniJourneyMapperConfig.class)` (`common/application/mapping`:
+  Spring bean, unmapped target = build error); tests use the generated `*MapperImpl`
+  (`FlatMappersTest`). JPA <-> domain mappers that rebuild aggregates through their factories
+  (`Course.restore(...)`) and value-object constructors stay hand-written; `UserMapper` is MapStruct.
 - Handlers return domain objects or application read models (records in `application/readmodel`),
   never web DTOs. A read model carries the actions the caller may perform (e.g. `AppealAction`),
   computed from the domain rules.

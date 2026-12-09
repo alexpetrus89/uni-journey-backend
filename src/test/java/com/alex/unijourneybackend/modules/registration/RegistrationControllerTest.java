@@ -27,14 +27,14 @@ import com.alex.unijourneybackend.infrastructure.web.error.ErrorLogger;
 import com.alex.unijourneybackend.infrastructure.web.error.GlobalExceptionHandler;
 import com.alex.unijourneybackend.infrastructure.web.error.ProblemDetailFactory;
 import com.alex.unijourneybackend.modules.professor.application.command.register.RegisterInvitedProfessorCommand;
-import com.alex.unijourneybackend.modules.professor.web.mapper.ProfessorRegistrationMapper;
+import com.alex.unijourneybackend.modules.professor.web.mapper.ProfessorRegistrationMapperImpl;
 import com.alex.unijourneybackend.modules.registration.application.command.activate.ActivateRegistrationCommand;
 import com.alex.unijourneybackend.modules.registration.application.command.request.RequestRegistrationCommand;
 import com.alex.unijourneybackend.modules.registration.application.query.getpending.GetPendingRegistrationQuery;
 import com.alex.unijourneybackend.modules.registration.domain.model.RegistrationData;
 import com.alex.unijourneybackend.modules.registration.web.controller.RegistrationController;
 import com.alex.unijourneybackend.modules.student.application.command.register.RegisterStudentCommand;
-import com.alex.unijourneybackend.modules.student.web.mapper.StudentRegistrationMapper;
+import com.alex.unijourneybackend.modules.student.web.mapper.StudentRegistrationMapperImpl;
 import com.alex.unijourneybackend.modules.user.application.readmodel.RegistrationResult;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
 
@@ -54,7 +54,7 @@ class RegistrationControllerTest {
     @BeforeEach
     void setUp() {
         RegistrationController controller = new RegistrationController(
-            commandBus, queryBus, new StudentRegistrationMapper(), new ProfessorRegistrationMapper());
+            commandBus, queryBus, new StudentRegistrationMapperImpl(), new ProfessorRegistrationMapperImpl());
         mvc = MockMvcBuilders.standaloneSetup(controller)
             .setControllerAdvice(new GlobalExceptionHandler(new ProblemDetailFactory(Clock.systemUTC()), new ErrorLogger()))
             .build();

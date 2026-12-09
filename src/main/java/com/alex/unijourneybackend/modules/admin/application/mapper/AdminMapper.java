@@ -1,34 +1,23 @@
 package com.alex.unijourneybackend.modules.admin.application.mapper;
 
-import org.springframework.stereotype.Component;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
 
+import com.alex.unijourneybackend.common.application.mapping.UniJourneyMapperConfig;
 import com.alex.unijourneybackend.modules.admin.application.readmodel.AdminView;
 import com.alex.unijourneybackend.modules.admin.domain.model.Admin;
 import com.alex.unijourneybackend.modules.user.application.api.AccountSummary;
-import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 
-@Component
-public class AdminMapper {
+@Mapper(config = UniJourneyMapperConfig.class)
+public interface AdminMapper {
 
     /** The admin profile joined with the data of its account. */
-    public AdminView toResponse(Admin admin, AccountSummary account) {
-        return new AdminView(
-            admin.getId().toString(),
-            account.username(),
-            RoleType.ADMIN.name(),
-            account.firstName(),
-            account.lastName(),
-            account.dob(),
-            account.age(),
-            account.taxCode(),
-            account.phone(),
-            admin.getAdminCode().value(),
-            account.street(),
-            account.city(),
-            account.country(),
-            account.zip()
-        );
-    }
+    @Mapping(target = "id", source = "admin.id")
+    @Mapping(target = "username", source = "account.username")
+    @Mapping(target = "role", constant = "ADMIN")
+    @Mapping(target = "adminCode", source = "admin.adminCode.value")
+    AdminView toResponse(Admin admin, AccountSummary account);
 
-
+    default String id(UserId id) { return id.toString(); }
 }

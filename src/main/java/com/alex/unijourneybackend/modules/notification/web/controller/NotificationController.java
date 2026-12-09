@@ -28,10 +28,12 @@ public class NotificationController {
 
     private final CommandBus commandBus;
     private final QueryBus queryBus;
+    private final NotificationDtoMapper mapper;
 
-    public NotificationController(CommandBus commandBus, QueryBus queryBus) {
+    public NotificationController(CommandBus commandBus, QueryBus queryBus, NotificationDtoMapper mapper) {
         this.commandBus = commandBus;
         this.queryBus = queryBus;
+        this.mapper = mapper;
     }
 
 
@@ -49,7 +51,7 @@ public class NotificationController {
             .dispatch(new GetActiveNotificationsQuery(principal.getName(), Paging.of(page, size)));
         return ResponseEntity.ok()
             .header(Paging.TOTAL_COUNT_HEADER, String.valueOf(result.totalElements()))
-            .body(result.content().stream().map(NotificationDtoMapper::toDto).toList());
+            .body(result.content().stream().map(mapper::toDto).toList());
     }
 
 

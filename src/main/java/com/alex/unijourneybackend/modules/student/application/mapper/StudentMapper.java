@@ -1,39 +1,32 @@
 package com.alex.unijourneybackend.modules.student.application.mapper;
 
-import org.springframework.stereotype.Component;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
 
+import com.alex.unijourneybackend.common.application.mapping.UniJourneyMapperConfig;
 import com.alex.unijourneybackend.modules.degree_course.domain.model.DegreeCourse;
+import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.DegreeCourseId;
 import com.alex.unijourneybackend.modules.student.application.readmodel.StudentView;
 import com.alex.unijourneybackend.modules.student.application.readmodel.StudyPlanView;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 import com.alex.unijourneybackend.modules.user.application.api.AccountSummary;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 
-@Component
-public class StudentMapper {
+@Mapper(config = UniJourneyMapperConfig.class)
+public interface StudentMapper {
 
-    /** The student profile joined with the data of its account. */
-    public StudentView toResponse(Student student, AccountSummary account, DegreeCourse degreeCourse, StudyPlanView studyPlan) {
-        StudentView.DegreeCourse degreeCourseView = degreeCourse == null ? null : new StudentView.DegreeCourse(
-            degreeCourse.getId().toString(),
-            degreeCourse.getName(),
-            degreeCourse.getGraduationClass().name(),
-            degreeCourse.getDuration());
-        return new StudentView(
-            student.getId().toString(),
-            account.username(),
-            account.firstName(),
-            account.lastName(),
-            account.dob(),
-            account.age(),
-            account.taxCode(),
-            account.phone(),
-            student.getRegister().value(),
-            account.street(),
-            account.city(),
-            account.country(),
-            account.zip(),
-            degreeCourseView,
-            studyPlan
-        );
-    }
+    /** The student profile joined with the data of its account; no degree course gives null. */
+    @Mapping(target = "id", source = "student.id")
+    @Mapping(target = "username", source = "account.username")
+    @Mapping(target = "fiscalCode", source = "account.taxCode")
+    @Mapping(target = "register", source = "student.register.value")
+    @Mapping(target = "degreeCourse", source = "degreeCourse")
+    @Mapping(target = "studyPlan", source = "studyPlan")
+    StudentView toResponse(Student student, AccountSummary account, DegreeCourse degreeCourse, StudyPlanView studyPlan);
+
+    StudentView.DegreeCourse toView(DegreeCourse degreeCourse);
+
+    default String id(UserId id) { return id.toString(); }
+
+    default String id(DegreeCourseId id) { return id.toString(); }
 }
