@@ -13,11 +13,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
 /** An administrator removes a profile of another account (never the last one: 409 LAST_PROFILE). */
-public record RemoveAccountProfileCommand(
-    @NotBlank String actorUsername,
-    @NotNull UserId accountId,
-    @NotNull RoleType role
-) implements Command<AccountView>, Audited {
+public record RemoveAccountProfileCommand(@NotBlank String actorUsername, @NotNull UserId accountId, @NotNull RoleType role)
+    implements Command<AccountView>, Audited {
 
     @Override
     public AuditTarget auditTarget() {
@@ -28,4 +25,6 @@ public record RemoveAccountProfileCommand(
     public Map<String, String> auditDetails() {
         return Map.of("role", String.valueOf(role));
     }
+
+
 }
