@@ -157,7 +157,7 @@ public class OutboxMessage {
 
     private void requireProcessing() {
         if (this.status != OutboxMessageStatus.PROCESSING)
-            throw new IllegalStateException(  "Outbox message must be PROCESSING");
+            throw new IllegalStateException("Outbox message must be PROCESSING");
     }
 
 
