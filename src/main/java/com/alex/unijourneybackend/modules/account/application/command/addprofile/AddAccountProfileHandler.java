@@ -57,4 +57,6 @@ public class AddAccountProfileHandler implements CommandHandler<AddAccountProfil
         }
         return assembler.assemble(command.accountId(), actor);
     }
+
+
 }
