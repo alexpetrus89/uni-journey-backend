@@ -91,4 +91,6 @@ public class AdminController {
         model.add(linkTo(methodOn(AdminController.class).delete(id)).withRel(Rels.DELETE));
         return model;
     }
+
+
 }
