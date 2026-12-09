@@ -74,7 +74,6 @@ public record RegisterAdminCommand(
         return AuditTarget.of("ACCOUNT", username);
     }
 
-
     @Override
     public String getPassword() {
         return password;
@@ -84,5 +83,7 @@ public record RegisterAdminCommand(
     public String getConfirm() {
         return confirm;
     }
+
+
 }
 
