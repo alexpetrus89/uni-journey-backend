@@ -27,4 +27,6 @@ public class AdminModel extends RepresentationModel<AdminModel> {
     public UserId accountId() {
         return new UserId(view.id());
     }
+
+
 }
