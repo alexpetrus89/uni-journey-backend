@@ -40,4 +40,6 @@ public class UnlockAccountHandler implements CommandHandler<UnlockAccountCommand
         publisher.publish(user);   // AccountUnlockedEvent: the holder is told by e-mail
         return assembler.assemble(command.id(), actor);
     }
+
+
 }
