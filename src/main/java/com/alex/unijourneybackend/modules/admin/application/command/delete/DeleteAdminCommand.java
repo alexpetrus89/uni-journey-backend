@@ -12,5 +12,7 @@ public record DeleteAdminCommand(UserId id) implements Command<DeletionResult>, 
     public AuditTarget auditTarget() {
         return AuditTarget.of("ACCOUNT", id);
     }
+
+
 }
 
