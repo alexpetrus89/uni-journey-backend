@@ -23,4 +23,6 @@ public class GetMyAccountHandler implements QueryHandler<GetMyAccountQuery, MyAc
     public MyAccountView handle(GetMyAccountQuery query) {
         return assembler.assembleOwn(Objects.requireNonNull(query.username(), "username must not be null"));
     }
+
+
 }
