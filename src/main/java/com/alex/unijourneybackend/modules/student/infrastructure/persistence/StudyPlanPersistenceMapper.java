@@ -20,11 +20,13 @@ public class StudyPlanPersistenceMapper {
 
     public StudyPlan toDomain(StudyPlanJpaEntity e) {
         return StudyPlan.restore(
-            new StudyPlanId(e.getId().id()),
-            e.getOrdering(),
-            e.getCourseIds().stream().map(CourseId::new).collect(Collectors.toSet()),
-            e.getPlacements().entrySet().stream()
-                .collect(Collectors.toMap(p -> new CourseId(p.getKey()), entry -> Objects.requireNonNull(entry).getValue())));
+            new StudyPlanId(
+                e.getId().id()),
+                e.getOrdering(),
+                e.getCourseIds().stream().map(CourseId::new).collect(Collectors.toSet()),
+                e.getPlacements().entrySet().stream().collect(Collectors.toMap(p -> new CourseId(p.getKey()), entry -> Objects.requireNonNull(entry).getValue())
+            )
+        );
     }
 
     public void copyInto(StudyPlan plan, StudyPlanJpaEntity e) {
@@ -40,7 +42,10 @@ public class StudyPlanPersistenceMapper {
         e.getCourseIds().retainAll(wanted);
         e.getCourseIds().addAll(wanted);
 
-        Map<UUID, Integer> placements = plan.getPlacements().entrySet().stream()
+        Map<UUID, Integer> placements = plan
+            .getPlacements()
+            .entrySet()
+            .stream()
             .collect(Collectors.toMap(p -> p.getKey().id(), entry -> Objects.requireNonNull(entry).getValue()));
         e.getPlacements().keySet().retainAll(placements.keySet());
         e.getPlacements().putAll(placements);
