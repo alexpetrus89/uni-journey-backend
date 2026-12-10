@@ -37,4 +37,6 @@ public class StudyPlanModelAssembler {
             model.add(linkTo(methodOn(StudyPlanController.class).swapCourse(null, null)).withRel(Rels.SWAP));
         return model;
     }
+
+
 }
