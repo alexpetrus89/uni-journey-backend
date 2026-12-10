@@ -110,8 +110,7 @@ public class StudentPersistenceAdapter implements StudentRepositoryPort {
 
     @Override
     public boolean existsByRegister(Register register) {
-        return DataAccessGuard.call("Database error while generating student register",
-            () -> repository.existsByRegister_Value(register.value()));
+        return DataAccessGuard.call("Database error while generating student register", () -> repository.existsByRegister_Value(register.value()));
     }
 
 
