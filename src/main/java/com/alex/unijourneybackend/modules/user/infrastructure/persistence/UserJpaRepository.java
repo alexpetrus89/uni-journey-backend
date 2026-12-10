@@ -29,14 +29,12 @@ import com.alex.unijourneybackend.modules.user.infrastructure.persistence.embedd
 public interface UserJpaRepository
     extends JpaRepository<UserJpaEntity, UserIdEmbeddable> {
 
-
     /**
      * Find user by username
      * @param username
      * @return an optional user
      */
     Optional<UserJpaEntity> findByUsername(String username);
-
 
     /**
      * Find user by tax code
@@ -45,14 +43,12 @@ public interface UserJpaRepository
      */
     Optional<UserJpaEntity> findByTaxCode_Value(String value);
 
-
     /**
      * Find user by dob
      * @param dob
      * @return List<User>
      */
     List<UserJpaEntity> findByDob(LocalDate dob);
-
 
     /**
      * Find user by role
@@ -61,7 +57,6 @@ public interface UserJpaRepository
      * @return Page<User>
      */
     Page<UserJpaEntity> findByRole(RoleType role, Pageable pageable);
-
 
     /**
      * Find user by id
@@ -78,14 +73,12 @@ public interface UserJpaRepository
      */
     boolean existsByUsername(String username);
 
-
     /**
      * Check if a user with the given tax code exists
      * @param taxCode the tax code to check
      * @return true if the user exists, false otherwise
      */
     boolean existsByTaxCode(TaxCode taxCode);
-
 
     /**
      * Check if a user with the given username exists
@@ -94,7 +87,6 @@ public interface UserJpaRepository
      * @return true if the user exists, false otherwise
      */
     boolean existsByUsernameAndIdNot(String username, UserIdEmbeddable id);
-
 
     /**
      * Check if a user with the given tax code exists
