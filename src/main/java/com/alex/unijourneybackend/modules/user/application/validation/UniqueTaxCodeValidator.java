@@ -42,7 +42,8 @@ public class UniqueTaxCodeValidator implements ConstraintValidator<UniqueTaxCode
 
     private void reject(ConstraintValidatorContext context, String message, String fieldName) {
         context.disableDefaultConstraintViolation();
-        context.buildConstraintViolationWithTemplate(message)
+        context
+            .buildConstraintViolationWithTemplate(message)
             .addPropertyNode(fieldName)
             .addConstraintViolation();
     }
