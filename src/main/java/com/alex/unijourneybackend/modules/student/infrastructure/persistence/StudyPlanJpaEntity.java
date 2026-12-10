@@ -39,7 +39,7 @@ public class StudyPlanJpaEntity extends VersionedJpaEntity {
     @AttributeOverride(name = "id", column = @Column(name = "course_id"))
     private final Set<CourseIdEmbeddable> courseIds = new HashSet<>();
 
-    protected StudyPlanJpaEntity() { }
+    protected StudyPlanJpaEntity() {}
 
     public StudyPlanIdEmbeddable getId() { return id; }
     public void setId(StudyPlanIdEmbeddable id) { this.id = id; }
