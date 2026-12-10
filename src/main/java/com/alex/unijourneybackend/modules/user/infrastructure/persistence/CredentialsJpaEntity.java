@@ -71,7 +71,7 @@ public class CredentialsJpaEntity {
     // =========================
     // Constructor
     // =========================
-    protected CredentialsJpaEntity() { }   // creata solo da UserMapper (stesso package)
+    protected CredentialsJpaEntity() {}   // creata solo da UserMapper (stesso package)
 
 
     // =========================
