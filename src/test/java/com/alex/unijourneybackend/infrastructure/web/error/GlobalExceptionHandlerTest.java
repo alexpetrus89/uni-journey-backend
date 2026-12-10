@@ -15,9 +15,11 @@ import java.time.ZoneOffset;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -42,6 +44,8 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/iae")        String iae()        { throw new IllegalArgumentException("library internals"); }
         @GetMapping("/domain")     String domain()     { throw new DomainValidationException("User must be adult"); }
         @GetMapping("/db")         String db()         { throw new DataAccessServiceException("connection refused"); }
+        @GetMapping("/no-tx")      String noTx()       { throw new CannotCreateTransactionException("Could not open JPA EntityManager for transaction"); }
+        @GetMapping("/redis")      String redis()      { throw new DataAccessResourceFailureException("Unable to connect to Redis"); }
         @PostMapping("/validate")  String validate(@Valid @RequestBody Payload payload) { return "ok"; }
     }
 
@@ -102,6 +106,16 @@ class GlobalExceptionHandlerTest {
             .andExpect(header().string("Retry-After", "5"))
             .andExpect(jsonPath("$.code").value("SERVICE_UNAVAILABLE"))
             .andExpect(jsonPath("$.detail").value("Service temporarily unavailable"));
+    }
+
+    @Test
+    void databaseUnreachableBeforeTheAdapterIsAlso503() throws Exception {
+        for (String path : new String[] { "/no-tx", "/redis" })
+            mvc.perform(get(path))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(header().string("Retry-After", "5"))
+                .andExpect(jsonPath("$.code").value("SERVICE_UNAVAILABLE"))
+                .andExpect(jsonPath("$.detail").value("Service temporarily unavailable"));
     }
 
     @Test

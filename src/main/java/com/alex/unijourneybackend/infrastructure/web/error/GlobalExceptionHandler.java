@@ -6,7 +6,10 @@ import java.util.NoSuchElementException;
 
 import org.springframework.context.MessageSourceResolvable;
 import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.dao.RecoverableDataAccessException;
+import org.springframework.dao.TransientDataAccessException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
@@ -18,6 +21,7 @@ import org.springframework.security.authentication.LockedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
 import org.springframework.web.ErrorResponse;
@@ -58,6 +62,7 @@ import jakarta.validation.Path;
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final String NO_VALUE_PRESENT = "No value present";
+    private static final String RETRY_AFTER_SECONDS = "5";
     /** Chiave usata per gli errori che non riguardano un singolo campo del payload. */
     private static final String GLOBAL_ERROR_FIELD = "request";
     private static final AuthenticationTrustResolver TRUST_RESOLVER = new AuthenticationTrustResolverImpl();
@@ -83,11 +88,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         if (expose)
             ProblemDetailFactory.addFieldErrors(problem, ex.getFieldErrors());
 
-        HttpHeaders headers = new HttpHeaders();
-        if (code.category() == ErrorCategory.UNAVAILABLE)
-            headers.set(HttpHeaders.RETRY_AFTER, "5");
-
-        return handleExceptionInternal(ex, problem, headers, ErrorHttpMapping.statusOf(code), request);
+        return handleExceptionInternal(ex, problem, new HttpHeaders(), ErrorHttpMapping.statusOf(code), request);
     }
 
 
@@ -211,6 +212,26 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
 
     // =========================
+    // 503 — database o Redis non raggiungibili fuori da un adapter
+    // =========================
+    /**
+     * Inside the adapters {@code DataAccessGuard} already turns these into
+     * {@code DataAccessServiceException}. They get here when they happen outside one: the
+     * connection is refused when the transaction starts ({@link CannotCreateTransactionException}),
+     * a JdbcTemplate query in a service, Redis behind Spring Session. Transient, so 503 and not 500.
+     */
+    @ExceptionHandler({
+        CannotCreateTransactionException.class,
+        DataAccessResourceFailureException.class,
+        TransientDataAccessException.class,
+        RecoverableDataAccessException.class
+    })
+    public ResponseEntity<Object> handleUnavailable(Exception ex, WebRequest request) {
+        return respond(ex, ErrorCode.SERVICE_UNAVAILABLE, ErrorCode.SERVICE_UNAVAILABLE.title(), request);
+    }
+
+
+    // =========================
     // 502 — chiamate in uscita
     // =========================
     /** Un errore (anche 401) ricevuto da un servizio esterno non e' un errore del nostro client. */
@@ -253,7 +274,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         problems.complete(problem, code, path(request), traceId(request));
         errorLogger.log(ex, statusCode, code, method(request), path(request));
 
-        return super.handleExceptionInternal(ex, problem, headers, statusCode, request);
+        // every 503 says when to come back (the frontend repeats a GET once after this delay)
+        HttpHeaders responseHeaders = new HttpHeaders();
+        responseHeaders.putAll(headers);
+        if (code.category() == ErrorCategory.UNAVAILABLE && !responseHeaders.containsHeader(HttpHeaders.RETRY_AFTER))
+            responseHeaders.set(HttpHeaders.RETRY_AFTER, RETRY_AFTER_SECONDS);
+
+        return super.handleExceptionInternal(ex, problem, responseHeaders, statusCode, request);
     }
 
 
