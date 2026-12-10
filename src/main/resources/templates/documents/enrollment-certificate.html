@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<!--/* Certificate of enrollment in the current academic year (open careers only). */-->
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::main})}">
+<body>
+<main th:with="dateShort=#{date.short}, intro=${career.beyondDuration()} ? 'enrollment.intro.beyond' : 'enrollment.intro', courseKind=#{${'degree.course.' + (career.degreeType() ?: 'UNKNOWN')}}">
+  <p class="statement" th:text="#{${intro}(
+      ${holder.firstName() + ' ' + holder.lastName()},
+      ${holder.taxCode()},
+      ${#temporals.format(holder.dateOfBirth(), dateShort)},
+      ${career.register()},
+      ${career.academicYear()},
+      ${courseKind},
+      ${career.degreeCourseName() ?: '-'},
+      ${career.yearOfCourse()},
+      ${career.duration()})}">Statement</p>
+  <p class="statement" th:text="#{enrollment.since(${#temporals.format(career.enrolledOn(), #messages.msg('date.pattern'))})}">Since</p>
+  <p class="statement" th:text="#{enrollment.progress(${grades.earnedCfu()}, ${career.planCfu()})}">Progress</p>
+  <th:block th:replace="~{layout :: certification}"></th:block>
+</main>
+</body>
+</html>

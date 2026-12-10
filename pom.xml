@@ -25,6 +25,8 @@
         <native.maven.plugin.version>0.10.6</native.maven.plugin.version>
         <greenmail.version>2.1.8</greenmail.version>
         <mapstruct.version>1.6.3</mapstruct.version>
+        <openhtmltopdf.version>1.2.4</openhtmltopdf.version>
+        <jsoup.version>1.24.1</jsoup.version>
         <!-- Spring Cloud release train compatible with Spring Boot 4.2.x -->
         <spring.cloud.version>2026.0.0</spring.cloud.version>
         <!-- Latest GA. 2.2 targets Boot 4.2; we only use the structure model (api/core/docs), which
@@ -145,6 +147,19 @@
         <dependency>
             <groupId>org.thymeleaf</groupId>
             <artifactId>thymeleaf-spring6</artifactId>
+        </dependency>
+
+        <!-- PDF documents (booklet, certificates): Thymeleaf XHTML rendered by openhtmltopdf (PDFBox 3);
+             jsoup turns the template output into the W3C DOM openhtmltopdf lays out -->
+        <dependency>
+            <groupId>io.github.openhtmltopdf</groupId>
+            <artifactId>openhtmltopdf-pdfbox</artifactId>
+            <version>${openhtmltopdf.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.jsoup</groupId>
+            <artifactId>jsoup</artifactId>
+            <version>${jsoup.version}</version>
         </dependency>
 
         <dependency>
