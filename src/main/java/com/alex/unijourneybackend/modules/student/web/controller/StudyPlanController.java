@@ -62,12 +62,11 @@ public class StudyPlanController {
         @RequestParam(required = false) String replacingDegreeCourse,
         Principal principal
     ) {
-        List<StudyPlanCourseView> courses = queryBus.dispatch(
-            new GetAvailableCoursesQuery(principal.getName(), degreeCourse, replacing, replacingDegreeCourse));
+        List<StudyPlanCourseView> courses = queryBus.dispatch(new GetAvailableCoursesQuery(principal.getName(), degreeCourse, replacing, replacingDegreeCourse));
         return ResponseEntity.ok(CollectionModel.of(
             courses.stream().map(assembler::toCandidate).toList(),
-            linkTo(methodOn(StudyPlanController.class)
-                .getAvailableCourses(degreeCourse, replacing, replacingDegreeCourse, null)).withSelfRel()));
+            linkTo(methodOn(StudyPlanController.class).getAvailableCourses(degreeCourse, replacing, replacingDegreeCourse, null)).withSelfRel()
+        ));
     }
 
     @PutMapping("/swap")
@@ -81,4 +80,6 @@ public class StudyPlanController {
         );
         return ResponseEntity.ok(assembler.toModel(commandBus.dispatch(command)));
     }
+
+
 }
