@@ -8,7 +8,7 @@ package com.alex.unijourneybackend.common.web.hateoas;
  * The HTTP method is fixed per relation:
  * <pre>
  *   self, outcomes, booklet, replace, careers,     GET
- *   first/prev/next/last
+ *   first/prev/next/last, document-*
  *   book, accept, resolve, create-appeal, unlock,  POST
  *   unblock, enroll, graduate
  *   record, swap, update-contact, set-password     PUT
@@ -63,6 +63,13 @@ public final class Rels {
 
     /** Admin: award the degree of the student's current career. POST /students/{id}/graduation, body GraduationRequest. */
     public static final String GRADUATE = "graduate";
+
+    /**
+     * A PDF document of a career, one relation per type: {@code document-booklet},
+     * {@code document-transcript}, {@code document-enrollment-certificate},
+     * {@code document-degree-certificate}. GET, {@code application/pdf}, optional {@code ?lang=it|en}.
+     */
+    public static final String DOCUMENT_PREFIX = "document-";
 
     private Rels() {}
 

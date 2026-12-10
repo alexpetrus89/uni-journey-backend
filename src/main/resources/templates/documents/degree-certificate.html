@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<!--/* Degree certificate with the exams of the career (graduated careers only). */-->
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::main})}">
+<body>
+<main th:with="dateShort=#{date.short}">
+  <p class="statement" th:text="#{degree.intro(
+      ${holder.firstName() + ' ' + holder.lastName()},
+      ${holder.taxCode()},
+      ${#temporals.format(holder.dateOfBirth(), dateShort)},
+      ${career.register()},
+      ${#temporals.format(career.graduatedOn(), #messages.msg('date.pattern'))})}">Statement</p>
+  <div class="degree">
+    <div class="title" th:text="#{${'degree.title.' + (career.degreeType() ?: 'UNKNOWN')}}">Degree</div>
+    <div class="course" th:text="${career.degreeCourseName() ?: '-'}">Course</div>
+    <div class="grade" th:text="${career.honors()} ? #{degree.honors} : #{degree.grade(${career.finalGrade()})}">Grade</div>
+  </div>
+  <h2 th:text="#{degree.examsHeading}">Exams</h2>
+  <th:block th:replace="~{layout :: exams}"></th:block>
+  <th:block th:replace="~{layout :: summary}"></th:block>
+  <th:block th:replace="~{layout :: certification}"></th:block>
+</main>
+</body>
+</html>

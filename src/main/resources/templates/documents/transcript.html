@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<!--/* Transcript of records (certificato degli esami sostenuti): formal statement, exams, averages. */-->
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::main})}">
+<body>
+<main th:with="dateShort=#{date.short}, courseKind=#{${'degree.course.' + (career.degreeType() ?: 'UNKNOWN')}}">
+  <p class="statement" th:text="#{transcript.intro(
+      ${holder.firstName() + ' ' + holder.lastName()},
+      ${holder.taxCode()},
+      ${#temporals.format(holder.dateOfBirth(), dateShort)},
+      ${career.register()},
+      ${courseKind},
+      ${career.degreeCourseName() ?: '-'},
+      ${#temporals.format(career.enrolledOn(), dateShort)})}">Statement</p>
+  <th:block th:replace="~{layout :: exams}"></th:block>
+  <p class="statement" th:if="${career.graduatedOn() != null}"
+     th:text="#{transcript.closed(${#temporals.format(career.graduatedOn(), dateShort)})}">Closed</p>
+  <th:block th:replace="~{layout :: summary}"></th:block>
+  <th:block th:replace="~{layout :: certification}"></th:block>
+</main>
+</body>
+</html>

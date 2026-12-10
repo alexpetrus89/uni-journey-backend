@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<!--/*
+  Shared page of every PDF document (openhtmltopdf: CSS 2.1 + paged media).
+  layout(content): the body of the document; header, holder data and footer come from here.
+  Variables: doc (CareerDocument), career, holder, grades.
+*/-->
+<html xmlns:th="http://www.thymeleaf.org" th:fragment="page(content)" th:lang="${#locale.language}">
+<head>
+  <meta charset="UTF-8" />
+  <title th:text="#{${'doc.title.' + doc.type().slug()}} + ' - ' + ${career.register()}">Document</title>
+  <meta name="author" th:content="#{doc.university}" />
+  <meta name="subject" th:content="#{${'doc.title.' + doc.type().slug()}}" />
+  <style>
+    @page {
+      size: A4;
+      margin: 28mm 20mm 26mm 20mm;
+      @top-left { content: element(header); }
+      @bottom-left { content: element(footer); }
+    }
+    body { font-family: serif; font-size: 10.5pt; color: #1f2937; line-height: 1.45; }
+    #header { position: running(header); width: 100%; border-bottom: 1.5pt solid #1d3a8a; padding-bottom: 4pt; }
+    #header .university { font-size: 15pt; font-weight: bold; color: #1d3a8a; letter-spacing: 0.5pt; }
+    #header .office { font-size: 9pt; color: #4b5563; }
+    #footer { position: running(footer); width: 100%; border-top: 0.5pt solid #9ca3af; padding-top: 4pt;
+              font-family: sans-serif; font-size: 7.5pt; color: #6b7280; }
+    #footer td { padding: 0; border: none; }
+    .page-number:before { content: counter(page); }
+    .page-count:before { content: counter(pages); }
+    h1 { font-size: 17pt; text-align: center; color: #111827; margin: 6pt 0 14pt; text-transform: uppercase; letter-spacing: 1pt; }
+    h2 { font-size: 11.5pt; color: #1d3a8a; margin: 16pt 0 6pt; border-bottom: 0.5pt solid #d1d5db; padding-bottom: 2pt; }
+    table { width: 100%; border-collapse: collapse; }
+    table.data td { padding: 2.5pt 6pt; vertical-align: top; }
+    table.data td.label { width: 38%; color: #4b5563; }
+    table.exams { -fs-table-paginate: paginate; margin-top: 4pt; }
+    table.exams th { background-color: #1d3a8a; color: #ffffff; font-family: sans-serif; font-size: 8.5pt; text-align: left; padding: 4pt 6pt; }
+    table.exams td { border-bottom: 0.5pt solid #e5e7eb; padding: 3.5pt 6pt; font-size: 9.5pt; }
+    table.exams tr { page-break-inside: avoid; }
+    table.exams tr:nth-child(even) td { background-color: #f3f4f6; }
+    .num, table.exams th.num { text-align: right; }
+    .center, table.exams th.center { text-align: center; }
+    .muted { color: #6b7280; }
+    .statement { text-align: justify; margin: 10pt 0; }
+    .degree { text-align: center; margin: 14pt 0; }
+    .degree .title { font-size: 15pt; font-weight: bold; color: #1d3a8a; }
+    .degree .course { font-size: 13pt; font-weight: bold; margin-top: 3pt; }
+    .degree .grade { margin-top: 6pt; }
+    .summary td { padding: 2.5pt 6pt; }
+    .summary td.value { text-align: right; font-weight: bold; width: 30%; }
+    .note { font-size: 8.5pt; color: #6b7280; margin-top: 4pt; }
+    .legal { font-size: 8.5pt; color: #4b5563; margin-top: 18pt; border: 0.5pt solid #d1d5db; padding: 6pt 8pt; }
+    .signature { margin-top: 30pt; text-align: right; }
+    .signature .place { color: #4b5563; }
+    .signature .role { margin-top: 4pt; font-style: italic; }
+  </style>
+</head>
+<body>
+  <div id="header">
+    <div class="university" th:text="#{doc.university}">University</div>
+    <div class="office" th:text="#{doc.office}">Office</div>
+  </div>
+  <div id="footer">
+    <table>
+      <tr>
+        <td th:text="#{doc.footer.id(${doc.documentId()})}">Document id</td>
+        <td style="text-align: right;">
+          <span th:text="#{doc.footer.page}">Page</span> <span class="page-number"></span>
+          <span th:text="#{doc.footer.of}">of</span> <span class="page-count"></span>
+        </td>
+      </tr>
+      <tr>
+        <td th:text="#{doc.footer.issued(${#temporals.format(doc.issuedOn(), #messages.msg('date.short'))})}">Issued on</td>
+        <td style="text-align: right;" th:text="#{doc.footer.generated}">Generated</td>
+      </tr>
+    </table>
+  </div>
+
+  <h1 th:text="#{${'doc.title.' + doc.type().slug()}}">Title</h1>
+
+  <th:block th:replace="${content}">content</th:block>
+</body>
+</html>
+
+<!--/* Personal and career data, as a two-column table. */-->
+<table class="data" th:fragment="holder">
+  <tr><td class="label" th:text="#{holder.name}">Name</td><td th:text="${holder.firstName() + ' ' + holder.lastName()}">Name</td></tr>
+  <tr><td class="label" th:text="#{holder.taxCode}">Tax code</td><td th:text="${holder.taxCode()}">Tax code</td></tr>
+  <tr><td class="label" th:text="#{holder.dob}">Date of birth</td><td th:text="${#temporals.format(holder.dateOfBirth(), #messages.msg('date.short'))}">dob</td></tr>
+  <tr><td class="label" th:text="#{career.register}">Register</td><td th:text="${career.register()}">Register</td></tr>
+  <tr><td class="label" th:text="#{career.degreeCourse}">Degree course</td>
+      <td th:text="${career.degreeCourseName() != null} ? #{${'degree.title.' + career.degreeType()}} + ' - ' + ${career.degreeCourseName()} : #{career.unknownDegreeCourse}">Degree course</td></tr>
+  <tr><td class="label" th:text="#{career.enrolledOn}">Enrolled on</td><td th:text="${#temporals.format(career.enrolledOn(), #messages.msg('date.short'))}">enrolled</td></tr>
+  <tr><td class="label" th:text="#{career.status}">Status</td><td th:text="#{${'career.status.' + career.status()}}">Status</td></tr>
+</table>
+
+<!--/* The exams of the career, oldest first. */-->
+<th:block th:fragment="exams">
+  <p class="muted" th:if="${#lists.isEmpty(doc.exams())}" th:text="#{exams.none}">No exams</p>
+  <table class="exams" th:unless="${#lists.isEmpty(doc.exams())}">
+    <thead>
+      <tr>
+        <th class="num" style="width: 6%;" th:text="#{exams.number}">#</th>
+        <th th:text="#{exams.course}">Course</th>
+        <th class="num" style="width: 8%;" th:text="#{exams.cfu}">CFU</th>
+        <th class="center" style="width: 16%;" th:text="#{exams.grade}">Grade</th>
+        <th class="center" style="width: 15%;" th:text="#{exams.date}">Date</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr th:each="exam, it : ${doc.exams()}">
+        <td class="num" th:text="${it.count}">1</td>
+        <td th:text="${exam.courseName()}">Course</td>
+        <td class="num" th:text="${exam.courseCfu()} ?: '-'">6</td>
+        <td class="center" th:text="${exam.grade() == null} ? '-' : (${exam.withHonors()} ? #{grade.honors(${exam.grade()})} : #{grade.plain(${exam.grade()})})">30</td>
+        <td class="center" th:text="${#temporals.format(exam.date(), #messages.msg('date.short'))}">date</td>
+      </tr>
+    </tbody>
+  </table>
+</th:block>
+
+<!--/* CFU and averages. */-->
+<th:block th:fragment="summary">
+  <h2 th:text="#{summary.heading}">Summary</h2>
+  <table class="summary">
+    <tr><td th:text="#{summary.exams}">Exams</td><td class="value" th:text="${grades.examCount()}">0</td></tr>
+    <tr><td th:text="#{summary.cfu}">CFU</td>
+        <td class="value" th:text="${career.planCfu() > 0} ? #{summary.cfuOfPlan(${grades.earnedCfu()}, ${career.planCfu()})} : ${grades.earnedCfu()}">0</td></tr>
+    <tr><td th:text="#{summary.arithmetic}">Arithmetic</td>
+        <td class="value" th:text="${grades.arithmeticMean() == null} ? #{summary.na} : ${#numbers.formatDecimal(grades.arithmeticMean(), 1, 'DEFAULT', 2, 'DEFAULT')}">-</td></tr>
+    <tr><td th:text="#{summary.weighted}">Weighted</td>
+        <td class="value" th:text="${grades.weightedMean() == null} ? #{summary.na} : ${#numbers.formatDecimal(grades.weightedMean(), 1, 'DEFAULT', 2, 'DEFAULT')}">-</td></tr>
+    <tr><td th:text="#{summary.base}">Base</td>
+        <td class="value" th:text="${grades.graduationBase() == null} ? #{summary.na} : ${#numbers.formatDecimal(grades.graduationBase(), 1, 'DEFAULT', 2, 'DEFAULT')}">-</td></tr>
+  </table>
+  <p class="note" th:text="#{summary.note}">Note</p>
+</th:block>
+
+<!--/* Legal notice and signature block of the certificates. */-->
+<th:block th:fragment="certification">
+  <div class="signature">
+    <div class="place" th:text="${#temporals.format(doc.issuedOn(), #messages.msg('date.pattern'))}">date</div>
+    <div class="role" th:text="#{doc.office}">Office</div>
+  </div>
+  <div class="legal" th:text="#{legal.notice}">Legal notice</div>
+</th:block>

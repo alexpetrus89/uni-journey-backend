@@ -54,7 +54,8 @@ Each business capability lives under `src/main/java/com/alex/unijourneybackend/m
 `registration`, `account` (admin management of accounts and their profiles), `auth`, `password`
 (reset flow), `password_policy`, `degree_course`, `course`,
 `examination` (booklet), `examination_appeal`, `examination_outcome`, `notification`, `audit`
-(append-only audit trail of commands and sign-ins), `privacy` (personal data export)). Every module
+(append-only audit trail of commands and sign-ins), `privacy` (personal data export), `document` (PDF
+booklet, transcript and certificates of a career: Thymeleaf `templates/documents` + openhtmltopdf)). Every module
 follows the same four-layer split:
 
 - `domain/` — entities, value objects, domain services, domain exceptions. No Spring, no JPA,
