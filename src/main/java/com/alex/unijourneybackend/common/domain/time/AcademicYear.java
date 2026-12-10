@@ -28,6 +28,14 @@ public record AcademicYear(int startYear) implements Comparable<AcademicYear> {
 
     public boolean isBefore(AcademicYear other) { return startYear < other.startYear; }
 
+    /**
+     * The year of course of a career enrolled in {@code enrolled} during this academic year:
+     * 1 in the year of enrollment. Past the legal duration the student is "fuori corso".
+     */
+    public int yearOfCourseSince(AcademicYear enrolled) {
+        return Math.max(1, startYear - enrolled.startYear + 1);
+    }
+
     @Override
     public int compareTo(AcademicYear other) { return Integer.compare(startYear, other.startYear); }
 

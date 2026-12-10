@@ -19,7 +19,7 @@ import com.alex.unijourneybackend.modules.degree_course.domain.model.DegreeCours
 import com.alex.unijourneybackend.modules.document.application.port.out.DocumentRendererPort;
 import com.alex.unijourneybackend.modules.document.application.readmodel.CareerDocument;
 import com.alex.unijourneybackend.modules.document.application.readmodel.PdfFile;
-import com.alex.unijourneybackend.modules.document.domain.model.AcademicYear;
+import com.alex.unijourneybackend.common.domain.time.AcademicYear;
 import com.alex.unijourneybackend.modules.document.domain.model.GradeSummary;
 import com.alex.unijourneybackend.modules.examination.application.port.out.ExaminationRepositoryPort;
 import com.alex.unijourneybackend.modules.examination.application.readmodel.BookletEntryView;
