@@ -38,4 +38,5 @@ public record PasswordChangedEvent(
         return occurredAt;
     }
 
+
 }
