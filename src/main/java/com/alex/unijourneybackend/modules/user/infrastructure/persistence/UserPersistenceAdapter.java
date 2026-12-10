@@ -85,9 +85,7 @@ public class UserPersistenceAdapter implements UserRepositoryPort {
     public PageResult<User> findAllByRole(RoleType role, PageQuery query) {
         return DataAccessGuard.call(FIND_ERROR, () -> {
             Pageable pageable = toPageable(query);
-            return toPageResult(role == null
-                ? repository.findAll(pageable)
-                : repository.findByRole(role, pageable));
+            return toPageResult(role == null ? repository.findAll(pageable) : repository.findByRole(role, pageable));
         });
     }
 
@@ -167,9 +165,7 @@ public class UserPersistenceAdapter implements UserRepositoryPort {
     }
 
     private PageResult<User> toPageResult(Page<UserJpaEntity> page) {
-        return new PageResult<>(
-            page.getContent().stream().map(this::toDomain).toList(),
-            page.getTotalElements());
+        return new PageResult<>(page.getContent().stream().map(this::toDomain).toList(), page.getTotalElements());
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
