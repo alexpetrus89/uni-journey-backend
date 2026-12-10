@@ -42,7 +42,7 @@ public class StudentJpaEntity extends UserJpaEntity {
     )
     private StudyPlanJpaEntity studyPlan;
 
-    protected StudentJpaEntity() { }
+    protected StudentJpaEntity() {}
 
     public RegisterEmbeddable getRegister() { return register; }
     public void setRegister(RegisterEmbeddable register) { this.register = register; }
