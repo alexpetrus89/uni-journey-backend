@@ -62,7 +62,8 @@ public class StudentController {
             result.content().stream().map(this::toModel).toList(),
             pageQuery,
             result.totalElements(),
-            p -> linkTo(methodOn(StudentController.class).getAll(p, pageQuery.size())).withSelfRel()));
+            p -> linkTo(methodOn(StudentController.class).getAll(p, pageQuery.size())).withSelfRel()
+        ));
     }
 
     @GetMapping("/{id}")
@@ -74,8 +75,7 @@ public class StudentController {
     @PostMapping
     public ResponseEntity<EntityModel<RegistrationResult>> register(@Valid @RequestBody RegistrationRequest request) {
         RegistrationResult result = commandBus.dispatch(mapper.toCommand(request));
-        EntityModel<RegistrationResult> model = EntityModel.of(result,
-            linkTo(methodOn(StudentController.class).getById(new UserId(result.id()))).withSelfRel());
+        EntityModel<RegistrationResult> model = EntityModel.of(result, linkTo(methodOn(StudentController.class).getById(new UserId(result.id()))).withSelfRel());
         return ResponseEntity.created(model.getRequiredLink("self").toUri()).body(model);
     }
 
@@ -92,4 +92,6 @@ public class StudentController {
         model.add(linkTo(methodOn(StudentController.class).delete(id)).withRel(Rels.DELETE));
         return model;
     }
+
+
 }
