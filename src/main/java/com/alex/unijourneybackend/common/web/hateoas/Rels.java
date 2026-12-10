@@ -7,9 +7,10 @@ package com.alex.unijourneybackend.common.web.hateoas;
  * a button if and only if the link exists, and never re-implements the business rules.
  * The HTTP method is fixed per relation:
  * <pre>
- *   self, outcomes, booklet, replace, first/prev/next/last  GET
+ *   self, outcomes, booklet, replace, careers,     GET
+ *   first/prev/next/last
  *   book, accept, resolve, create-appeal, unlock,  POST
- *   unblock
+ *   unblock, enroll, graduate
  *   record, swap, update-contact, set-password     PUT
  *   cancel-booking, delete                         DELETE
  * </pre>
@@ -53,6 +54,15 @@ public final class Rels {
     /** Admin: lift the block on an IP (failed sign-ins). POST /auth/blocked-ips/{ip}/unblock, no body. */
     public static final String UNBLOCK = "unblock";
 
+
+    /** Student careers (bachelor, then master). GET /student/careers, admin: GET /students/{id}/careers. */
+    public static final String CAREERS = "careers";
+
+    /** Student starts a new career (a master after the bachelor). POST /student/careers, body EnrollRequest. */
+    public static final String ENROLL = "enroll";
+
+    /** Admin: award the degree of the student's current career. POST /students/{id}/graduation, body GraduationRequest. */
+    public static final String GRADUATE = "graduate";
 
     private Rels() {}
 

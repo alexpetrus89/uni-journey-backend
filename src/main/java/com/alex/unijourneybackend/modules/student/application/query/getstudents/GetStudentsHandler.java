@@ -11,6 +11,7 @@ import com.alex.unijourneybackend.common.domain.pagination.PageResult;
 import com.alex.unijourneybackend.modules.degree_course.application.port.out.DegreeCourseRepositoryPort;
 import com.alex.unijourneybackend.modules.student.application.mapper.StudentMapper;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
+import com.alex.unijourneybackend.modules.student.application.readmodel.CareerViewAssembler;
 import com.alex.unijourneybackend.modules.student.application.readmodel.StudentView;
 import com.alex.unijourneybackend.modules.student.application.readmodel.StudyPlanViewAssembler;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
@@ -27,19 +28,22 @@ public class GetStudentsHandler implements QueryHandler<GetStudentsQuery, PageRe
     private final AccountDirectory accounts;
     private final StudyPlanViewAssembler assembler;
     private final StudentMapper mapper;
+    private final CareerViewAssembler careers;
 
     public GetStudentsHandler(
         StudentRepositoryPort port,
         DegreeCourseRepositoryPort degreeCoursePort,
         AccountDirectory accounts,
         StudyPlanViewAssembler assembler,
-        StudentMapper mapper
+        StudentMapper mapper,
+        CareerViewAssembler careers
     ) {
         this.port = port;
         this.degreeCoursePort = degreeCoursePort;
         this.accounts = accounts;
         this.assembler = assembler;
         this.mapper = mapper;
+        this.careers = careers;
     }
 
     @Override
@@ -51,7 +55,9 @@ public class GetStudentsHandler implements QueryHandler<GetStudentsQuery, PageRe
             student,
             Objects.requireNonNull(byId.get(student.getId()), () -> "Account of student " + student.getId() + " not found"),
             degreeCoursePort.findById(Objects.requireNonNull(student.getDegreeCourseId(), "Degree Course Id cannot be null")).orElse(null),
-            assembler.plain(student.getStudyPlan())));
+            assembler.plain(student.getStudyPlan()),
+            careers.summary(student),
+            careers.adminActions(student)));
     }
 
 

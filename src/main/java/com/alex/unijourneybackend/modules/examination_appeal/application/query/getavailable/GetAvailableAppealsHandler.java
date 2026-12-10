@@ -53,6 +53,8 @@ public class GetAvailableAppealsHandler
         Student student = studentPort
             .findByUsername(Objects.requireNonNull(query.username(), "username must not be null"))
             .orElseThrow(() -> new NoSuchElementException("Student with username '%s' not found.".formatted(query.username())));
+        if (!student.isActive()) return List.of();   // a closed career books nothing
+
         Register register = Objects.requireNonNull(student.getRegister(), "Register must not be null");
 
         Set<CourseId> alreadyPassed = examinationPort

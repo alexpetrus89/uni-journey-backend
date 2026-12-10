@@ -116,12 +116,12 @@ class FlatMappersTest {
         StudyPlanView plan = new StudyPlanView("ORD270", List.of());
         StudentMapperImpl mapper = new StudentMapperImpl();
 
-        StudentView view = mapper.toResponse(student, ACCOUNT, degree, plan);
+        StudentView view = mapper.toResponse(student, ACCOUNT, degree, plan, null, Set.of());
 
         assertThat(view).isEqualTo(new StudentView(PROFILE_ID.toString(), "user@example.com", "First", "Last",
             DOB, 25, "TAXCODE", "+39000", "100001", "Street", "City", "IT", "00100",
-            new StudentView.DegreeCourse(degreeId.toString(), "INGEGNERIA", "MASTER", 2), plan));
-        assertThat(mapper.toResponse(student, ACCOUNT, null, plan).degreeCourse()).isNull();
+            new StudentView.DegreeCourse(degreeId.toString(), "INGEGNERIA", "MASTER", 2), plan, null, Set.of()));
+        assertThat(mapper.toResponse(student, ACCOUNT, null, plan, null, Set.of()).degreeCourse()).isNull();
     }
 
     @Test

@@ -7,5 +7,9 @@ import com.alex.unijourneybackend.modules.examination.application.readmodel.Book
 
 /**
  * @param username il principal name (username di login) dello studente autenticato
+ * @param register la matricola di una delle sue carriere; null per la carriera corrente
  */
-public record GetStudentBookletQuery(String username) implements Query<List<BookletEntryView>> {}
+public record GetStudentBookletQuery(String username, String register) implements Query<List<BookletEntryView>> {
+
+    public GetStudentBookletQuery(String username) { this(username, null); }
+}

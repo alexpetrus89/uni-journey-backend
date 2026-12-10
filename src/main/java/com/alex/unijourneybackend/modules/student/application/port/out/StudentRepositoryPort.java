@@ -20,11 +20,17 @@ public interface StudentRepositoryPort {
     PageResult<Student> findAll(PageQuery query);
 
     /**
-     * Retrieves a student by their ID.
-     * @param id The student ID.
-     * @return The student.
+     * Retrieves the current career of a student.
+     * @param id The account id of the student.
+     * @return The current career.
      */
     Optional<Student> findById(UserId id);
+
+    /**
+     * All the careers of an account, newest first. {@link #findById} returns the current one: the
+     * active career, or the last closed one until the account enrolls again.
+     */
+    List<Student> findCareers(UserId accountId);
 
     /**
      * Retrieves the student profile of the account with this username.
@@ -39,7 +45,8 @@ public interface StudentRepositoryPort {
     List<Student> findByRegisters(Collection<Register> registers);
 
     /**
-     * Creates a new student.
+     * Creates a new career (the first one of a new student, or a new enrollment), which becomes
+     * the current one of the account.
      * @param student The student to create.
      * @return The created student.
      */

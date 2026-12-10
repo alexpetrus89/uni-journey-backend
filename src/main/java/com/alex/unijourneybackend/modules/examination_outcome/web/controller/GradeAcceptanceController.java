@@ -36,7 +36,7 @@ public class GradeAcceptanceController {
     @PostMapping(path = "/from-outcome/{outcomeId}")
     public ResponseEntity<BookletEntryModel> acceptGrade(Principal principal, @PathVariable Long outcomeId) {
         BookletEntryModel model = new BookletEntryModel(commandBus.dispatch(new AcceptGradeCommand(principal.getName(), outcomeId)));
-        model.add(linkTo(methodOn(ExaminationController.class).getBooklet(null)).withRel(Rels.BOOKLET));
+        model.add(linkTo(methodOn(ExaminationController.class).getBooklet(null, null)).withRel(Rels.BOOKLET));
         return ResponseEntity.ok(model);
     }
 }

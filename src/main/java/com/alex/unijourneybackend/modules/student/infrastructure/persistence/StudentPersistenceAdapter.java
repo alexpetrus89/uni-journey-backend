@@ -45,7 +45,7 @@ public class StudentPersistenceAdapter implements StudentRepositoryPort {
     @Override
     public PageResult<Student> findAll(PageQuery query) {
         return DataAccessGuard.call(FIND_ERROR, () -> {
-            Page<StudentJpaEntity> page = repository.findAll(PageRequest.of(query.page(), query.size()));
+            Page<StudentJpaEntity> page = repository.findByCurrentTrue(PageRequest.of(query.page(), query.size()));
             return new PageResult<>(
                 page.getContent().stream().map(mapper::toDomain).toList(),
                 page.getTotalElements());
@@ -56,7 +56,15 @@ public class StudentPersistenceAdapter implements StudentRepositoryPort {
     public Optional<Student> findById(UserId id) {
         return DataAccessGuard.call(
             "Database error while fetching student by id '%s'.".formatted(id),
-            () -> repository.findById(id.id()).map(mapper::toDomain));
+            () -> repository.findByAccountIdAndCurrentTrue(id.id()).map(mapper::toDomain));
+    }
+
+    @Override
+    public List<Student> findCareers(UserId accountId) {
+        return DataAccessGuard.call(
+            "Database error while fetching the careers of student '%s'.".formatted(accountId),
+            () -> repository.findByAccountIdOrderByEnrolledOnDescRegister_ValueDesc(accountId.id())
+                .stream().map(mapper::toDomain).toList());
     }
 
     /** The username belongs to the account (user module): resolved to the account id first. */
@@ -81,9 +89,14 @@ public class StudentPersistenceAdapter implements StudentRepositoryPort {
         return DataAccessGuard.call(
             "Database error while creating the student profile of '%s'.".formatted(student.getId()),
             () -> {
+                // the new career becomes the current one
+                repository.findByAccountIdOrderByEnrolledOnDescRegister_ValueDesc(student.getId().id())
+                    .forEach(career -> career.setCurrent(false));
+                repository.flush();
                 StudentJpaEntity entity = mapper.newEntity();
                 mapper.copyInto(student, entity);
-                entityManager.persist(entity);   // id assigned (the account's): persist, not merge
+                entity.setCurrent(true);
+                entityManager.persist(entity);   // id assigned (the career's): persist, not merge
                 entityManager.flush();
                 return student; // stessa istanza: gli eventi registrati restano disponibili
             });
@@ -96,7 +109,7 @@ public class StudentPersistenceAdapter implements StudentRepositoryPort {
             "Database error while saving student '%s'.".formatted(student.getId()),
             () -> {
                 StudentJpaEntity entity = repository
-                    .findById(student.getId().id())
+                    .findById(student.getCareerId().id())
                     .orElseThrow(() -> new NoSuchElementException("Student with id '%s' not found.".formatted(student.getId())));
                 mapper.copyInto(student, entity); // il piano si sincronizza con diff in place
                 repository.saveAndFlush(entity);
@@ -108,10 +121,11 @@ public class StudentPersistenceAdapter implements StudentRepositoryPort {
     public void delete(Student student) {
         DataAccessGuard.run(
             "Database error while deleting student with id '%s'.".formatted(student.getId()),
-            () -> repository.findById(student.getId().id()).ifPresent(entity -> {
-                    entity.markDeleted();
-                    repository.saveAndFlush(entity);
-                }));
+            () -> {
+                // the profile goes as a whole: every career of the account
+                repository.findByAccountIdOrderByEnrolledOnDescRegister_ValueDesc(student.getId().id()).forEach(StudentJpaEntity::markDeleted);
+                repository.flush();
+            });
     }
 
     @Override

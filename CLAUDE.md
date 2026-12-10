@@ -157,6 +157,17 @@ account picks one with `PUT /api/v1/auth/active-role`), and each URL area accept
 role. Profiles are soft deleted (`deleted` flag, V12) because registers/professor codes are
 referenced by the exam history.
 
+Student careers (V20): `people.students` holds one row per career (an enrollment in a degree
+course), each with its own register, study plan and booklet; `account_id` points to the account and
+`is_current` marks the career the account works with (the active one, else the last closed one).
+`Student.getId()` stays the account id, `getCareerId()` tells the careers apart, and
+`StudentRepositoryPort.findById/findByUsername` return the current career, so the other modules keep
+working by register. A career is ACTIVE or GRADUATED (date, final grade /110, honours); a closed
+career books no appeals and swaps no courses (`Student.assertActive`). The admin awards the degree
+(`POST /students/{id}/graduation`, every plan course in the booklet, `PassedCoursesPort` implemented
+by the booklet module); a bachelor graduate starts a master with `POST /student/careers`
+(`CareerEnrollmentPolicy`). `GET /examination/booklet?register=` reads the booklet of another own career.
+
 ### Persistence & config
 
 - Schema: Flyway is the only source of truth. `db/migration/` holds schema migrations (all

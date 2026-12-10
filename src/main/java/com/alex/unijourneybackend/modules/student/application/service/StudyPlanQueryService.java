@@ -43,7 +43,9 @@ public class StudyPlanQueryService {
 
     @Transactional(readOnly = true)
     public StudyPlanView getStudyPlan(GetStudyPlanQuery query) {
-        return assembler.forStudent(findStudent(query.username()).getStudyPlan());
+        Student student = findStudent(query.username());
+        // a closed career's plan is history: nothing can be replaced any more
+        return student.isActive() ? assembler.forStudent(student.getStudyPlan()) : assembler.plain(student.getStudyPlan());
     }
 
     /** Non-mandatory courses not yet in the plan; SWAP_IN only for those with the CFU of the replaced course. */
@@ -58,7 +60,8 @@ public class StudyPlanQueryService {
             .filter(c -> !student.hasCourseInStudyPlan(c.getId()))
             .filter(c -> !c.isMandatoryCourse())
             .toList();
-        Integer replacedCfu = replacedCourse(student, query.replacing(), query.replacingDegreeCourse())
+        // a closed career swaps nothing: candidates are only browsed
+        Integer replacedCfu = !student.isActive() ? null : replacedCourse(student, query.replacing(), query.replacingDegreeCourse())
             .filter(c -> !c.isMandatoryCourse())
             .map(c -> c.getCfu()) // NOSONAR java:S1612
             .orElse(null);

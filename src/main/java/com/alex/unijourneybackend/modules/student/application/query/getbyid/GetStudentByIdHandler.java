@@ -14,6 +14,7 @@ import com.alex.unijourneybackend.modules.student.application.readmodel.StudyPla
 import com.alex.unijourneybackend.modules.student.application.mapper.StudentMapper;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
+import com.alex.unijourneybackend.modules.student.application.readmodel.CareerViewAssembler;
 import com.alex.unijourneybackend.modules.student.application.readmodel.StudentView;
 import com.alex.unijourneybackend.modules.user.application.api.AccountDirectory;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
@@ -28,6 +29,7 @@ public class GetStudentByIdHandler
     private final DegreeCourseRepositoryPort degreeCoursePort;
     private final StudyPlanViewAssembler assembler;
     private final StudentMapper mapper;
+    private final CareerViewAssembler careers;
     private final AccountDirectory accounts;
 
     public GetStudentByIdHandler(
@@ -35,6 +37,7 @@ public class GetStudentByIdHandler
         DegreeCourseRepositoryPort degreeCoursePort,
         StudyPlanViewAssembler assembler,
         StudentMapper mapper,
+        CareerViewAssembler careers,
         AccountDirectory accounts
     ) {
         this.port = port;
@@ -42,6 +45,7 @@ public class GetStudentByIdHandler
         this.degreeCoursePort = degreeCoursePort;
         this.assembler = assembler;
         this.mapper = mapper;
+        this.careers = careers;
     }
 
     @Override
@@ -61,7 +65,8 @@ public class GetStudentByIdHandler
         DegreeCourse degreeCourse = degreeCoursePort
             .findById(Objects.requireNonNull(student.getDegreeCourseId(), "Degree course ID cannot be null"))
             .orElse(null);
-        return mapper.toResponse(student, accounts.requireById(student.getId()), degreeCourse, assembler.plain(student.getStudyPlan()));
+        return mapper.toResponse(student, accounts.requireById(student.getId()), degreeCourse, assembler.plain(student.getStudyPlan()),
+            careers.view(student, student), careers.adminActions(student));
 
     }
 
