@@ -35,8 +35,7 @@ public abstract class AbstractExaminationApplicationService {
             Objects.requireNonNull(username, "username must not be null"),
             student.getId().toString(),
             courseName,
-            grade,
-            "Grade " + grade + " for \"" + courseName + "\" registered in your booklet."
+            grade
         );
 
         publisher.publish(Objects.requireNonNull(List.of(event)));

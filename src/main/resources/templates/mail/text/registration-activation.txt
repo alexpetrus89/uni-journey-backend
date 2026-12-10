@@ -1,0 +1,10 @@
+[(#{mail.greeting(${firstName})})]
+
+[(#{mail.registration-activation.intro})]
+
+[(${link})]
+
+[(#{mail.registration-activation.expiry(${hours})})]
+
+--
+[(#{mail.footer})]

@@ -1,5 +1,6 @@
 package com.alex.unijourneybackend.modules.notification.infrastructure.handler;
 
+import com.alex.unijourneybackend.modules.notification.application.dto.NotificationContent;
 import org.springframework.stereotype.Component;
 
 import com.alex.unijourneybackend.modules.notification.application.port.in.CreateNotificationUseCase;
@@ -13,7 +14,6 @@ import tools.jackson.databind.ObjectMapper;
 @Component
 public class AccountUnlockedEventHandler extends AbstractNotificationEventHandler<AccountUnlockedEvent> {
 
-    static final String NOT_YOU = " If you weren't expecting this, reset your password from the sign-in page.";
 
     public AccountUnlockedEventHandler(
         ObjectMapper mapper,
@@ -44,21 +44,15 @@ public class AccountUnlockedEventHandler extends AbstractNotificationEventHandle
     }
 
     @Override
-    protected String resolveMessage(AccountUnlockedEvent event) {
-        return messageFor(event.reason());
+    protected NotificationContent content(AccountUnlockedEvent event) {
+        return contentFor(event.reason());
     }
 
-    static String messageFor(AccountUnlockedEvent.Reason reason) {
-        return switch (reason) {
-            case ADMINISTRATOR ->
-                "Your UniJourney account has been unlocked by an administrator. "
-                    + "You can sign in again with your current password." + NOT_YOU;
-            case ADMINISTRATOR_SET_PASSWORD ->
-                "Your UniJourney account has been unlocked by an administrator, who also set a new password. "
-                    + "Sign in with the password they gave you." + NOT_YOU;
-            case PASSWORD_RESET ->
-                "Your UniJourney account has been unlocked because you reset your password. "
-                    + "You can sign in with the new password." + NOT_YOU;
-        };
+    static NotificationContent contentFor(AccountUnlockedEvent.Reason reason) {
+        return NotificationContent.of(switch (reason) {
+            case ADMINISTRATOR -> "account-unlocked.administrator";
+            case ADMINISTRATOR_SET_PASSWORD -> "account-unlocked.administrator-set-password";
+            case PASSWORD_RESET -> "account-unlocked.password-reset";
+        });
     }
 }

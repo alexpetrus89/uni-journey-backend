@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -77,7 +78,7 @@ class NotificationDeliveryLifecycleTest {
 
     private static NotificationDelivery mail() {
         return NotificationDelivery.createEmail(UUID.randomUUID(), 1L, UUID.randomUUID(), USER, "mario.rossi@example.com",
-            "Account unlocked - UniJourney", "Unlocked", NOW, NOW);
+            "Account unlocked - UniJourney", "Unlocked", "<p>Unlocked</p>", NOW, NOW);
     }
 
     @Test
@@ -108,14 +109,14 @@ class NotificationDeliveryLifecycleTest {
         NotificationDelivery delivery = claim(mail(), 1);
 
         ArgumentCaptor<String> subject = ArgumentCaptor.forClass(String.class);
-        verify(email).send(anyString(), subject.capture(), anyString());
+        verify(email).send(anyString(), subject.capture(), eq("Unlocked"), eq("<p>Unlocked</p>"));
         assertThat(subject.getValue()).isEqualTo("Account unlocked - UniJourney");
         assertThat(delivery.getStatus()).isEqualTo(NotificationDeliveryStatus.ACCEPTED);
     }
 
     @Test
     void aFailingTransportIsRetriedThenFails() {
-        doThrow(new IllegalStateException("SMTP down")).when(email).send(anyString(), anyString(), anyString());
+        doThrow(new IllegalStateException("SMTP down")).when(email).send(anyString(), anyString(), anyString(), anyString());
 
         assertThat(claim(mail(), 1).getStatus()).isEqualTo(NotificationDeliveryStatus.PENDING);
         assertThat(claim(mail(), 3).getStatus()).isEqualTo(NotificationDeliveryStatus.FAILED);

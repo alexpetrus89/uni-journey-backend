@@ -1,0 +1,12 @@
+[(#{mail.greeting.anonymous})]
+
+[(#{mail.registration-already-registered.intro})]
+
+[(#{mail.registration-already-registered.action})]
+
+[(${loginUrl})]
+
+[(#{mail.registration-already-registered.ignore})]
+
+--
+[(#{mail.footer})]

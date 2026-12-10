@@ -27,6 +27,7 @@ public class NotificationDeliveryPersistenceMapper {
             entity.getRecipientKey(),
             entity.getSubject(),
             entity.getMessage(),
+            entity.getHtmlBody(),
             entity.getStatus(),
             entity.getCreatedAt(),
             entity.getNextAttemptAt(),

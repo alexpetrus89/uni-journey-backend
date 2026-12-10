@@ -21,7 +21,10 @@ public final class NotificationDelivery {
     private final String recipientKey;
 
     private final String subject;
+    /** In-app/WebSocket text, or the plain-text body of an e-mail. */
     private final String message;
+    /** HTML body of an e-mail (sent with {@link #message} as multipart/alternative); null otherwise. */
+    private final String htmlBody;
 
     private NotificationDeliveryStatus status;
 
@@ -46,6 +49,7 @@ public final class NotificationDelivery {
         String recipientKey,
         String subject,
         String message,
+        String htmlBody,
         NotificationDeliveryStatus status,
         Instant createdAt,
         Instant nextAttemptAt,
@@ -65,6 +69,7 @@ public final class NotificationDelivery {
 
         this.subject = requireText(subject, "Subject is required");
         this.message = requireText(message, "Message is required");
+        this.htmlBody = htmlBody;
 
         this.status = Objects.requireNonNull(status, "Status is required");
 
@@ -90,6 +95,7 @@ public final class NotificationDelivery {
         String recipientEmail,
         String subject,
         String message,
+        String htmlBody,
         Instant now,
         Instant nextAttemptAt
     ) {
@@ -105,6 +111,7 @@ public final class NotificationDelivery {
             email.toLowerCase(Locale.ROOT),
             subject,
             message,
+            htmlBody,
             NotificationDeliveryStatus.PENDING,
             now,
             nextAttemptAt,
@@ -137,6 +144,7 @@ public final class NotificationDelivery {
             recipientUserId.toString(),
             subject,
             message,
+            null,
             NotificationDeliveryStatus.PENDING,
             now,
             nextAttemptAt,
@@ -157,6 +165,7 @@ public final class NotificationDelivery {
         String recipientKey,
         String subject,
         String message,
+        String htmlBody,
         NotificationDeliveryStatus status,
         Instant createdAt,
         Instant nextAttemptAt,
@@ -175,6 +184,7 @@ public final class NotificationDelivery {
             recipientKey,
             subject,
             message,
+            htmlBody,
             status,
             createdAt,
             nextAttemptAt,
@@ -288,6 +298,7 @@ public final class NotificationDelivery {
     public String getRecipientKey() { return recipientKey; }
     public String getSubject() { return subject; }
     public String getMessage() { return message; }
+    public String getHtmlBody() { return htmlBody; }
     public NotificationDeliveryStatus getStatus() { return status; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getNextAttemptAt() { return nextAttemptAt; }

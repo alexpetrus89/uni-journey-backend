@@ -1,5 +1,7 @@
 package com.alex.unijourneybackend.modules.notification.application.command;
 
+import com.alex.unijourneybackend.modules.notification.application.dto.NotificationContent;
+
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -9,7 +11,7 @@ import com.alex.unijourneybackend.modules.notification.domain.model.Notification
 public record CreateNotificationCommand(
     NotificationRecipient recipient,
     String type,
-    String message,
+    NotificationContent content,
     UUID eventId,
     int expiresInDays,
     Set<NotificationChannel> channels
@@ -22,8 +24,7 @@ public record CreateNotificationCommand(
         if (type == null || type.isBlank())
             throw new IllegalArgumentException("Notification type must not be blank");
 
-        if (message == null || message.isBlank())
-            throw new IllegalArgumentException("Notification message must not be blank");
+        Objects.requireNonNull(content, "Notification content must not be null");
 
         if (expiresInDays <= 0)
             throw new IllegalArgumentException("Expiration days must be greater than zero");

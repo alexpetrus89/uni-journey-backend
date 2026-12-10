@@ -1,6 +1,8 @@
 
 package com.alex.unijourneybackend.modules.notification.application.service;
 
+import com.alex.unijourneybackend.modules.notification.application.dto.RenderedNotification;
+import com.alex.unijourneybackend.modules.notification.application.port.out.NotificationContentRenderer;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -23,15 +25,18 @@ public class CreateNotificationService implements CreateNotificationUseCase {
 
     private final NotificationRepositoryPort notificationRepository;
     private final NotificationDeliveryRepositoryPort deliveryRepository;
+    private final NotificationContentRenderer renderer;
     private final Clock clock;
 
     public CreateNotificationService(
         NotificationRepositoryPort notificationRepository,
         NotificationDeliveryRepositoryPort deliveryRepository,
+        NotificationContentRenderer renderer,
         Clock clock
     ) {
         this.notificationRepository = Objects.requireNonNull(notificationRepository);
         this.deliveryRepository = Objects.requireNonNull(deliveryRepository);
+        this.renderer = Objects.requireNonNull(renderer);
         this.clock = Objects.requireNonNull(clock);
     }
 
@@ -50,11 +55,12 @@ public class CreateNotificationService implements CreateNotificationUseCase {
 
         LocalDateTime notificationTime = LocalDateTime.now(clock);
         Instant deliveryTime = Instant.now(clock);
+        RenderedNotification rendered = renderer.render(command.content());
 
         Notification notification = Notification.create(
             recipient.userId(),
             command.type(),
-            command.message(),
+            rendered.text(),
             eventId.toString(),
             command.expiresInDays(),
             notificationTime
@@ -77,8 +83,7 @@ public class CreateNotificationService implements CreateNotificationUseCase {
                 eventId,
                 recipientUserId,
                 recipient.emailAddress(),
-                NotificationSubjects.of(command.type()),   // e-mail subject; the type stays the notification key
-                command.message(),
+                rendered,
                 deliveryTime
             );
 
@@ -105,8 +110,7 @@ public class CreateNotificationService implements CreateNotificationUseCase {
         UUID eventId,
         UUID recipientUserId,
         String recipientEmail,
-        String subject,
-        String message,
+        RenderedNotification rendered,
         Instant now
     ) {
 
@@ -118,8 +122,9 @@ public class CreateNotificationService implements CreateNotificationUseCase {
                 eventId,
                 recipientUserId,
                 recipientEmail,
-                subject,
-                message,
+                rendered.subject(),
+                rendered.emailText(),
+                rendered.emailHtml(),
                 now,
                 now
             );
@@ -129,8 +134,8 @@ public class CreateNotificationService implements CreateNotificationUseCase {
                 notificationId,
                 eventId,
                 recipientUserId,
-                subject,
-                message,
+                rendered.subject(),
+                rendered.text(),
                 now,
                 now
             );

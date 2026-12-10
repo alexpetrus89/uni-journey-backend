@@ -51,6 +51,9 @@ public class NotificationDeliveryJpaEntity {
     @Column(name = "message", nullable = false, columnDefinition = "TEXT")
     private String message;
 
+    @Column(name = "html_body", columnDefinition = "TEXT")
+    private String htmlBody;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 30)
     private NotificationDeliveryStatus status;
@@ -94,6 +97,8 @@ public class NotificationDeliveryJpaEntity {
 
     public String getMessage() { return message; }
 
+    public String getHtmlBody() { return htmlBody; }
+
     public NotificationDeliveryStatus getStatus() { return status; }
 
     public Instant getCreatedAt() { return createdAt; }
@@ -118,6 +123,7 @@ public class NotificationDeliveryJpaEntity {
         this.recipientKey = delivery.getRecipientKey();
         this.subject = delivery.getSubject();
         this.message = delivery.getMessage();
+        this.htmlBody = delivery.getHtmlBody();
         this.status = delivery.getStatus();
         this.createdAt = delivery.getCreatedAt();
         this.nextAttemptAt = delivery.getNextAttemptAt();

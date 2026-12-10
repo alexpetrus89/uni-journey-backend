@@ -98,7 +98,7 @@ public class NotificationDeliveryWorker {
     }
 
     private void sendEmail(NotificationDelivery delivery) {
-        emailTransport.send(delivery.getRecipientEmail(), delivery.getSubject(), delivery.getMessage());
+        emailTransport.send(delivery.getRecipientEmail(), delivery.getSubject(), delivery.getMessage(), delivery.getHtmlBody());
     }
 
     /**

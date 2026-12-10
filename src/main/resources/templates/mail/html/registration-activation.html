@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{html/layout :: layout(~{::main})}">
+<body>
+<main>
+  <p th:text="#{mail.greeting(${firstName})}">Hello,</p>
+  <p th:text="#{mail.registration-activation.intro}">intro</p>
+  <th:block th:replace="~{html/layout :: button(${link}, #{mail.registration-activation.button})}" />
+  <p th:text="#{mail.registration-activation.expiry(${hours})}">expiry</p>
+</main>
+</body>
+</html>

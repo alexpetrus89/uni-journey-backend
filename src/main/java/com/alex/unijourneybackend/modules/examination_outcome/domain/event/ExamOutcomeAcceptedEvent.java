@@ -3,7 +3,7 @@ package com.alex.unijourneybackend.modules.examination_outcome.domain.event;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
-import com.alex.unijourneybackend.common.events.domain.model.NotificationMessageEvent;
+import com.alex.unijourneybackend.common.events.domain.model.DomainEvent;
 
 public record ExamOutcomeAcceptedEvent(
     UUID eventId,
@@ -11,9 +11,8 @@ public record ExamOutcomeAcceptedEvent(
     String studentId,
     String courseName,
     Integer grade,
-    String message,
     Instant occurredAt
-) implements NotificationMessageEvent {
+) implements DomainEvent {
 
     public static final String EVENT_TYPE = "EXAMINATION_ACCEPTED";
 
@@ -23,7 +22,6 @@ public record ExamOutcomeAcceptedEvent(
         Objects.requireNonNull(studentId, "studentId must not be null");
         Objects.requireNonNull(courseName, "courseName must not be null");
         Objects.requireNonNull(grade, "grade must not be null");
-        Objects.requireNonNull(message, "message must not be null");
         Objects.requireNonNull(occurredAt, "occurredAt must not be null");
     }
 
@@ -31,8 +29,7 @@ public record ExamOutcomeAcceptedEvent(
         String username,
         String studentId,
         String courseName,
-        Integer grade,
-        String message
+        Integer grade
     ) {
         return new ExamOutcomeAcceptedEvent(
             UUID.randomUUID(),
@@ -40,7 +37,6 @@ public record ExamOutcomeAcceptedEvent(
             studentId,
             courseName,
             grade,
-            message,
             Instant.now()
         );
     }

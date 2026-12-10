@@ -23,6 +23,7 @@
     <properties>
         <java.version>25</java.version>
         <native.maven.plugin.version>0.10.6</native.maven.plugin.version>
+        <greenmail.version>2.1.8</greenmail.version>
         <mapstruct.version>1.6.3</mapstruct.version>
         <!-- Spring Cloud release train compatible with Spring Boot 4.2.x -->
         <spring.cloud.version>2026.0.0</spring.cloud.version>
@@ -138,6 +139,12 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
+
+        <!-- e-mail templates (HTML + plain text); a dedicated engine, not the MVC view layer -->
+        <dependency>
+            <groupId>org.thymeleaf</groupId>
+            <artifactId>thymeleaf-spring6</artifactId>
         </dependency>
 
         <dependency>
@@ -259,6 +266,14 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- in-memory SMTP server for the mail tests -->
+        <dependency>
+            <groupId>com.icegreen</groupId>
+            <artifactId>greenmail-junit5</artifactId>
+            <version>${greenmail.version}</version>
             <scope>test</scope>
         </dependency>
 

@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{html/layout :: layout(~{::main})}">
+<body>
+<main>
+  <p th:text="#{mail.greeting.anonymous}">Hello,</p>
+  <p th:text="#{mail.registration-already-registered.intro}">intro</p>
+  <p th:text="#{mail.registration-already-registered.action}">action</p>
+  <th:block th:replace="~{html/layout :: button(${loginUrl}, #{mail.registration-already-registered.button})}" />
+  <p th:text="#{mail.registration-already-registered.ignore}">ignore</p>
+</main>
+</body>
+</html>

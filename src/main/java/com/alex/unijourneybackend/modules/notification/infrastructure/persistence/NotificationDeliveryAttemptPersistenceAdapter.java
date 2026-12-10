@@ -36,9 +36,19 @@ public class NotificationDeliveryAttemptPersistenceAdapter
     @Transactional
     public NotificationDeliveryAttempt save(NotificationDeliveryAttempt attempt) {
 
-        NotificationDeliveryAttemptJpaEntity entity = mapper.toEntity(attempt);
-
-        entityManager.persist(entity);
+        // An attempt is inserted when it starts and updated when it ends: on the update the row is
+        // usually already in this persistence context (finalization loads it), and persist() of a
+        // second instance with the same id would throw EntityExistsException.
+        NotificationDeliveryAttemptJpaEntity managed =
+            entityManager.find(NotificationDeliveryAttemptJpaEntity.class, attempt.getId());
+        NotificationDeliveryAttemptJpaEntity entity;
+        if (managed == null) {
+            entity = mapper.toEntity(attempt);
+            entityManager.persist(entity);
+        } else {
+            managed.updateFromDomain(attempt);
+            entity = managed;
+        }
         entityManager.flush();
 
         return mapper.toDomain(entity);

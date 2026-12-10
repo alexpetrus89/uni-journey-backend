@@ -26,8 +26,7 @@ public abstract class AbstractExaminationAppealApplicationService {
         ExamAppealBookedEvent event = ExamAppealBookedEvent.create(
             Objects.requireNonNull(username, "username must not be null"),
             student.getId().toString(),
-            courseName,
-            "Appeal for \"" + courseName + "\" booked successfully."
+            courseName
         );
 
         publisher.publish(Objects.requireNonNull(List.of(event)));
@@ -44,8 +43,7 @@ public abstract class AbstractExaminationAppealApplicationService {
             ExamAppealBookingCancelledEvent.create(
                 Objects.requireNonNull(username, "username must not be null"),
                 student.getId().toString(),
-                courseName,
-                "Booking for \"" + courseName + "\" cancelled."
+                courseName
             );
 
         publisher.publish(Objects.requireNonNull(List.of(event)));

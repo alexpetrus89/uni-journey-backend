@@ -1,0 +1,10 @@
+[(#{mail.greeting.anonymous})]
+
+[(${text})]
+[# th:if="${details != null}"]
+[(${details})]
+[/]
+[(#{mail.notification.button})]: [(${appUrl})]
+
+--
+[(#{mail.footer})]

@@ -1,5 +1,6 @@
 package com.alex.unijourneybackend.modules.notification.infrastructure.handler;
 
+import com.alex.unijourneybackend.modules.notification.application.dto.NotificationContent;
 import java.util.List;
 import java.util.Objects;
 
@@ -62,7 +63,7 @@ public class FacultyNewsEventHandler
                 .stream())
             // TODO: applicare il filtro degreeCourseName quando sarà disponibile
             // una query dedicata nel repository.
-            .map(user -> Recipient.of(user, event.message()))
+            .map(user -> Recipient.of(user, NotificationContent.of("faculty-news", event.title()).withDetails(event.message())))
             .toList();
     }
 

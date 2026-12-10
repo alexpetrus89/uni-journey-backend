@@ -1,6 +1,7 @@
 package com.alex.unijourneybackend.modules.registration.application.command.request;
 
 import java.time.Clock;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -11,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.alex.unijourneybackend.common.application.bus.command.CommandHandler;
+import com.alex.unijourneybackend.common.application.port.out.EmailMessage;
 import com.alex.unijourneybackend.common.application.port.out.EmailSenderPort;
 import com.alex.unijourneybackend.common.application.token.OneTimeTokens;
 import com.alex.unijourneybackend.modules.registration.application.port.out.PendingRegistrationRepositoryPort;
@@ -37,34 +39,10 @@ public class RequestRegistrationHandler implements CommandHandler<RequestRegistr
 
     static final String ACTIVATION_PATH = "/activate-account?token=";
 
-    static final String ACTIVATION_SUBJECT = "Confirm your registration - UniJourney";
-    private static final String ACTIVATION_BODY = """
-        Hello %s,
-
-        to complete your registration to UniJourney, open this link and choose your password:
-        %s
-
-        The link expires in %d hours. If you didn't ask to register, ignore this e-mail: no account
-        is created without it.""";
-
-    static final String ALREADY_REGISTERED_SUBJECT = "You already have a UniJourney account";
-    private static final String ALREADY_REGISTERED_BODY = """
-        Hello,
-
-        someone (probably you) tried to register to UniJourney with this e-mail address, which already
-        has an account. Sign in at %s/login and, to become a student or a professor as well, add the
-        profile from your account menu. If you forgot the password, use "Forgot password" on the
-        sign-in page.
-
-        If it wasn't you, you can ignore this e-mail.""";
-
-    static final String TAX_CODE_IN_USE_SUBJECT = "Registration attempt with your tax code - UniJourney";
-    private static final String TAX_CODE_IN_USE_BODY = """
-        Hello %s,
-
-        someone tried to register to UniJourney with your tax code and a different e-mail address.
-        No account was created. If it was you, sign in with this address and add the profile from
-        your account menu. If it wasn't you, contact the university's secretariat.""";
+    /** E-mail templates (templates/mail/{html,text}/<name>); wording in mail/messages.properties. */
+    static final String ACTIVATION_TEMPLATE = "registration-activation";
+    static final String ALREADY_REGISTERED_TEMPLATE = "registration-already-registered";
+    static final String TAX_CODE_IN_USE_TEMPLATE = "registration-tax-code-in-use";
 
     private static final Logger log = LoggerFactory.getLogger(RequestRegistrationHandler.class);
 
@@ -95,7 +73,7 @@ public class RequestRegistrationHandler implements CommandHandler<RequestRegistr
 
         if (accounts.findByUsername(data.username()).isPresent()) {
             log.info("Registration request for an e-mail that already has an account");
-            email.sendEmail(data.username(), ALREADY_REGISTERED_SUBJECT, ALREADY_REGISTERED_BODY.formatted(frontendBaseUrl));
+            email.send(EmailMessage.of(data.username(), ALREADY_REGISTERED_TEMPLATE, Map.of("loginUrl", frontendBaseUrl + "/login")));
             return null;
         }
 
@@ -103,16 +81,16 @@ public class RequestRegistrationHandler implements CommandHandler<RequestRegistr
         if (taxCodeHolder.isPresent()) {
             AccountSummary holder = taxCodeHolder.get();
             log.warn("Registration request with the tax code of account {} and another e-mail", holder.id());
-            email.sendEmail(holder.username(), TAX_CODE_IN_USE_SUBJECT, TAX_CODE_IN_USE_BODY.formatted(holder.firstName()));
+            email.send(EmailMessage.of(holder.username(), TAX_CODE_IN_USE_TEMPLATE, Map.of("firstName", holder.firstName())));
             return null;
         }
 
         String token = OneTimeTokens.newToken();
         port.save(PendingRegistration.create(OneTimeTokens.hash(token), data, clock.instant()));
-        email.sendEmail(
-            data.username(),
-            ACTIVATION_SUBJECT,
-            ACTIVATION_BODY.formatted(data.firstName(), frontendBaseUrl + ACTIVATION_PATH + token, PendingRegistration.VALIDITY.toHours()));
+        email.send(EmailMessage.of(data.username(), ACTIVATION_TEMPLATE, Map.of(
+            "firstName", data.firstName(),
+            "link", frontendBaseUrl + ACTIVATION_PATH + token,
+            "hours", PendingRegistration.VALIDITY.toHours())));
         log.info("Registration request waiting for confirmation: role={}", data.role());
         return null;
     }

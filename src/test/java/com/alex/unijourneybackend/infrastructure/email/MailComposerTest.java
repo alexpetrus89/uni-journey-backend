@@ -1,0 +1,68 @@
+package com.alex.unijourneybackend.infrastructure.email;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+
+/** Every direct e-mail renders in HTML and plain text, with its data and no unresolved message. */
+class MailComposerTest {
+
+    private final MailComposer composer = MailTestSupport.composer(MailTestSupport.messages());
+
+    @Test
+    void registrationActivation() {
+        RenderedEmail email = composer.compose("registration-activation",
+            Map.of("firstName", "Mario", "link", "https://uni.example/activate-account?token=abc", "hours", 24L));
+
+        assertThat(email.subject()).isEqualTo("Confirm your registration - UniJourney");
+        assertComplete(email);
+        assertThat(email.text()).startsWith("Hello Mario,").contains("https://uni.example/activate-account?token=abc")
+            .contains("The link expires in 24 hours. If you didn't ask to register");
+        assertThat(email.html()).contains("Hello Mario,").contains("href=\"https://uni.example/activate-account?token=abc\"")
+            .contains("Complete the registration").contains("<title>Confirm your registration - UniJourney</title>");
+    }
+
+    @Test
+    void registrationAlreadyRegistered() {
+        RenderedEmail email = composer.compose("registration-already-registered", Map.of("loginUrl", "https://uni.example/login"));
+
+        assertThat(email.subject()).isEqualTo("You already have a UniJourney account");
+        assertComplete(email);
+        assertThat(email.text()).contains("profile from your account menu").contains("https://uni.example/login");
+        assertThat(email.html()).contains("href=\"https://uni.example/login\"");
+    }
+
+    @Test
+    void registrationTaxCodeInUse() {
+        RenderedEmail email = composer.compose("registration-tax-code-in-use", Map.of("firstName", "Mario"));
+
+        assertThat(email.subject()).isEqualTo("Registration attempt with your tax code - UniJourney");
+        assertComplete(email);
+        assertThat(email.text()).startsWith("Hello Mario,").contains("your tax code").contains("university's secretariat");
+    }
+
+    @Test
+    void passwordReset() {
+        RenderedEmail email = composer.compose("password-reset", Map.of("link", "https://uni.example/reset-password?token=t", "minutes", 30));
+
+        assertThat(email.subject()).isEqualTo("Password reset - UniJourney");
+        assertComplete(email);
+        assertThat(email.text()).contains("https://uni.example/reset-password?token=t").contains("expires in 30 minutes");
+    }
+
+    @Test
+    void userDataIsEscapedInTheHtml() {
+        RenderedEmail email = composer.compose("registration-tax-code-in-use", Map.of("firstName", "<script>x</script>"));
+
+        assertThat(email.html()).doesNotContain("<script>").contains("&lt;script&gt;");
+    }
+
+    static void assertComplete(RenderedEmail email) {
+        assertThat(email.html()).startsWith("<!DOCTYPE html>").contains("UniJourney")
+            .contains("sent automatically by UniJourney").doesNotContain("??").doesNotContain("{0}");
+        assertThat(email.text()).doesNotContain("??").doesNotContain("{0}").doesNotContain("<")
+            .contains("sent automatically by UniJourney");
+    }
+}

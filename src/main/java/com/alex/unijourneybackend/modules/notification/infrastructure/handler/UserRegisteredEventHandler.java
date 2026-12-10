@@ -1,5 +1,6 @@
 package com.alex.unijourneybackend.modules.notification.infrastructure.handler;
 
+import com.alex.unijourneybackend.modules.notification.application.dto.NotificationContent;
 import org.springframework.stereotype.Component;
 
 import com.alex.unijourneybackend.modules.notification.application.port.in.CreateNotificationUseCase;
@@ -41,8 +42,8 @@ public class UserRegisteredEventHandler
     }
 
     @Override
-    protected String resolveMessage(UserRegisteredEvent event) {
-        return "Your account has been successfully registered.";
+    protected NotificationContent content(UserRegisteredEvent event) {
+        return NotificationContent.of("user-registered");
     }
 
     /** Il neo-iscritto non ha ancora una sessione STOMP: il messaggio WebSocket non arriverebbe a nessuno. */

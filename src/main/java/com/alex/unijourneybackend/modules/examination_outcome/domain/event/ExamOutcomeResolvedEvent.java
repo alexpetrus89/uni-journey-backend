@@ -3,16 +3,17 @@ package com.alex.unijourneybackend.modules.examination_outcome.domain.event;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
-import com.alex.unijourneybackend.common.events.domain.model.NotificationMessageEvent;
+import com.alex.unijourneybackend.common.events.domain.model.DomainEvent;
 
 public record ExamOutcomeResolvedEvent(
     UUID eventId,
     String username,
     String studentId,
     String courseName,
-    String message,
+    /** The student's note when closing the result; null when there is none. */
+    String note,
     Instant occurredAt
-) implements NotificationMessageEvent {
+) implements DomainEvent {
 
     public static final String EVENT_TYPE = "EXAM_OUTCOME_RESOLVED";
 
@@ -21,7 +22,6 @@ public record ExamOutcomeResolvedEvent(
         Objects.requireNonNull(username, "username must not be null");
         Objects.requireNonNull(studentId, "studentId must not be null");
         Objects.requireNonNull(courseName, "courseName must not be null");
-        Objects.requireNonNull(message, "message must not be null");
         Objects.requireNonNull(occurredAt, "occurredAt must not be null");
     }
 
@@ -29,14 +29,14 @@ public record ExamOutcomeResolvedEvent(
         String username,
         String studentId,
         String courseName,
-        String message
+        String note
     ) {
         return new ExamOutcomeResolvedEvent(
             UUID.randomUUID(),
             username,
             studentId,
             courseName,
-            message,
+            note,
             Instant.now()
         );
     }

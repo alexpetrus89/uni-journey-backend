@@ -1,5 +1,6 @@
 package com.alex.unijourneybackend.modules.notification.infrastructure.handler;
 
+import com.alex.unijourneybackend.modules.notification.application.dto.NotificationContent;
 import org.springframework.stereotype.Component;
 
 import com.alex.unijourneybackend.modules.notification.application.port.in.CreateNotificationUseCase;
@@ -40,5 +41,8 @@ public class ExamOutcomeResolvedEventHandler
         return event.username();
     }
 
-
+    @Override
+    protected NotificationContent content(ExamOutcomeResolvedEvent event) {
+        return NotificationContent.of("exam-outcome-resolved", event.courseName()).withDetails(event.note());
+    }
 }

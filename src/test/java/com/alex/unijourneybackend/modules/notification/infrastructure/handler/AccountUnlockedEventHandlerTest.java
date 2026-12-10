@@ -12,14 +12,15 @@ class AccountUnlockedEventHandlerTest {
 
     @Test
     void everyReasonHasItsOwnMessage() {
-        assertThat(Arrays.stream(AccountUnlockedEvent.Reason.values()).map(AccountUnlockedEventHandler::messageFor).distinct())
+        assertThat(Arrays.stream(AccountUnlockedEvent.Reason.values())
+                .map(AccountUnlockedEventHandler::contentFor).map(c -> c.key()).distinct())
             .hasSize(AccountUnlockedEvent.Reason.values().length)
-            .allSatisfy(m -> assertThat(m).contains("unlocked").contains("reset your password"));
+            .allSatisfy(key -> assertThat(key).startsWith("account-unlocked."));
     }
 
     @Test
-    void anAdministratorSetPasswordSaysToUseTheNewOne() {
-        assertThat(AccountUnlockedEventHandler.messageFor(AccountUnlockedEvent.Reason.ADMINISTRATOR_SET_PASSWORD))
-            .contains("set a new password");
+    void anAdministratorSetPasswordHasItsOwnKey() {
+        assertThat(AccountUnlockedEventHandler.contentFor(AccountUnlockedEvent.Reason.ADMINISTRATOR_SET_PASSWORD).key())
+            .isEqualTo("account-unlocked.administrator-set-password");
     }
 }

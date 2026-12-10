@@ -171,6 +171,18 @@ referenced by the exam history.
   V18, token SHA-256, 24h, purged hourly) without password; an address or tax code that already has
   an account gets a notice e-mail instead, so the endpoint reveals nothing. `POST
   /api/v1/registration/activation` (token + password) runs the student/professor use case.
+- E-mails: Thymeleaf templates, never text in Java. `templates/mail/html/<name>.html` (shared
+  `html/layout.html`: layout + button fragment, inline styles) and `templates/mail/text/<name>.txt`,
+  sent together as multipart/alternative; every sentence and subject is in `mail/messages.properties`
+  (MessageFormat everywhere: write a quote as `''`). One composer: `infrastructure/email/MailComposer`
+  (dedicated engine in `MailTemplateConfig`, not the MVC view layer), `MailDelivery` sends.
+  Direct e-mails (one-time links) go through `EmailSenderPort.send(EmailMessage.of(to, template, model))`.
+  Notifications: events and handlers carry data only; a handler returns a `NotificationContent`
+  (key + args + optional user-written details), `TemplateNotificationContentRenderer` turns it into
+  the in-app text (`notification.<key>.text`), the subject (`.subject`, or the parent key's) and the
+  e-mail (template `notification`), stored on the delivery (`html_body`, V19) for the retries.
+  Tests: `MailComposerTest`, `TemplateNotificationContentRendererTest` (every key renders),
+  `MailDeliveryGreenMailTest` (real SMTP, GreenMail).
 - Password reset tokens are stored as SHA-256 (`OneTimeTokens`, V17); the plain token only travels
   in the e-mail, which is why that e-mail is sent directly (`@Async`) and not through the outbox.
 - Retries: Spring Framework's `@Retryable` (`org.springframework.resilience.annotation`, enabled by

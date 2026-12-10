@@ -1,0 +1,8 @@
+[(#{mail.greeting(${firstName})})]
+
+[(#{mail.registration-tax-code-in-use.intro})]
+
+[(#{mail.registration-tax-code-in-use.action})]
+
+--
+[(#{mail.footer})]

@@ -91,14 +91,13 @@ public class RecordOutcomeHandler implements CommandHandler<RecordOutcomeCommand
             .findById(Objects.requireNonNull(appeal.getCourseId()))
             .map(course -> course.getName()) // NOSONAR java:S1612
             .orElse("your exam");
-        String result;
-        if (outcome.isPresent()) {
-            String honors = outcome.isWithHonors() ? " cum laude" : "";
-            result = outcome.getGrade() + "/30" + honors;
-        } else {
-            result = "absent";
-        }
-        ExamOutcomeEvent event = ExamOutcomeEvent.create(student.username(), "Result for \"" + courseName + "\" (" + appeal.getDate() + "): " + result + ".");
+        ExamOutcomeEvent event = ExamOutcomeEvent.create(
+            student.username(),
+            courseName,
+            appeal.getDate(),
+            outcome.isPresent(),
+            outcome.getGrade(),
+            outcome.isWithHonors());
         publisher.publish(Objects.requireNonNull(List.of(event)));
     }
 

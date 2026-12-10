@@ -65,6 +65,7 @@ public class NotificationDeliveryPersistenceAdapter
             delivery.getRecipientKey(),
             delivery.getSubject(),
             delivery.getMessage(),
+            delivery.getHtmlBody(),
             delivery.getStatus().name(),
             delivery.getCreatedAt(),
             delivery.getNextAttemptAt(),

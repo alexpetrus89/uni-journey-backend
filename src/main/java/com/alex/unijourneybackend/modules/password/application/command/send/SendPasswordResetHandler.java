@@ -1,11 +1,13 @@
 package com.alex.unijourneybackend.modules.password.application.command.send;
 
+import java.util.Map;
 import java.util.Objects;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import com.alex.unijourneybackend.common.application.bus.command.CommandHandler;
+import com.alex.unijourneybackend.common.application.port.out.EmailMessage;
 import com.alex.unijourneybackend.common.application.port.out.EmailSenderPort;
 import com.alex.unijourneybackend.modules.password.application.service.PasswordResetTokenWriter;
 import com.alex.unijourneybackend.common.application.token.OneTimeTokens;
@@ -17,12 +19,8 @@ public class SendPasswordResetHandler
     implements CommandHandler<SendPasswordResetCommand, Void> {
 
     private static final int TOKEN_EXPIRY_MINUTES = 30;
-    private static final String BODY_MESSAGE = """
-        Click here to reset your password: %s
-
-        This link expires in %d minutes.
-        If you didn't request this, ignore this email.""";
-    private static final String SUBJECT = "Password reset - UniJourney";
+    /** E-mail template (templates/mail/{html,text}/password-reset); wording in mail/messages.properties. */
+    static final String TEMPLATE = "password-reset";
     private static final String RESET_PASSWORD_URL = "/reset-password?token=";
 
     private final EmailSenderPort emailSender;
@@ -55,11 +53,8 @@ public class SendPasswordResetHandler
 
             String link = frontendBaseUrl + RESET_PASSWORD_URL + tokenValue;
 
-            emailSender.sendEmail(
-                user.getUsername(),
-                SUBJECT,
-                String.format(BODY_MESSAGE, link, TOKEN_EXPIRY_MINUTES)
-            );
+            emailSender.send(EmailMessage.of(
+                user.getUsername(), TEMPLATE, Map.of("link", link, "minutes", TOKEN_EXPIRY_MINUTES)));
         });
         return null;
     }

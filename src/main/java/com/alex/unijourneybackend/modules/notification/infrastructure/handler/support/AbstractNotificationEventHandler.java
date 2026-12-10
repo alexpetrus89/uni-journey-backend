@@ -1,5 +1,6 @@
 package com.alex.unijourneybackend.modules.notification.infrastructure.handler.support;
 
+import com.alex.unijourneybackend.modules.notification.application.dto.NotificationContent;
 import java.util.EnumSet;
 import java.util.Objects;
 import java.util.Set;
@@ -11,7 +12,6 @@ import com.alex.unijourneybackend.common.events.domain.model.DomainEvent;
 import com.alex.unijourneybackend.modules.notification.application.command.CreateNotificationCommand;
 import com.alex.unijourneybackend.modules.notification.application.command.NotificationRecipient;
 import com.alex.unijourneybackend.modules.notification.application.port.in.CreateNotificationUseCase;
-import com.alex.unijourneybackend.common.events.domain.model.NotificationMessageEvent;
 import com.alex.unijourneybackend.modules.notification.domain.model.NotificationChannel;
 import com.alex.unijourneybackend.modules.user.application.port.out.UserRepositoryPort;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
@@ -36,14 +36,8 @@ public abstract class AbstractNotificationEventHandler<E extends DomainEvent>
 
     protected abstract String resolveRecipientUsername(E event);
 
-    protected String resolveMessage(E event) {
-        Objects.requireNonNull(event, "event must not be null");
-
-        if (event instanceof NotificationMessageEvent notificationEvent)
-            return notificationEvent.message();
-
-        throw new IllegalStateException("No notification message resolver configured for event type: "  + event.eventType());
-    }
+    /** What the notification says, as a key + data: the wording is in mail/messages.properties. */
+    protected abstract NotificationContent content(E event);
 
     protected int expiresInDays() {
         return NotificationDefaults.EXPIRES_IN_DAYS;
@@ -90,7 +84,7 @@ public abstract class AbstractNotificationEventHandler<E extends DomainEvent>
             new CreateNotificationCommand(
                 recipient,
                 event.eventType(),
-                resolveMessage(event),
+                content(event),
                 event.eventId(),
                 expiresInDays(),
                 channels()

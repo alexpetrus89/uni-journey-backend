@@ -24,6 +24,7 @@ import org.springframework.beans.factory.ObjectProvider;
 
 import com.alex.unijourneybackend.common.application.bus.command.Command;
 import com.alex.unijourneybackend.common.application.bus.command.CommandBus;
+import com.alex.unijourneybackend.common.application.port.out.EmailMessage;
 import com.alex.unijourneybackend.common.application.port.out.EmailSenderPort;
 import com.alex.unijourneybackend.common.application.token.OneTimeTokens;
 import com.alex.unijourneybackend.modules.registration.application.InvalidActivationLinkException;
@@ -64,9 +65,13 @@ class RegistrationHandlersTest {
 
         ArgumentCaptor<PendingRegistration> saved = ArgumentCaptor.forClass(PendingRegistration.class);
         verify(port).save(saved.capture());
-        ArgumentCaptor<String> body = ArgumentCaptor.forClass(String.class);
-        verify(email).sendEmail(eq("mario.rossi@example.com"), anyString(), body.capture());
-        String token = body.getValue().replaceAll("(?s).*activate-account\\?token=([A-Za-z0-9_-]+).*", "$1");
+        ArgumentCaptor<EmailMessage> sent = ArgumentCaptor.forClass(EmailMessage.class);
+        verify(email).send(sent.capture());
+        assertThat(sent.getValue().to()).isEqualTo("mario.rossi@example.com");
+        assertThat(sent.getValue().template()).isEqualTo("registration-activation");
+        assertThat(sent.getValue().model()).containsEntry("firstName", "Mario").containsEntry("hours", 24L);
+        String link = (String) sent.getValue().model().get("link");
+        String token = link.substring(link.indexOf("token=") + "token=".length());
         assertThat(saved.getValue().tokenHash()).isEqualTo(OneTimeTokens.hash(token)).isNotEqualTo(token);
         assertThat(saved.getValue().expiresAt()).isEqualTo(NOW.plus(PendingRegistration.VALIDITY));
     }
@@ -77,7 +82,10 @@ class RegistrationHandlersTest {
 
         request.handle(new RequestRegistrationCommand(DATA));
 
-        verify(email).sendEmail(eq("mario.rossi@example.com"), anyString(), contains("profile from your account menu"));
+        ArgumentCaptor<EmailMessage> sent = ArgumentCaptor.forClass(EmailMessage.class);
+        verify(email).send(sent.capture());
+        assertThat(sent.getValue().to()).isEqualTo("mario.rossi@example.com");
+        assertThat(sent.getValue().template()).isEqualTo("registration-already-registered");
         verify(port, never()).save(any());
     }
 
@@ -88,8 +96,10 @@ class RegistrationHandlersTest {
 
         request.handle(new RequestRegistrationCommand(DATA));
 
-        verify(email).sendEmail(eq("real.mario@example.com"), anyString(), contains("your tax code"));
-        verify(email, never()).sendEmail(eq("mario.rossi@example.com"), anyString(), anyString());
+        ArgumentCaptor<EmailMessage> sent = ArgumentCaptor.forClass(EmailMessage.class);
+        verify(email).send(sent.capture());   // exactly one e-mail, to the holder
+        assertThat(sent.getValue().to()).isEqualTo("real.mario@example.com");
+        assertThat(sent.getValue().template()).isEqualTo("registration-tax-code-in-use");
         verify(port, never()).save(any());
     }
 

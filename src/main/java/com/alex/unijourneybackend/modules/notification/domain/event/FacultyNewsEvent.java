@@ -6,7 +6,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
-import com.alex.unijourneybackend.common.events.domain.model.NotificationMessageEvent;
+import com.alex.unijourneybackend.common.events.domain.model.DomainEvent;
 
 public record FacultyNewsEvent(
     UUID eventId,
@@ -15,7 +15,7 @@ public record FacultyNewsEvent(
     List<RoleType> targetRoles,
     String degreeCourseName,
     Instant occurredAt
-) implements NotificationMessageEvent {
+) implements DomainEvent {
 
     public static final String EVENT_TYPE = "FACULTY_NEWS";
 

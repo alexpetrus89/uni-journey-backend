@@ -1,5 +1,6 @@
 package com.alex.unijourneybackend.modules.notification.infrastructure.handler;
 
+import com.alex.unijourneybackend.modules.notification.application.dto.NotificationContent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -20,10 +21,6 @@ import tools.jackson.databind.ObjectMapper;
 public class AccountLockedEventHandler
     extends AbstractMultiRecipientNotificationEventHandler<AccountLockedEvent> {
 
-    private static final String OWNER_MESSAGE =
-        "Your UniJourney account has been locked after too many failed sign-in attempts. "
-        + "To unlock it, reset your password with \"Forgot your password?\" on the sign-in page, "
-        + "or ask an administrator. If these attempts weren't yours, reset your password as soon as possible.";
 
     private final UserRepositoryPort port;
 
@@ -64,12 +61,10 @@ public class AccountLockedEventHandler
             .findByUsername(Objects.requireNonNull(event.username()))
             .orElseThrow(() -> new RuntimeException("Owner not found"));
 
-        recipients.add(Recipient.emailOnly(owner, OWNER_MESSAGE));
-
-        String adminMessage = "Account locked: " + event.username();
+        recipients.add(Recipient.emailOnly(owner, NotificationContent.of("account-locked.owner")));
         port.findAllByRole(RoleType.ADMIN, new PageQuery(0, Integer.MAX_VALUE))
             .content()
-            .forEach(admin -> recipients.add(Recipient.webSocketOnly(admin, adminMessage)));
+            .forEach(admin -> recipients.add(Recipient.webSocketOnly(admin, NotificationContent.of("account-locked.admin", event.username()))));
 
         return recipients;
     }

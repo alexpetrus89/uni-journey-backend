@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{html/layout :: layout(~{::main})}">
+<body>
+<main>
+  <p th:text="#{mail.greeting(${firstName})}">Hello,</p>
+  <p th:text="#{mail.registration-tax-code-in-use.intro}">intro</p>
+  <p th:text="#{mail.registration-tax-code-in-use.action}">action</p>
+</main>
+</body>
+</html>

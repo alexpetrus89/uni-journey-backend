@@ -1,33 +1,23 @@
-
 package com.alex.unijourneybackend.infrastructure.notification.email;
 
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.SimpleMailMessage;
-import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Component;
 
+import com.alex.unijourneybackend.infrastructure.email.MailDelivery;
+import com.alex.unijourneybackend.infrastructure.email.RenderedEmail;
 import com.alex.unijourneybackend.modules.notification.application.port.out.EmailNotificationTransport;
 
+/** Sends an e-mail notification already composed when it was created (subject, text, HTML). */
 @Component
 public class SmtpNotificationTransportAdapter implements EmailNotificationTransport {
 
-    private final JavaMailSender mailSender;
-    private final String from;
+    private final MailDelivery delivery;
 
-    public SmtpNotificationTransportAdapter(JavaMailSender mailSender, @Value("${app.email.from}") String from) {
-        this.mailSender = mailSender;
-        this.from = from;
+    public SmtpNotificationTransportAdapter(MailDelivery delivery) {
+        this.delivery = delivery;
     }
 
     @Override
-    public void send(String recipient, String subject, String message) {
-        SimpleMailMessage mail = new SimpleMailMessage();
-        mail.setFrom(from);
-        mail.setTo(recipient);
-        mail.setSubject(subject);
-        mail.setText(message);
-        mailSender.send(mail);
+    public void send(String recipient, String subject, String text, String html) {
+        delivery.deliver(recipient, new RenderedEmail(subject, text, html));
     }
-
-
 }

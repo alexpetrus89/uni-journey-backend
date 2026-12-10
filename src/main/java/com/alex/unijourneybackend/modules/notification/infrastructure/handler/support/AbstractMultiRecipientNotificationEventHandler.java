@@ -1,5 +1,6 @@
 package com.alex.unijourneybackend.modules.notification.infrastructure.handler.support;
 
+import com.alex.unijourneybackend.modules.notification.application.dto.NotificationContent;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -55,7 +56,7 @@ public abstract class AbstractMultiRecipientNotificationEventHandler<E extends D
                 new CreateNotificationCommand(
                     recipient.recipient(),
                     event.eventType(),
-                    recipient.message(),
+                    recipient.content(),
                     event.eventId(),
                     expiresInDays(),
                     recipient.channels()
@@ -66,39 +67,38 @@ public abstract class AbstractMultiRecipientNotificationEventHandler<E extends D
 
     public record Recipient(
         NotificationRecipient recipient,
-        String message,
+        NotificationContent content,
         Set<NotificationChannel> channels
     ) {
         public Recipient {
             Objects.requireNonNull(recipient, "recipient must not be null");
 
-            if (message == null || message.isBlank())
-                throw new IllegalArgumentException("message must not be blank");
+            Objects.requireNonNull(content, "content must not be null");
 
             Objects.requireNonNull(channels, "channels must not be null");
             channels = Set.copyOf(channels);
         }
 
-        public static Recipient of(User user, String message) {
+        public static Recipient of(User user, NotificationContent content) {
             return new Recipient(
                 NotificationRecipient.from(user),
-                message,
+                content,
                 Set.of(NotificationChannel.EMAIL, NotificationChannel.WEB_SOCKET)
             );
         }
 
-        public static Recipient emailOnly(User user, String message) {
+        public static Recipient emailOnly(User user, NotificationContent content) {
             return new Recipient(
                 NotificationRecipient.from(user),
-                message,
+                content,
                 Set.of(NotificationChannel.EMAIL)
             );
         }
 
-        public static Recipient webSocketOnly(User user, String message) {
+        public static Recipient webSocketOnly(User user, NotificationContent content) {
             return new Recipient(
                 NotificationRecipient.from(user),
-                message,
+                content,
                 Set.of(NotificationChannel.WEB_SOCKET)
             );
         }

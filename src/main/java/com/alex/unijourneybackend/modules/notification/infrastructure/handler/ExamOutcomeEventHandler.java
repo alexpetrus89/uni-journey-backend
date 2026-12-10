@@ -1,5 +1,6 @@
 package com.alex.unijourneybackend.modules.notification.infrastructure.handler;
 
+import com.alex.unijourneybackend.modules.notification.application.dto.NotificationContent;
 import org.springframework.stereotype.Component;
 
 import com.alex.unijourneybackend.modules.notification.application.port.in.CreateNotificationUseCase;
@@ -40,5 +41,17 @@ public class ExamOutcomeEventHandler
         return event.username();
     }
 
+    @Override
+    protected NotificationContent content(ExamOutcomeEvent event) {
+        return contentFor(event);
+    }
 
+    static NotificationContent contentFor(ExamOutcomeEvent event) {
+        String date = event.examDate().toString();
+        if (!event.present())
+            return NotificationContent.of("exam-outcome.absent", event.courseName(), date);
+        return NotificationContent.of(
+            event.withHonors() ? "exam-outcome.graded-honors" : "exam-outcome.graded",
+            event.courseName(), date, event.grade());
+    }
 }

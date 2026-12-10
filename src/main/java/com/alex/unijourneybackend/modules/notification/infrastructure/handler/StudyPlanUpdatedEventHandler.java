@@ -1,5 +1,6 @@
 package com.alex.unijourneybackend.modules.notification.infrastructure.handler;
 
+import com.alex.unijourneybackend.modules.notification.application.dto.NotificationContent;
 import org.springframework.stereotype.Component;
 
 import com.alex.unijourneybackend.modules.notification.application.port.in.CreateNotificationUseCase;
@@ -41,7 +42,7 @@ public class StudyPlanUpdatedEventHandler
     }
 
     @Override
-    protected String resolveMessage(StudyPlanUpdatedEvent event) {
-        return "Your study plan has been updated.";
+    protected NotificationContent content(StudyPlanUpdatedEvent event) {
+        return NotificationContent.of("study-plan-updated");
     }
 }
