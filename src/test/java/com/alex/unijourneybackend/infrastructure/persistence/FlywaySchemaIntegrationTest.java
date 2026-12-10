@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
+import java.util.List;
 
 import javax.sql.DataSource;
 
@@ -67,6 +68,45 @@ class FlywaySchemaIntegrationTest {
     }
 
     @Test
+    void everySeededDegreeCourseAddsUpTo60CfuPerYear() {
+        @SuppressWarnings("unchecked")
+        List<Object[]> unbalanced = em.createNativeQuery("""
+            select dc.name, c.year_of_study, sum(c.cfu)
+            from academic.degree_courses dc
+            join academic.courses c on c.degree_course_id = dc.id
+            group by dc.name, c.year_of_study
+            having sum(c.cfu) <> 60
+            """).getResultList();
+        Number wrongTotals = (Number) em.createNativeQuery("""
+            select count(*) from academic.degree_courses dc
+            where (select coalesce(sum(cfu), 0) from academic.courses where degree_course_id = dc.id)
+                  <> case dc.graduation_class when 'BACHELOR' then 180 else 120 end
+            """).getSingleResult();
+
+        assertThat(unbalanced).as("degree course years that are not 60 CFU").isEmpty();
+        assertThat(wrongTotals.longValue()).as("bachelors with 180 CFU, masters with 120").isZero();
+    }
+
+    @Test
+    void seededStudentsHaveExamsInEveryState() {
+        assertThat(count("academic.examinations")).as("booklet entries").isGreaterThan(50);
+        assertThat(scalar("select count(*) from academic.examination_outcomes where graded and not accepted and present and grade >= 18"))
+            .as("passed outcomes waiting for the student").isPositive();
+        assertThat(scalar("""
+            select count(*) from academic.examination_appeal_registers r
+            join academic.examination_appeals a using (examination_appeal_id)
+            where a.date <= current_date
+              and not exists (select 1 from academic.examination_outcomes o
+                              where o.examination_appeal_id = r.examination_appeal_id and o.register = r.register)
+            """)).as("exams waiting for the professor's grade").isPositive();
+        assertThat(scalar("""
+            select count(*) from academic.examination_appeals a
+            where a.date > current_date
+              and not exists (select 1 from academic.examination_appeal_registers r where r.examination_appeal_id = a.examination_appeal_id)
+            """)).as("open appeals to book").isPositive();
+    }
+
+    @Test
     void auditRecordsCannotBeChanged() {
         insertAuditRecord("now()");
 
@@ -113,6 +153,10 @@ class FlywaySchemaIntegrationTest {
             insert into audit.audit_event (id, occurred_at, actor, action, target_type, target_id, outcome)
             values (gen_random_uuid(), %s, 'admin@example.com', 'UNLOCK_ACCOUNT', 'ACCOUNT', 'x', 'SUCCESS')
             """.formatted(occurredAt)).executeUpdate();
+    }
+
+    private long scalar(String sql) {
+        return ((Number) em.createNativeQuery(sql).getSingleResult()).longValue();
     }
 
     private long count(String table) {
