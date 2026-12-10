@@ -10,10 +10,7 @@ public abstract class AbstractDeletionApplicationService {
     private final PendingDomainEventsPublisher publisher;
     private final DeletionResultFactory factory;
 
-    protected AbstractDeletionApplicationService(
-        PendingDomainEventsPublisher publisher,
-        DeletionResultFactory factory
-    ) {
+    protected AbstractDeletionApplicationService(PendingDomainEventsPublisher publisher, DeletionResultFactory factory) {
         this.publisher = publisher;
         this.factory = factory;
     }
