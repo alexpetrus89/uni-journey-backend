@@ -31,4 +31,6 @@ public class StudyPlanCourseModel extends RepresentationModel<StudyPlanCourseMod
     public Integer getYearOfStudy() { return yearOfStudy; }
     public boolean isMandatoryCourse() { return mandatoryCourse; }
     public String getType() { return type; }
+
+
 }
