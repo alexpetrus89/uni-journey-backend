@@ -25,7 +25,8 @@ public class StudentTypeMapper {
             new UserId(entity.getId()),
             new Register(entity.getRegister().value()),
             new DegreeCourseId(entity.getDegreeCourseId()),
-            studyPlanMapper.toDomain(entity.getStudyPlan()));
+            studyPlanMapper.toDomain(entity.getStudyPlan())
+        );
     }
 
     public void copyInto(Student student, StudentJpaEntity entity) {
