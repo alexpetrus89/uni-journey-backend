@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<!--/* Printout of the booklet: personal and career data, every exam, averages. */-->
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::main})}">
+<body>
+<main>
+  <table th:replace="~{layout :: holder}"></table>
+  <h2 th:text="#{exams.heading}">Exams</h2>
+  <th:block th:replace="~{layout :: exams}"></th:block>
+  <th:block th:replace="~{layout :: summary}"></th:block>
+</main>
+</body>
+</html>

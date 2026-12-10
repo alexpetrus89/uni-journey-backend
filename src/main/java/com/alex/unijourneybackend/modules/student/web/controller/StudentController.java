@@ -98,7 +98,7 @@ public class StudentController {
     public ResponseEntity<CollectionModel<CareerModel>> getCareers(@PathVariable UserId id) {
         CareersView view = queryBus.dispatch(GetCareersQuery.of(id));
         CollectionModel<CareerModel> model = CollectionModel.of(
-            view.careers().stream().map(career -> new CareerModel(career, false)).toList(),
+            view.careers().stream().map(career -> new CareerModel(career, id)).toList(),
             linkTo(methodOn(StudentController.class).getCareers(id)).withSelfRel());
         if (view.actions().contains(CareerAction.GRADUATE))
             model.add(graduationLink(id));
