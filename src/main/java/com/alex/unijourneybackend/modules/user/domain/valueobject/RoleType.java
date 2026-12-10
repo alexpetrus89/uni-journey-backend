@@ -12,15 +12,9 @@ public enum RoleType {
         Permission.ADMIN_DELETE
     )),
 
-    STUDENT(Set.of(
-        Permission.USER_READ,
-        Permission.STUDENT_ENROLL
-    )),
+    STUDENT(Set.of(Permission.USER_READ, Permission.STUDENT_ENROLL)),
 
-    PROFESSOR(Set.of(
-        Permission.USER_READ,
-        Permission.PROFESSOR_GRADE
-    ));
+    PROFESSOR(Set.of(Permission.USER_READ, Permission.PROFESSOR_GRADE));
 
     private final Set<Permission> permissions;
 
