@@ -17,4 +17,6 @@ public class StudyPlanModel extends RepresentationModel<StudyPlanModel> {
 
     public String getOrdering() { return ordering; }
     public List<StudyPlanCourseModel> getCourses() { return courses; }
+
+
 }
