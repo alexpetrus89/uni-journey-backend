@@ -32,6 +32,7 @@ class UniJourneyStateMetricsTest {
         // four single-value queries, read once for all gauges
         verify(jdbc, times(4)).queryForObject(anyString(), eq(Number.class));
         assertThat(registry.get("unijourney.accounts").tag("role", "STUDENT").gauge().value()).isZero();
+        assertThat(registry.get("unijourney.notification.deliveries").tag("status", "FAILED").gauge().value()).isZero();
     }
 
     @Test

@@ -42,12 +42,12 @@ public class KafkaDomainEventListener {
         Header header = consumerRecord.headers().lastHeader(KafkaTopics.HEADER_EVENT_TYPE);
 
         if (header == null || header.value() == null || header.value().length == 0)
-            throw new IllegalArgumentException("Missing header '" + KafkaTopics.HEADER_EVENT_TYPE + "'");
+            throw new MalformedDomainEventException("Missing header '" + KafkaTopics.HEADER_EVENT_TYPE + "'");
 
         String eventType = new String(header.value(), StandardCharsets.UTF_8);
 
         if (eventType.isBlank())
-            throw new IllegalArgumentException("Empty event type in Kafka message header");
+            throw new MalformedDomainEventException("Empty event type in Kafka message header");
 
         return eventType;
     }
@@ -57,12 +57,12 @@ public class KafkaDomainEventListener {
         String key = consumerRecord.key();
 
         if (key == null || key.isBlank())
-            throw new IllegalArgumentException("Missing Kafka message key (event ID)");
+            throw new MalformedDomainEventException("Missing Kafka message key (event ID)");
 
         try {
             return UUID.fromString(key);
         } catch (IllegalArgumentException exception) {
-            throw new IllegalArgumentException("Invalid event ID in Kafka message key: " + key, exception);
+            throw new MalformedDomainEventException("Invalid event ID in Kafka message key: " + key, exception);
         }
     }
 

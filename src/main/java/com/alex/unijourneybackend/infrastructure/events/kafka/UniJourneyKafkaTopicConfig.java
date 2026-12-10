@@ -57,7 +57,10 @@ public class UniJourneyKafkaTopicConfig {
         backOff.setMultiplier(BACKOFF_MULTIPLIER);
         backOff.setMaxInterval(MAX_BACKOFF_MS);
 
-        return new DefaultErrorHandler(recoverer, backOff);
+        var handler = new DefaultErrorHandler(recoverer, backOff);
+        // a record without event type or id fails the same way at every attempt: straight to the DLT
+        handler.addNotRetryableExceptions(MalformedDomainEventException.class);
+        return handler;
     }
 
 

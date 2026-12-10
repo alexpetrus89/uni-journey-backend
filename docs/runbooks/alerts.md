@@ -102,6 +102,33 @@ A message gave up after every retry. It will not be sent again by itself.
 2. Fix the cause (usually a payload the consumer cannot read), then set the row back to `PENDING` with `next_attempt_at = now()`
    to have it sent again.
 
+## kafka-dead-letters
+
+**Rule:** at least one record reached `unijourney.domain-events.dlt` in the last 15 minutes (warning),
+counted by `KafkaDeadLetterListener` (`unijourney_kafka_dead_letters_total{event_type}`).
+
+A consumer failed on the event at every retry (5, from 1 s up to 30 s), or the record was not a
+domain event at all (no `eventType` header or no event id key: sent to the DLT without retries).
+Its handlers did not run, so e.g. a notification was never created.
+
+1. Backend logs: `Domain event dead-lettered` gives event type, id, original offset and exception.
+2. Kafka UI, topic `unijourney.domain-events.dlt`: the record with its `kafka_dlt-*` headers.
+3. Fix the cause and deploy, then replay: in Kafka UI produce the same key, value and `eventType`
+   header to `unijourney.domain-events`. Replaying is safe: the inbox runs each handler once per
+   event id, so handlers that had already succeeded are skipped.
+
+## notification-failed
+
+**Rule:** the number of notification deliveries in status `FAILED` grew in the last 15 minutes
+(warning), from `unijourney_notification_deliveries{status="FAILED"}`.
+
+An e-mail or WebSocket delivery failed 5 times, one minute apart. The in-app notification exists;
+the e-mail did not leave.
+
+1. `SELECT id, channel, recipient_email, last_attempt_at, last_error FROM communication.notification_delivery WHERE status = 'FAILED' ORDER BY last_attempt_at DESC;`
+2. SMTP down or credentials rotated: check the mail server and `secret/uni-journey/mail` in Vault.
+3. Once fixed, set the rows back to `PENDING` with `next_attempt_at = now()` to have them sent again.
+
 ## client-errors
 
 **Rule:** more than 20 browser errors in 10 minutes (warning), from `POST /api/v1/client-errors`.

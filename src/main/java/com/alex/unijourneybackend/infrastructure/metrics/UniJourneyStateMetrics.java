@@ -27,7 +27,9 @@ import io.micrometer.core.instrument.binder.MeterBinder;
  *   <li>{@code unijourney.accounts.multi.role}: active accounts with more than one role;</li>
  *   <li>{@code unijourney.appeals.upcoming} and {@code unijourney.appeals.bookings.upcoming};</li>
  *   <li>{@code unijourney.outbox.messages{status}} and {@code unijourney.outbox.oldest.unsent.age}
- *       (seconds): a growing backlog means Kafka or the relay is stuck and notifications are late.</li>
+ *       (seconds): a growing backlog means Kafka or the relay is stuck and notifications are late;</li>
+ *   <li>{@code unijourney.notification.deliveries{status}}: e-mail and WebSocket deliveries; a
+ *       FAILED one gave up after every attempt and the recipient never got it.</li>
  * </ul>
  * A failing query leaves the gauge empty (NaN) instead of breaking the scrape.
  */
@@ -39,6 +41,7 @@ public class UniJourneyStateMetrics implements MeterBinder {
 
     static final List<String> ROLES = List.of("ADMIN", "PROFESSOR", "STUDENT");
     static final List<String> OUTBOX_STATUSES = List.of("PENDING", "PROCESSING", "SENT", "FAILED");
+    static final List<String> DELIVERY_STATUSES = List.of("PENDING", "PROCESSING", "ACCEPTED", "SKIPPED", "FAILED");
 
     private static final String ACCOUNTS_BY_ROLE = """
         select r.role, count(*) from auth.user_roles r
@@ -66,6 +69,8 @@ public class UniJourneyStateMetrics implements MeterBinder {
         select coalesce(extract(epoch from (now() - min(created_at))), 0) from events.outbox_message
         where status in ('PENDING', 'PROCESSING')""";
 
+    private static final String DELIVERIES_BY_STATUS = "select status, count(*) from communication.notification_delivery group by status";
+
     private final JdbcTemplate jdbc;
     private final Clock clock;
     private Map<String, Double> snapshot = Map.of();
@@ -90,6 +95,8 @@ public class UniJourneyStateMetrics implements MeterBinder {
         gauge(registry, "unijourney.appeals.bookings.upcoming", "Bookings on exam appeals from today on", "bookings");
         for (String status : OUTBOX_STATUSES)
             gauge(registry, "unijourney.outbox.messages", "Domain events in the outbox", "outbox:" + status, "status", status);
+        for (String status : DELIVERY_STATUSES)
+            gauge(registry, "unijourney.notification.deliveries", "Notification deliveries (e-mail, WebSocket)", "delivery:" + status, "status", status);
         Gauge.builder("unijourney.outbox.oldest.unsent.age", this, m -> m.value("oldestUnsent"))
             .description("Age of the oldest domain event not yet sent to Kafka")
             .baseUnit("seconds")
@@ -124,6 +131,8 @@ public class UniJourneyStateMetrics implements MeterBinder {
             OUTBOX_STATUSES.forEach(status -> values.put("outbox:" + status, 0d));
             jdbc.query(OUTBOX_BY_STATUS, rs -> { values.put("outbox:" + rs.getString(1), rs.getDouble(2)); });
             values.put("oldestUnsent", single(OLDEST_UNSENT_AGE));
+            DELIVERY_STATUSES.forEach(status -> values.put("delivery:" + status, 0d));
+            jdbc.query(DELIVERIES_BY_STATUS, rs -> { values.put("delivery:" + rs.getString(1), rs.getDouble(2)); });
         } catch (RuntimeException ex) {
             log.debug("State metrics not available: {}", ex.getMessage());
         }
