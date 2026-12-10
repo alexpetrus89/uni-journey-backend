@@ -5,6 +5,7 @@ import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
 
 import org.springframework.hateoas.CollectionModel;
 import org.springframework.hateoas.EntityModel;
+import org.springframework.hateoas.Link;
 import org.springframework.hateoas.PagedModel;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -100,7 +101,7 @@ public class StudentController {
             view.careers().stream().map(career -> new CareerModel(career, false)).toList(),
             linkTo(methodOn(StudentController.class).getCareers(id)).withSelfRel());
         if (view.actions().contains(CareerAction.GRADUATE))
-            model.add(linkTo(methodOn(StudentController.class).graduate(id, null)).withRel(Rels.GRADUATE));
+            model.add(graduationLink(id));
         return ResponseEntity.ok(model);
     }
 
@@ -117,9 +118,12 @@ public class StudentController {
         model.add(linkTo(methodOn(StudentController.class).delete(id)).withRel(Rels.DELETE));
         model.add(linkTo(methodOn(StudentController.class).getCareers(id)).withRel(Rels.CAREERS));
         if (view.actions().contains(CareerAction.GRADUATE))
-            model.add(linkTo(methodOn(StudentController.class).graduate(id, null)).withRel(Rels.GRADUATE));
+            model.add(graduationLink(id));
         return model;
     }
 
-
+    /** POST {@code /{id}/graduation}, built from the GET link so that reading never invokes the command handler. */
+    private static Link graduationLink(UserId id) {
+        return linkTo(methodOn(StudentController.class).getById(id)).slash("graduation").withRel(Rels.GRADUATE);
+    }
 }

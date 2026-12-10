@@ -50,7 +50,8 @@ public class MyCareersController {
             view.careers().stream().map(career -> new CareerModel(career, true)).toList(),
             linkTo(methodOn(MyCareersController.class).getMyCareers(null)).withSelfRel());
         if (view.actions().contains(CareerAction.ENROLL))
-            model.add(linkTo(methodOn(MyCareersController.class).enroll(null, null)).withRel(Rels.ENROLL));
+            // POST on this same collection; built from the GET link so that reading never invokes the command handler
+            model.add(linkTo(methodOn(MyCareersController.class).getMyCareers(null)).withRel(Rels.ENROLL));
         return ResponseEntity.ok(model);
     }
 
