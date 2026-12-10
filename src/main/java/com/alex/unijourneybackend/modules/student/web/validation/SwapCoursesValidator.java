@@ -18,12 +18,14 @@ public class SwapCoursesValidator implements ConstraintValidator<SwapCoursesCons
 
     private static final String COURSE_TO_ADD = "courseToAdd";
     private static final String COURSE_TO_REMOVE = "courseToRemove";
+    private static final String DEGREE_COURSE_OF_COURSE_TO_ADD = "degreeCourseOfCourseToAdd";
+    private static final String DEGREE_COURSE_OF_COURSE_TO_REMOVE = "degreeCourseOfCourseToRemove";
 
-    private final CourseRepositoryPort port;
+    private final CourseRepositoryPort courseRepositoryPort;
     private final DegreeCourseRepositoryPort degreeCourseRepositoryPort;
 
-    public SwapCoursesValidator(CourseRepositoryPort port, DegreeCourseRepositoryPort degreeCourseRepositoryPort) {
-        this.port = port;
+    public SwapCoursesValidator(CourseRepositoryPort courseRepositoryPort, DegreeCourseRepositoryPort degreeCourseRepositoryPort) {
+        this.courseRepositoryPort = courseRepositoryPort;
         this.degreeCourseRepositoryPort = degreeCourseRepositoryPort;
     }
 
@@ -63,29 +65,29 @@ public class SwapCoursesValidator implements ConstraintValidator<SwapCoursesCons
             request.degreeCourseOfCourseToAdd() == null || request.degreeCourseOfCourseToRemove() == null)
             return false; // skip further checks if data is incomplete
 
-        String courseToRemoveName = Objects.requireNonNull(request.courseToRemove(), "course to remove must not be null");
         String courseToAddName = Objects.requireNonNull(request.courseToAdd(), "course to add must not be null");
-        String degreeCourseOfOldCourse = Objects.requireNonNull(request.degreeCourseOfCourseToRemove(), "Degree Course of old course must not be null");
-        String degreeCourseOfNewCourse = Objects.requireNonNull(request.degreeCourseOfCourseToAdd(), "Degree Course of new course must not be null");
+        String courseToRemoveName = Objects.requireNonNull(request.courseToRemove(), "course to remove must not be null");
+        String degreeCourseOfCourseToAddName = Objects.requireNonNull(request.degreeCourseOfCourseToAdd(), "degree course of course to add must not be null");
+        String degreeCourseOfCourseToRemoveName = Objects.requireNonNull(request.degreeCourseOfCourseToRemove(), "degree course of course to remove must not be null");
 
-        DegreeCourse oldDegreeCourse = degreeCourseRepositoryPort
-            .findByName(degreeCourseOfOldCourse)
+        DegreeCourse degreeCourseOfCourseToRemove = degreeCourseRepositoryPort
+            .findByName(degreeCourseOfCourseToRemoveName)
             .orElse(null);
-        DegreeCourse newDegreeCourse = degreeCourseRepositoryPort
-            .findByName(degreeCourseOfNewCourse)
+        DegreeCourse degreeCourseOfCourseToAdd = degreeCourseRepositoryPort
+            .findByName(degreeCourseOfCourseToAddName)
             .orElse(null);
 
-        if (oldDegreeCourse == null || newDegreeCourse == null) {
+        if (degreeCourseOfCourseToRemove == null || degreeCourseOfCourseToAdd == null) {
             context
                 .buildConstraintViolationWithTemplate("Degree course not found")
-                .addPropertyNode("degreeCourseOfCourseToRemove")
-                .addPropertyNode("degreeCourseOfCourseToAdd")
+                .addPropertyNode(DEGREE_COURSE_OF_COURSE_TO_REMOVE)
+                .addPropertyNode(DEGREE_COURSE_OF_COURSE_TO_ADD)
                 .addConstraintViolation();
             return false;
         }
 
-        var courseToRemoveOpt = port.findByNameAndDegreeCourseId(courseToRemoveName, Objects.requireNonNull(oldDegreeCourse.getId()));
-        var courseToAddOpt = port.findByNameAndDegreeCourseId(courseToAddName, Objects.requireNonNull(newDegreeCourse.getId()));
+        var courseToRemoveOpt = courseRepositoryPort.findByNameAndDegreeCourseId(courseToRemoveName, Objects.requireNonNull(degreeCourseOfCourseToRemove.getId()));
+        var courseToAddOpt = courseRepositoryPort.findByNameAndDegreeCourseId(courseToAddName, Objects.requireNonNull(degreeCourseOfCourseToAdd.getId()));
 
         boolean valid = true;
 
