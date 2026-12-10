@@ -45,13 +45,17 @@ final class Credentials {
     }
 
     static Credentials restore(CredentialsSnapshot s) {
-        return new Credentials(s.password(), s.accountState(), new ArrayList<>(s.passwordHistory()),
-            s.failedLoginAttempts(), s.lastFailedLogin());
+        return new Credentials(
+            s.password(),
+            s.accountState(),
+            new ArrayList<>(s.passwordHistory()),
+            s.failedLoginAttempts(),
+            s.lastFailedLogin()
+        );
     }
 
     CredentialsSnapshot snapshot() {
-        return new CredentialsSnapshot(password, accountState, passwordHistory,
-            failedLoginAttempts, lastFailedLogin);
+        return new CredentialsSnapshot(password, accountState, passwordHistory, failedLoginAttempts, lastFailedLogin);
     }
 
     // ----- queries
@@ -114,7 +118,6 @@ final class Credentials {
                 throw new PasswordAlreadyUsedException();
         }
     }
-
 
     private void enforceHistoryLimit() {
         if (passwordHistory.size() <= HISTORY_LIMIT) return;
