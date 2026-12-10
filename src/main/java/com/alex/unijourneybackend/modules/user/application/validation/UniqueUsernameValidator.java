@@ -41,7 +41,8 @@ public class UniqueUsernameValidator implements ConstraintValidator<UniqueUserna
 
     private void reject(ConstraintValidatorContext context, String message, String fieldName) {
         context.disableDefaultConstraintViolation();
-        context.buildConstraintViolationWithTemplate(message)
+        context
+            .buildConstraintViolationWithTemplate(message)
             .addPropertyNode(fieldName)
             .addConstraintViolation();
     }
