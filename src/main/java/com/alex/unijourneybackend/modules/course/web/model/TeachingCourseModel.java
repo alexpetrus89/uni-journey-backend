@@ -1,5 +1,7 @@
 package com.alex.unijourneybackend.modules.course.web.model;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import org.springframework.hateoas.RepresentationModel;
 import org.springframework.hateoas.server.core.Relation;
 
@@ -20,4 +22,10 @@ public class TeachingCourseModel extends RepresentationModel<TeachingCourseModel
     public Integer getCfu() { return view.cfu(); }
     public Integer getYearOfStudy() { return view.yearOfStudy(); }
     public String getDegreeCourseName() { return view.degreeCourseName(); }
+    /** The module examined, for an integrated course; absent otherwise. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public String getModuleId() { return view.moduleId(); }
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public String getModuleName() { return view.moduleName(); }
+    public Integer getCourseCfu() { return view.courseCfu(); }
 }

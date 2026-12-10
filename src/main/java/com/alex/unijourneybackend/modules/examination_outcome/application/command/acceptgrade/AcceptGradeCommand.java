@@ -3,7 +3,7 @@ package com.alex.unijourneybackend.modules.examination_outcome.application.comma
 import com.alex.unijourneybackend.common.application.audit.AuditTarget;
 import com.alex.unijourneybackend.common.application.audit.Audited;
 import com.alex.unijourneybackend.common.application.bus.command.Command;
-import com.alex.unijourneybackend.modules.examination.application.readmodel.BookletEntryView;
+import com.alex.unijourneybackend.modules.examination_outcome.application.readmodel.GradeAcceptanceView;
 
 /**
  * @param username  il principal name dello studente autenticato
@@ -11,7 +11,7 @@ import com.alex.unijourneybackend.modules.examination.application.readmodel.Book
  *                  dell'esame (corso, voto, lode, data) vengono derivati
  *                  da questo outcome lato server, mai dal client
  */
-public record AcceptGradeCommand(String username, Long outcomeId) implements Command<BookletEntryView>, Audited {
+public record AcceptGradeCommand(String username, Long outcomeId) implements Command<GradeAcceptanceView>, Audited {
 
     @Override
     public AuditTarget auditTarget() {

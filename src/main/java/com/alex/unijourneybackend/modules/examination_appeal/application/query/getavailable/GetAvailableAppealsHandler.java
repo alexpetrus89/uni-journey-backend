@@ -13,7 +13,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.alex.unijourneybackend.common.application.bus.query.QueryHandler;
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
+import com.alex.unijourneybackend.common.domain.time.AcademicYear;
 import com.alex.unijourneybackend.modules.examination.application.port.out.ExaminationRepositoryPort;
+import com.alex.unijourneybackend.modules.examination.application.port.out.ModuleResultRepositoryPort;
+import com.alex.unijourneybackend.modules.examination.domain.model.ModuleResult;
+import com.alex.unijourneybackend.modules.examination_appeal.domain.model.ExaminationAppeal;
 import com.alex.unijourneybackend.modules.examination_appeal.application.port.out.ExaminationAppealRepositoryPort;
 import com.alex.unijourneybackend.modules.examination_appeal.application.readmodel.AppealView;
 import com.alex.unijourneybackend.modules.examination_appeal.application.readmodel.AppealViewAssembler;
@@ -31,14 +35,17 @@ public class GetAvailableAppealsHandler
     private final StudentRepositoryPort studentPort;
     private final AppealViewAssembler assembler;
     private final Clock clock;
+    private final ModuleResultRepositoryPort moduleResultPort;
 
     public GetAvailableAppealsHandler(
         ExaminationAppealRepositoryPort appealPort,
         ExaminationRepositoryPort examinationPort,
         StudentRepositoryPort studentPort,
         AppealViewAssembler assembler,
-        Clock clock
+        Clock clock,
+        ModuleResultRepositoryPort moduleResultPort
     ) {
+        this.moduleResultPort = moduleResultPort;
         this.appealPort = appealPort;
         this.examinationPort = examinationPort;
         this.studentPort = studentPort;
@@ -73,7 +80,14 @@ public class GetAvailableAppealsHandler
         Objects.requireNonNull(candidates);
         LocalDate today = Objects.requireNonNull(LocalDate.now(clock));
 
-        return assembler.forStudent(appealPort.findAvailableFor(register, candidates, today), register, today);
+        // modules of integrated courses already passed in the academic year of the appeal
+        List<ModuleResult> moduleResults = moduleResultPort.findByRegister(register);
+        List<ExaminationAppeal> available = appealPort.findAvailableFor(register, candidates, today).stream()
+            .filter(appeal -> !appeal.isForModule() || moduleResults.stream().noneMatch(result ->
+                result.getModuleId().equals(appeal.getModuleId()) && result.isValidIn(AcademicYear.of(appeal.getDate()))))
+            .toList();
+
+        return assembler.forStudent(available, register, today);
     }
 
 

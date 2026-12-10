@@ -14,7 +14,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.alex.unijourneybackend.common.application.bus.query.QueryBus;
+import com.alex.unijourneybackend.common.web.hateoas.Rels;
+import com.alex.unijourneybackend.modules.examination.application.query.getpartialexams.GetPartialExamsQuery;
 import com.alex.unijourneybackend.modules.examination.application.query.getstudentbooklet.GetStudentBookletQuery;
+import com.alex.unijourneybackend.modules.examination.application.readmodel.PartialExamView;
+import com.alex.unijourneybackend.modules.examination.web.model.PartialExamModel;
 import com.alex.unijourneybackend.modules.examination.application.readmodel.BookletEntryView;
 import com.alex.unijourneybackend.modules.examination.web.model.BookletEntryModel;
 
@@ -40,5 +44,16 @@ public class ExaminationController {
             linkTo(methodOn(ExaminationController.class).getBooklet(register, null)).withSelfRel()));
     }
 
-
+    /** The integrated courses in progress: modules passed, modules missing, deadline. */
+    @GetMapping(path = "/booklet/partials")
+    public ResponseEntity<CollectionModel<PartialExamModel>> getPartialExams(
+        @RequestParam(required = false) String register,
+        Principal principal
+    ) {
+        List<PartialExamView> partials = queryBus.dispatch(new GetPartialExamsQuery(principal.getName(), register));
+        return ResponseEntity.ok(CollectionModel.of(
+            partials.stream().map(PartialExamModel::new).toList(),
+            linkTo(methodOn(ExaminationController.class).getPartialExams(register, null)).withSelfRel(),
+            linkTo(methodOn(ExaminationController.class).getBooklet(register, null)).withRel(Rels.BOOKLET)));
+    }
 }

@@ -106,7 +106,7 @@ class StudentProfileServiceTest {
         Course taught = mock(Course.class);
         when(taught.getId()).thenReturn(TAUGHT);
         when(taught.getName()).thenReturn("Fisica");
-        when(taught.getProfessorCode()).thenReturn(OWN_CODE);
+        when(taught.isTaughtBy(OWN_CODE)).thenReturn(true);
         when(courses.findByProfessorCode(OWN_CODE)).thenReturn(new PageResult<>(List.of(taught), 1));
 
         assertThatThrownBy(() -> service.addProfile(ACCOUNT, DEGREE, "ORD270"))

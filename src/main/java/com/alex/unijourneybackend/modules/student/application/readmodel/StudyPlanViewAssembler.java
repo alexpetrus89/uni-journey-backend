@@ -85,7 +85,8 @@ public class StudyPlanViewAssembler {
             yearOfStudy,
             course.isMandatoryCourse(),
             course.getType().name(),
-            actions);
+            actions,
+            course.getModules().stream().map(m -> new StudyPlanCourseView.Module(m.name(), m.cfu())).toList());
     }
 
     private String degreeCourseName(DegreeCourseId id) {

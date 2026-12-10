@@ -1,5 +1,9 @@
 package com.alex.unijourneybackend.modules.student.web.model;
 
+import java.util.List;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import org.springframework.hateoas.RepresentationModel;
 import org.springframework.hateoas.server.core.Relation;
 
@@ -15,6 +19,7 @@ public class StudyPlanCourseModel extends RepresentationModel<StudyPlanCourseMod
     private final Integer yearOfStudy;
     private final boolean mandatoryCourse;
     private final String type;
+    private final List<StudyPlanCourseView.Module> modules;
 
     public StudyPlanCourseModel(StudyPlanCourseView view) {
         this.name = view.name();
@@ -23,6 +28,7 @@ public class StudyPlanCourseModel extends RepresentationModel<StudyPlanCourseMod
         this.yearOfStudy = view.yearOfStudy();
         this.mandatoryCourse = view.mandatoryCourse();
         this.type = view.type();
+        this.modules = view.modules();
     }
 
     public String getName() { return name; }
@@ -31,6 +37,9 @@ public class StudyPlanCourseModel extends RepresentationModel<StudyPlanCourseMod
     public Integer getYearOfStudy() { return yearOfStudy; }
     public boolean isMandatoryCourse() { return mandatoryCourse; }
     public String getType() { return type; }
+    /** The modules of an integrated course; absent for a plain course. */
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    public List<StudyPlanCourseView.Module> getModules() { return modules; }
 
 
 }

@@ -64,7 +64,10 @@ public class GetCoursesHandler implements QueryHandler<GetCoursesQuery, PageResu
                 c.getYearOfStudy(),
                 c.isMandatoryCourse(),
                 degreeCourse.getName(),
-                publicProfessor(c.getProfessorCode(), professors)))
+                publicProfessor(c.getProfessorCode(), professors),
+                c.getModules().stream()
+                    .map(m -> new CatalogCourseView.Module(m.name(), m.cfu(), publicProfessor(m.professorCode(), professors)))
+                    .toList()))
             .toList();
         return new PageResult<>(views, result.totalElements());
     }

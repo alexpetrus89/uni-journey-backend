@@ -45,6 +45,7 @@
                     "/api/v1/student/careers",
                     "/api/v1/study-plan/**",
                     "/api/v1/examination/booklet",
+                    "/api/v1/examination/booklet/partials",
                     "/api/v1/examination/from-outcome/**",
                     "/api/v1/examination-appeal/available",
                     "/api/v1/examination-appeal/booked",

@@ -71,7 +71,7 @@ public class CoursePersistenceAdapter implements CourseRepositoryPort {
     public PageResult<Course> findByProfessorCode(ProfessorCode code) {
         return DataAccessGuard.call(FIND_ERROR, () -> {
             List<Course> courses = repository
-                .findByProfessorCode(code.value())
+                .findTaughtBy(code.value())
                 .stream()
                 .map(mapper::toDomain)
                 .toList();

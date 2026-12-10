@@ -13,10 +13,11 @@ import com.alex.unijourneybackend.modules.examination_appeal.application.readmod
  *
  * @param username    principal name del docente
  * @param courseId    id del corso (UUID)
+ * @param moduleId    id del modulo (UUID) per un corso integrato, altrimenti null
  * @param date        data dell'appello (futura)
  * @param description descrizione facoltativa (aula, modalità, ...)
  */
-public record CreateAppealCommand(String username, String courseId, LocalDate date, String description)
+public record CreateAppealCommand(String username, String courseId, String moduleId, LocalDate date, String description)
     implements Command<AppealView>, Audited {
 
     @Override
@@ -26,6 +27,8 @@ public record CreateAppealCommand(String username, String courseId, LocalDate da
 
     @Override
     public Map<String, String> auditDetails() {
-        return Map.of("date", String.valueOf(date));
+        return moduleId == null
+            ? Map.of("date", String.valueOf(date))
+            : Map.of("date", String.valueOf(date), "module", moduleId);
     }
 }

@@ -14,6 +14,8 @@ import com.alex.unijourneybackend.common.domain.exception.StateConflictException
 import com.alex.unijourneybackend.modules.course.application.port.out.CourseRepositoryPort;
 import com.alex.unijourneybackend.modules.course.domain.model.Course;
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
+import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseModuleId;
+import com.alex.unijourneybackend.modules.professor.domain.valueobject.ProfessorCode;
 import com.alex.unijourneybackend.modules.examination_appeal.application.port.out.ExaminationAppealRepositoryPort;
 import com.alex.unijourneybackend.modules.examination_appeal.application.readmodel.AppealView;
 import com.alex.unijourneybackend.modules.examination_appeal.application.readmodel.AppealViewAssembler;
@@ -55,17 +57,30 @@ public class CreateAppealHandler implements CommandHandler<CreateAppealCommand, 
             .findById(courseId)
             .orElseThrow(() -> new NoSuchElementException("Course with id '%s' not found.".formatted(command.courseId())));
 
-        if (!professor.getProfessorCode().equals(course.getProfessorCode()))
-            throw new ResourceOwnershipException("The course is not taught by the authenticated professor");
+        CourseModuleId moduleId = command.moduleId() == null || command.moduleId().isBlank() ? null : new CourseModuleId(command.moduleId());
+        if (course.isIntegrated() && moduleId == null)
+            throw new StateConflictException("An integrated course is examined module by module: choose the module of the appeal.");
+        if (!course.isIntegrated() && moduleId != null)
+            throw new StateConflictException("This course has no modules.");
+
+        ProfessorCode examiner = moduleId == null ? course.getProfessorCode() : course.requireModule(moduleId).professorCode();
+        if (!professor.getProfessorCode().equals(examiner))
+            throw new ResourceOwnershipException(moduleId == null
+                ? "The course is not taught by the authenticated professor"
+                : "The module is not taught by the authenticated professor");
 
         LocalDate today = LocalDate.now(clock);
         if (!date.isAfter(today))
             throw new StateConflictException("An appeal must be scheduled for a future date.");
 
-        if (port.findByCourseIdAndDate(courseId, date).isPresent())
-            throw new StateConflictException("An appeal for this course on this date already exists.");
+        if (port.existsFor(courseId, moduleId, date))
+            throw new StateConflictException(moduleId == null
+                ? "An appeal for this course on this date already exists."
+                : "An appeal for this module on this date already exists.");
 
-        ExaminationAppeal appeal = ExaminationAppeal.of(course, command.description(), date);
+        ExaminationAppeal appeal = moduleId == null
+            ? ExaminationAppeal.of(course, command.description(), date)
+            : ExaminationAppeal.ofModule(course, moduleId, command.description(), date);
         return assembler.forProfessor(port.save(Objects.requireNonNull(appeal)), today);
     }
 

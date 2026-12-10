@@ -7,6 +7,7 @@ import java.util.Set;
 /**
  * Read model of an examination appeal for one viewer.
  *
+ * @param module   the module examined when the course is integrated, null otherwise
  * @param students booked students, filled only for the professor who manages the appeal
  * @param actions  what the viewer may do now (see {@link AppealAction})
  */
@@ -16,6 +17,7 @@ public record AppealView(
     String course,
     String degreeCourse,
     Integer courseCfu,
+    Module module,
     String professorCode,
     String professorFullName,
     String description,
@@ -34,6 +36,9 @@ public record AppealView(
     }
 
     public record Student(String register, String firstName, String lastName) {}
+
+    /** A module of an integrated course: the appeal examines only this part. */
+    public record Module(String id, String name, Integer cfu) {}
 
 
 }

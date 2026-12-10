@@ -11,7 +11,9 @@ import org.springframework.transaction.annotation.Transactional;
 import com.alex.unijourneybackend.common.application.bus.command.CommandHandler;
 import com.alex.unijourneybackend.common.domain.exception.StateConflictException;
 import com.alex.unijourneybackend.common.events.application.port.out.DomainEventPublisher;
+import com.alex.unijourneybackend.common.domain.time.AcademicYear;
 import com.alex.unijourneybackend.modules.examination.application.port.out.ExaminationRepositoryPort;
+import com.alex.unijourneybackend.modules.examination.application.port.out.ModuleResultRepositoryPort;
 import com.alex.unijourneybackend.modules.examination_appeal.application.port.out.ExaminationAppealRepositoryPort;
 import com.alex.unijourneybackend.modules.examination_appeal.application.readmodel.AppealView;
 import com.alex.unijourneybackend.modules.examination_appeal.application.readmodel.AppealViewAssembler;
@@ -32,6 +34,7 @@ public class BookAppealHandler
     private final AppealViewAssembler assembler;
     private final Clock clock;
     private final ProfessorRepositoryPort professorPort;
+    private final ModuleResultRepositoryPort moduleResultPort;
 
     public BookAppealHandler(
         ExaminationAppealRepositoryPort port,
@@ -40,9 +43,11 @@ public class BookAppealHandler
         AppealViewAssembler assembler,
         Clock clock,
         DomainEventPublisher publisher,
-        ProfessorRepositoryPort professorPort
+        ProfessorRepositoryPort professorPort,
+        ModuleResultRepositoryPort moduleResultPort
     ) {
         super(publisher);
+        this.moduleResultPort = moduleResultPort;
         this.professorPort = professorPort;
         this.port = port;
         this.examinationPort = examinationPort;
@@ -75,6 +80,15 @@ public class BookAppealHandler
             Objects.requireNonNull(student.getRegister()),
             Objects.requireNonNull(appeal.getCourseId())))
             throw new StateConflictException("The student has already passed this course.");
+
+        // a module passed in the academic year of the appeal counts until 31 August: no retake
+        if (appeal.isForModule()) {
+            AcademicYear year = AcademicYear.of(appeal.getDate());
+            boolean modulePassed = moduleResultPort.findByRegisterAndCourseId(student.getRegister(), appeal.getCourseId()).stream()
+                .anyMatch(result -> result.getModuleId().equals(appeal.getModuleId()) && result.isValidIn(year));
+            if (modulePassed)
+                throw new StateConflictException("The student has already passed this module in the academic year " + year + ".");
+        }
 
         LocalDate today = LocalDate.now(clock);
         appeal.book(student.getRegister(), today);      // data futura e non già prenotato

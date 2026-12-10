@@ -9,6 +9,7 @@ import java.util.Optional;
 import com.alex.unijourneybackend.common.domain.pagination.PageQuery;
 import com.alex.unijourneybackend.common.domain.pagination.PageResult;
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
+import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseModuleId;
 import com.alex.unijourneybackend.modules.examination_appeal.application.query.getprofessorappeals.ProfessorAppealFilter;
 import com.alex.unijourneybackend.modules.examination_appeal.domain.model.ExaminationAppeal;
 import com.alex.unijourneybackend.modules.professor.domain.valueobject.ProfessorCode;
@@ -45,15 +46,13 @@ public interface ExaminationAppealRepositoryPort {
     List<ExaminationAppeal> findByCourseIds(List<CourseId> courseIds);
 
     /**
-     * Retrieves an examination appeal by course id and date.
+     * Checks whether the course (or the module of an integrated course) already has an appeal on a date.
      * @param courseId the course id
+     * @param moduleId the module, null for a course examined as a whole
      * @param date     the date of the appeal
-     * @return Optional containing the examination appeal if found
+     * @return true if such an appeal exists
      */
-    Optional<ExaminationAppeal> findByCourseIdAndDate(
-        CourseId courseId,
-        LocalDate date
-    );
+    boolean existsFor(CourseId courseId, CourseModuleId moduleId, LocalDate date);
 
     /**
      * Retrieves all examination appeals available for the given register and course ids.

@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
+import java.util.stream.Stream;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,6 +19,7 @@ import com.alex.unijourneybackend.modules.degree_course.application.port.out.Deg
 import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.DegreeCourseId;
 import com.alex.unijourneybackend.modules.professor.application.port.out.ProfessorRepositoryPort;
 import com.alex.unijourneybackend.modules.professor.domain.model.Professor;
+import com.alex.unijourneybackend.modules.professor.domain.valueobject.ProfessorCode;
 
 @Service
 public class GetProfessorCoursesHandler implements QueryHandler<GetProfessorCoursesQuery, List<TeachingCourseView>> {
@@ -44,21 +46,25 @@ public class GetProfessorCoursesHandler implements QueryHandler<GetProfessorCour
             .findByUsername(Objects.requireNonNull(query.username(), "username must not be null"))
             .orElseThrow(() -> new NoSuchElementException("Professor with username '%s' not found.".formatted(query.username())));
 
+        ProfessorCode code = Objects.requireNonNull(professor.getProfessorCode());
         Map<DegreeCourseId, String> degreeNames = new HashMap<>();
         return coursePort
-            .findByProfessorCode(Objects.requireNonNull(professor.getProfessorCode()))
+            .findByProfessorCode(code)
             .content()
             .stream()
             .sorted(Comparator.comparing((Course course) -> Objects.requireNonNull(course).getYearOfStudy()).thenComparing(course -> Objects.requireNonNull(course).getName()))
-            .map(c -> new TeachingCourseView(
-                c.getId().toString(),
-                c.getName(),
-                c.getCfu(),
-                c.getYearOfStudy(),
-                degreeNames.computeIfAbsent(c.getDegreeCourseId(), id -> degreeCoursePort
+            .flatMap(c -> {
+                String degreeName = degreeNames.computeIfAbsent(c.getDegreeCourseId(), id -> degreeCoursePort
                     .findById(Objects.requireNonNull(id))
                     .map(d -> Objects.requireNonNull(d).getName())
-                    .orElse(null))))
+                    .orElse(null));
+                // an integrated course is examined module by module: one item per module taught
+                if (c.isIntegrated())
+                    return c.modulesTaughtBy(code).stream().map(m -> new TeachingCourseView(
+                        c.getId().toString(), c.getName(), m.cfu(), c.getYearOfStudy(), degreeName,
+                        m.id().toString(), m.name(), c.getCfu()));
+                return Stream.of(new TeachingCourseView(c.getId().toString(), c.getName(), c.getCfu(), c.getYearOfStudy(), degreeName));
+            })
             .toList();
     }
 

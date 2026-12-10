@@ -2,6 +2,7 @@ package com.alex.unijourneybackend.modules.student.domain;
 
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -24,6 +25,7 @@ class StudyPlanConflictOfInterestTest {
         Course course = mock(Course.class);
         when(course.getName()).thenReturn(name);
         when(course.getProfessorCode()).thenReturn(professor);
+        when(course.isTaughtBy(any())).thenAnswer(call -> professor != null && professor.equals(call.getArgument(0)));
         return course;
     }
 

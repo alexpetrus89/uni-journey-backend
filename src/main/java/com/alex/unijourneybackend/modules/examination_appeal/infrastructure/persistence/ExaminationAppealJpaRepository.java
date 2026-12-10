@@ -3,7 +3,6 @@ package com.alex.unijourneybackend.modules.examination_appeal.infrastructure.per
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.data.domain.Page;
@@ -15,7 +14,9 @@ import org.springframework.data.repository.query.Param;
 public interface ExaminationAppealJpaRepository
     extends JpaRepository<ExaminationAppealJpaEntity, Long> {
 
-    Optional<ExaminationAppealJpaEntity> findByCourseIdAndDate(UUID courseId, LocalDate date);
+    boolean existsByCourseIdAndModuleIdIsNullAndDate(UUID courseId, LocalDate date);
+
+    boolean existsByCourseIdAndModuleIdAndDate(UUID courseId, UUID moduleId, LocalDate date);
 
     List<ExaminationAppealJpaEntity> findByCourseIdIn(Collection<UUID> courseIds);
 

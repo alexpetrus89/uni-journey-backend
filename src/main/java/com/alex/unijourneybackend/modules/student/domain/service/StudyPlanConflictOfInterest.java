@@ -11,7 +11,7 @@ import com.alex.unijourneybackend.modules.professor.domain.valueobject.Professor
 
 /**
  * Conflict of interest of a person who is both professor and student: the study plan cannot
- * contain a course they teach ({@code course.professorCode == own professorCode}).
+ * contain a course they teach, as a whole or one of its modules.
  */
 public final class StudyPlanConflictOfInterest {
 
@@ -26,7 +26,7 @@ public final class StudyPlanConflictOfInterest {
     public static void checkPlan(Optional<ProfessorCode> ownProfessorCode, Collection<Course> planCourses) {
         if (ownProfessorCode.isEmpty()) return;
         List<String> taught = planCourses.stream()
-            .filter(course -> ownProfessorCode.get().equals(course.getProfessorCode()))
+            .filter(course -> course.isTaughtBy(ownProfessorCode.get()))
             .map(course -> Objects.requireNonNull(course).getName())
             .sorted()
             .toList();

@@ -25,6 +25,10 @@ public interface CourseJpaRepository
 
     List<CourseJpaEntity> findByProfessorCode(String professorCode);
 
+    /** Courses the professor teaches as a whole or through one of their modules. */
+    @Query("select distinct c from CourseJpaEntity c left join c.modules m where c.professorCode = :code or m.professorCode = :code")
+    List<CourseJpaEntity> findTaughtBy(@Param("code") String professorCode);
+
     @Query("select c.id.id from CourseJpaEntity c where c.degreeCourseId = :degreeCourseId")
     Set<UUID> findCourseIdsByDegreeCourseId(@Param("degreeCourseId") UUID degreeCourseId);
 

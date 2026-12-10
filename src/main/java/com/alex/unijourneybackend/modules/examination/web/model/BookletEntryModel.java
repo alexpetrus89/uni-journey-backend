@@ -1,5 +1,9 @@
 package com.alex.unijourneybackend.modules.examination.web.model;
 
+import java.util.List;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import java.time.LocalDate;
 
 import org.springframework.hateoas.RepresentationModel;
@@ -17,6 +21,7 @@ public class BookletEntryModel extends RepresentationModel<BookletEntryModel> {
     private final boolean withHonors;
     private final LocalDate date;
     private final String degreeCourseName;
+    private final List<BookletEntryView.ModuleEntry> modules;
 
     public BookletEntryModel(BookletEntryView view) {
         this.courseName = view.courseName();
@@ -25,6 +30,7 @@ public class BookletEntryModel extends RepresentationModel<BookletEntryModel> {
         this.withHonors = view.withHonors();
         this.date = view.date();
         this.degreeCourseName = view.degreeCourseName();
+        this.modules = view.modules();
     }
 
     public String getCourseName() { return courseName; }
@@ -33,6 +39,9 @@ public class BookletEntryModel extends RepresentationModel<BookletEntryModel> {
     public boolean isWithHonors() { return withHonors; }
     public LocalDate getDate() { return date; }
     public String getDegreeCourseName() { return degreeCourseName; }
+    /** For an integrated course, the modules whose grades made up the entry. */
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    public List<BookletEntryView.ModuleEntry> getModules() { return modules; }
 
 
 }

@@ -1,5 +1,9 @@
 package com.alex.unijourneybackend.modules.course.web.model;
 
+import java.util.List;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import org.springframework.hateoas.RepresentationModel;
 import org.springframework.hateoas.server.core.Relation;
 
@@ -21,4 +25,7 @@ public class CatalogCourseModel extends RepresentationModel<CatalogCourseModel> 
     public boolean isMandatoryCourse() { return view.mandatoryCourse(); }
     public String getDegreeCourseName() { return view.degreeCourseName(); }
     public CatalogCourseView.Professor getProfessor() { return view.professor(); }
+    /** The modules of an integrated course, each with its professor; absent for a plain course. */
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    public List<CatalogCourseView.Module> getModules() { return view.modules(); }
 }

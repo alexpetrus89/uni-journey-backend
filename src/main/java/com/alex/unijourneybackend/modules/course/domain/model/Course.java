@@ -1,18 +1,31 @@
 package com.alex.unijourneybackend.modules.course.domain.model;
 
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Objects;
+import java.util.Optional;
 
 import com.alex.unijourneybackend.common.domain.guard.Guard;
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
+import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseModuleId;
 import com.alex.unijourneybackend.modules.course.domain.valueobject.MiurCourseCode;
 import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.DegreeCourseId;
 import com.alex.unijourneybackend.modules.professor.domain.valueobject.ProfessorCode;
 import com.alex.unijourneybackend.modules.course.domain.enums.CourseType;
 import com.alex.unijourneybackend.modules.course.domain.enums.MiurAcronymType;
 
+/**
+ * A course of a degree course: one item of the study plan and one entry of the booklet.
+ * An <em>integrated</em> course is made of {@link CourseModule}s (at least two, whose CFU add up
+ * to the course's), each taught and examined by its own professor; the course's professor is then
+ * the coordinator.
+ */
 public final class Course {
 
     public static final int NAME_MAX_LENGTH = 100;
+    public static final int MIN_MODULES = 2;
 
     private final CourseId id;
     private final MiurCourseCode code;
@@ -23,6 +36,7 @@ public final class Course {
     private boolean mandatoryCourse;
     private ProfessorCode professorCode;           // facoltativo
     private final DegreeCourseId degreeCourseId;
+    private List<CourseModule> modules = List.of();   // empty: a course examined as a whole
 
     // Creazione
     public Course(
@@ -82,6 +96,23 @@ public final class Course {
         return new Course(id, code, name, type, cfu, mandatoryCourse, yearOfStudy, professorCode, degreeCourseId);
     }
 
+    /** Rebuilds an integrated course (or a plain one, with no modules) from persistence. */
+    public static Course restore(
+        CourseId id,
+        MiurCourseCode code,
+        String name, CourseType type,
+        Integer cfu,
+        boolean mandatoryCourse,
+        Integer yearOfStudy,
+        ProfessorCode professorCode,
+        DegreeCourseId degreeCourseId,
+        List<CourseModule> modules
+    ) {
+        Course course = restore(id, code, name, type, cfu, mandatoryCourse, yearOfStudy, professorCode, degreeCourseId);
+        course.modules = sorted(modules == null ? List.of() : modules);
+        return course;
+    }
+
     public CourseId getId() { return id; }
     public MiurCourseCode getCode() { return code; }
     public String getName() { return name; }
@@ -91,10 +122,58 @@ public final class Course {
     public boolean isMandatoryCourse() { return mandatoryCourse; }
     public ProfessorCode getProfessorCode() { return professorCode; }
     public DegreeCourseId getDegreeCourseId() { return degreeCourseId; }
+    public List<CourseModule> getModules() { return modules; }
+
+    // ----- integrated courses
+    public boolean isIntegrated() { return !modules.isEmpty(); }
+
+    public Optional<CourseModule> findModule(CourseModuleId moduleId) {
+        return modules.stream().filter(module -> module.id().equals(moduleId)).findFirst();
+    }
+
+    public CourseModule requireModule(CourseModuleId moduleId) {
+        return findModule(moduleId).orElseThrow(() ->
+            new NoSuchElementException("Module '%s' not found in course '%s'.".formatted(moduleId, name)));
+    }
+
+    /** True when the professor teaches the course as a whole or one of its modules. */
+    public boolean isTaughtBy(ProfessorCode professor) {
+        if (professor == null) return false;
+        if (isIntegrated()) return modules.stream().anyMatch(module -> module.isTaughtBy(professor)) || professor.equals(professorCode);
+        return professor.equals(professorCode);
+    }
+
+    /** What the professor examines: the modules they teach, or the whole course when it has none. */
+    public List<CourseModule> modulesTaughtBy(ProfessorCode professor) {
+        return modules.stream().filter(module -> module.isTaughtBy(professor)).toList();
+    }
+
+    /**
+     * Splits the course into modules. Their CFU must add up to the course's, their names and
+     * positions must be distinct; an empty list makes it a plain course again.
+     */
+    public void defineModules(List<CourseModule> newModules) {
+        Objects.requireNonNull(newModules, "modules must not be null");
+        if (newModules.isEmpty()) { this.modules = List.of(); return; }
+        Guard.isTrue(newModules.size() >= MIN_MODULES, "an integrated course has at least " + MIN_MODULES + " modules");
+        Guard.isTrue(newModules.stream().mapToInt(CourseModule::cfu).sum() == cfu, "the modules' CFU must add up to the course's CFU");
+        Guard.isTrue(new HashSet<>(newModules.stream().map(CourseModule::position).toList()).size() == newModules.size(), "module positions must be distinct");
+        Guard.isTrue(new HashSet<>(newModules.stream().map(module -> module.name().toLowerCase()).toList()).size() == newModules.size(), "module names must be distinct");
+        this.modules = sorted(newModules);
+    }
+
+    private static List<CourseModule> sorted(List<CourseModule> modules) {
+        return modules.stream().sorted(Comparator.comparingInt(CourseModule::position)).toList();
+    }
 
     public void changeName(String name) { this.name = validateName(name); }
     public void changeType(CourseType type) { this.type = Objects.requireNonNull(type, "course type must not be null"); }
-    public void changeCfu(Integer cfu) { this.cfu = validateCfu(cfu); }
+    public void changeCfu(Integer cfu) {
+        Integer valid = validateCfu(cfu);
+        Guard.isTrue(!isIntegrated() || modules.stream().mapToInt(CourseModule::cfu).sum() == valid,
+            "the CFU of an integrated course are the sum of its modules' CFU");
+        this.cfu = valid;
+    }
     public void changeYearOfStudy(Integer yearOfStudy) { this.yearOfStudy = validateYearOfStudy(yearOfStudy); }
     public void changeMandatoryCourse(boolean mandatoryCourse) { this.mandatoryCourse = mandatoryCourse; }
     public void assignProfessor(ProfessorCode professorCode) { this.professorCode = professorCode; }   // null = nessun docente
@@ -123,7 +202,7 @@ public final class Course {
     @Override public String toString() {
         return "Course{id=" + id + ", code=" + code + ", name='" + name + "', type=" + type + ", cfu=" + cfu
             + ", yearOfStudy=" + yearOfStudy + ", mandatoryCourse=" + mandatoryCourse
-            + ", professorCode=" + professorCode + ", degreeCourseId=" + degreeCourseId + '}';
+            + ", professorCode=" + professorCode + ", degreeCourseId=" + degreeCourseId + ", modules=" + modules.size() + '}';
     }
 
 
