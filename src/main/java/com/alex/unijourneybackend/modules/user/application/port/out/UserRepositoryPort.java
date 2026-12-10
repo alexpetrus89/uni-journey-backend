@@ -47,8 +47,12 @@ public interface UserRepositoryPort {
      * @return user
      */
     User create(User user);
-
-    /** Persiste lo stato di un utente già esistente (o nuovo). Gli eventi restano sull'istanza passata. */
+    
+    /**
+     * The state of an existing (or new) user persists. Events remain on the passed instance.
+     * @param user
+     * @return
+     */
     void save(User user);
 
     /**
@@ -65,7 +69,6 @@ public interface UserRepositoryPort {
      */
     boolean existsByTaxCode(TaxCode taxCode);
 
-
     /**
      * Atomically counts a failed login for {@code username} and locks the account once
      * {@code lockThreshold} is reached. Safe under concurrent requests: it never loads and re-saves
@@ -75,7 +78,8 @@ public interface UserRepositoryPort {
      */
     Optional<FailedLoginOutcome> recordFailedLogin(String username, int lockThreshold, Instant at);
 
-
     /** Atomically resets the failed-login counter of {@code username} (no-op if already zero). */
     void resetFailedLogins(String username);
+
+
 }
