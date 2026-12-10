@@ -27,4 +27,6 @@ public class StudentModel extends RepresentationModel<StudentModel> {
     public UserId accountId() {
         return new UserId(view.id());
     }
+
+
 }
