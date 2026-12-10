@@ -46,17 +46,13 @@ public class StudentPersistenceAdapter implements StudentRepositoryPort {
     public PageResult<Student> findAll(PageQuery query) {
         return DataAccessGuard.call(FIND_ERROR, () -> {
             Page<StudentJpaEntity> page = repository.findAll(PageRequest.of(query.page(), query.size()));
-            return new PageResult<>(
-                page.getContent().stream().map(mapper::toDomain).toList(),
-                page.getTotalElements());
+            return new PageResult<>(page.getContent().stream().map(mapper::toDomain).toList(), page.getTotalElements());
         });
     }
 
     @Override
     public Optional<Student> findById(UserId id) {
-        return DataAccessGuard.call(
-            "Database error while fetching student by id '%s'.".formatted(id),
-            () -> repository.findById(id.id()).map(mapper::toDomain));
+        return DataAccessGuard.call("Database error while fetching student by id '%s'.".formatted(id), () -> repository.findById(id.id()).map(mapper::toDomain));
     }
 
     /** The username belongs to the account (user module): resolved to the account id first. */
@@ -69,9 +65,12 @@ public class StudentPersistenceAdapter implements StudentRepositoryPort {
     @SuppressWarnings("null")
     public List<Student> findByRegisters(Collection<Register> registers) {
         if (registers.isEmpty()) return List.of();
-        return DataAccessGuard.call(FIND_ERROR, () -> repository
-            .findByRegister_ValueIn(registers.stream().map(reg -> Objects.requireNonNull(reg).value()).toList())
-            .stream().map(mapper::toDomain).toList());
+        return DataAccessGuard.call(
+            FIND_ERROR, 
+            () -> repository
+                .findByRegister_ValueIn(registers.stream().map(reg -> Objects.requireNonNull(reg).value()).toList())
+                .stream().map(mapper::toDomain).toList()
+        );
     }
 
 
@@ -116,15 +115,13 @@ public class StudentPersistenceAdapter implements StudentRepositoryPort {
 
     @Override
     public boolean existsByRegister(Register register) {
-        return DataAccessGuard.call("Database error while generating student register",
-            () -> repository.existsByRegisterIncludingRemoved(register.value()));
+        return DataAccessGuard.call("Database error while generating student register", () -> repository.existsByRegisterIncludingRemoved(register.value()));
     }
 
     @Override
     @Transactional
     public boolean restoreRemoved(UserId id) {
-        return DataAccessGuard.call("Database error while restoring the student profile '%s'.".formatted(id),
-            () -> repository.restoreRemoved(id.id()) > 0);
+        return DataAccessGuard.call("Database error while restoring the student profile '%s'.".formatted(id), () -> repository.restoreRemoved(id.id()) > 0);
     }
 
 
