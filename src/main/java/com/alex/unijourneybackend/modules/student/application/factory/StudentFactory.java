@@ -1,5 +1,8 @@
 package com.alex.unijourneybackend.modules.student.application.factory;
 
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.Objects;
 import java.util.Set;
 
 import org.springframework.stereotype.Service;
@@ -14,7 +17,13 @@ import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 @Service
 public class StudentFactory {
 
-    /** New student profile of an account, with the initial study plan of its degree course. */
+    private final Clock clock;
+
+    public StudentFactory(Clock clock) {
+        this.clock = Objects.requireNonNull(clock, "clock must not be null");
+    }
+
+    /** New career of an account, enrolled today, with the initial study plan of its degree course. */
     public Student create(
         UserId accountId,
         DegreeCourseId degreeCourseId,
@@ -22,7 +31,7 @@ public class StudentFactory {
         Register register,
         String ordering
     ) {
-        return new Student(accountId, register, degreeCourseId, new StudyPlan(ordering, initialCourseIds));
+        return new Student(accountId, register, degreeCourseId, new StudyPlan(ordering, initialCourseIds), LocalDate.now(clock));
     }
 
 

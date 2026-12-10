@@ -13,6 +13,7 @@ import com.alex.unijourneybackend.modules.examination.application.port.out.Exami
 import com.alex.unijourneybackend.modules.examination.application.readmodel.BookletEntryView;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
+import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
 
 @Service
 public class GetStudentBookletHandler
@@ -36,7 +37,16 @@ public class GetStudentBookletHandler
             .findByUsername(Objects.requireNonNull(query.username(), "username must not be null"))
             .orElseThrow(() -> new NoSuchElementException("Student with username '%s' not found.".formatted(query.username())));
 
-        return assembler.assembleAll(port.findByRegister(Objects.requireNonNull(student.getRegister(), "Student register must not be null")));
+        Register register = query.register() == null
+            ? Objects.requireNonNull(student.getRegister(), "Student register must not be null")
+            // another career of the same student (e.g. the bachelor's booklet during the master)
+            : studentPort.findCareers(student.getId()).stream()
+                .map(Student::getRegister)
+                .filter(own -> own.value().equals(query.register()))
+                .findFirst()
+                .orElseThrow(() -> new NoSuchElementException("Career with register '%s' not found.".formatted(query.register())));
+
+        return assembler.assembleAll(port.findByRegister(register));
     }
 
 

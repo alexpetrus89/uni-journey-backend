@@ -58,6 +58,8 @@ public class BookAppealHandler
 
         Student student = studentPort.findByUsername(Objects.requireNonNull(command.username(), "username must not be null"))
             .orElseThrow(() -> new NoSuchElementException("Student with username '%s' not found.".formatted(command.username())));
+        student.assertActive();   // a closed career books nothing
+
 
         ExaminationAppeal appeal = port
             .findById(Objects.requireNonNull(command.appealId(), "appeal Id must not be null"))

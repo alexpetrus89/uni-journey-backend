@@ -1,5 +1,6 @@
 package com.alex.unijourneybackend.modules.student.application.service;
 
+import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Optional;
@@ -10,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.alex.unijourneybackend.common.domain.exception.DataAccessServiceException;
 import com.alex.unijourneybackend.common.domain.exception.ProfileExistsException;
+import com.alex.unijourneybackend.common.domain.exception.StateConflictException;
 import com.alex.unijourneybackend.modules.course.application.port.out.CourseRepositoryPort;
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
 import com.alex.unijourneybackend.modules.degree_course.application.port.out.DegreeCourseRepositoryPort;
@@ -21,7 +23,9 @@ import com.alex.unijourneybackend.modules.student.application.api.StudentProfile
 import com.alex.unijourneybackend.modules.student.application.api.StudentProfiles;
 import com.alex.unijourneybackend.modules.student.application.factory.StudentFactory;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
+import com.alex.unijourneybackend.modules.student.application.readmodel.CareerViewAssembler;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
+import com.alex.unijourneybackend.modules.student.domain.service.CareerEnrollmentPolicy;
 import com.alex.unijourneybackend.modules.student.domain.service.RegisterGenerator;
 import com.alex.unijourneybackend.modules.student.domain.service.StudyPlanConflictOfInterest;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
@@ -47,6 +51,7 @@ public class StudentProfileService implements StudentProfiles {
     private final StudentFactory factory;
     private final RegisterGenerator generator;
     private final AccountManagement accounts;
+    private final CareerViewAssembler careers;
 
     public StudentProfileService(
         StudentRepositoryPort port,
@@ -55,7 +60,8 @@ public class StudentProfileService implements StudentProfiles {
         ProfessorRepositoryPort professorPort,
         StudentFactory factory,
         RegisterGenerator generator,
-        AccountManagement accounts
+        AccountManagement accounts,
+        CareerViewAssembler careers
     ) {
         this.port = port;
         this.degreeCoursePort = degreeCoursePort;
@@ -64,6 +70,7 @@ public class StudentProfileService implements StudentProfiles {
         this.factory = factory;
         this.generator = generator;
         this.accounts = accounts;
+        this.careers = careers;
     }
 
     @Override
@@ -96,10 +103,37 @@ public class StudentProfileService implements StudentProfiles {
         if (port.restoreRemoved(accountId)) {
             Student student = port.findById(accountId)
                 .orElseThrow(() -> new IllegalStateException("Restored student profile not found: " + accountId));
-            student.reenroll(degreeCourseId, ordering, courseIds);
-            port.save(student);
-            return student;
+            if (student.isActive()) {
+                student.reenroll(degreeCourseId, ordering, courseIds);
+                port.save(student);
+                return student;
+            }
+            // the restored careers are all closed: the new enrollment is a new career
+            CareerEnrollmentPolicy.check(careers.degreeTypes(port.findCareers(accountId)), degreeCourseId, degreeCourse.getGraduationClass());
         }
+
+        Student student = factory.create(accountId, degreeCourseId, courseIds, generateUniqueRegister(), ordering);
+        return port.create(Objects.requireNonNull(student, "Created student cannot be null"));
+    }
+
+    /**
+     * A new career of an existing student (a master degree after the bachelor): new register,
+     * study plan and booklet; the previous careers stay as they are.
+     */
+    @Transactional
+    public Student enrollInNewCareer(UserId accountId, String degreeCourseName, String ordering) {
+        Objects.requireNonNull(accountId, "accountId must not be null");
+        List<Student> existing = port.findCareers(accountId);
+        if (existing.isEmpty())
+            throw new StateConflictException("The account has no student profile.");
+        DegreeCourse degreeCourse = degreeCoursePort
+            .findByName(Objects.requireNonNull(degreeCourseName, "Degree course cannot be null"))
+            .orElseThrow(() -> new NoSuchElementException("Degree course '%s' not found.".formatted(degreeCourseName)));
+        DegreeCourseId degreeCourseId = Objects.requireNonNull(degreeCourse.getId(), "Degree course id cannot be null");
+        CareerEnrollmentPolicy.check(careers.degreeTypes(existing), degreeCourseId, degreeCourse.getGraduationClass());
+
+        Set<CourseId> courseIds = coursePort.findCourseIdsByDegreeCourseId(degreeCourseId);
+        checkConflictOfInterest(accountId, courseIds);
 
         Student student = factory.create(accountId, degreeCourseId, courseIds, generateUniqueRegister(), ordering);
         return port.create(Objects.requireNonNull(student, "Created student cannot be null"));

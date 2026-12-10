@@ -9,6 +9,7 @@ import java.util.List;
 import org.springframework.hateoas.CollectionModel;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -29,11 +30,14 @@ public class ExaminationController {
     }
 
     @GetMapping(path = "/booklet")
-    public ResponseEntity<CollectionModel<BookletEntryModel>> getBooklet(Principal principal) {
-        List<BookletEntryView> entries = queryBus.dispatch(new GetStudentBookletQuery(principal.getName()));
+    public ResponseEntity<CollectionModel<BookletEntryModel>> getBooklet(
+        @RequestParam(required = false) String register,
+        Principal principal
+    ) {
+        List<BookletEntryView> entries = queryBus.dispatch(new GetStudentBookletQuery(principal.getName(), register));
         return ResponseEntity.ok(CollectionModel.of(
             entries.stream().map(BookletEntryModel::new).toList(),
-            linkTo(methodOn(ExaminationController.class).getBooklet(null)).withSelfRel()));
+            linkTo(methodOn(ExaminationController.class).getBooklet(register, null)).withSelfRel()));
     }
 
 

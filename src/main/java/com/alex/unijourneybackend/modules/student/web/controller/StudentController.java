@@ -3,7 +3,9 @@ package com.alex.unijourneybackend.modules.student.web.controller;
 import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
 import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
 
+import org.springframework.hateoas.CollectionModel;
 import org.springframework.hateoas.EntityModel;
+import org.springframework.hateoas.Link;
 import org.springframework.hateoas.PagedModel;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -24,9 +26,15 @@ import com.alex.unijourneybackend.common.web.Paging;
 import com.alex.unijourneybackend.common.web.hateoas.PagedModels;
 import com.alex.unijourneybackend.common.web.hateoas.Rels;
 import com.alex.unijourneybackend.modules.student.application.command.delete.DeleteStudentCommand;
+import com.alex.unijourneybackend.modules.student.application.command.graduate.GraduateStudentCommand;
+import com.alex.unijourneybackend.modules.student.application.query.getcareers.GetCareersQuery;
 import com.alex.unijourneybackend.modules.student.application.query.getstudents.GetStudentsQuery;
 import com.alex.unijourneybackend.modules.student.application.query.getbyid.GetStudentByIdQuery;
+import com.alex.unijourneybackend.modules.student.application.readmodel.CareerAction;
+import com.alex.unijourneybackend.modules.student.application.readmodel.CareersView;
 import com.alex.unijourneybackend.modules.student.application.readmodel.StudentView;
+import com.alex.unijourneybackend.modules.student.web.dto.GraduationRequest;
+import com.alex.unijourneybackend.modules.student.web.model.CareerModel;
 import com.alex.unijourneybackend.modules.student.web.model.StudentModel;
 import com.alex.unijourneybackend.modules.user.application.readmodel.RegistrationResult;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
@@ -79,6 +87,24 @@ public class StudentController {
         return ResponseEntity.created(model.getRequiredLink("self").toUri()).body(model);
     }
 
+    /** Awards the degree of the student's current career; the response is the updated student. */
+    @PostMapping("/{id}/graduation")
+    public ResponseEntity<StudentModel> graduate(@PathVariable UserId id, @Valid @RequestBody GraduationRequest request) {
+        commandBus.dispatch(new GraduateStudentCommand(id, request.finalGrade(), request.honors()));
+        return ResponseEntity.ok(toModel(queryBus.dispatch(new GetStudentByIdQuery(id))));
+    }
+
+    @GetMapping("/{id}/careers")
+    public ResponseEntity<CollectionModel<CareerModel>> getCareers(@PathVariable UserId id) {
+        CareersView view = queryBus.dispatch(GetCareersQuery.of(id));
+        CollectionModel<CareerModel> model = CollectionModel.of(
+            view.careers().stream().map(career -> new CareerModel(career, false)).toList(),
+            linkTo(methodOn(StudentController.class).getCareers(id)).withSelfRel());
+        if (view.actions().contains(CareerAction.GRADUATE))
+            model.add(graduationLink(id));
+        return ResponseEntity.ok(model);
+    }
+
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable UserId id) {
         commandBus.dispatch(new DeleteStudentCommand(id));
@@ -90,8 +116,17 @@ public class StudentController {
         StudentModel model = new StudentModel(view);
         model.add(linkTo(methodOn(StudentController.class).getById(id)).withSelfRel());
         model.add(linkTo(methodOn(StudentController.class).delete(id)).withRel(Rels.DELETE));
+        model.add(linkTo(methodOn(StudentController.class).getCareers(id)).withRel(Rels.CAREERS));
+        if (view.actions().contains(CareerAction.GRADUATE))
+            model.add(graduationLink(id));
         return model;
     }
 
-
+    /**
+     * POST {@code /{id}/graduation}, built from the controller's base path: going through {@code methodOn}
+     * would make the GET endpoints that offer the link reach a command handler (CodeQL CSRF check).
+     */
+    private static Link graduationLink(UserId id) {
+        return linkTo(StudentController.class).slash(id).slash("graduation").withRel(Rels.GRADUATE);
+    }
 }

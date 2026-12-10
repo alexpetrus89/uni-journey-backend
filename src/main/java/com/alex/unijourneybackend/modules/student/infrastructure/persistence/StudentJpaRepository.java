@@ -2,6 +2,7 @@ package com.alex.unijourneybackend.modules.student.infrastructure.persistence;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.data.domain.Page;
@@ -15,9 +16,17 @@ import org.springframework.data.repository.query.Param;
 public interface StudentJpaRepository
     extends JpaRepository<StudentJpaEntity, UUID> {
 
-    @Override
+    /** The current career of every account: one row per student. */
     @EntityGraph(attributePaths = "studyPlan")  // evita un select per ogni studente nella lista
-    Page<StudentJpaEntity> findAll(Pageable pageable);
+    Page<StudentJpaEntity> findByCurrentTrue(Pageable pageable);
+
+    /** The career the account works with (the active one, or the last closed one). */
+    Optional<StudentJpaEntity> findByAccountIdAndCurrentTrue(UUID accountId);
+
+    /** All the careers of the account, newest first. */
+    @EntityGraph(attributePaths = "studyPlan")
+    List<StudentJpaEntity> findByAccountIdOrderByEnrolledOnDescRegister_ValueDesc(UUID accountId);
+
 
     List<StudentJpaEntity> findByRegister_ValueIn(Collection<String> values);
 
@@ -25,10 +34,10 @@ public interface StudentJpaRepository
     @Query(value = "select count(*) > 0 from people.students where register = :register", nativeQuery = true)
     boolean existsByRegisterIncludingRemoved(@Param("register") String register);
 
-    /** Revives a removed (soft-deleted) profile, invisible to JPA queries: true if there was one. */
+    /** Revives the removed (soft-deleted) careers of an account, invisible to JPA queries. */
     @Modifying(flushAutomatically = true)
-    @Query(value = "update people.students set deleted = false where id = :id and deleted = true", nativeQuery = true)
-    int restoreRemoved(@Param("id") UUID id);
+    @Query(value = "update people.students set deleted = false where account_id = :accountId and deleted = true", nativeQuery = true)
+    int restoreRemoved(@Param("accountId") UUID accountId);
 
 
 }

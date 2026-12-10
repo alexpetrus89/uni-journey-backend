@@ -20,6 +20,7 @@ import org.mockito.ArgumentCaptor;
 import com.alex.unijourneybackend.common.domain.exception.ConflictOfInterestException;
 import com.alex.unijourneybackend.common.domain.exception.LastProfileException;
 import com.alex.unijourneybackend.common.domain.exception.ProfileExistsException;
+import com.alex.unijourneybackend.common.domain.exception.StateConflictException;
 import com.alex.unijourneybackend.common.domain.pagination.PageResult;
 import com.alex.unijourneybackend.modules.course.application.port.out.CourseRepositoryPort;
 import com.alex.unijourneybackend.modules.course.domain.model.Course;
@@ -32,11 +33,13 @@ import com.alex.unijourneybackend.modules.professor.application.port.out.Profess
 import com.alex.unijourneybackend.modules.professor.domain.model.Professor;
 import com.alex.unijourneybackend.modules.professor.domain.valueobject.ProfessorCode;
 import com.alex.unijourneybackend.modules.student.application.factory.StudentFactory;
+import com.alex.unijourneybackend.modules.student.application.readmodel.CareerViewAssembler;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.application.service.StudentProfileService;
 import com.alex.unijourneybackend.modules.student.domain.model.StudyPlan;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 import com.alex.unijourneybackend.modules.student.domain.service.RegisterGenerator;
+import com.alex.unijourneybackend.modules.student.domain.valueobject.Graduation;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
 import com.alex.unijourneybackend.modules.user.application.api.AccountManagement;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
@@ -62,7 +65,8 @@ class StudentProfileServiceTest {
     private final User account = mock(User.class);
 
     private final StudentProfileService service = new StudentProfileService(
-        students, degreeCourses, courses, professors, new StudentFactory(), registers, accounts);
+        students, degreeCourses, courses, professors, new StudentFactory(java.time.Clock.systemDefaultZone()), registers, accounts,
+        new CareerViewAssembler(degreeCourses, courses, register -> Set.of()));
 
     @BeforeEach
     void setUp() {
@@ -144,6 +148,40 @@ class StudentProfileServiceTest {
 
         assertThat(service.removeProfile(ACCOUNT)).isSameAs(account);
         verify(students).delete(student);
+    }
+
+    @Test
+    void aBachelorGraduateStartsAMasterWithANewRegisterAndPlan() {
+        Student bachelor = student();
+        bachelor.graduate(new Graduation(java.time.LocalDate.now(), 108, false), Set.of(OTHER));
+        DegreeCourseId bachelorId = bachelor.getDegreeCourseId();
+        when(degreeCourses.findById(bachelorId)).thenReturn(Optional.of(DegreeCourse.restore(bachelorId, "INGEGNERIA INFORMATICA", DegreeType.BACHELOR, 3)));
+        when(degreeCourses.findByName("INGEGNERIA INFORMATICA MAGISTRALE")).thenReturn(Optional.of(
+            DegreeCourse.restore(DEGREE_ID, "INGEGNERIA INFORMATICA MAGISTRALE", DegreeType.MASTER, 2)));
+        when(students.findCareers(ACCOUNT)).thenReturn(List.of(bachelor));
+
+        Student master = service.enrollInNewCareer(ACCOUNT, "INGEGNERIA INFORMATICA MAGISTRALE", "ORD270");
+
+        verify(students).create(master);
+        assertThat(master.getId()).isEqualTo(ACCOUNT);
+        assertThat(master.getCareerId()).isNotEqualTo(bachelor.getCareerId());
+        assertThat(master.getRegister()).isEqualTo(new Register("100123"));
+        assertThat(master.isActive()).isTrue();
+        assertThat(master.getStudyPlan().getCourseIds()).containsExactlyInAnyOrder(TAUGHT, OTHER);
+    }
+
+    @Test
+    void aStudentStillEnrolledCannotStartAMaster() {
+        Student bachelor = student();
+        DegreeCourseId bachelorId = bachelor.getDegreeCourseId();
+        when(degreeCourses.findById(bachelorId)).thenReturn(Optional.of(DegreeCourse.restore(bachelorId, "INGEGNERIA INFORMATICA", DegreeType.BACHELOR, 3)));
+        when(degreeCourses.findByName("INGEGNERIA INFORMATICA MAGISTRALE")).thenReturn(Optional.of(
+            DegreeCourse.restore(DEGREE_ID, "INGEGNERIA INFORMATICA MAGISTRALE", DegreeType.MASTER, 2)));
+        when(students.findCareers(ACCOUNT)).thenReturn(List.of(bachelor));
+
+        assertThatThrownBy(() -> service.enrollInNewCareer(ACCOUNT, "INGEGNERIA INFORMATICA MAGISTRALE", "ORD270"))
+            .isInstanceOf(StateConflictException.class);
+        verify(students, never()).create(any());
     }
 
     private static Student student() {
