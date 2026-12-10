@@ -59,7 +59,6 @@ public class SwapCoursesValidator implements ConstraintValidator<SwapCoursesCons
         return true;
     }
 
-
     private boolean checkCoursesExist(SwapCoursesRequest request, ConstraintValidatorContext context) {
         if (request.courseToAdd() == null || request.courseToRemove() == null ||
             request.degreeCourseOfCourseToAdd() == null || request.degreeCourseOfCourseToRemove() == null)
@@ -93,7 +92,7 @@ public class SwapCoursesValidator implements ConstraintValidator<SwapCoursesCons
 
         if (courseToAddOpt.isEmpty()) {
             context
-                .buildConstraintViolationWithTemplate("New course not found")
+                .buildConstraintViolationWithTemplate("Course to add not found")
                 .addPropertyNode(COURSE_TO_ADD)
                 .addConstraintViolation();
             valid = false;
@@ -101,7 +100,7 @@ public class SwapCoursesValidator implements ConstraintValidator<SwapCoursesCons
 
         if (courseToRemoveOpt.isEmpty()) {
             context
-                .buildConstraintViolationWithTemplate("Old course not found")
+                .buildConstraintViolationWithTemplate("Course to remove not found")
                 .addPropertyNode(COURSE_TO_REMOVE)
                 .addConstraintViolation();
             valid = false;
@@ -112,7 +111,6 @@ public class SwapCoursesValidator implements ConstraintValidator<SwapCoursesCons
 
         return valid;
     }
-
 
     private boolean checkCfu(Course courseToAdd, Course courseToRemove, ConstraintValidatorContext context) {
         if (!courseToAdd.getCfu().equals(courseToRemove.getCfu())) {
