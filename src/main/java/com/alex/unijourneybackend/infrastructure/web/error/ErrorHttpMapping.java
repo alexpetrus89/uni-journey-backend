@@ -46,6 +46,10 @@ public final class ErrorHttpMapping {
         };
     }
 
+    public static boolean exposesDetail(ErrorCode code) {
+        return code.category().exposeDetail();
+    }
+
     private static HttpStatus protocolStatus(ErrorCode code) {
         return switch (code) {
             case METHOD_NOT_ALLOWED     -> HttpStatus.METHOD_NOT_ALLOWED;
@@ -54,10 +58,6 @@ public final class ErrorHttpMapping {
             case PAYLOAD_TOO_LARGE      -> HttpStatus.CONTENT_TOO_LARGE;
             default                     -> HttpStatus.BAD_REQUEST;
         };
-    }
-
-    public static boolean exposesDetail(ErrorCode code) {
-        return code.category().exposeDetail();
     }
 
 
