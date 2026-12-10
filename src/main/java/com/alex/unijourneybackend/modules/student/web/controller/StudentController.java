@@ -122,8 +122,11 @@ public class StudentController {
         return model;
     }
 
-    /** POST {@code /{id}/graduation}, built from the GET link so that reading never invokes the command handler. */
+    /**
+     * POST {@code /{id}/graduation}, built from the controller's base path: going through {@code methodOn}
+     * would make the GET endpoints that offer the link reach a command handler (CodeQL CSRF check).
+     */
     private static Link graduationLink(UserId id) {
-        return linkTo(methodOn(StudentController.class).getById(id)).slash("graduation").withRel(Rels.GRADUATE);
+        return linkTo(StudentController.class).slash(id).slash("graduation").withRel(Rels.GRADUATE);
     }
 }
