@@ -13,10 +13,7 @@ public abstract class AbstractRegistrationApplicationService {
     private final PendingDomainEventsPublisher publisher;
     private final RegistrationResultFactory factory;
 
-    protected AbstractRegistrationApplicationService(
-        PendingDomainEventsPublisher publisher,
-        RegistrationResultFactory factory
-    ) {
+    protected AbstractRegistrationApplicationService(PendingDomainEventsPublisher publisher, RegistrationResultFactory factory) {
         this.publisher = publisher;
         this.factory = factory;
     }

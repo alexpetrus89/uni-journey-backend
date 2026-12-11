@@ -270,13 +270,13 @@ public class User implements HasDomainEvents {
     // =========================
     private static String validateText(String value, String fieldName, int maxLength) {
         Objects.requireNonNull(value, fieldName + " must not be null");
-        Guard.isTrue(value.length() <= maxLength,
-            fieldName + " must be at most " + maxLength + " characters");
+        Guard.isTrue(value.length() <= maxLength, fieldName + " must be at most " + maxLength + " characters");
         return value;
     }
 
     private void validateAdult() {
-        if (!isAdult()) throw new DomainValidationException("User [%s] must be adult".formatted(username));
+        if (!isAdult())
+            throw new DomainValidationException("User [%s] must be adult".formatted(username));
     }
 
     private boolean isAdult() { return getAge() >= 18; }

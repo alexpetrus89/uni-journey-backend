@@ -32,7 +32,7 @@ public class PasswordHistoryJpaEntity extends VersionedJpaEntity {
     @JoinColumn(name = "credentials", nullable = false)   // stesso nome colonna dell'originale
     private CredentialsJpaEntity credentials;
 
-    protected PasswordHistoryJpaEntity() { }               // per Hibernate
+    protected PasswordHistoryJpaEntity() {}               // per Hibernate
 
     public PasswordHistoryJpaEntity(CredentialsJpaEntity credentials, String encodedPassword, Instant changedAt) {
         this.credentials = credentials;

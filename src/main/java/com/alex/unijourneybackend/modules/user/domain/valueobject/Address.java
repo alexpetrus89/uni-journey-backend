@@ -18,8 +18,7 @@ public record Address(String street, String city, String country, String zipCode
     private static String validateText(String value, String fieldName, int maxLength) {
         Guard.hasText(value, fieldName + " must not be blank");
         String trimmed = value.trim();
-        Guard.isTrue(trimmed.length() <= maxLength,
-            fieldName + " must be at most " + maxLength + " characters");
+        Guard.isTrue(trimmed.length() <= maxLength, fieldName + " must be at most " + maxLength + " characters");
         return trimmed;
     }
 

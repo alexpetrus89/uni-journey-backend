@@ -43,4 +43,6 @@ public class UniJourneyAccessDeniedHandler implements AccessDeniedHandler {
         errorLogger.log(ex, ErrorHttpMapping.statusOf(code), code, request.getMethod(), request.getRequestURI());
         writer.write(response, problem);
     }
+
+
 }
