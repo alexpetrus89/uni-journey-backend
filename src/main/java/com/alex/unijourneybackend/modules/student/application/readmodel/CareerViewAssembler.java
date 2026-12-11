@@ -70,9 +70,9 @@ public class CareerViewAssembler {
             career.getStatus().name(),
             current != null && career.equals(current),
             career.getEnrolledOn(),
-            career.getGraduation().map(Graduation::date).orElse(null),
-            career.getGraduation().map(Graduation::finalGrade).orElse(null),
-            career.getGraduation().map(Graduation::honors).orElse(false),
+            career.getGraduation().map(g -> g.date()).orElse(null),
+            career.getGraduation().map(g -> g.finalGrade()).orElse(null),
+            career.getGraduation().map(g -> g.honors()).orElse(false),
             earnedCfu,
             totalCfu);
     }
@@ -90,7 +90,7 @@ public class CareerViewAssembler {
         for (Student career : careers)
             // a degree course that no longer exists has no type (null): it counts as no bachelor
             types.put(career, degreeCoursePort.findById(Objects.requireNonNull(career.getDegreeCourseId()))
-                .map(DegreeCourse::getGraduationClass).orElse(null));
+                .map(degreeCourse -> degreeCourse.getGraduationClass()).orElse(null));
         return types;
     }
 }

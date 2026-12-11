@@ -65,7 +65,7 @@ public class CoursePersistenceMapper {
     /** Keeps the module rows in step with the aggregate: same id = same row. */
     private static void copyModules(Course c, CourseJpaEntity e) {
         Map<UUID, CourseModuleJpaEntity> existing = e.getModules().stream()
-            .collect(Collectors.toMap(CourseModuleJpaEntity::getId, Function.identity()));
+            .collect(Collectors.toMap(module -> module.getId(), Function.identity()));
         List<CourseModuleJpaEntity> rows = new ArrayList<>();
         for (CourseModule module : c.getModules()) {
             CourseModuleJpaEntity row = existing.getOrDefault(module.id().id(), new CourseModuleJpaEntity(module.id().id()));

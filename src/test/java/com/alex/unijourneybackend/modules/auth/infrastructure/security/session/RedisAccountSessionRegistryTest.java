@@ -70,7 +70,7 @@ class RedisAccountSessionRegistryTest {
         registry.endAllSessions(USERNAME);
         verify(sessions, never()).deleteById(anyString());
 
-        TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
+        TransactionSynchronizationManager.getSynchronizations().forEach(sync -> sync.afterCommit());
         verify(sessions).deleteById("s1");
     }
 

@@ -29,7 +29,7 @@ public class GetPendingRegistrationHandler implements QueryHandler<GetPendingReg
         if (query.token() == null || query.token().isBlank()) throw new InvalidActivationLinkException();
         return port.findByTokenHash(OneTimeTokens.hash(query.token()))
             .filter(pending -> !pending.isExpired(clock.instant()))
-            .map(PendingRegistration::data)
+            .map(pending -> pending.data())
             .orElseThrow(InvalidActivationLinkException::new);
     }
 }

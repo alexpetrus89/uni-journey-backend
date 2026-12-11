@@ -156,21 +156,21 @@ public final class Course {
         Objects.requireNonNull(newModules, "modules must not be null");
         if (newModules.isEmpty()) { this.modules = List.of(); return; }
         Guard.isTrue(newModules.size() >= MIN_MODULES, "an integrated course has at least " + MIN_MODULES + " modules");
-        Guard.isTrue(newModules.stream().mapToInt(CourseModule::cfu).sum() == cfu, "the modules' CFU must add up to the course's CFU");
-        Guard.isTrue(new HashSet<>(newModules.stream().map(CourseModule::position).toList()).size() == newModules.size(), "module positions must be distinct");
+        Guard.isTrue(newModules.stream().mapToInt(module -> module.cfu()).sum() == cfu, "the modules' CFU must add up to the course's CFU");
+        Guard.isTrue(new HashSet<>(newModules.stream().map(module -> module.position()).toList()).size() == newModules.size(), "module positions must be distinct");
         Guard.isTrue(new HashSet<>(newModules.stream().map(module -> module.name().toLowerCase()).toList()).size() == newModules.size(), "module names must be distinct");
         this.modules = sorted(newModules);
     }
 
     private static List<CourseModule> sorted(List<CourseModule> modules) {
-        return modules.stream().sorted(Comparator.comparingInt(CourseModule::position)).toList();
+        return modules.stream().sorted(Comparator.comparingInt(module -> module.position())).toList();
     }
 
     public void changeName(String name) { this.name = validateName(name); }
     public void changeType(CourseType type) { this.type = Objects.requireNonNull(type, "course type must not be null"); }
     public void changeCfu(Integer cfu) {
         Integer valid = validateCfu(cfu);
-        Guard.isTrue(!isIntegrated() || modules.stream().mapToInt(CourseModule::cfu).sum() == valid,
+        Guard.isTrue(!isIntegrated() || modules.stream().mapToInt(module -> module.cfu()).sum() == valid,
             "the CFU of an integrated course are the sum of its modules' CFU");
         this.cfu = valid;
     }

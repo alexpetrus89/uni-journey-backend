@@ -127,7 +127,7 @@ class AcceptModuleGradeTest {
         assertThat(saved.getValue().getGrade()).isEqualTo(27);   // (28*6 + 25*6) / 12 = 26.5 -> 27
         assertThat(second.isRecorded()).isTrue();
         assertThat(second.entry().modules()).hasSize(2);
-        assertThat(stored).allMatch(ModuleResult::isRecorded);
+        assertThat(stored).allMatch(r -> r.isRecorded());
     }
 
     @Test

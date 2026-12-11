@@ -32,7 +32,7 @@ public class CareerRegisters {
             ? Objects.requireNonNull(student.getRegister(), "Student register must not be null")
             // another career of the same student (e.g. the bachelor's booklet during the master)
             : studentPort.findCareers(student.getId()).stream()
-                .map(Student::getRegister)
+                .map(career -> career.getRegister())
                 .filter(own -> own.value().equals(register))
                 .findFirst()
                 .orElseThrow(() -> new NoSuchElementException("Career with register '%s' not found.".formatted(register)));

@@ -34,8 +34,8 @@ public record GradeSummary(
     public static GradeSummary of(Collection<Grade> grades) {
         Objects.requireNonNull(grades, "grades must not be null");
         int count = grades.size();
-        int sum = grades.stream().mapToInt(Grade::value).sum();
-        int cfu = grades.stream().filter(g -> g.cfu() != null).mapToInt(Grade::cfu).sum();
+        int sum = grades.stream().mapToInt(g -> g.value()).sum();
+        int cfu = grades.stream().filter(g -> g.cfu() != null).mapToInt(g -> g.cfu()).sum();
         int weightedSum = grades.stream().filter(g -> g.cfu() != null).mapToInt(g -> g.value() * g.cfu()).sum();
 
         BigDecimal arithmetic = count == 0 ? null : divide(sum, count);

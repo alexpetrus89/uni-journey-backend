@@ -27,7 +27,7 @@ public class PassedCoursesService implements PassedCoursesPort {
     @Transactional(readOnly = true)
     public Set<CourseId> passedCourseIds(Register register) {
         return port.findByRegister(Objects.requireNonNull(register, "register must not be null")).stream()
-            .map(Examination::getCourseId)
+            .map(exam -> exam.getCourseId())
             .filter(Objects::nonNull)   // a deleted course leaves only its name in the booklet
             .collect(Collectors.toUnmodifiableSet());
     }

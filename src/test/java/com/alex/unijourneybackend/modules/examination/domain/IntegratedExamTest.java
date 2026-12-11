@@ -150,7 +150,7 @@ class IntegratedExamTest {
 
             assertThat(examination.isWithHonors()).isTrue();
             assertThat(progress.isCompleteIn(AcademicYear.of(day))).isFalse();
-            assertThat(Set.copyOf(results).stream().allMatch(ModuleResult::isRecorded)).isTrue();
+            assertThat(Set.copyOf(results).stream().allMatch(r -> r.isRecorded())).isTrue();
         }
     }
 

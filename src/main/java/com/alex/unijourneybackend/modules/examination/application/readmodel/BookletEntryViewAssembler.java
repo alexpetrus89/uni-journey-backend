@@ -61,8 +61,8 @@ public class BookletEntryViewAssembler {
     public List<BookletEntryView> assembleAll(Collection<Examination> examinations, Collection<ModuleResult> moduleResults) {
         Lookups lookups = new Lookups();
         Map<ExaminationId, List<ModuleResult>> byEntry = moduleResults.stream()
-            .filter(ModuleResult::isRecorded)
-            .collect(Collectors.groupingBy(ModuleResult::getExaminationId));
+            .filter(r -> r.isRecorded())
+            .collect(Collectors.groupingBy(r -> r.getExaminationId()));
         return examinations
             .stream()
             .map(x -> build(x, lookups.course(x.getCourseId()), byEntry.getOrDefault(x.getId(), List.of()), lookups))
@@ -77,17 +77,17 @@ public class BookletEntryViewAssembler {
         Lookups lookups = new Lookups();
         Map<CourseId, List<ModuleResult>> pendingByCourse = moduleResults.stream()
             .filter(r -> !r.isRecorded())
-            .collect(Collectors.groupingBy(ModuleResult::getCourseId, LinkedHashMap::new, Collectors.toList()));
+            .collect(Collectors.groupingBy(r -> r.getCourseId(), LinkedHashMap::new, Collectors.toList()));
 
         return pendingByCourse.entrySet().stream()
             .map(entry -> {
                 Course course = lookups.course(entry.getKey());
                 if (course == null || !course.isIntegrated()) return null;   // course removed or no longer split
-                AcademicYear year = entry.getValue().stream().map(ModuleResult::getAcademicYear).max(Comparator.naturalOrder()).orElseThrow();
+                AcademicYear year = entry.getValue().stream().map(r -> r.getAcademicYear()).max(Comparator.naturalOrder()).orElseThrow();
                 return partial(course, IntegratedExamProgress.of(course, entry.getValue()), year, today, lookups);
             })
             .filter(Objects::nonNull)
-            .sorted(Comparator.comparing(PartialExamView::validUntil).thenComparing(PartialExamView::courseName))
+            .sorted(Comparator.<PartialExamView, LocalDate>comparing(p -> p.validUntil()).thenComparing(p -> p.courseName()))
             .toList();
     }
 
@@ -124,7 +124,7 @@ public class BookletEntryViewAssembler {
             x.isWithHonors(),
             x.getDate(),
             course == null ? null : lookups.degreeCourseName(course.getDegreeCourseId()),
-            modules.stream().sorted(Comparator.comparing(ModuleResult::getDate)).map(BookletEntryViewAssembler::moduleEntry).toList()
+            modules.stream().sorted(Comparator.comparing(r -> r.getDate())).map(BookletEntryViewAssembler::moduleEntry).toList()
         );
     }
 

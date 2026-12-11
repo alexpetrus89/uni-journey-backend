@@ -97,7 +97,7 @@ class GetCareerDocumentHandlerTest {
         assertThat(pdf.content()).containsExactly(1, 2, 3);
         ArgumentCaptor<CareerDocument> document = ArgumentCaptor.forClass(CareerDocument.class);
         verify(renderer).render(document.capture(), any());
-        assertThat(document.getValue().exams()).extracting(BookletEntryView::courseName).containsExactly("Analisi", "Reti");
+        assertThat(document.getValue().exams()).extracting(exam -> exam.courseName()).containsExactly("Analisi", "Reti");
         assertThat(document.getValue().grades().earnedCfu()).isEqualTo(18);
         assertThat(document.getValue().career().finalGrade()).isEqualTo(110);
         assertThat(document.getValue().career().honors()).isTrue();
