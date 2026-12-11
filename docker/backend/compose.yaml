@@ -19,7 +19,10 @@ services:
       # on the redis network the sentinels' answers (node IPs) are reachable as they are: no mapping
       REDIS_SENTINEL_NODES: sentinel-1:26379,sentinel-2:26379,sentinel-3:26379
       REDIS_ADDRESS_MAPPING: ""
-      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      # every node of the cluster with start.ps1 -HA (docker/kafka/compose.yaml)
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_INTERNAL_BOOTSTRAP:-kafka:9092}
+      KAFKA_TOPIC_REPLICATION_FACTOR: ${KAFKA_REPLICATION_FACTOR:-1}
+      KAFKA_TOPIC_MIN_INSYNC_REPLICAS: ${KAFKA_MIN_INSYNC_REPLICAS:-1}
       RABBITMQ_HOST: rabbitmq
       # dev profile: e-mails to Mailpit (docker/mailpit)
       MAIL_HOST: mailpit

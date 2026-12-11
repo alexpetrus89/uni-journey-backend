@@ -7,13 +7,17 @@
 #   .\start.ps1 -InfraOnly          # containers only, don't start Spring Boot
 #   .\start.ps1 -Clean              # rebuild target/ from scratch (after a pull that deletes or
 #                                   # renames classes or resources, e.g. a Flyway migration)
+#   .\start.ps1 -HA                 # high availability: Kafka as a 3-node cluster (replication 3,
+#                                   # min.insync.replicas 2) instead of a single node; own volumes.
+#                                   # See docs/runbooks/kafka-ha.md
 #
 # Vault is never unsealed automatically: if it's sealed the script tells you how and exits.
 
 param(
     [switch]$SkipObservability,
     [switch]$InfraOnly,
-    [switch]$Clean
+    [switch]$Clean,
+    [switch]$HA
 )
 
 $scriptDir = $PSScriptRoot
@@ -31,6 +35,34 @@ if (Test-Path $envFile) {
 }
 if (-not $SkipObservability) {
     $composeArgs += @("--profile", "observability")
+}
+
+# Kafka topology, read by docker/kafka/compose.yaml, docker/backend/compose.yaml and
+# application.properties. Set in both modes: $env: values outlive the script in this PowerShell
+# session, so a run without -HA must put the single-node values back.
+if ($HA) {
+    $composeArgs += @("--profile", "ha")
+    $env:KAFKA_QUORUM_VOTERS = "1@kafka:9093,2@kafka-2:9093,3@kafka-3:9093"
+    $env:KAFKA_REPLICATION_FACTOR = "3"
+    $env:KAFKA_MIN_INSYNC_REPLICAS = "2"
+    $env:KAFKA_DATA_VOLUME = "kafka_ha_1_data"
+    $env:KAFKA_INTERNAL_BOOTSTRAP = "kafka:9092,kafka-2:9092,kafka-3:9092"
+    $env:KAFKA_BOOTSTRAP_SERVERS = "localhost:29092,localhost:29093,localhost:29094"
+} else {
+    $env:KAFKA_QUORUM_VOTERS = "1@kafka:9093"
+    $env:KAFKA_REPLICATION_FACTOR = "1"
+    $env:KAFKA_MIN_INSYNC_REPLICAS = "1"
+    $env:KAFKA_DATA_VOLUME = "kafka_kafka_data"
+    $env:KAFKA_INTERNAL_BOOTSTRAP = "kafka:9092"
+    $env:KAFKA_BOOTSTRAP_SERVERS = "localhost:29092"
+}
+# the backend on the host reads the topic settings under these names (application.properties)
+$env:KAFKA_TOPIC_REPLICATION_FACTOR = $env:KAFKA_REPLICATION_FACTOR
+$env:KAFKA_TOPIC_MIN_INSYNC_REPLICAS = $env:KAFKA_MIN_INSYNC_REPLICAS
+if (-not $HA) {
+    # back from a -HA run: the other two cluster nodes would keep looking for their quorum.
+    # Their containers go, their volumes stay (the next -HA run finds the cluster's data again).
+    & docker @composeArgs --profile ha rm --stop --force kafka-2 kafka-3 2>$null | Out-Null
 }
 
 function Invoke-Compose {
@@ -238,6 +270,7 @@ Write-Host ""
 Write-Host "✅ All containers are healthy:"
 Write-Host "   Nginx (app)   http://localhost"
 Write-Host "   Kafka UI      http://localhost:9090"
+Write-Host ("   Kafka         " + $(if ($HA) { "3-node cluster (kafka, kafka-2, kafka-3)" } else { "single node" }))
 Write-Host "   RabbitMQ UI   http://localhost/observability/rabbitmq/"
 Write-Host "   Mailpit       http://localhost:8025 (every e-mail sent in dev)"
 Write-Host "   Vault UI      http://localhost:8200"

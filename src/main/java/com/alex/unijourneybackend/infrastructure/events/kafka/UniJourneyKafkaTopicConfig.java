@@ -4,6 +4,7 @@ import java.util.Objects;
 
 import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.common.TopicPartition;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.config.TopicBuilder;
@@ -15,8 +16,24 @@ import org.springframework.kafka.support.ExponentialBackOffWithMaxRetries;
 @Configuration
 public class UniJourneyKafkaTopicConfig {
 
-    private static final int PARTITIONS = 3;
-    private static final int REPLICAS = 1;
+    /** 1 on the single local node, 3 on the cluster (docker/kafka/compose.yaml, start.ps1 -HA). */
+    private final int replicas;
+    /** With acks=all a write is acknowledged once this many replicas have it: 2 of 3 tolerates one node down. */
+    private final int minInsyncReplicas;
+
+    public UniJourneyKafkaTopicConfig(
+        @Value("${app.kafka.topics.replication-factor:1}") int replicas,
+        @Value("${app.kafka.topics.min-insync-replicas:1}") int minInsyncReplicas
+    ) {
+        if (replicas < 1 || minInsyncReplicas < 1 || minInsyncReplicas > replicas)
+            throw new IllegalArgumentException("Kafka topics: need 1 <= min.insync.replicas (%d) <= replicas (%d)"
+                .formatted(minInsyncReplicas, replicas));
+        this.replicas = replicas;
+        this.minInsyncReplicas = minInsyncReplicas;
+    }
+
+    static final int PARTITIONS = 3;
+    static final String MIN_INSYNC_REPLICAS = "min.insync.replicas";
 
     private static final int MAX_RETRIES = 5;
     private static final long INITIAL_BACKOFF_MS = 1_000L;
@@ -29,7 +46,8 @@ public class UniJourneyKafkaTopicConfig {
         return TopicBuilder
             .name(KafkaTopics.DOMAIN_EVENTS)
             .partitions(PARTITIONS)
-            .replicas(REPLICAS)
+            .replicas(replicas)
+            .config(MIN_INSYNC_REPLICAS, String.valueOf(minInsyncReplicas))
             .build();
     }
 
@@ -40,7 +58,8 @@ public class UniJourneyKafkaTopicConfig {
         return TopicBuilder
             .name(KafkaTopics.DOMAIN_EVENTS_DLT)
             .partitions(PARTITIONS)
-            .replicas(REPLICAS)
+            .replicas(replicas)
+            .config(MIN_INSYNC_REPLICAS, String.valueOf(minInsyncReplicas))
             .build();
     }
 

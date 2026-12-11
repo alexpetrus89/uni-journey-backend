@@ -25,7 +25,8 @@ Use the Maven wrapper, not a system `mvn`, on Windows: `.\mvnw.cmd` (bash: `./mv
 - Run the app with the full local stack (brings up Vault, Postgres, Redis, Kafka(+UI), RabbitMQ, Nginx
   and the observability stack from `docker/compose.yaml`, waits for health, then
   launches Spring Boot): `.\start.ps1` (`-SkipObservability`, `-InfraOnly` to skip Spring Boot,
-  `-Clean` to rebuild `target/` after a pull that deletes or renames classes/migrations)
+  `-Clean` to rebuild `target/` after a pull that deletes or renames classes/migrations,
+  `-HA` for the high-availability topology: Kafka as a 3-node cluster)
 - Containers only: `docker compose -f docker/compose.yaml [--profile observability] [--profile app] up -d --wait`
   (`app` = backend built from the root `Dockerfile`)
 - Native image build (GraalVM, `native` Maven profile): `.\mvnw.cmd -Pnative native:compile`
@@ -41,7 +42,8 @@ Tests (`src/test/java`):
   `RedisAclIntegrationTest`: the real ACL file; `RedisSentinelFailoverIntegrationTest`: a real
   failover with the real templates and entrypoints),
   Postgres (`UserFailedLoginIntegrationTest`), RabbitMQ (`StompRelayMultiInstanceIntegrationTest`:
-  two Spring instances share one broker).
+  two Spring instances share one broker), Kafka (`KafkaClusterFailoverIntegrationTest`: a 3-node
+  KRaft cluster loses a partition leader, acks=all writes go on).
 - `architecture/EndpointAccessMappingTest` fails when a controller endpoint is missing from
   `paths-by-role-mappings.json` (security denies unlisted paths).
 - `UniJourneyBackendApplicationTests` loads the full context and needs the whole local stack.
@@ -235,6 +237,11 @@ degree courses on the Politecnico di Bari 2025/26 plans (one curriculum each).
   `docker/vault/setup-redis.ps1`): the backend user may touch only `unijourney:*` keys and no
   `@dangerous` command, so every key the backend writes must start with `unijourney:` (cache keys
   get `unijourney:cache:`) and never use `KEYS`. Runbook: `docs/runbooks/redis-sentinel.md`.
+- Kafka runs as one node by default or as a 3-node KRaft cluster with `start.ps1 -HA` (profile `ha`
+  in `docker/kafka/compose.yaml`, own volumes): `KAFKA_*` variables pick the topology for Compose and
+  the backend (`spring.kafka.bootstrap-servers`, `app.kafka.topics.replication-factor` /
+  `min-insync-replicas`: 1/1 or 3/2, applied when a topic is created). Producer `acks=all` + idempotence.
+  Runbook: `docs/runbooks/kafka-ha.md`.
 - Caching: Redis `CacheManager` in `infrastructure/cache/redis`; cache read models (records),
   not domain objects or web DTOs.
 - Secrets (DB, mail, OAuth2, Redis, etc.) are sourced from HashiCorp Vault
