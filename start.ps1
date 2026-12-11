@@ -185,7 +185,7 @@ Write-Host "🔓 Vault is unsealed."
 
 Invoke-Compose @("up", "-d", "--wait", "--wait-timeout", "$waitTimeoutSeconds", "vault-proxy")
 
-$proxyOk = Wait-Until -Label "Vault Proxy secret access" -Check { Test-VaultProxySecretAccess }
+$proxyOk = Wait-Until -Label "Vault Proxy secret access" -Check { Test-VaultProxySecretAccess } -Retries 60   # 120s: after an unseal, auto-auth may need a while
 if (-not $proxyOk) {
     Write-Host ""
     Write-Host "🛑 Vault Proxy cannot read secret/uni-journey/backend. Check the AppRole role-id /"

@@ -9,7 +9,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
 import com.alex.unijourneybackend.modules.examination.application.port.out.ExaminationRepositoryPort;
-import com.alex.unijourneybackend.modules.examination.domain.model.Examination;
 import com.alex.unijourneybackend.modules.student.application.port.out.PassedCoursesPort;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
 
@@ -26,9 +25,12 @@ public class PassedCoursesService implements PassedCoursesPort {
     @Override
     @Transactional(readOnly = true)
     public Set<CourseId> passedCourseIds(Register register) {
-        return port.findByRegister(Objects.requireNonNull(register, "register must not be null")).stream()
-            .map(exam -> exam.getCourseId())
-            .filter(Objects::nonNull)   // a deleted course leaves only its name in the booklet
+        return port
+            .findByRegister(Objects.requireNonNull(register, "register must not be null")).stream()
+            .map(exam -> exam.getCourseId()) // NOSONAR java:S1612
+            .filter(Objects::nonNull) // a deleted course leaves only its name in the booklet
             .collect(Collectors.toUnmodifiableSet());
     }
+
+
 }
