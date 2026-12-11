@@ -296,5 +296,6 @@ if (-not $env:SPRING_PROFILES_ACTIVE) { $env:SPRING_PROFILES_ACTIVE = "dev,redis
 if (-not $env:TRACING_EXPORT_ENABLED) { $env:TRACING_EXPORT_ENABLED = if ($SkipObservability) { "false" } else { "true" } }
 # Incremental build by default: the compiler skips unchanged sources. Files deleted from src/ stay
 # in target/ (a stale bean, an old migration Flyway would still see) until a -Clean run.
-$goals = if ($Clean) { @("clean", "spring-boot:run") } else { @("spring-boot:run") }
+# [string[]]: a single goal would otherwise collapse into a string, which @goals splits into characters
+[string[]]$goals = if ($Clean) { @("clean", "spring-boot:run") } else { @("spring-boot:run") }
 & "$scriptDir\mvnw.cmd" @goals
