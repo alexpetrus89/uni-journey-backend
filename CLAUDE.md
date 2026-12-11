@@ -24,7 +24,8 @@ Use the Maven wrapper, not a system `mvn`, on Windows: `.\mvnw.cmd` (bash: `./mv
   `.\mvnw.cmd spring-boot:run`
 - Run the app with the full local stack (brings up Vault, Postgres, Redis, Kafka(+UI), RabbitMQ, Nginx
   and the observability stack from `docker/compose.yaml`, waits for health, then
-  launches Spring Boot): `.\start.ps1` (`-SkipObservability`, `-InfraOnly` to skip Spring Boot)
+  launches Spring Boot): `.\start.ps1` (`-SkipObservability`, `-InfraOnly` to skip Spring Boot,
+  `-Clean` to rebuild `target/` after a pull that deletes or renames classes/migrations)
 - Containers only: `docker compose -f docker/compose.yaml [--profile observability] [--profile app] up -d --wait`
   (`app` = backend built from the root `Dockerfile`)
 - Native image build (GraalVM, `native` Maven profile): `.\mvnw.cmd -Pnative native:compile`

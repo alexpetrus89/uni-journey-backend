@@ -30,11 +30,6 @@ public interface NotificationRepositoryPort {
     PageResult<Notification> findUnreadActiveByUserId(UserId userId, LocalDateTime now, PageQuery page);
 
 
-    /**
-     * Save notification.
-     * @param notification
-     * @return Notification
-     */
     /** Every notification of a user, newest first (personal data export). */
     List<Notification> findAllByUserId(UserId userId);
 

@@ -5,12 +5,15 @@
 #   .\start.ps1                     # Vault, Postgres, Redis, Kafka(+UI), RabbitMQ, Mailpit, Nginx, observability, Spring Boot
 #   .\start.ps1 -SkipObservability  # same, without Loki/Alloy/Tempo/Prometheus/cAdvisor/Grafana/redis-exporter
 #   .\start.ps1 -InfraOnly          # containers only, don't start Spring Boot
+#   .\start.ps1 -Clean              # rebuild target/ from scratch (after a pull that deletes or
+#                                   # renames classes or resources, e.g. a Flyway migration)
 #
 # Vault is never unsealed automatically: if it's sealed the script tells you how and exits.
 
 param(
     [switch]$SkipObservability,
-    [switch]$InfraOnly
+    [switch]$InfraOnly,
+    [switch]$Clean
 )
 
 $scriptDir = $PSScriptRoot
@@ -258,4 +261,7 @@ Set-Location $scriptDir
 if (-not $env:SPRING_PROFILES_ACTIVE) { $env:SPRING_PROFILES_ACTIVE = "dev,redis-sentinel" }
 # traces go to Tempo only when it runs (observability profile)
 if (-not $env:TRACING_EXPORT_ENABLED) { $env:TRACING_EXPORT_ENABLED = if ($SkipObservability) { "false" } else { "true" } }
-& "$scriptDir\mvnw.cmd" clean spring-boot:run
+# Incremental build by default: the compiler skips unchanged sources. Files deleted from src/ stay
+# in target/ (a stale bean, an old migration Flyway would still see) until a -Clean run.
+$goals = if ($Clean) { @("clean", "spring-boot:run") } else { @("spring-boot:run") }
+& "$scriptDir\mvnw.cmd" @goals

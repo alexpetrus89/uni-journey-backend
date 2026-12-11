@@ -74,7 +74,7 @@ public class UniJourneyWebSocketConfig implements WebSocketMessageBrokerConfigur
                 + "from Vault: docker/vault/setup-rabbitmq.ps1), or set WEBSOCKET_BROKER=simple for a single instance");
     }
 
-    boolean usesRelay() {
+    private boolean usesRelay() {
         return broker.equals("relay");
     }
 

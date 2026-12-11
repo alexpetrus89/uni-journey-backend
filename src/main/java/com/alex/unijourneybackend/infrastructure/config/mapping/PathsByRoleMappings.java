@@ -12,7 +12,7 @@ import jakarta.validation.constraints.NotEmpty;
 @ConfigurationProperties(prefix = "unijourney.security.paths")
 public record PathsByRoleMappings(
     @NotEmpty List<String> publicUrls,
-    /** Any logged-in account, also with no active role (e.g. choosing the role, adding a profile). */
+    // Any logged-in account, also with no active role (e.g. choosing the role, adding a profile).
     @NotEmpty List<String> authenticatedUrls,
     @NotEmpty List<String> adminUrls,
     @NotEmpty List<String> studentUrls,
