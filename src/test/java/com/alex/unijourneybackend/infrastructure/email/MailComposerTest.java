@@ -53,6 +53,17 @@ class MailComposerTest {
     }
 
     @Test
+    void accountSetup() {
+        RenderedEmail email = composer.compose("account-setup",
+            Map.of("firstName", "Anna", "link", "https://uni.example/reset-password?setup=1&token=t", "hours", 72));
+
+        assertThat(email.subject()).isEqualTo("Your UniJourney account is ready - choose your password");
+        assertComplete(email);
+        assertThat(email.text()).startsWith("Hello Anna,").contains("administration has created your UniJourney account")
+            .contains("https://uni.example/reset-password?setup=1&token=t").contains("expires in 72 hours");
+    }
+
+    @Test
     void userDataIsEscapedInTheHtml() {
         RenderedEmail email = composer.compose("registration-tax-code-in-use", Map.of("firstName", "<script>x</script>"));
 

@@ -36,8 +36,9 @@ public class ProfessorRegister extends AbstractRegistrationApplicationService {
         this.profiles = profiles;
     }
 
+    /** Public registration with invitation: the password is the one chosen by the professor. */
     public RegistrationResult register(RegisterProfessorCommand command) {
-        User account = accounts.open(new NewAccount(
+        return createAccount(new NewAccount(
             command.username(),
             command.password(),
             command.firstName(),
@@ -48,7 +49,12 @@ public class ProfessorRegister extends AbstractRegistrationApplicationService {
             command.city(),
             command.country(),
             command.zip(),
-            command.phone()), RoleType.PROFESSOR);
+            command.phone()));
+    }
+
+    /** A null password: created by an admin, the professor chooses it from the e-mailed link. */
+    public RegistrationResult createAccount(NewAccount data) {
+        User account = accounts.open(data, RoleType.PROFESSOR);
 
         Professor professor = profiles.createProfile(account.getId());
         publishPendingDomainEvents(account);

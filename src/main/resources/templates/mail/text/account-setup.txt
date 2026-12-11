@@ -1,0 +1,10 @@
+[(#{mail.greeting(${firstName})})]
+
+[(#{mail.account-setup.intro})]
+
+[(${link})]
+
+[(#{mail.account-setup.expiry(${hours})})]
+
+--
+[(#{mail.footer})]

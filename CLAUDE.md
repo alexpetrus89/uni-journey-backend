@@ -209,6 +209,11 @@ degree courses on the Politecnico di Bari 2025/26 plans (one curriculum each).
   e-mail (template `notification`), stored on the delivery (`html_body`, V19) for the retries.
   Tests: `MailComposerTest`, `TemplateNotificationContentRendererTest` (every key renders),
   `MailDeliveryGreenMailTest` (real SMTP, GreenMail).
+- Admins create professors and other admins without a password (`StaffAccountRequest`,
+  `POST /api/v1/professors`, `POST /api/v1/admins`): the account gets a random secret nobody knows
+  and `UserRegisteredEvent.passwordSetupRequired`; the password module (`PasswordSetupRequestedHandler`)
+  e-mails a one-time link (template `account-setup`, 72h) to `/reset-password?setup=1&token=`, consumed
+  by the reset flow. Expired link: "Forgot password" works the same.
 - Password reset tokens are stored as SHA-256 (`OneTimeTokens`, V17); the plain token only travels
   in the e-mail, which is why that e-mail is sent directly (`@Async`) and not through the outbox.
 - Retries: Spring Framework's `@Retryable` (`org.springframework.resilience.annotation`, enabled by

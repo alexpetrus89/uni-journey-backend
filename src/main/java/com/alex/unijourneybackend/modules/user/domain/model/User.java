@@ -127,6 +127,16 @@ public class User implements HasDomainEvents {
     // =========================
     // Password management
     // =========================
+    /**
+     * A new account created by an administrator: the stored password is a random secret nobody
+     * knows, and the holder chooses the real one from a link sent by e-mail (see the
+     * {@link UserRegisteredEvent} flag).
+     */
+    public void requirePasswordSetup() {
+        domainEvents.replaceAll(event ->
+            event instanceof UserRegisteredEvent registered ? registered.withPasswordSetupRequired() : event);
+    }
+
     public void changePassword(PasswordEncoderPort encoder, PasswordRuleEngine ruleEngine, String raw) {
         credentials.changePassword(encoder, ruleEngine, raw);
         registerEvent(PasswordChangedEvent.create(id.toString(), username, primaryRole()));

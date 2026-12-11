@@ -10,8 +10,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
 /**
- * Registrazione pubblica di un professore. E' un comando distinto da {@link RegisterProfessorCommand}
- * (usato dall'admin): l'obbligo dell'invito e' nel tipo, non in un campo che il client potrebbe omettere.
+ * Registrazione pubblica di un professore: i dati e la password scelta sono in {@link RegisterProfessorCommand},
+ * il codice d'invito e' a parte: l'obbligo dell'invito e' nel tipo, non in un campo che il client potrebbe omettere.
  */
 public record RegisterInvitedProfessorCommand(
     @NotNull @Valid

@@ -76,7 +76,7 @@ class NotificationContentKeysTest {
     @Test
     void keysOfTheOtherHandlersExist() {
         for (String key : List.of("password-changed", "password-reset", "study-plan-updated", "user-registered",
-                "user-deleted", "account-locked.owner")) {
+                "user-registered.by-administrator", "user-deleted", "account-locked.owner")) {
             assertThat(text(NotificationContent.of(key))).as(key).isNotBlank();
         }
         assertThat(text(NotificationContent.of("account-locked.admin", "x@example.com"))).isEqualTo("Account locked: x@example.com");

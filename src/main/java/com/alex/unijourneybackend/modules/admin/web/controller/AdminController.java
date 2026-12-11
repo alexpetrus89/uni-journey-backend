@@ -30,7 +30,7 @@ import com.alex.unijourneybackend.modules.admin.application.readmodel.AdminView;
 import com.alex.unijourneybackend.modules.admin.web.model.AdminModel;
 import com.alex.unijourneybackend.modules.user.application.readmodel.RegistrationResult;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
-import com.alex.unijourneybackend.modules.user.web.dto.request.RegistrationRequest;
+import com.alex.unijourneybackend.modules.user.web.dto.request.StaffAccountRequest;
 import com.alex.unijourneybackend.modules.admin.web.mapper.AdminRegistrationMapper;
 
 import jakarta.validation.Valid;
@@ -70,9 +70,12 @@ public class AdminController {
         return ResponseEntity.ok(toModel(queryBus.dispatch(new GetAdminByIdQuery(id))));
     }
 
-    /** Creates the account; the response links to it ({@code self}, also in the Location header). */
+    /**
+     * Creates the account without password: the new admin chooses it from the e-mailed link. The
+     * response links to it ({@code self}, also in the Location header).
+     */
     @PostMapping
-    public ResponseEntity<EntityModel<RegistrationResult>> register(@Valid @RequestBody RegistrationRequest request) {
+    public ResponseEntity<EntityModel<RegistrationResult>> register(@Valid @RequestBody StaffAccountRequest request) {
         RegistrationResult result = commandBus.dispatch(mapper.toCommand(request));
         EntityModel<RegistrationResult> model = EntityModel.of(result, linkTo(methodOn(AdminController.class).getById(new UserId(result.id()))).withSelfRel());
         return ResponseEntity.created(model.getRequiredLink("self").toUri()).body(model);

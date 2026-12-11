@@ -44,7 +44,7 @@ public class RegisterAdminHandler
     public RegistrationResult handle(RegisterAdminCommand command) {
         User account = accounts.open(new NewAccount(
             command.username(),
-            command.password(),
+            null,   // chosen by the new admin from the e-mailed link
             command.firstName(),
             command.lastName(),
             command.dob(),

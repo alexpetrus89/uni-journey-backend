@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.alex.unijourneybackend.common.application.port.out.AccountSessionsPort;
+import com.alex.unijourneybackend.common.application.token.OneTimeTokens;
 import com.alex.unijourneybackend.modules.password_policy.domain.policy.PasswordRuleEngine;
 import com.alex.unijourneybackend.modules.user.application.api.AccountDirectory;
 import com.alex.unijourneybackend.modules.user.application.api.AccountManagement;
@@ -131,7 +132,13 @@ public class AccountService implements AccountDirectory, AccountManagement {
             role,
             new Address(data.street(), data.city(), data.country(), data.zip()));
         user.changePhone(new PhoneNumber(data.phone()));
-        user.encodePassword(encoder, ruleEngine, data.password());
+        if (data.password() == null) {
+            // created by an administrator: nobody may know the password, the holder sets it by e-mail
+            user.encodePassword(encoder, ruleEngine, unknownPassword());
+            user.requirePasswordSetup();
+        } else {
+            user.encodePassword(encoder, ruleEngine, data.password());
+        }
         return port.create(user);   // same instance: the UserRegisteredEvent stays on it
     }
 
@@ -205,4 +212,12 @@ public class AccountService implements AccountDirectory, AccountManagement {
     }
 
 
+
+    /**
+     * 256 random bits, never shown nor stored in clear: it only fills the credentials until the
+     * holder chooses a password. The fixed prefix satisfies the policy's character classes.
+     */
+    static String unknownPassword() {
+        return "Aa1!" + OneTimeTokens.newToken();
+    }
 }
