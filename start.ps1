@@ -5,8 +5,9 @@
 #   .\start.ps1                     # Vault, Postgres, Redis, Kafka(+UI), RabbitMQ, Mailpit, Nginx, observability, Spring Boot
 #   .\start.ps1 -SkipObservability  # same, without Loki/Alloy/Tempo/Prometheus/cAdvisor/Grafana/redis-exporter
 #   .\start.ps1 -InfraOnly          # containers only, don't start Spring Boot
-#   .\start.ps1 -Clean              # rebuild target/ from scratch (after a pull that deletes or
-#                                   # renames classes or resources, e.g. a Flyway migration)
+#   .\start.ps1 -Fast               # skip "mvn clean": incremental build, faster. Only when nothing
+#                                   # else (IDE, a pull deleting or renaming classes or migrations)
+#                                   # has touched target/ since the last full build
 #   .\start.ps1 -HA                 # high availability: Kafka as a 3-node cluster (replication 3,
 #                                   # min.insync.replicas 2) instead of a single node; own volumes.
 #                                   # See docs/runbooks/kafka-ha.md
@@ -16,7 +17,7 @@
 param(
     [switch]$SkipObservability,
     [switch]$InfraOnly,
-    [switch]$Clean,
+    [switch]$Fast,
     [switch]$HA
 )
 
@@ -294,8 +295,10 @@ Set-Location $scriptDir
 if (-not $env:SPRING_PROFILES_ACTIVE) { $env:SPRING_PROFILES_ACTIVE = "dev,redis-sentinel" }
 # traces go to Tempo only when it runs (observability profile)
 if (-not $env:TRACING_EXPORT_ENABLED) { $env:TRACING_EXPORT_ENABLED = if ($SkipObservability) { "false" } else { "true" } }
-# Incremental build by default: the compiler skips unchanged sources. Files deleted from src/ stay
-# in target/ (a stale bean, an old migration Flyway would still see) until a -Clean run.
+# "clean" by default: an incremental build trusts whatever is in target/. An IDE compiling into
+# target/classes without the MapStruct processor leaves no *MapperImpl ("No qualifying bean of type
+# UserMapper") and Maven still says "Nothing to compile"; files deleted from src/ (a bean, a Flyway
+# migration) stay in target/ too. -Fast skips it when you know target/ is Maven's own.
 # [string[]]: a single goal would otherwise collapse into a string, which @goals splits into characters
-[string[]]$goals = if ($Clean) { @("clean", "spring-boot:run") } else { @("spring-boot:run") }
+[string[]]$goals = if ($Fast) { @("spring-boot:run") } else { @("clean", "spring-boot:run") }
 & "$scriptDir\mvnw.cmd" @goals

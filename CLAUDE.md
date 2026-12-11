@@ -25,7 +25,8 @@ Use the Maven wrapper, not a system `mvn`, on Windows: `.\mvnw.cmd` (bash: `./mv
 - Run the app with the full local stack (brings up Vault, Postgres, Redis, Kafka(+UI), RabbitMQ, Nginx
   and the observability stack from `docker/compose.yaml`, waits for health, then
   launches Spring Boot): `.\start.ps1` (`-SkipObservability`, `-InfraOnly` to skip Spring Boot,
-  `-Clean` to rebuild `target/` after a pull that deletes or renames classes/migrations,
+  `-Fast` to skip `mvn clean` when `target/` is Maven's own: an IDE compiling into it without the
+  MapStruct processor leaves no `*MapperImpl`,
   `-HA` for the high-availability topology: Kafka as a 3-node cluster)
 - Containers only: `docker compose -f docker/compose.yaml [--profile observability] [--profile app] up -d --wait`
   (`app` = backend built from the root `Dockerfile`)
