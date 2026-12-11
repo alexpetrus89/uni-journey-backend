@@ -62,7 +62,7 @@ public class UniJourneySystemManager {
         Thread.ofPlatform().name("unijourney-stop").daemon(false).start(() -> {
             try {
                 Thread.sleep(DELAY);
-            } catch (InterruptedException e) {
+            } catch (InterruptedException _) {
                 Thread.currentThread().interrupt();
             }
             int code = SpringApplication.exit(context, () -> exitCode);
