@@ -44,9 +44,10 @@ public class StudentTypeMapper {
             entity.setEnrolledOn(student.getEnrolledOn());
         }
         entity.setStatus(student.getStatus());
-        entity.setGraduatedOn(student.getGraduation().map(Graduation::date).orElse(null));
-        entity.setFinalGrade(student.getGraduation().map(Graduation::finalGrade).orElse(null));
-        entity.setFinalHonors(student.getGraduation().map(Graduation::honors).orElse(false));
+        Graduation graduation = student.getGraduation().orElse(null);
+        entity.setGraduatedOn(graduation == null ? null : graduation.date());
+        entity.setFinalGrade(graduation == null ? null : graduation.finalGrade());
+        entity.setFinalHonors(graduation != null && graduation.honors());
         entity.setRegister(new RegisterEmbeddable(student.getRegister().value()));
         entity.setDegreeCourseId(student.getDegreeCourseId().id());
 

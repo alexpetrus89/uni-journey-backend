@@ -124,7 +124,7 @@ public class StudentPersistenceAdapter implements StudentRepositoryPort {
             "Database error while deleting student with id '%s'.".formatted(student.getId()),
             () -> {
                 // the profile goes as a whole: every career of the account
-                repository.findByAccountIdOrderByEnrolledOnDescRegister_ValueDesc(student.getId().id()).forEach(StudentJpaEntity::markDeleted);
+                repository.findByAccountIdOrderByEnrolledOnDescRegister_ValueDesc(student.getId().id()).forEach(entity -> Objects.requireNonNull(entity).markDeleted());
                 repository.flush();
             });
     }

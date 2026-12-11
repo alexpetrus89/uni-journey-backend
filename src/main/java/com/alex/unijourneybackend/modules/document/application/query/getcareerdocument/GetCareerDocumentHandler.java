@@ -26,7 +26,6 @@ import com.alex.unijourneybackend.modules.examination.application.readmodel.Book
 import com.alex.unijourneybackend.modules.examination.application.readmodel.BookletEntryViewAssembler;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
-import com.alex.unijourneybackend.modules.student.domain.valueobject.Graduation;
 import com.alex.unijourneybackend.modules.user.application.api.AccountDirectory;
 import com.alex.unijourneybackend.modules.user.application.api.AccountSummary;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
@@ -91,7 +90,7 @@ public class GetCareerDocumentHandler implements QueryHandler<GetCareerDocumentQ
         LocalDate today = LocalDate.now(clock);
         List<BookletEntryView> exams = bookletAssembler.assembleAll(examinations.findByRegister(career.getRegister()))
             .stream()
-            .sorted(Comparator.comparing(BookletEntryView::date, Comparator.nullsLast(Comparator.naturalOrder())))
+            .sorted(Comparator.comparing((BookletEntryView exam) -> exam.date(), Comparator.nullsLast(Comparator.naturalOrder()))) // NOSONAR java:S1612
             .toList();
         GradeSummary grades = GradeSummary.of(exams.stream()
             .filter(exam -> exam.grade() != null)
@@ -124,9 +123,9 @@ public class GetCareerDocumentHandler implements QueryHandler<GetCareerDocumentQ
             career.getEnrolledOn(),
             current.toString(),
             current.yearOfCourseSince(AcademicYear.of(career.getEnrolledOn())),
-            career.getGraduation().map(Graduation::date).orElse(null),
-            career.getGraduation().map(Graduation::finalGrade).orElse(null),
-            career.getGraduation().map(Graduation::honors).orElse(false),
+            career.getGraduation().map(g -> g.date()).orElse(null), // NOSONAR java:S1612
+            career.getGraduation().map(g -> g.finalGrade()).orElse(null), // NOSONAR java:S1612
+            career.getGraduation().map(g -> g.honors()).orElse(false), // NOSONAR java:S1612
             planCfu);
     }
 }
