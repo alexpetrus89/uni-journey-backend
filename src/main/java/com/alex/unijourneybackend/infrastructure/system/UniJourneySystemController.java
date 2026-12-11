@@ -41,13 +41,23 @@ public class UniJourneySystemController {
 
     /**
      * Gate for the monitoring tools (Grafana, Prometheus, Alloy) behind nginx {@code auth_request}:
-     * reaching this method means the session acts as ADMIN (see paths-by-role-mappings.json),
-     * otherwise Spring Security answers 401/403 and nginx refuses the request.
+     * reaching this method means the session acts as an ADMIN with the MONITORING permission
+     * (AdminAreaAuthorizationManager), otherwise Spring Security answers 401/403 and nginx refuses the request.
      * The username goes back to Grafana through its auth proxy (single sign-on).
      */
     @GetMapping("/observability/authorize")
     public ResponseEntity<Void> authorizeObservability(Authentication authentication) {
         return ResponseEntity.noContent().header("X-Auth-User", authentication.getName()).build();
+    }
+
+    /**
+     * Gate for the Vault UI behind nginx {@code auth_request} ({@code /vault/}, {@code /ui/},
+     * {@code /v1/}): the super admin's only (AdminAreaAuthorizationManager). Vault still asks for
+     * its own login afterwards: this only decides who may see the login page.
+     */
+    @GetMapping("/vault/authorize")
+    public ResponseEntity<Void> authorizeVault() {
+        return ResponseEntity.noContent().build();
     }
 
     /**

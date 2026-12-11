@@ -1,6 +1,7 @@
 package com.alex.unijourneybackend.modules.admin.application.command.register;
 
 import java.time.LocalDate;
+import java.util.Set;
 
 import com.alex.unijourneybackend.common.application.audit.AuditTarget;
 import com.alex.unijourneybackend.common.application.audit.Audited;
@@ -8,6 +9,7 @@ import com.alex.unijourneybackend.common.application.bus.command.Command;
 import com.alex.unijourneybackend.common.validation.annotation.ValidBirthDate;
 import com.alex.unijourneybackend.common.validation.annotation.ValidCountry;
 import com.alex.unijourneybackend.common.validation.annotation.ValidTaxCode;
+import com.alex.unijourneybackend.modules.admin.domain.model.AdminPermission;
 import com.alex.unijourneybackend.modules.user.application.readmodel.RegistrationResult;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.PhoneNumber;
@@ -18,7 +20,10 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
-/** An admin creates another admin, without password: the new admin chooses it from the e-mailed link. */
+/**
+ * The super admin creates another admin, without password (the new admin chooses it from the e-mailed
+ * link) and with the panels he may use.
+ */
 public record RegisterAdminCommand(
 
     @NotBlank(message = "username is required")
@@ -58,7 +63,10 @@ public record RegisterAdminCommand(
 
     @NotBlank(message = "Phone number is required")
     @Pattern(regexp = PhoneNumber.REGEX, message = PhoneNumber.FORMAT_MESSAGE)
-    String phone
+    String phone,
+
+    /** Panels the new admin may use, chosen by the super admin (none: an empty set). */
+    Set<AdminPermission> permissions
 ) implements Command<RegistrationResult>, Audited {
 
     @Override

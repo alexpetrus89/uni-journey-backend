@@ -13,6 +13,8 @@ import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -42,6 +44,8 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 
+import com.alex.unijourneybackend.modules.admin.application.api.AdminAccessView;
+import com.alex.unijourneybackend.modules.auth.infrastructure.security.authorization.AdminAreaAuthorizationManager;
 import com.alex.unijourneybackend.infrastructure.config.paths.UniJourneyPathsConfig;
 import com.alex.unijourneybackend.infrastructure.web.error.ErrorLogger;
 import com.alex.unijourneybackend.infrastructure.web.error.ProblemDetailFactory;
@@ -153,6 +157,9 @@ class AuthorizationRulesTest {
         new Endpoint(HttpMethod.POST, "/api/v1/admins", Access.ADMIN),
         new Endpoint(HttpMethod.GET, "/api/v1/admins/1", Access.ADMIN),
         new Endpoint(HttpMethod.DELETE, "/api/v1/admins/1", Access.ADMIN),
+        new Endpoint(HttpMethod.PUT, "/api/v1/admins/1/permissions", Access.ADMIN),
+        new Endpoint(HttpMethod.GET, "/api/v1/me/admin-access", Access.AUTHENTICATED),
+        new Endpoint(HttpMethod.GET, "/api/v1/system/vault/authorize", Access.ADMIN),
         new Endpoint(HttpMethod.GET, "/api/v1/students", Access.ADMIN),
         new Endpoint(HttpMethod.POST, "/api/v1/students", Access.ADMIN),
         new Endpoint(HttpMethod.GET, "/api/v1/students/1", Access.ADMIN),
@@ -217,6 +224,13 @@ class AuthorizationRulesTest {
     @EnableWebMvc
     @Import({ UniJourneyWebSecurityConfig.class, UniJourneyPathsConfig.class, AnyEndpoint.class })
     static class SecurityTestConfig {
+
+        /** The admin here is the super admin: the panels of the others are AdminAreaAuthorizationManagerTest's. */
+        @Bean
+        AdminAreaAuthorizationManager adminAreaAuthorizationManager() {
+            return new AdminAreaAuthorizationManager(username ->
+                Optional.of(new AdminAccessView("1", true, Set.of(), "1")));
+        }
 
         @Bean
         ProblemDetailFactory problemDetailFactory() { return new ProblemDetailFactory(Clock.systemUTC()); }

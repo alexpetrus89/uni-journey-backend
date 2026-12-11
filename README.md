@@ -60,7 +60,7 @@ After every restart of the Vault container, unseal it again (`start.ps1` tells y
 | API | http://localhost/api/v1/... (Swagger UI only with the `dev` profile: http://localhost:8081/swagger-ui.html) |
 | Monitoring: Grafana, Prometheus, Alloy, RabbitMQ console | Signed in as admin: *System → Monitoring* / *Message broker* in the app |
 | Kafka UI | http://localhost:9090 |
-| Vault UI | http://localhost:8200 |
+| Vault UI | http://localhost/vault/ (super admin only, then the Vault login) |
 
 ## Documentation
 

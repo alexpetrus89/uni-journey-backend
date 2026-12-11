@@ -34,6 +34,12 @@ public interface AdminRepositoryPort {
      */
     Admin create(Admin admin);
 
+    /** Saves the permissions of an existing admin profile. */
+    Admin updatePermissions(Admin admin);
+
+    /** The account id of the super admin, if there is one. */
+    Optional<UserId> findSuperAdminId();
+
     /**
      * Removes an admin profile (soft delete).
      * @param admin The profile to remove.

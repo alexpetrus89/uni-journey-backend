@@ -14,12 +14,15 @@ public class AdminTypeMapper {
     public AdminJpaEntity newEntity() { return new AdminJpaEntity(); }
 
     public Admin toDomain(AdminJpaEntity entity) {
-        return Admin.restore(new UserId(entity.getId()), new AdminCode(entity.getAdminCode().value()));   // qui gira la validazione
+        return Admin.restore(new UserId(entity.getId()), new AdminCode(entity.getAdminCode().value()),
+            entity.isSuperAdmin(), entity.getPermissions());   // qui gira la validazione
     }
 
     public void copyInto(Admin admin, AdminJpaEntity entity) {
         if (entity.getId() == null) entity.setId(admin.getId().id());
         entity.setAdminCode(new AdminCodeEmbeddable(admin.getAdminCode().value()));
+        // the super admin's permissions are implicit: nothing stored for him
+        if (!admin.isSuperAdmin()) entity.replacePermissions(admin.getPermissions());
     }
 
 

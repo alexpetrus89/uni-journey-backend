@@ -31,6 +31,8 @@ public enum ErrorCode {
     SELF_ACTION_FORBIDDEN(ErrorCategory.FORBIDDEN, "Administrators cannot change their own account"),
     /** Restart/shutdown of the server: the PIN given is not the configured one. */
     SYSTEM_PIN_INVALID(ErrorCategory.FORBIDDEN, "Wrong system PIN"),
+    /** The super admin cannot be removed, nor his permissions changed: he has them all. */
+    SUPER_ADMIN_PROTECTED(ErrorCategory.FORBIDDEN, "The super admin cannot be changed this way"),
 
     // 404
     RESOURCE_NOT_FOUND(ErrorCategory.NOT_FOUND, "Resource not found"),

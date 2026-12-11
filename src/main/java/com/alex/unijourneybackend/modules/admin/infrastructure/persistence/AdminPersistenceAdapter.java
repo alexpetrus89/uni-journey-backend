@@ -1,5 +1,6 @@
 package com.alex.unijourneybackend.modules.admin.infrastructure.persistence;
 
+import java.util.NoSuchElementException;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;
@@ -65,6 +66,26 @@ public class AdminPersistenceAdapter implements AdminRepositoryPort {
                 entityManager.flush();
                 return admin;
             });
+    }
+
+    @Override
+    @Transactional
+    public Admin updatePermissions(Admin admin) {
+        return DataAccessGuard.call(
+            "Database error while updating the permissions of admin '%s'.".formatted(admin.getId()),
+            () -> {
+                AdminJpaEntity entity = repository.findById(admin.getId().id())
+                    .orElseThrow(() -> new NoSuchElementException("Admin with id '%s' not found.".formatted(admin.getId())));
+                mapper.copyInto(admin, entity);
+                repository.saveAndFlush(entity);
+                return mapper.toDomain(entity);
+            });
+    }
+
+    @Override
+    public Optional<UserId> findSuperAdminId() {
+        return DataAccessGuard.call("Database error while looking for the super admin.",
+            () -> repository.findSuperAdminId().map(UserId::new));
     }
 
     @Override

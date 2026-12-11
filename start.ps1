@@ -98,25 +98,27 @@ function Wait-Until {
 }
 
 function Get-VaultStatus {
-    # sys/seal-status answers 200 even when Vault is sealed or uninitialized:
-    # an exception here really means Vault is unreachable.
+    # Vault publishes no host port (the UI goes through nginx, super admin only): ask the CLI in
+    # its container. `vault status` exits 0 = unsealed, 2 = sealed or uninitialized (both with the
+    # JSON status), anything else = Vault unreachable.
+    $json = docker exec unijourney-vault vault status -format=json 2>$null
+    $code = $LASTEXITCODE
+    if (($code -ne 0 -and $code -ne 2) -or -not $json) {
+        return [pscustomobject]@{ Reachable = $false }
+    }
     try {
-        $response = Invoke-RestMethod `
-            -Uri "http://localhost:8200/v1/sys/seal-status" `
-            -Method Get `
-            -TimeoutSec 3
-
-        return [pscustomobject]@{
-            Reachable   = $true
-            Initialized = [bool]$response.initialized
-            Sealed      = [bool]$response.sealed
-            Threshold   = $response.t
-            Shares      = $response.n
-            Progress    = $response.progress
-        }
+        $response = ($json -join "`n") | ConvertFrom-Json
     }
     catch {
         return [pscustomobject]@{ Reachable = $false }
+    }
+    return [pscustomobject]@{
+        Reachable   = $true
+        Initialized = [bool]$response.initialized
+        Sealed      = [bool]$response.sealed
+        Threshold   = $response.t
+        Shares      = $response.n
+        Progress    = $response.progress
     }
 }
 
@@ -192,7 +194,7 @@ Invoke-Compose @("up", "-d", "vault")
 
 $vaultReachable = Wait-Until -Label "Vault Server" -Check { (Get-VaultStatus).Reachable }
 if (-not $vaultReachable) {
-    Write-Host "🛑 Vault is not reachable on http://localhost:8200. Check: docker logs unijourney-vault"
+    Write-Host "🛑 Vault is not reachable (docker exec unijourney-vault vault status). Check: docker logs unijourney-vault"
     exit 1
 }
 
@@ -274,7 +276,7 @@ Write-Host "   Kafka UI      http://localhost:9090"
 Write-Host ("   Kafka         " + $(if ($HA) { "3-node cluster (kafka, kafka-2, kafka-3)" } else { "single node" }))
 Write-Host "   RabbitMQ UI   http://localhost/observability/rabbitmq/"
 Write-Host "   Mailpit       http://localhost:8025 (every e-mail sent in dev)"
-Write-Host "   Vault UI      http://localhost:8200"
+Write-Host "   Vault UI      http://localhost/vault/ (super admin only, then the Vault login)"
 if (-not $SkipObservability) {
     Write-Host "   Monitoring    http://localhost/user_admin/monitoring (sign in as admin)"
 }

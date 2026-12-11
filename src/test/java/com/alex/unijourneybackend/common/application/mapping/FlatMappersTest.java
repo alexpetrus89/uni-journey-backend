@@ -12,6 +12,8 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
+import com.alex.unijourneybackend.modules.admin.domain.model.AdminPermission;
+import com.alex.unijourneybackend.modules.admin.web.dto.NewAdminRequest;
 import com.alex.unijourneybackend.modules.admin.application.mapper.AdminMapperImpl;
 import com.alex.unijourneybackend.modules.admin.application.readmodel.AdminView;
 import com.alex.unijourneybackend.modules.admin.domain.model.Admin;
@@ -78,11 +80,12 @@ class FlatMappersTest {
 
     @Test
     void staffAccountRequestToTheAdminAndProfessorCommands() {
-        var admin = new AdminRegistrationMapperImpl().toCommand(STAFF_REQUEST);
+        var admin = new AdminRegistrationMapperImpl().toCommand(
+            new NewAdminRequest(STAFF_REQUEST, Set.of(AdminPermission.STUDENTS, AdminPermission.AUDIT_LOG)));
         assertThat(admin).extracting("username", "firstName", "lastName", "dob", "taxCode",
-                "street", "city", "country", "zip", "phone")
+                "street", "city", "country", "zip", "phone", "permissions")
             .containsExactly("user@example.com", "First", "Last", DOB, "TAXCODE",
-                "Street", "City", "IT", "00100", "+39000");
+                "Street", "City", "IT", "00100", "+39000", Set.of(AdminPermission.STUDENTS, AdminPermission.AUDIT_LOG));
 
         var professor = new ProfessorRegistrationMapperImpl().toCommand(STAFF_REQUEST);
         assertThat(professor).extracting("username", "firstName", "lastName", "dob", "taxCode",
@@ -96,11 +99,13 @@ class FlatMappersTest {
         Admin admin = mock(Admin.class);
         when(admin.getId()).thenReturn(new UserId(PROFILE_ID));
         when(admin.getAdminCode()).thenReturn(new AdminCode("ADM12345678"));
+        when(admin.getPermissions()).thenReturn(Set.of(AdminPermission.SERVER));
 
         AdminView view = new AdminMapperImpl().toResponse(admin, ACCOUNT);
 
         assertThat(view).isEqualTo(new AdminView(PROFILE_ID.toString(), "user@example.com", "ADMIN", "First", "Last",
-            DOB, 25, "TAXCODE", "+39000", "ADM12345678", "Street", "City", "IT", "00100"));
+            DOB, 25, "TAXCODE", "+39000", "ADM12345678", "Street", "City", "IT", "00100",
+            false, Set.of(AdminPermission.SERVER)));
     }
 
     @Test

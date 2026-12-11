@@ -154,6 +154,21 @@ checks who gets which status on each area. WebSocket notification topics by even
 path is the constant `UniJourneyWebSocketConfig.ENDPOINT` (a contract with the frontend and nginx,
 so not a property).
 
+Admin permissions (V22): one admin is the *super admin* (`people.admins.super_admin`, at most one
+live): every panel, plus what is his alone: managing admins (`/api/v1/admins/**`: create with the
+panels in `NewAdminRequest`, `PUT /admins/{id}/permissions`), the ADMIN profile of an account and
+the Vault UI. Any other admin reaches only the panels granted to him (`AdminPermission`,
+`people.admin_permissions`) and never a URL holding the super admin's id. Enforced by
+`auth/infrastructure/security/authorization/AdminAreaAuthorizationManager` (rules: method + pattern
+-> permission, first match wins, no match = denied) on the whole `adminUrls` area, reading
+`AdminAccess` from the database on every request: a new admin endpoint needs a rule there too.
+The frontend asks `GET /api/v1/me/admin-access` to build the menu. The super admin's profile cannot
+be removed nor his permissions changed (`SUPER_ADMIN_PROTECTED`). Seeded super admin:
+`admin@unijourney.test` (V1017), whose password is not the shared test one and is not in the repo.
+Vault publishes no host port: its UI is `http://localhost/vault/` through nginx (`auth_request` on
+`/api/v1/system/vault/authorize`, super admin only), then Vault's own login; on the host use
+`docker exec unijourney-vault vault ...`.
+
 One account, many profiles: an account (`user` module, `auth.users` + `auth.user_roles`) holds
 any combination of the roles ADMIN/PROFESSOR/STUDENT, one per profile (`student`, `professor`,
 `admin` modules, keyed by the account id and referencing it by `UserId` only). A session acts

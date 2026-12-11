@@ -17,7 +17,7 @@ import com.alex.unijourneybackend.modules.user.application.readmodel.Registratio
 import com.alex.unijourneybackend.modules.user.domain.model.User;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
 
-/** An admin creates another admin: a new account and its admin profile, in one transaction. */
+/** The super admin creates another admin: a new account and its admin profile, in one transaction. */
 @Service
 public class RegisterAdminHandler
     extends AbstractRegistrationApplicationService
@@ -55,7 +55,7 @@ public class RegisterAdminHandler
             command.zip(),
             command.phone()), RoleType.ADMIN);
 
-        Admin admin = profiles.createProfile(account.getId());
+        Admin admin = profiles.createProfile(account.getId(), command.permissions());
         publishPendingDomainEvents(account);
         return buildRegistrationResponse(account, RoleType.ADMIN, admin.getAdminCode().value());
     }

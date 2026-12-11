@@ -3,6 +3,7 @@ package com.alex.unijourneybackend.modules.admin.application.service;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,6 +13,7 @@ import com.alex.unijourneybackend.common.domain.exception.ProfileExistsException
 import com.alex.unijourneybackend.modules.admin.application.api.AdminProfiles;
 import com.alex.unijourneybackend.modules.admin.application.port.out.AdminRepositoryPort;
 import com.alex.unijourneybackend.modules.admin.domain.model.Admin;
+import com.alex.unijourneybackend.modules.admin.domain.model.AdminPermission;
 import com.alex.unijourneybackend.modules.admin.domain.service.AdminCodeGenerator;
 import com.alex.unijourneybackend.modules.admin.domain.valueobject.AdminCode;
 import com.alex.unijourneybackend.modules.user.application.api.AccountManagement;
@@ -45,27 +47,32 @@ public class AdminProfileService implements AdminProfiles {
         if (port.findById(Objects.requireNonNull(accountId, "accountId must not be null")).isPresent())
             throw new ProfileExistsException(RoleType.ADMIN.name());
         User account = accounts.grantRole(accountId, RoleType.ADMIN);
-        createProfile(accountId);
+        createProfile(accountId, Set.of());   // no panel until the super admin grants some
         return account;
     }
 
     /**
-     * Creates the admin profile of {@code accountId} (whose ADMIN role is already granted).
-     * A profile removed earlier is revived with its admin code.
+     * Creates the admin profile of {@code accountId} (whose ADMIN role is already granted) with the
+     * panels chosen by the super admin. A profile removed earlier is revived with its admin code,
+     * and gets these panels instead of the ones it had.
      */
     @Transactional
-    public Admin createProfile(UserId accountId) {
-        if (port.restoreRemoved(accountId))
-            return port
+    public Admin createProfile(UserId accountId, Set<AdminPermission> permissions) {
+        if (port.restoreRemoved(accountId)) {
+            Admin restored = port
                 .findById(accountId)
                 .orElseThrow(() -> new IllegalStateException("Restored admin profile not found: " + accountId));
-        return port.create(new Admin(accountId, generateUniqueAdminCode()));
+            restored.changePermissions(permissions);
+            return port.updatePermissions(restored);
+        }
+        return port.create(new Admin(accountId, generateUniqueAdminCode(), permissions));
     }
 
     @Override
     @Transactional
     public User removeProfile(UserId accountId) {
         Admin admin = require(accountId);
+        admin.assertRemovable();   // never the super admin
         User account = accounts.revokeRole(accountId, RoleType.ADMIN);   // LAST_PROFILE
         port.delete(admin);
         return account;
@@ -75,6 +82,7 @@ public class AdminProfileService implements AdminProfiles {
     @Transactional
     public RoleRevocation removeProfileOrCloseAccount(UserId accountId) {
         Admin admin = require(accountId);
+        admin.assertRemovable();   // never the super admin
         RoleRevocation revocation = accounts.revokeRoleOrClose(accountId, RoleType.ADMIN);
         port.delete(admin);
         return revocation;

@@ -17,6 +17,8 @@ public interface AdminMapper {
     @Mapping(target = "username", source = "account.username")
     @Mapping(target = "role", constant = "ADMIN")
     @Mapping(target = "adminCode", source = "admin.adminCode.value")
+    @Mapping(target = "superAdmin", source = "admin.superAdmin")
+    @Mapping(target = "permissions", source = "admin.permissions")
     AdminView toResponse(Admin admin, AccountSummary account);
 
     default String id(UserId id) { return id.toString(); }

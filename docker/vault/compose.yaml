@@ -6,9 +6,9 @@ services:
     environment:
       # Lets `docker exec unijourney-vault vault ...` work without passing VAULT_ADDR.
       VAULT_ADDR: http://127.0.0.1:8200
-    ports:
-      # Published for the UI and for start.ps1 (seal status). 8201 (cluster) stays internal.
-      - "127.0.0.1:8200:8200"
+    # No published port: the UI is reached only through nginx (http://localhost/vault/), which lets
+    # in the super admin's session only (docker/nginx/nginx.conf). The containers reach vault:8200
+    # on the network; on the host use `docker exec unijourney-vault vault ...`.
     cap_add:
       - IPC_LOCK
     volumes:
