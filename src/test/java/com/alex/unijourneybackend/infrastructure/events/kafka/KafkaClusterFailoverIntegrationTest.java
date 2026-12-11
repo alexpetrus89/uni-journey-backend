@@ -147,8 +147,10 @@ class KafkaClusterFailoverIntegrationTest {
             .waitingFor(Wait.forSuccessfulCommand("true"));
     }
 
+    /** The nodes still running (a stopped container has no published port any more). */
     private static String bootstrap() {
         return nodes.stream()
+            .filter(GenericContainer::isRunning)
             .map(n -> n.getHost() + ":" + n.getMappedPort(HOST_LISTENER))
             .collect(Collectors.joining(","));
     }
