@@ -2,7 +2,7 @@
 # Brings up the local stack (single Compose project "unijourney", see docker/compose.yaml),
 # waits for every service to be healthy, then starts Spring Boot on the host.
 #
-#   .\start.ps1                     # Vault, Postgres, Redis, Kafka(+UI), RabbitMQ, Nginx, observability, Spring Boot
+#   .\start.ps1                     # Vault, Postgres, Redis, Kafka(+UI), RabbitMQ, Mailpit, Nginx, observability, Spring Boot
 #   .\start.ps1 -SkipObservability  # same, without Loki/Alloy/Tempo/Prometheus/cAdvisor/Grafana/redis-exporter
 #   .\start.ps1 -InfraOnly          # containers only, don't start Spring Boot
 #
@@ -236,6 +236,7 @@ Write-Host "✅ All containers are healthy:"
 Write-Host "   Nginx (app)   http://localhost"
 Write-Host "   Kafka UI      http://localhost:9090"
 Write-Host "   RabbitMQ UI   http://localhost/observability/rabbitmq/"
+Write-Host "   Mailpit       http://localhost:8025 (every e-mail sent in dev)"
 Write-Host "   Vault UI      http://localhost:8200"
 if (-not $SkipObservability) {
     Write-Host "   Monitoring    http://localhost/user_admin/monitoring (sign in as admin)"

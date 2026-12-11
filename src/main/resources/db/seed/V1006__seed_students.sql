@@ -29,7 +29,7 @@ INSERT INTO auth.users (
 )
 VALUES (
     '44444444-4444-4444-4444-444444444444',
-    'alexpetruzzi89@gmail.com',
+    'brant.bjork@unijourney.test',
     'Brant',
     'Bjork',
     '1978-07-20',

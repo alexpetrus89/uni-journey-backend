@@ -198,6 +198,9 @@ degree courses on the Politecnico di Bari 2025/26 plans (one curriculum each).
   sent together as multipart/alternative; every sentence and subject is in `mail/messages.properties`
   (MessageFormat everywhere: write a quote as `''`). One composer: `infrastructure/email/MailComposer`
   (dedicated engine in `MailTemplateConfig`, not the MVC view layer), `MailDelivery` sends.
+  With the `dev` profile every e-mail goes to Mailpit (`docker/mailpit`, UI http://localhost:8025),
+  never to a real mailbox; the SMTP account from Vault is used by the other profiles only.
+  Seeded accounts use the reserved `.test` domain: never seed a real address.
   Direct e-mails (one-time links) go through `EmailSenderPort.send(EmailMessage.of(to, template, model))`.
   Notifications: events and handlers carry data only; a handler returns a `NotificationContent`
   (key + args + optional user-written details), `TemplateNotificationContentRenderer` turns it into
@@ -241,7 +244,7 @@ degree courses on the Politecnico di Bari 2025/26 plans (one curriculum each).
   readable only by AppRole `postgres-bootstrap`, not by the backend). The one-shot `postgres-secrets`
   Vault Agent renders them into a Docker volume before Postgres starts — never write them to host files.
   Setup: `docker/vault/setup-postgres-bootstrap.ps1`.
-- Local infra (Postgres, Redis+Sentinel, Kafka+Kafka UI, RabbitMQ, Nginx, Vault+proxy, Loki/Alloy/Tempo/Prometheus/
+- Local infra (Postgres, Redis+Sentinel, Kafka+Kafka UI, RabbitMQ, Mailpit, Nginx, Vault+proxy, Loki/Alloy/Tempo/Prometheus/
   Grafana/cAdvisor/redis-exporter, nightly postgres-backup) is a single Compose project `unijourney`: `docker/compose.yaml` `include`s one
   `docker/<area>/compose.yaml` per area, all on the same network (reach services by service name).
   Observability services are behind the `observability` profile, the backend container behind `app`.

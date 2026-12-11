@@ -18,10 +18,10 @@ SET password = crypt('UniJourney2026!', gen_salt('bf', 12)),
     failed_login_attempts = 0,
     last_failed_login = NULL
 WHERE user_id IN (
-    '11111111-1111-1111-1111-111111111111', -- anacleto@gmail.com    (ADMIN)
+    '11111111-1111-1111-1111-111111111111', -- admin@unijourney.test    (ADMIN)
     '22222222-2222-2222-2222-222222222222', -- prof.bianchi          (PROFESSOR)
     '33333333-3333-3333-3333-333333333333', -- prof.verdi            (PROFESSOR)
-    '44444444-4444-4444-4444-444444444444', -- alexpetruzzi89@gmail.com (STUDENT)
+    '44444444-4444-4444-4444-444444444444', -- brant.bjork@unijourney.test (STUDENT)
     '55555555-5555-5555-5555-555555555555'  -- stud.romano           (STUDENT)
 );
 

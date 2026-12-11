@@ -21,6 +21,8 @@ services:
       REDIS_ADDRESS_MAPPING: ""
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       RABBITMQ_HOST: rabbitmq
+      # dev profile: e-mails to Mailpit (docker/mailpit)
+      MAIL_HOST: mailpit
       # traces to Tempo (observability profile) inside the Compose network
       TRACING_EXPORT_ENABLED: ${TRACING_EXPORT_ENABLED:-true}
       OTLP_TRACES_ENDPOINT: http://tempo:4318/v1/traces

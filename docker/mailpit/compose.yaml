@@ -1,0 +1,30 @@
+services:
+  # Local SMTP catcher for the "dev" profile: accepts every message, whatever the recipient,
+  # and delivers nothing outside. Read them at http://localhost:8025 (one view per recipient,
+  # HTML / text / headers, link and HTML compatibility checks).
+  mailpit:
+    image: axllent/mailpit:v1.34
+    container_name: unijourney-mailpit
+    environment:
+      # keep the messages across restarts, up to the most recent 2000
+      MP_DATABASE: /data/mailpit.db
+      MP_MAX_MESSAGES: 2000
+      # plain SMTP without authentication: it only listens on the Compose network and 127.0.0.1
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
+    ports:
+      - "127.0.0.1:1025:1025"   # SMTP, for the backend running on the host
+      - "127.0.0.1:8025:8025"   # web UI
+    volumes:
+      - mailpit_data:/data
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+    restart: unless-stopped
+
+volumes:
+  mailpit_data:
+    name: mailpit_mailpit_data
