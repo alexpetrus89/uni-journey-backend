@@ -4,6 +4,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -18,6 +19,7 @@ import com.alex.unijourneybackend.infrastructure.websocket.WebSocketBrokerStatus
  * <p>
  * POST, not GET: a state-changing GET bypasses CSRF protection, and SameSite=Lax cookies are still
  * sent on top-level GET navigations, so a link clicked by a logged-in admin could stop the server.
+ * Restart and shutdown also ask for the 6-digit system PIN ({@link SystemControlPin}).
  */
 @RestController
 @RequestMapping("/api/v1/system")
@@ -53,16 +55,23 @@ public class UniJourneySystemController {
      * start it again; see {@link UniJourneySystemManager}.
      */
     @PostMapping("/restart")
-    public ResponseEntity<String> restartApp() {
-        commandBus.dispatch(new RestartApplicationCommand());
+    public ResponseEntity<String> restartApp(@RequestBody SystemControlRequest request) {
+        commandBus.dispatch(new RestartApplicationCommand(request.pin()));
         return ResponseEntity.accepted().body("Restart triggered: the instance stops and its supervisor starts it again.");
     }
 
     @PostMapping("/shutdown")
-    public ResponseEntity<String> shutdownApp() {
-        commandBus.dispatch(new ShutdownApplicationCommand());
+    public ResponseEntity<String> shutdownApp(@RequestBody SystemControlRequest request) {
+        commandBus.dispatch(new ShutdownApplicationCommand(request.pin()));
         return ResponseEntity.accepted().body("Shutdown triggered. Application will exit.");
     }
 
+    /** Body of restart and shutdown: the system PIN (checked by the handler, never logged). */
+    public record SystemControlRequest(String pin) {
 
+        @Override
+        public String toString() {
+            return "SystemControlRequest[pin=******]";
+        }
+    }
 }

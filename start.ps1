@@ -299,6 +299,24 @@ if (-not $env:TRACING_EXPORT_ENABLED) { $env:TRACING_EXPORT_ENABLED = if ($SkipO
 # target/classes without the MapStruct processor leaves no *MapperImpl ("No qualifying bean of type
 # UserMapper") and Maven still says "Nothing to compile"; files deleted from src/ (a bean, a Flyway
 # migration) stay in target/ too. -Fast skips it when you know target/ is Maven's own.
-# [string[]]: a single goal would otherwise collapse into a string, which @goals splits into characters
-[string[]]$goals = if ($Fast) { @("spring-boot:run") } else { @("clean", "spring-boot:run") }
-& "$scriptDir\mvnw.cmd" @goals
+#
+# This script is also the backend's supervisor: "Restart" on the admin Server page exits with code 75,
+# which mvnw reports as a plain failure, so the backend writes this marker first
+# (app.system.restart-marker) and the loop starts Spring Boot again when it finds it. The next round
+# skips "clean": target/ was just built by Maven. Ctrl+C or "Stop the server" ends the loop.
+$restartMarker = Join-Path $scriptDir "target\.restart-requested"
+$env:APP_RESTART_MARKER = $restartMarker
+$firstRun = $true
+do {
+    # -Force: a dot file counts as hidden, and without it the marker would survive and loop forever
+    Remove-Item $restartMarker -Force -ErrorAction SilentlyContinue
+    # [string[]]: a single goal would otherwise collapse into a string, which @goals splits into characters
+    [string[]]$goals = if ($firstRun -and -not $Fast) { @("clean", "spring-boot:run") } else { @("spring-boot:run") }
+    & "$scriptDir\mvnw.cmd" @goals
+    $restartRequested = Test-Path $restartMarker
+    if ($restartRequested) {
+        Write-Host ""
+        Write-Host "🔄 Restart requested from the admin page: starting Spring Boot again..."
+    }
+    $firstRun = $false
+} while ($restartRequested)

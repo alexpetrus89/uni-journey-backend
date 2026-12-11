@@ -29,6 +29,8 @@ public enum ErrorCode {
     SELF_REGISTRATION_NOT_ALLOWED(ErrorCategory.FORBIDDEN, "Public registration is not allowed for this role"),
     ROLE_NOT_GRANTED(ErrorCategory.FORBIDDEN, "This account does not have the requested role"),
     SELF_ACTION_FORBIDDEN(ErrorCategory.FORBIDDEN, "Administrators cannot change their own account"),
+    /** Restart/shutdown of the server: the PIN given is not the configured one. */
+    SYSTEM_PIN_INVALID(ErrorCategory.FORBIDDEN, "Wrong system PIN"),
 
     // 404
     RESOURCE_NOT_FOUND(ErrorCategory.NOT_FOUND, "Resource not found"),
@@ -54,10 +56,14 @@ public enum ErrorCode {
 
     // 429
     TOO_MANY_REQUESTS(ErrorCategory.RATE_LIMITED, "Too many requests"),
+    /** Too many wrong system PINs from this account: restart/shutdown refused for a while. */
+    SYSTEM_PIN_LOCKED(ErrorCategory.RATE_LIMITED, "Too many wrong system PINs"),
 
     // 5xx
     UPSTREAM_ERROR(ErrorCategory.UPSTREAM, "External service error"),
     SERVICE_UNAVAILABLE(ErrorCategory.UNAVAILABLE, "Service temporarily unavailable"),
+    /** No system PIN configured (SYSTEM_CONTROL_PIN in Vault): restart/shutdown are off. */
+    SYSTEM_PIN_NOT_CONFIGURED(ErrorCategory.UNAVAILABLE, "System PIN not configured"),
     INTERNAL_ERROR(ErrorCategory.INTERNAL, "An unexpected error occurred"),
     CORRUPTED_STATE(ErrorCategory.INTERNAL, "An unexpected error occurred");
 

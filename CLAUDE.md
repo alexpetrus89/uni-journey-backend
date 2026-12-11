@@ -217,6 +217,11 @@ degree courses on the Politecnico di Bari 2025/26 plans (one curriculum each).
   and `UserRegisteredEvent.passwordSetupRequired`; the password module (`PasswordSetupRequestedHandler`)
   e-mails a one-time link (template `account-setup`, 72h) to `/reset-password?setup=1&token=`, consumed
   by the reset flow. Expired link: "Forgot password" works the same.
+- Server restart/shutdown (`POST /api/v1/system/restart|shutdown`, ADMIN) also need the 6-digit
+  system PIN in the body (`{"pin": "..."}`), checked by `SystemControlPin` against `SYSTEM_CONTROL_PIN`
+  in Vault (`secret/uni-journey/backend`; never in the repository, empty = both off). 5 wrong PINs in
+  15 min lock the account out of them for 15 min. A restart exits with code 75; `start.ps1` relaunches
+  Spring Boot when the backend leaves `APP_RESTART_MARKER` (mvnw hides the exit code).
 - Password reset tokens are stored as SHA-256 (`OneTimeTokens`, V17); the plain token only travels
   in the e-mail, which is why that e-mail is sent directly (`@Async`) and not through the outbox.
 - Retries: Spring Framework's `@Retryable` (`org.springframework.resilience.annotation`, enabled by

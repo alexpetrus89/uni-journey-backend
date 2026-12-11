@@ -4,8 +4,23 @@ import com.alex.unijourneybackend.common.application.audit.AuditTarget;
 import com.alex.unijourneybackend.common.application.audit.Audited;
 import com.alex.unijourneybackend.common.application.bus.command.Command;
 
-/** {@code POST /api/v1/system/shutdown}: stops this instance. */
-public record ShutdownApplicationCommand() implements Command<Void>, Audited {
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+
+/** {@code POST /api/v1/system/shutdown}: checks the system PIN, then stops this instance. */
+public record ShutdownApplicationCommand(
+
+    @NotBlank(message = "The system PIN is required")
+    @Pattern(regexp = "\\d{6}", message = "The system PIN has 6 digits")
+    String pin
+) implements Command<Void>, Audited {
+
+    /** The PIN never reaches a log line. */
+    @Override
+    public String toString() {
+        return "ShutdownApplicationCommand[pin=******]";
+    }
+
 
     @Override
     public AuditTarget auditTarget() {
