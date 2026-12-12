@@ -10,7 +10,7 @@
 INSERT INTO auth.users (id, username, first_name, last_name, dob, tax_code, phone,
                         street, city, country, zip_code, deleted, created_at, updated_at, version)
 VALUES ('adadadad-0000-4000-8000-000000000001', 'ops.admin@unijourney.test', 'Laura', 'Conti', '1986-09-12',
-        'CNTLRA86P52A662K', '+39 080 5550101', 'Via Sparano 10', 'Bari', 'Italy', '70121',
+        'CNTLRA86P52A662K', '+390805550101', 'Via Sparano 10', 'Bari', 'Italy', '70121',
         false, NOW(), NOW(), 0)
 ON CONFLICT DO NOTHING;
 
