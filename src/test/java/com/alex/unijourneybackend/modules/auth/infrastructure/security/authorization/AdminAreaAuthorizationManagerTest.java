@@ -26,7 +26,7 @@ class AdminAreaAuthorizationManagerTest {
     }
 
     private static boolean granted(AdminAccessView admin, String method, String path) {
-        return AdminAreaAuthorizationManager.isGranted(admin, method, path);
+        return AdminAreaAuthorizationManager.allows(admin, method, path);
     }
 
     @ParameterizedTest(name = "{0} {1} needs {2}")

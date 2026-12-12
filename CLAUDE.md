@@ -164,7 +164,9 @@ the Vault UI. Any other admin reaches only the panels granted to him (`AdminPerm
 `AdminAccess` from the database on every request: a new admin endpoint needs a rule there too.
 The frontend asks `GET /api/v1/me/admin-access` to build the menu. The super admin's profile cannot
 be removed nor his permissions changed (`SUPER_ADMIN_PROTECTED`). Seeded super admin:
-`admin@unijourney.test` (V1017), whose password is not the shared test one and is not in the repo.
+`admin@unijourney.test` (V1017), whose password is not the shared test one and is not in the repo;
+seeded ordinary admin with some panels: `ops.admin@unijourney.test` (V1018, shared test password,
+used by the frontend end-to-end tests).
 Vault publishes no host port: its UI is `http://localhost/vault/` through nginx (`auth_request` on
 `/api/v1/system/vault/authorize`, super admin only), then Vault's own login; on the host use
 `docker exec unijourney-vault vault ...`.

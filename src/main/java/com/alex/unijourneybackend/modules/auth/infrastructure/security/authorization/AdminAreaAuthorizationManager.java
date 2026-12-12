@@ -78,10 +78,10 @@ public class AdminAreaAuthorizationManager {
     boolean isGranted(@Nullable Authentication auth, String method, String path) {
         if (auth == null || !auth.isAuthenticated() || !actsAsAdmin(auth)) return false;
         Optional<AdminAccessView> admin = access.forUsername(auth.getName());
-        return admin.isPresent() && isGranted(admin.get(), method, path);
+        return admin.isPresent() && allows(admin.get(), method, path);
     }
 
-    static boolean isGranted(AdminAccessView admin, String method, String path) {
+    static boolean allows(AdminAccessView admin, String method, String path) {
         if (admin.superAdmin()) return true;
         if (admin.superAdminAccountId() != null
             && path.toLowerCase(Locale.ROOT).contains(admin.superAdminAccountId().toLowerCase(Locale.ROOT)))
