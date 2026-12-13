@@ -56,3 +56,14 @@ docker/vault/backend-secrets_files/
 
 # Database backups (personal data: never commit them)
 backups/
+
+# TLS (dev): certificates and private keys are generated locally, never committed
+docker/tls/*
+!docker/tls/README.md
+!docker/tls/new-dev-certs.ps1
+# safety net for key material anywhere in the repo
+*.key
+*.p12
+*.pfx
+*.jks
+*.csr
