@@ -68,14 +68,14 @@ class FlywaySchemaIntegrationTest {
     }
 
     @Test
-    void everySeededDegreeCourseAddsUpTo60CfuPerYear() {
+    void everySeededDegreeCourseAddsUpToItsCfu() {
         @SuppressWarnings("unchecked")
         List<Object[]> unbalanced = em.createNativeQuery("""
             select dc.name, c.year_of_study, sum(c.cfu)
             from academic.degree_courses dc
             join academic.courses c on c.degree_course_id = dc.id
             group by dc.name, c.year_of_study
-            having sum(c.cfu) <> 60
+            having sum(c.cfu) not between 54 and 66
             """).getResultList();
         Number wrongTotals = (Number) em.createNativeQuery("""
             select count(*) from academic.degree_courses dc
@@ -83,8 +83,28 @@ class FlywaySchemaIntegrationTest {
                   <> case dc.graduation_class when 'BACHELOR' then 180 else 120 end
             """).getSingleResult();
 
-        assertThat(unbalanced).as("degree course years that are not 60 CFU").isEmpty();
+        // about 60 a year: the Politecnico di Bari plans (V1015) spread them e.g. 57/60/63
+        assertThat(unbalanced).as("degree course years far from 60 CFU").isEmpty();
         assertThat(wrongTotals.longValue()).as("bachelors with 180 CFU, masters with 120").isZero();
+    }
+
+    @Test
+    void integratedCoursesAddUpAndHaveModuleResultsInEveryState() {
+        assertThat(scalar("""
+            select count(*) from academic.courses c
+            where exists (select 1 from academic.course_modules m where m.course_id = c.id)
+              and c.cfu <> (select sum(m.cfu) from academic.course_modules m where m.course_id = c.id)
+            """)).as("integrated courses whose modules do not add up").isZero();
+        assertThat(scalar("select count(*) from academic.course_modules")).as("modules").isPositive();
+        assertThat(scalar("select count(*) from academic.module_results where examination_id is not null"))
+            .as("modules recorded with their course").isPositive();
+        assertThat(scalar("select count(*) from academic.module_results where examination_id is null"))
+            .as("modules passed, course in progress").isPositive();
+        assertThat(scalar("""
+            select count(*) from academic.examination_outcomes o
+            join academic.examination_appeals a using (examination_appeal_id)
+            where a.module_id is not null and o.graded and not o.accepted and o.grade >= 18
+            """)).as("module grades waiting for the student").isPositive();
     }
 
     @Test

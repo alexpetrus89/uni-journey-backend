@@ -7,6 +7,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
+import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseModuleId;
 import com.alex.unijourneybackend.modules.examination_appeal.domain.model.ExaminationAppeal;
 import com.alex.unijourneybackend.modules.professor.domain.valueobject.ProfessorCode;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
@@ -20,6 +21,7 @@ public class ExaminationAppealPersistenceMapper {
         return ExaminationAppeal.restore(
             e.getId(),
             new CourseId(e.getCourseId()),
+            e.getModuleId() == null ? null : new CourseModuleId(e.getModuleId()),
             new ProfessorCode(e.getProfessorCode()),
             e.getDescription(),
             e.getDate(),
@@ -30,6 +32,7 @@ public class ExaminationAppealPersistenceMapper {
         // corso e snapshot del docente non cambiano dopo la creazione
         if (e.getCourseId() == null) {
             e.setCourseId(a.getCourseId().id());
+            e.setModuleId(a.getModuleId() == null ? null : a.getModuleId().id());
             e.setProfessorCode(a.getProfessorCode().value());
         }
         e.setDescription(a.getDescription());

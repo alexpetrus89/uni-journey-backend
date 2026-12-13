@@ -32,6 +32,9 @@ public class ExaminationAppealJpaEntity extends VersionedJpaEntity {
     @Column(name = "course_id", nullable = false)
     private UUID courseId;
 
+    @Column(name = "module_id")
+    private UUID moduleId;
+
     @Column(name = "professor_unique_code", nullable = false, length = ProfessorCode.LENGTH)
     private String professorCode;
 
@@ -55,6 +58,8 @@ public class ExaminationAppealJpaEntity extends VersionedJpaEntity {
     public Long getId() { return id; }
     public UUID getCourseId() { return courseId; }
     public void setCourseId(UUID courseId) { this.courseId = courseId; }
+    public UUID getModuleId() { return moduleId; }
+    public void setModuleId(UUID moduleId) { this.moduleId = moduleId; }
     public String getProfessorCode() { return professorCode; }
     public void setProfessorCode(String professorCode) { this.professorCode = professorCode; }
     public String getDescription() { return description; }

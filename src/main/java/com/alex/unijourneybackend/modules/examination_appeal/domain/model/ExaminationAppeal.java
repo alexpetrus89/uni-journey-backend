@@ -12,7 +12,9 @@ import com.alex.unijourneybackend.common.domain.exception.ResourceOwnershipExcep
 import com.alex.unijourneybackend.common.domain.exception.StateConflictException;
 import com.alex.unijourneybackend.common.domain.guard.Guard;
 import com.alex.unijourneybackend.modules.course.domain.model.Course;
+import com.alex.unijourneybackend.modules.course.domain.model.CourseModule;
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
+import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseModuleId;
 import com.alex.unijourneybackend.modules.professor.domain.valueobject.ProfessorCode;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
 
@@ -23,6 +25,7 @@ public final class ExaminationAppeal {
 
     private final Long id;  // null finché l'appello non è persistito
     private final CourseId courseId;
+    private final CourseModuleId moduleId;     // the module examined, null for a course examined as a whole
     private final ProfessorCode professorCode; // snapshot: non cambia se il docente del corso cambia
     private String description;
     private final LocalDate date;
@@ -30,6 +33,7 @@ public final class ExaminationAppeal {
 
     private ExaminationAppeal(
         Long id, CourseId courseId,
+        CourseModuleId moduleId,
         ProfessorCode professorCode,
         String description,
         LocalDate date,
@@ -37,6 +41,7 @@ public final class ExaminationAppeal {
     ) {
         this.id = id;
         this.courseId = courseId;
+        this.moduleId = moduleId;
         this.professorCode = professorCode;
         this.description = validateDescription(description);
         this.date = Objects.requireNonNull(date, "date must not be null");
@@ -49,8 +54,18 @@ public final class ExaminationAppeal {
 
     public static ExaminationAppeal of(Course course, String description, LocalDate date, Set<Register> registers) {
         Objects.requireNonNull(course, "course must not be null");
+        if (course.isIntegrated())
+            throw new StateConflictException("An integrated course is examined module by module: choose the module of the appeal.");
         Guard.notNull(course.getProfessorCode(), "A course without an assigned professor cannot have appeals");
-        return new ExaminationAppeal(null, course.getId(), course.getProfessorCode(), description, date, registers);
+        return new ExaminationAppeal(null, course.getId(), null, course.getProfessorCode(), description, date, registers);
+    }
+
+    /** An appeal for one module of an integrated course, held by the module's professor. */
+    public static ExaminationAppeal ofModule(Course course, CourseModuleId moduleId, String description, LocalDate date) {
+        Objects.requireNonNull(course, "course must not be null");
+        CourseModule module = course.requireModule(Objects.requireNonNull(moduleId, "moduleId must not be null"));
+        Guard.notNull(module.professorCode(), "A module without an assigned professor cannot have appeals");
+        return new ExaminationAppeal(null, course.getId(), module.id(), module.professorCode(), description, date, Set.of());
     }
 
     public static ExaminationAppeal restore(
@@ -61,7 +76,19 @@ public final class ExaminationAppeal {
         LocalDate date,
         Set<Register> registers
     ) {
-        return new ExaminationAppeal(id, courseId, professorCode, description, date, registers);
+        return restore(id, courseId, null, professorCode, description, date, registers);
+    }
+
+    public static ExaminationAppeal restore(
+        Long id,
+        CourseId courseId,
+        CourseModuleId moduleId,
+        ProfessorCode professorCode,
+        String description,
+        LocalDate date,
+        Set<Register> registers
+    ) {
+        return new ExaminationAppeal(id, courseId, moduleId, professorCode, description, date, registers);
     }
 
     // ----- regole di business
@@ -145,6 +172,8 @@ public final class ExaminationAppeal {
 
     public Long getId() { return id; }
     public CourseId getCourseId() { return courseId; }
+    public CourseModuleId getModuleId() { return moduleId; }
+    public boolean isForModule() { return moduleId != null; }
     public ProfessorCode getProfessorCode() { return professorCode; }
     public String getDescription() { return description; }
     public LocalDate getDate() { return date; }
@@ -155,7 +184,7 @@ public final class ExaminationAppeal {
     }
     @Override public int hashCode() { return Objects.hashCode(id); }
     @Override public String toString() {
-        return "ExaminationAppeal{id=" + id + ", courseId=" + courseId + ", date=" + date + '}';
+        return "ExaminationAppeal{id=" + id + ", courseId=" + courseId + ", moduleId=" + moduleId + ", date=" + date + '}';
     }
 
 

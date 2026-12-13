@@ -1,6 +1,11 @@
 package com.alex.unijourneybackend.modules.course.infrastructure.persistence;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+
+import org.hibernate.annotations.BatchSize;
+
 import com.alex.unijourneybackend.common.infrastructure.persistence.VersionedJpaEntity;
 import com.alex.unijourneybackend.modules.course.domain.model.Course;
 import com.alex.unijourneybackend.modules.course.infrastructure.persistence.embeddable.CourseIdEmbeddable;
@@ -8,12 +13,16 @@ import com.alex.unijourneybackend.modules.course.infrastructure.persistence.embe
 import com.alex.unijourneybackend.modules.professor.domain.valueobject.ProfessorCode;
 import com.alex.unijourneybackend.modules.course.domain.enums.CourseType;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.EmbeddedId;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 
 @Entity
@@ -49,6 +58,13 @@ public class CourseJpaEntity extends VersionedJpaEntity {
     @Column(name = "degree_course_id", nullable = false)
     private UUID degreeCourseId;
 
+    // the modules of an integrated course, part of the aggregate
+    @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true)
+    @JoinColumn(name = "course_id", nullable = false, updatable = false)
+    @OrderBy("position")
+    @BatchSize(size = 50)
+    private List<CourseModuleJpaEntity> modules = new ArrayList<>();
+
     protected CourseJpaEntity() { }
 
     public CourseIdEmbeddable getId() { return id; }
@@ -69,6 +85,7 @@ public class CourseJpaEntity extends VersionedJpaEntity {
     public void setProfessorCode(String professorCode) { this.professorCode = professorCode; }
     public UUID getDegreeCourseId() { return degreeCourseId; }
     public void setDegreeCourseId(UUID degreeCourseId) { this.degreeCourseId = degreeCourseId; }
+    public List<CourseModuleJpaEntity> getModules() { return modules; }
 
 
 }

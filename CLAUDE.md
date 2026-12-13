@@ -169,6 +169,16 @@ career books no appeals and swaps no courses (`Student.assertActive`). The admin
 by the booklet module); a bachelor graduate starts a master with `POST /student/careers`
 (`CareerEnrollmentPolicy`). `GET /examination/booklet?register=` reads the booklet of another own career.
 
+Integrated courses (V21): a `Course` may hold `CourseModule`s (>= 2, CFU adding up to the course's), each
+with its own professor (the course's professor is the coordinator). Their appeals are per module
+(`examination_appeals.module_id`, `ExaminationAppeal.ofModule`); an accepted module grade becomes a
+`ModuleResult` (`academic.module_results`, booklet module), not a booklet entry.
+`IntegratedExamProgress` records the course once every module is passed in the same academic year
+(`common/domain/time/AcademicYear`, 1 September - 31 August): CFU-weighted grade rounded half up,
+honours only if every module has them. A module still pending after 31 August has lapsed.
+`GET /examination/booklet/partials` lists the courses in progress. Dev seed V1015 rebuilds four
+degree courses on the Politecnico di Bari 2025/26 plans (one curriculum each).
+
 ### Persistence & config
 
 - Schema: Flyway is the only source of truth. `db/migration/` holds schema migrations (all

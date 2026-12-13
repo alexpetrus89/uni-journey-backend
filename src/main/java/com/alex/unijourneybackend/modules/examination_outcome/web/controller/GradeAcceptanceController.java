@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.alex.unijourneybackend.common.application.bus.command.CommandBus;
 import com.alex.unijourneybackend.common.web.hateoas.Rels;
 import com.alex.unijourneybackend.modules.examination.web.controller.ExaminationController;
-import com.alex.unijourneybackend.modules.examination.web.model.BookletEntryModel;
+import com.alex.unijourneybackend.modules.examination_outcome.web.model.GradeAcceptanceModel;
 import com.alex.unijourneybackend.modules.examination_outcome.application.command.acceptgrade.AcceptGradeCommand;
 
 /**
@@ -32,10 +32,13 @@ public class GradeAcceptanceController {
         this.commandBus = commandBus;
     }
 
-    /** Registers a passing outcome in the booklet; the response links back to the booklet. */
+    /**
+     * Registers a passing outcome in the booklet (for a module of an integrated course: as a module
+     * result, and the course once every module is passed); the response links back to the booklet.
+     */
     @PostMapping(path = "/from-outcome/{outcomeId}")
-    public ResponseEntity<BookletEntryModel> acceptGrade(Principal principal, @PathVariable Long outcomeId) {
-        BookletEntryModel model = new BookletEntryModel(commandBus.dispatch(new AcceptGradeCommand(principal.getName(), outcomeId)));
+    public ResponseEntity<GradeAcceptanceModel> acceptGrade(Principal principal, @PathVariable Long outcomeId) {
+        GradeAcceptanceModel model = new GradeAcceptanceModel(commandBus.dispatch(new AcceptGradeCommand(principal.getName(), outcomeId)));
         model.add(linkTo(methodOn(ExaminationController.class).getBooklet(null, null)).withRel(Rels.BOOKLET));
         return ResponseEntity.ok(model);
     }

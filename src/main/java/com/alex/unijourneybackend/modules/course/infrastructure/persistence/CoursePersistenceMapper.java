@@ -1,5 +1,15 @@
 package com.alex.unijourneybackend.modules.course.infrastructure.persistence;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+import com.alex.unijourneybackend.modules.course.domain.model.CourseModule;
+import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseModuleId;
+
 import org.springframework.stereotype.Component;
 
 import com.alex.unijourneybackend.modules.course.domain.model.Course;
@@ -25,7 +35,15 @@ public class CoursePersistenceMapper {
             e.isMandatoryCourse(),
             e.getYearOfStudy(),
             e.getProfessorCode() == null ? null : new ProfessorCode(e.getProfessorCode()),
-            new DegreeCourseId(e.getDegreeCourseId()));
+            new DegreeCourseId(e.getDegreeCourseId()),
+            e.getModules().stream()
+                .map(m -> new CourseModule(
+                    new CourseModuleId(m.getId()),
+                    m.getPosition(),
+                    m.getName(),
+                    m.getCfu(),
+                    m.getProfessorCode() == null ? null : new ProfessorCode(m.getProfessorCode())))
+                .toList());
     }
 
     public void copyInto(Course c, CourseJpaEntity e) {
@@ -41,6 +59,24 @@ public class CoursePersistenceMapper {
         e.setYearOfStudy(c.getYearOfStudy());
         e.setMandatoryCourse(c.isMandatoryCourse());
         e.setProfessorCode(c.getProfessorCode() == null ? null : c.getProfessorCode().value());
+        copyModules(c, e);
+    }
+
+    /** Keeps the module rows in step with the aggregate: same id = same row. */
+    private static void copyModules(Course c, CourseJpaEntity e) {
+        Map<UUID, CourseModuleJpaEntity> existing = e.getModules().stream()
+            .collect(Collectors.toMap(CourseModuleJpaEntity::getId, Function.identity()));
+        List<CourseModuleJpaEntity> rows = new ArrayList<>();
+        for (CourseModule module : c.getModules()) {
+            CourseModuleJpaEntity row = existing.getOrDefault(module.id().id(), new CourseModuleJpaEntity(module.id().id()));
+            row.setPosition(module.position());
+            row.setName(module.name());
+            row.setCfu(module.cfu());
+            row.setProfessorCode(module.professorCode() == null ? null : module.professorCode().value());
+            rows.add(row);
+        }
+        e.getModules().clear();
+        e.getModules().addAll(rows);
     }
 
 

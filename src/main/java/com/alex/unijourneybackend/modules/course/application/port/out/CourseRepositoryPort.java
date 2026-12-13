@@ -1,5 +1,6 @@
 package com.alex.unijourneybackend.modules.course.application.port.out;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -51,7 +52,7 @@ public interface CourseRepositoryPort {
     PageResult<Course> findByDegreeCourseId(PageQuery query, DegreeCourseId degreeCourseId);
 
     /**
-     * Retrieves all courses associated with a professor.
+     * Retrieves all courses a professor teaches, as a whole or through one of their modules.
      * @param code the professor code
      * @return page of matching courses
      */

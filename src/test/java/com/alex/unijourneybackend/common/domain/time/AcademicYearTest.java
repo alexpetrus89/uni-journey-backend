@@ -1,4 +1,4 @@
-package com.alex.unijourneybackend.modules.document.domain;
+package com.alex.unijourneybackend.common.domain.time;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -6,7 +6,6 @@ import java.time.LocalDate;
 
 import org.junit.jupiter.api.Test;
 
-import com.alex.unijourneybackend.modules.document.domain.model.AcademicYear;
 
 class AcademicYearTest {
 

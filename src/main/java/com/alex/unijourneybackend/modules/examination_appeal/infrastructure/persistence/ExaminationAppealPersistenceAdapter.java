@@ -17,6 +17,7 @@ import com.alex.unijourneybackend.common.domain.pagination.PageQuery;
 import com.alex.unijourneybackend.common.domain.pagination.PageResult;
 import com.alex.unijourneybackend.common.infrastructure.persistence.DataAccessGuard;
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
+import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseModuleId;
 import com.alex.unijourneybackend.modules.examination_appeal.application.port.out.ExaminationAppealRepositoryPort;
 import com.alex.unijourneybackend.modules.examination_appeal.application.query.getprofessorappeals.ProfessorAppealFilter;
 import com.alex.unijourneybackend.modules.examination_appeal.domain.model.ExaminationAppeal;
@@ -60,8 +61,10 @@ public class ExaminationAppealPersistenceAdapter implements ExaminationAppealRep
     }
 
     @Override
-    public Optional<ExaminationAppeal> findByCourseIdAndDate(CourseId courseId, LocalDate date) {
-        return DataAccessGuard.call(FIND_ERROR, () -> repository.findByCourseIdAndDate(courseId.id(), date).map(mapper::toDomain));
+    public boolean existsFor(CourseId courseId, CourseModuleId moduleId, LocalDate date) {
+        return DataAccessGuard.call(FIND_ERROR, () -> moduleId == null
+            ? repository.existsByCourseIdAndModuleIdIsNullAndDate(courseId.id(), date)
+            : repository.existsByCourseIdAndModuleIdAndDate(courseId.id(), moduleId.id(), date));
     }
 
     @Override

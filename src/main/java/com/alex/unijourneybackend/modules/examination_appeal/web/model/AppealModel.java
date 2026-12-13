@@ -1,5 +1,7 @@
 package com.alex.unijourneybackend.modules.examination_appeal.web.model;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import java.time.LocalDate;
 import java.util.List;
 
@@ -18,6 +20,7 @@ public class AppealModel extends RepresentationModel<AppealModel> {
     private final String course;
     private final String degreeCourse;
     private final Integer courseCfu;
+    private final AppealView.Module module;
     private final String professorCode;
     private final String professorFullName;
     private final String description;
@@ -31,6 +34,7 @@ public class AppealModel extends RepresentationModel<AppealModel> {
         this.course = view.course();
         this.degreeCourse = view.degreeCourse();
         this.courseCfu = view.courseCfu();
+        this.module = view.module();
         this.professorCode = view.professorCode();
         this.professorFullName = view.professorFullName();
         this.description = view.description();
@@ -44,6 +48,9 @@ public class AppealModel extends RepresentationModel<AppealModel> {
     public String getCourse() { return course; }
     public String getDegreeCourse() { return degreeCourse; }
     public Integer getCourseCfu() { return courseCfu; }
+    /** The module examined, for an integrated course; absent otherwise. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public AppealView.Module getModule() { return module; }
     public String getProfessorCode() { return professorCode; }
     public String getProfessorFullName() { return professorFullName; }
     public String getDescription() { return description; }

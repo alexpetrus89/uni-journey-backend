@@ -1,21 +1,33 @@
 package com.alex.unijourneybackend.modules.examination.application.readmodel;
 
+import java.time.LocalDate;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 
+import com.alex.unijourneybackend.common.domain.time.AcademicYear;
 import com.alex.unijourneybackend.modules.course.application.port.out.CourseRepositoryPort;
 import com.alex.unijourneybackend.modules.course.domain.model.Course;
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
 import com.alex.unijourneybackend.modules.degree_course.application.port.out.DegreeCourseRepositoryPort;
 import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.DegreeCourseId;
 import com.alex.unijourneybackend.modules.examination.domain.model.Examination;
+import com.alex.unijourneybackend.modules.examination.domain.model.IntegratedExamProgress;
+import com.alex.unijourneybackend.modules.examination.domain.model.ModuleResult;
+import com.alex.unijourneybackend.modules.examination.domain.valueobject.ExaminationId;
 
+/**
+ * Builds the booklet: the recorded entries (an integrated course with the grades of its modules)
+ * and the integrated courses still in progress (modules passed, others missing).
+ */
 @Component
 public class BookletEntryViewAssembler {
 
@@ -33,34 +45,108 @@ public class BookletEntryViewAssembler {
     }
 
     public BookletEntryView assemble(Examination examination, Course course) {
-        return build(examination, course, new HashMap<>());
+        return assemble(examination, course, List.of());
+    }
+
+    /** @param moduleResults the module results recorded in this entry (empty for a plain course) */
+    public BookletEntryView assemble(Examination examination, Course course, Collection<ModuleResult> moduleResults) {
+        return build(examination, course, moduleResults.stream().filter(r -> r.isRecordedIn(examination)).toList(), new Lookups());
     }
 
     public List<BookletEntryView> assembleAll(Collection<Examination> examinations) {
-        Map<CourseId, Optional<Course>> courses = new HashMap<>();
-        Map<DegreeCourseId, String> degreeNames = new HashMap<>();
+        return assembleAll(examinations, List.of());
+    }
+
+    /** @param moduleResults the student's module results: each recorded one goes under its entry */
+    public List<BookletEntryView> assembleAll(Collection<Examination> examinations, Collection<ModuleResult> moduleResults) {
+        Lookups lookups = new Lookups();
+        Map<ExaminationId, List<ModuleResult>> byEntry = moduleResults.stream()
+            .filter(ModuleResult::isRecorded)
+            .collect(Collectors.groupingBy(ModuleResult::getExaminationId));
         return examinations
             .stream()
-            .map(x -> build(x, courses.computeIfAbsent(x.getCourseId(), coursePort::findById).orElse(null), degreeNames))
+            .map(x -> build(x, lookups.course(x.getCourseId()), byEntry.getOrDefault(x.getId(), List.of()), lookups))
             .toList();
     }
 
-    private BookletEntryView build(Examination x, Course course, Map<DegreeCourseId, String> degreeNames) {
-        String degreeName = course == null ? null
-            : degreeNames.computeIfAbsent(course.getDegreeCourseId(),
-                id -> degreeCoursePort
-                    .findById(Objects.requireNonNull(id, "Id cannot be null"))
-                    .map(degreeCourse -> Objects.requireNonNull(degreeCourse, "Degree course cannot be null").getName())
-                    .orElse(null));
+    /**
+     * The integrated courses in progress: for each course with pending module results, the
+     * modules passed in the latest academic year that has some, and the ones still missing.
+     */
+    public List<PartialExamView> partials(Collection<ModuleResult> moduleResults, LocalDate today) {
+        Lookups lookups = new Lookups();
+        Map<CourseId, List<ModuleResult>> pendingByCourse = moduleResults.stream()
+            .filter(r -> !r.isRecorded())
+            .collect(Collectors.groupingBy(ModuleResult::getCourseId, LinkedHashMap::new, Collectors.toList()));
+
+        return pendingByCourse.entrySet().stream()
+            .map(entry -> {
+                Course course = lookups.course(entry.getKey());
+                if (course == null || !course.isIntegrated()) return null;   // course removed or no longer split
+                AcademicYear year = entry.getValue().stream().map(ModuleResult::getAcademicYear).max(Comparator.naturalOrder()).orElseThrow();
+                return partial(course, IntegratedExamProgress.of(course, entry.getValue()), year, today, lookups);
+            })
+            .filter(Objects::nonNull)
+            .sorted(Comparator.comparing(PartialExamView::validUntil).thenComparing(PartialExamView::courseName))
+            .toList();
+    }
+
+    /** One integrated course in progress, in the academic year of its latest results. */
+    public PartialExamView partial(Course course, IntegratedExamProgress progress, AcademicYear year, LocalDate today) {
+        return partial(course, progress, year, today, new Lookups());
+    }
+
+    private PartialExamView partial(Course course, IntegratedExamProgress progress, AcademicYear year, LocalDate today, Lookups lookups) {
+        List<BookletEntryView.ModuleEntry> passed = course.getModules().stream()
+            .flatMap(module -> progress.validResult(module.id(), year).stream())
+            .map(BookletEntryViewAssembler::moduleEntry)
+            .toList();
+        List<PartialExamView.MissingModule> missing = progress.missingIn(year).stream()
+            .map(module -> new PartialExamView.MissingModule(module.name(), module.cfu()))
+            .toList();
+        return new PartialExamView(
+            course.getId().toString(),
+            course.getName(),
+            course.getCfu(),
+            lookups.degreeCourseName(course.getDegreeCourseId()),
+            passed,
+            missing,
+            year.toString(),
+            year.lastDay(),
+            year.isBefore(AcademicYear.of(today)));
+    }
+
+    private BookletEntryView build(Examination x, Course course, List<ModuleResult> modules, Lookups lookups) {
         return new BookletEntryView(
             x.getCourseNameSnapshot(),  // nome storico, non quello attuale del corso
             course == null ? null : course.getCfu(),
             x.getGrade(),
             x.isWithHonors(),
             x.getDate(),
-            degreeName
+            course == null ? null : lookups.degreeCourseName(course.getDegreeCourseId()),
+            modules.stream().sorted(Comparator.comparing(ModuleResult::getDate)).map(BookletEntryViewAssembler::moduleEntry).toList()
         );
     }
 
+    private static BookletEntryView.ModuleEntry moduleEntry(ModuleResult r) {
+        return new BookletEntryView.ModuleEntry(r.getModuleNameSnapshot(), r.getCfu(), r.getGrade(), r.isWithHonors(), r.getDate());
+    }
 
+    /** Per-response cache: each course and degree course is loaded once. */
+    private final class Lookups {
+        private final Map<CourseId, Optional<Course>> courses = new HashMap<>();
+        private final Map<DegreeCourseId, String> degreeNames = new HashMap<>();
+
+        Course course(CourseId id) {
+            if (id == null) return null;   // a deleted course leaves only its name in the booklet
+            return courses.computeIfAbsent(id, coursePort::findById).orElse(null);
+        }
+
+        String degreeCourseName(DegreeCourseId id) {
+            return degreeNames.computeIfAbsent(id, i -> degreeCoursePort
+                .findById(Objects.requireNonNull(i, "Id cannot be null"))
+                .map(degreeCourse -> Objects.requireNonNull(degreeCourse, "Degree course cannot be null").getName())
+                .orElse(null));
+        }
+    }
 }

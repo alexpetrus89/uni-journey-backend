@@ -80,7 +80,7 @@ public class ProfessorAppealController {
     @PostMapping
     public ResponseEntity<AppealModel> createAppeal(Principal principal, @Valid @RequestBody CreateAppealRequest request) {
         AppealView created = commandBus.dispatch(
-            new CreateAppealCommand(principal.getName(), request.courseId(), request.date(), request.description()));
+            new CreateAppealCommand(principal.getName(), request.courseId(), request.moduleId(), request.date(), request.description()));
         AppealModel model = assembler.toProfessorModel(created);
         return ResponseEntity.created(model.getRequiredLink("self").toUri()).body(model);
     }

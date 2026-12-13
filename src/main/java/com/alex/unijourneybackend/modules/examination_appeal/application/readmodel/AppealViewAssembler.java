@@ -114,6 +114,9 @@ public class AppealViewAssembler {
             course.getName(),
             lookups.degreeCourseName(course.getDegreeCourseId()),
             course.getCfu(),
+            appeal.getModuleId() == null ? null : course.findModule(appeal.getModuleId())
+                .map(module -> new AppealView.Module(module.id().toString(), module.name(), module.cfu()))
+                .orElse(null),
             appeal.getProfessorCode().value(),
             lookups.professorFullName(appeal.getProfessorCode()),
             appeal.getDescription(),

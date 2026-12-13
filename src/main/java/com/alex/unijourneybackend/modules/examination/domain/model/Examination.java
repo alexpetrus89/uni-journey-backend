@@ -1,5 +1,10 @@
 package com.alex.unijourneybackend.modules.examination.domain.model;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.Collection;
+import java.util.Comparator;
+
 import java.time.LocalDate;
 import java.util.Objects;
 
@@ -61,6 +66,30 @@ public final class Examination {
         validateGrade(grade, withHonors);
         return new Examination(ExaminationId.newId(), course.getId(), course.getName(), register,
             studentFirstName, studentLastName, grade, withHonors, date);
+    }
+
+    /**
+     * Records an integrated course from the results of its modules (one per module, same student):
+     * grade = CFU-weighted mean rounded half up, honours only when every module has them, date
+     * of the last module. See {@link IntegratedExamProgress#record}.
+     */
+    static Examination ofModules(
+        Course course, Register register, String studentFirstName, String studentLastName, Collection<ModuleResult> results
+    ) {
+        Objects.requireNonNull(course, "course must not be null");
+        Objects.requireNonNull(register, "register must not be null");
+        Guard.isTrue(course.isIntegrated(), "Only an integrated course is recorded from its modules");
+        Guard.isTrue(results.size() == course.getModules().size()
+            && results.stream().map(ModuleResult::getModuleId).distinct().count() == results.size()
+            && results.stream().allMatch(r -> course.findModule(r.getModuleId()).isPresent()),
+            "One result per module of the course is needed");
+
+        int totalCfu = results.stream().mapToInt(ModuleResult::getCfu).sum();
+        int weighted = results.stream().mapToInt(r -> r.getGrade() * r.getCfu()).sum();
+        int grade = BigDecimal.valueOf(weighted).divide(BigDecimal.valueOf(totalCfu), 0, RoundingMode.HALF_UP).intValue();
+        boolean honors = results.stream().allMatch(ModuleResult::isWithHonors);
+        LocalDate date = results.stream().map(ModuleResult::getDate).max(Comparator.naturalOrder()).orElseThrow();
+        return of(course, register, studentFirstName, studentLastName, grade, honors, date);
     }
 
     public static Examination restore(
