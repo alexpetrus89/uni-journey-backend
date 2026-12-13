@@ -83,12 +83,12 @@ public class AdminAreaAuthorizationManager {
 
     static boolean allows(AdminAccessView admin, String method, String path) {
         if (admin.superAdmin()) return true;
-        if (admin.superAdminAccountId() != null
-            && path.toLowerCase(Locale.ROOT).contains(admin.superAdminAccountId().toLowerCase(Locale.ROOT)))
+        if (admin.superAdminAccountId() != null && path.toLowerCase(Locale.ROOT).contains(admin.superAdminAccountId().toLowerCase(Locale.ROOT)))
             return false;
         if (MATCHER.match(ADMIN_PROFILE, path) && path.substring(path.lastIndexOf('/') + 1).equalsIgnoreCase("ADMIN"))
             return false;
-        return RULES.stream()
+        return RULES
+            .stream()
             .filter(rule -> rule.matches(method, path))
             .findFirst()
             .map(rule -> rule.permission() != null && admin.can(rule.permission()))
@@ -96,7 +96,9 @@ public class AdminAreaAuthorizationManager {
     }
 
     private static boolean actsAsAdmin(Authentication auth) {
-        return auth.getAuthorities().stream().map(GrantedAuthority::getAuthority).anyMatch(ROLE_ADMIN::equals);
+        for (GrantedAuthority authority : auth.getAuthorities())
+            if (ROLE_ADMIN.equals(authority.getAuthority())) return true;
+        return false;
     }
 
     /** A URL of the admin area and the permission it needs ({@code null}: the super admin's only). */
@@ -114,4 +116,6 @@ public class AdminAreaAuthorizationManager {
             return (method == null || method.matches(requestMethod)) && MATCHER.match(pattern, path);
         }
     }
+
+
 }
