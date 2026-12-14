@@ -8,6 +8,7 @@ import java.util.Objects;
 
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 
 
@@ -29,14 +30,34 @@ public class CustomOAuth2User
 
     // instance variables
     private final UserDetails userDetails; // utente reale dal DB (SecurityUserAdapter, Serializable)
-    // the runtime value is Serializable (Spring Security implementation); the declared interface is not
-    @SuppressWarnings("serial")
-    private final OAuth2User oauth2User; // dati del provider
+    // declared as the Serializable implementation: the session lives in Redis (Spring Session)
+    private final DefaultOAuth2User oauth2User; // dati del provider
 
     // constructor
     public CustomOAuth2User(UserDetails userDetails, OAuth2User oauth2User) {
         this.userDetails = userDetails;
-        this.oauth2User = oauth2User;
+        this.oauth2User = toSerializable(oauth2User);
+    }
+
+    /**
+     * DefaultOAuth2UserService already returns a DefaultOAuth2User; any other
+     * implementation is copied into one, keyed by the attribute holding its name.
+     */
+    @SuppressWarnings("null")
+    private static DefaultOAuth2User toSerializable(OAuth2User user) {
+        if (user instanceof DefaultOAuth2User defaultUser)
+            return defaultUser;
+
+        String nameAttributeKey = user
+            .getAttributes()
+            .entrySet()
+            .stream()
+            .filter(e -> e.getValue() != null && e.getValue().toString().equals(user.getName()))
+            .map(Map.Entry::getKey)
+            .findFirst()
+            .orElseThrow(() -> new IllegalArgumentException("No provider attribute holds the user name"));
+
+        return new DefaultOAuth2User(user.getAuthorities(), user.getAttributes(), nameAttributeKey);
     }
 
     // getters
@@ -49,7 +70,6 @@ public class CustomOAuth2User
         return List.copyOf(oauth2User.getAuthorities());
     }
 
-    @SuppressWarnings("null")
     public String getRole() {
         return userDetails
             .getAuthorities()

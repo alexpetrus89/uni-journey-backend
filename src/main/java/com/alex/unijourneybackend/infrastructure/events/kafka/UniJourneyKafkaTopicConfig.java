@@ -41,7 +41,6 @@ public class UniJourneyKafkaTopicConfig {
     private static final long MAX_BACKOFF_MS = 30_000L;
 
     @Bean
-    @SuppressWarnings("unused")
     NewTopic domainEventsTopic() {
         return TopicBuilder
             .name(KafkaTopics.DOMAIN_EVENTS)
@@ -53,7 +52,6 @@ public class UniJourneyKafkaTopicConfig {
 
     /** Same partition count as the main topic: the recoverer keeps the original partition number. */
     @Bean
-    @SuppressWarnings("unused")
     NewTopic domainEventsDltTopic() {
         return TopicBuilder
             .name(KafkaTopics.DOMAIN_EVENTS_DLT)
@@ -64,7 +62,6 @@ public class UniJourneyKafkaTopicConfig {
     }
 
     @Bean
-    @SuppressWarnings("unused")
     DefaultErrorHandler kafkaErrorHandler(KafkaTemplate<String, String> template) {
         var recoverer = new DeadLetterPublishingRecoverer(
             Objects.requireNonNull(template),

@@ -4,8 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.contains;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -121,9 +119,13 @@ class RegistrationHandlersTest {
         CommandBus bus = mock(CommandBus.class);
         when(port.findByTokenHashForUpdate(OneTimeTokens.hash("old"))).thenReturn(Optional.of(pending(NOW)));
 
-        assertThatThrownBy(() -> activate(bus).handle(new ActivateRegistrationCommand("old", new Command<>() {})))
+        ActivateRegistrationHandler handler = activate(bus);
+        ActivateRegistrationCommand expired = new ActivateRegistrationCommand("old", new Command<>() {});
+        ActivateRegistrationCommand unknown = new ActivateRegistrationCommand("unknown", new Command<>() {});
+
+        assertThatThrownBy(() -> handler.handle(expired))
             .isInstanceOf(InvalidActivationLinkException.class);
-        assertThatThrownBy(() -> activate(bus).handle(new ActivateRegistrationCommand("unknown", new Command<>() {})))
+        assertThatThrownBy(() -> handler.handle(unknown))
             .isInstanceOf(InvalidActivationLinkException.class);
         verify(bus, never()).dispatch(any());
         verify(port, never()).deleteByUsername(anyString());

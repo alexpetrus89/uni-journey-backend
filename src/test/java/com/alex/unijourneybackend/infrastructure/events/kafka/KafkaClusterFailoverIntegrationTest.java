@@ -93,7 +93,7 @@ class KafkaClusterFailoverIntegrationTest {
     static void stopCluster() {
         if (producer != null) producer.close(Duration.ofSeconds(5));
         if (admin != null) admin.close(Duration.ofSeconds(5));
-        nodes.forEach(GenericContainer::stop);
+        for (GenericContainer<?> node : nodes) node.stop();
         if (network != null) network.close();
     }
 
@@ -120,8 +120,8 @@ class KafkaClusterFailoverIntegrationTest {
     }
 
     private static GenericContainer<?> node(int id) {
-        return new GenericContainer<>(IMAGE)
-            .withNetwork(network)
+        GenericContainer<?> node = new GenericContainer<>(IMAGE);
+        node.withNetwork(network)
             .withNetworkAliases("kafka-" + id)
             .withExposedPorts(HOST_LISTENER)
             .withEnv(Map.ofEntries(
@@ -145,12 +145,13 @@ class KafkaClusterFailoverIntegrationTest {
                 "while [ ! -f /tmp/advertised ]; do sleep 0.2; done; "
                 + "export KAFKA_ADVERTISED_LISTENERS=\"$(cat /tmp/advertised)\"; exec /etc/kafka/docker/run")
             .waitingFor(Wait.forSuccessfulCommand("true"));
+        return node;   // stopped by stopCluster()
     }
 
     /** The nodes still running (a stopped container has no published port any more). */
     private static String bootstrap() {
         return nodes.stream()
-            .filter(GenericContainer::isRunning)
+            .filter(n -> n.isRunning())
             .map(n -> n.getHost() + ":" + n.getMappedPort(HOST_LISTENER))
             .collect(Collectors.joining(","));
     }

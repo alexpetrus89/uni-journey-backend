@@ -29,7 +29,9 @@ import com.alex.unijourneybackend.modules.course.domain.enums.CourseType;
 public class CoursePersistenceAdapter implements CourseRepositoryPort {
 
     private static final String FIND_ERROR = "Database error while fetching courses.";
-    private static final Sort DEFAULT_SORT = Sort.by("yearOfStudy", "name");   // ordine stabile tra le pagine
+    @SuppressWarnings("null")   // TypedPropertyPath (Spring Data) carries no null annotations
+    private static final Sort DEFAULT_SORT = Sort.by(CourseJpaEntity::getYearOfStudy).ascending()
+            .and(Sort.by(CourseJpaEntity::getName).ascending());   // stable order across pages
 
     private final CourseJpaRepository repository;
     private final CoursePersistenceMapper mapper;

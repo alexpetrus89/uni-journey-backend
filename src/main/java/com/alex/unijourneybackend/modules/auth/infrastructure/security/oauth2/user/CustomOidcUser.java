@@ -34,9 +34,8 @@ public class CustomOidcUser
 
     // instance variables
     private final UserDetails userDetails;
-    // DefaultOidcUser at runtime, which is Serializable; the declared interface is not
-    @SuppressWarnings("serial")
-    private final OidcUser oidcUser; // provider data
+    // declared as the Serializable implementation: the session lives in Redis (Spring Session)
+    private final DefaultOidcUser oidcUser; // provider data
 
     // constructor
     public CustomOidcUser(UserDetails userDetails, OidcIdToken idToken, OidcUserInfo userInfo) {
@@ -54,7 +53,6 @@ public class CustomOidcUser
         return List.copyOf(oidcUser.getAuthorities());
     }
 
-    @SuppressWarnings("null")
     public String getRole() {
         return userDetails
             .getAuthorities()

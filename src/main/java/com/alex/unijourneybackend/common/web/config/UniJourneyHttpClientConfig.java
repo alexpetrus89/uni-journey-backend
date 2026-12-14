@@ -15,7 +15,6 @@ public class UniJourneyHttpClientConfig {
      * @return HttpClient
      */
     @Bean
-    @SuppressWarnings("unused")
     HttpClient httpClient() {
         return HttpClient
             .newBuilder()

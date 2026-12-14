@@ -32,7 +32,6 @@ public class OutboxDomainEventPublisher implements DomainEventPublisher {
     private final ObjectMapper mapper;
     private final ObjectProvider<Tracer> tracer;
 
-    @SuppressWarnings("unused")
     OutboxDomainEventPublisher(OutboxMessageRepository repository, ObjectMapper mapper, ObjectProvider<Tracer> tracer) {
         this.repository = repository;
         this.mapper = mapper;

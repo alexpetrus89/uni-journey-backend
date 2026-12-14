@@ -9,7 +9,6 @@ import org.springframework.context.annotation.Configuration;
 public class UniJourneyClockConfig {
 
     @Bean
-    @SuppressWarnings("unused")
     Clock clock() { return Clock.systemDefaultZone(); }
 
 

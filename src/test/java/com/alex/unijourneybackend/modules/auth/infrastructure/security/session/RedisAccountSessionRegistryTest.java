@@ -1,5 +1,6 @@
 package com.alex.unijourneybackend.modules.auth.infrastructure.security.session;
 
+import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -16,7 +17,6 @@ import org.springframework.data.redis.core.SetOperations;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.session.Session;
 import org.springframework.session.SessionRepository;
-import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 class RedisAccountSessionRegistryTest {
@@ -78,6 +78,6 @@ class RedisAccountSessionRegistryTest {
     void aRedisOutageDoesNotBreakTheSignIn() {
         when(sets.add(anyString(), anyString())).thenThrow(new RedisConnectionFailureException("down"));
 
-        registry.register(USERNAME, "s1");   // no exception
+        assertThatNoException().isThrownBy(() -> registry.register(USERNAME, "s1"));
     }
 }

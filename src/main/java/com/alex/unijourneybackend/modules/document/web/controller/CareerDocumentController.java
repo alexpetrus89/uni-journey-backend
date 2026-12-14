@@ -10,6 +10,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -25,6 +26,7 @@ import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
  * {@code ?download=true} asks the browser to save the file instead of opening it.
  */
 @RestController
+@RequestMapping("/api/v1")
 public class CareerDocumentController {
 
     static final String MINE = "/api/v1/student/careers/{register}/documents/{type}";
@@ -36,7 +38,7 @@ public class CareerDocumentController {
         this.queryBus = queryBus;
     }
 
-    @GetMapping(path = MINE, produces = MediaType.APPLICATION_PDF_VALUE)
+    @GetMapping(path = "/student/careers/{register}/documents/{type}", produces = MediaType.APPLICATION_PDF_VALUE)
     public ResponseEntity<byte[]> getMyDocument(
         @PathVariable String register,
         @PathVariable String type,
@@ -50,7 +52,7 @@ public class CareerDocumentController {
         return toResponse(pdf, download);
     }
 
-    @GetMapping(path = OF_STUDENT, produces = MediaType.APPLICATION_PDF_VALUE)
+    @GetMapping(path = "/students/{id}/careers/{register}/documents/{type}", produces = MediaType.APPLICATION_PDF_VALUE)
     public ResponseEntity<byte[]> getStudentDocument(
         @PathVariable UserId id,
         @PathVariable String register,
