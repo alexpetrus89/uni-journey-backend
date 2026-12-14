@@ -30,8 +30,11 @@ public class StudentDataRequiredValidator implements ConstraintValidator<Student
     }
 
     private static void reject(ConstraintValidatorContext context, String field, String message) {
-        context.buildConstraintViolationWithTemplate(message)
+        context
+            .buildConstraintViolationWithTemplate(message)
             .addPropertyNode(field)
             .addConstraintViolation();
     }
+
+
 }

@@ -51,7 +51,6 @@ public class UniJourneyRedisCacheConfig implements CachingConfigurer {
      * - no null values (disableCachingNullValues)
      */
     @Bean
-    @SuppressWarnings("unused")
     CacheManager cacheManager(RedisConnectionFactory redisConnectionFactory) {
 
         // keys: plain strings

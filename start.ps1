@@ -2,15 +2,23 @@
 # Brings up the local stack (single Compose project "unijourney", see docker/compose.yaml),
 # waits for every service to be healthy, then starts Spring Boot on the host.
 #
-#   .\start.ps1                     # Vault, Postgres, Redis, Kafka(+UI), RabbitMQ, Nginx, observability, Spring Boot
+#   .\start.ps1                     # Vault, Postgres, Redis, Kafka(+UI), RabbitMQ, Mailpit, Nginx, observability, Spring Boot
 #   .\start.ps1 -SkipObservability  # same, without Loki/Alloy/Tempo/Prometheus/cAdvisor/Grafana/redis-exporter
 #   .\start.ps1 -InfraOnly          # containers only, don't start Spring Boot
+#   .\start.ps1 -Fast               # skip "mvn clean": incremental build, faster. Only when nothing
+#                                   # else (IDE, a pull deleting or renaming classes or migrations)
+#                                   # has touched target/ since the last full build
+#   .\start.ps1 -HA                 # high availability: Kafka as a 3-node cluster (replication 3,
+#                                   # min.insync.replicas 2) instead of a single node; own volumes.
+#                                   # See docs/runbooks/kafka-ha.md
 #
 # Vault is never unsealed automatically: if it's sealed the script tells you how and exits.
 
 param(
     [switch]$SkipObservability,
-    [switch]$InfraOnly
+    [switch]$InfraOnly,
+    [switch]$Fast,
+    [switch]$HA
 )
 
 $scriptDir = $PSScriptRoot
@@ -28,6 +36,34 @@ if (Test-Path $envFile) {
 }
 if (-not $SkipObservability) {
     $composeArgs += @("--profile", "observability")
+}
+
+# Kafka topology, read by docker/kafka/compose.yaml, docker/backend/compose.yaml and
+# application.properties. Set in both modes: $env: values outlive the script in this PowerShell
+# session, so a run without -HA must put the single-node values back.
+if ($HA) {
+    $composeArgs += @("--profile", "ha")
+    $env:KAFKA_QUORUM_VOTERS = "1@kafka:9093,2@kafka-2:9093,3@kafka-3:9093"
+    $env:KAFKA_REPLICATION_FACTOR = "3"
+    $env:KAFKA_MIN_INSYNC_REPLICAS = "2"
+    $env:KAFKA_DATA_VOLUME = "kafka_ha_1_data"
+    $env:KAFKA_INTERNAL_BOOTSTRAP = "kafka:9092,kafka-2:9092,kafka-3:9092"
+    $env:KAFKA_BOOTSTRAP_SERVERS = "localhost:29092,localhost:29093,localhost:29094"
+} else {
+    $env:KAFKA_QUORUM_VOTERS = "1@kafka:9093"
+    $env:KAFKA_REPLICATION_FACTOR = "1"
+    $env:KAFKA_MIN_INSYNC_REPLICAS = "1"
+    $env:KAFKA_DATA_VOLUME = "kafka_kafka_data"
+    $env:KAFKA_INTERNAL_BOOTSTRAP = "kafka:9092"
+    $env:KAFKA_BOOTSTRAP_SERVERS = "localhost:29092"
+}
+# the backend on the host reads the topic settings under these names (application.properties)
+$env:KAFKA_TOPIC_REPLICATION_FACTOR = $env:KAFKA_REPLICATION_FACTOR
+$env:KAFKA_TOPIC_MIN_INSYNC_REPLICAS = $env:KAFKA_MIN_INSYNC_REPLICAS
+if (-not $HA) {
+    # back from a -HA run: the other two cluster nodes would keep looking for their quorum.
+    # Their containers go, their volumes stay (the next -HA run finds the cluster's data again).
+    & docker @composeArgs --profile ha rm --stop --force kafka-2 kafka-3 2>$null | Out-Null
 }
 
 function Invoke-Compose {
@@ -62,25 +98,27 @@ function Wait-Until {
 }
 
 function Get-VaultStatus {
-    # sys/seal-status answers 200 even when Vault is sealed or uninitialized:
-    # an exception here really means Vault is unreachable.
+    # Vault publishes no host port (the UI goes through nginx, super admin only): ask the CLI in
+    # its container. `vault status` exits 0 = unsealed, 2 = sealed or uninitialized (both with the
+    # JSON status), anything else = Vault unreachable.
+    $json = docker exec unijourney-vault vault status -format=json 2>$null
+    $code = $LASTEXITCODE
+    if (($code -ne 0 -and $code -ne 2) -or -not $json) {
+        return [pscustomobject]@{ Reachable = $false }
+    }
     try {
-        $response = Invoke-RestMethod `
-            -Uri "http://localhost:8200/v1/sys/seal-status" `
-            -Method Get `
-            -TimeoutSec 3
-
-        return [pscustomobject]@{
-            Reachable   = $true
-            Initialized = [bool]$response.initialized
-            Sealed      = [bool]$response.sealed
-            Threshold   = $response.t
-            Shares      = $response.n
-            Progress    = $response.progress
-        }
+        $response = ($json -join "`n") | ConvertFrom-Json
     }
     catch {
         return [pscustomobject]@{ Reachable = $false }
+    }
+    return [pscustomobject]@{
+        Reachable   = $true
+        Initialized = [bool]$response.initialized
+        Sealed      = [bool]$response.sealed
+        Threshold   = $response.t
+        Shares      = $response.n
+        Progress    = $response.progress
     }
 }
 
@@ -156,7 +194,7 @@ Invoke-Compose @("up", "-d", "vault")
 
 $vaultReachable = Wait-Until -Label "Vault Server" -Check { (Get-VaultStatus).Reachable }
 if (-not $vaultReachable) {
-    Write-Host "🛑 Vault is not reachable on http://localhost:8200. Check: docker logs unijourney-vault"
+    Write-Host "🛑 Vault is not reachable (docker exec unijourney-vault vault status). Check: docker logs unijourney-vault"
     exit 1
 }
 
@@ -185,7 +223,7 @@ Write-Host "🔓 Vault is unsealed."
 
 Invoke-Compose @("up", "-d", "--wait", "--wait-timeout", "$waitTimeoutSeconds", "vault-proxy")
 
-$proxyOk = Wait-Until -Label "Vault Proxy secret access" -Check { Test-VaultProxySecretAccess }
+$proxyOk = Wait-Until -Label "Vault Proxy secret access" -Check { Test-VaultProxySecretAccess } -Retries 60   # 120s: after an unseal, auto-auth may need a while
 if (-not $proxyOk) {
     Write-Host ""
     Write-Host "🛑 Vault Proxy cannot read secret/uni-journey/backend. Check the AppRole role-id /"
@@ -235,8 +273,10 @@ Write-Host ""
 Write-Host "✅ All containers are healthy:"
 Write-Host "   Nginx (app)   http://localhost"
 Write-Host "   Kafka UI      http://localhost:9090"
+Write-Host ("   Kafka         " + $(if ($HA) { "3-node cluster (kafka, kafka-2, kafka-3)" } else { "single node" }))
 Write-Host "   RabbitMQ UI   http://localhost/observability/rabbitmq/"
-Write-Host "   Vault UI      http://localhost:8200"
+Write-Host "   Mailpit       http://localhost:8025 (every e-mail sent in dev)"
+Write-Host "   Vault UI      http://localhost/vault/ (super admin only, then the Vault login)"
 if (-not $SkipObservability) {
     Write-Host "   Monitoring    http://localhost/user_admin/monitoring (sign in as admin)"
 }
@@ -257,4 +297,28 @@ Set-Location $scriptDir
 if (-not $env:SPRING_PROFILES_ACTIVE) { $env:SPRING_PROFILES_ACTIVE = "dev,redis-sentinel" }
 # traces go to Tempo only when it runs (observability profile)
 if (-not $env:TRACING_EXPORT_ENABLED) { $env:TRACING_EXPORT_ENABLED = if ($SkipObservability) { "false" } else { "true" } }
-& "$scriptDir\mvnw.cmd" clean spring-boot:run
+# "clean" by default: an incremental build trusts whatever is in target/. An IDE compiling into
+# target/classes without the MapStruct processor leaves no *MapperImpl ("No qualifying bean of type
+# UserMapper") and Maven still says "Nothing to compile"; files deleted from src/ (a bean, a Flyway
+# migration) stay in target/ too. -Fast skips it when you know target/ is Maven's own.
+#
+# This script is also the backend's supervisor: "Restart" on the admin Server page exits with code 75,
+# which mvnw reports as a plain failure, so the backend writes this marker first
+# (app.system.restart-marker) and the loop starts Spring Boot again when it finds it. The next round
+# skips "clean": target/ was just built by Maven. Ctrl+C or "Stop the server" ends the loop.
+$restartMarker = Join-Path $scriptDir "target\.restart-requested"
+$env:APP_RESTART_MARKER = $restartMarker
+$firstRun = $true
+do {
+    # -Force: a dot file counts as hidden, and without it the marker would survive and loop forever
+    Remove-Item $restartMarker -Force -ErrorAction SilentlyContinue
+    # [string[]]: a single goal would otherwise collapse into a string, which @goals splits into characters
+    [string[]]$goals = if ($firstRun -and -not $Fast) { @("clean", "spring-boot:run") } else { @("spring-boot:run") }
+    & "$scriptDir\mvnw.cmd" @goals
+    $restartRequested = Test-Path $restartMarker
+    if ($restartRequested) {
+        Write-Host ""
+        Write-Host "🔄 Restart requested from the admin page: starting Spring Boot again..."
+    }
+    $firstRun = $false
+} while ($restartRequested)

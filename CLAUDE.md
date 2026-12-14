@@ -24,7 +24,10 @@ Use the Maven wrapper, not a system `mvn`, on Windows: `.\mvnw.cmd` (bash: `./mv
   `.\mvnw.cmd spring-boot:run`
 - Run the app with the full local stack (brings up Vault, Postgres, Redis, Kafka(+UI), RabbitMQ, Nginx
   and the observability stack from `docker/compose.yaml`, waits for health, then
-  launches Spring Boot): `.\start.ps1` (`-SkipObservability`, `-InfraOnly` to skip Spring Boot)
+  launches Spring Boot): `.\start.ps1` (`-SkipObservability`, `-InfraOnly` to skip Spring Boot,
+  `-Fast` to skip `mvn clean` when `target/` is Maven's own: an IDE compiling into it without the
+  MapStruct processor leaves no `*MapperImpl`,
+  `-HA` for the high-availability topology: Kafka as a 3-node cluster)
 - Containers only: `docker compose -f docker/compose.yaml [--profile observability] [--profile app] up -d --wait`
   (`app` = backend built from the root `Dockerfile`)
 - Native image build (GraalVM, `native` Maven profile): `.\mvnw.cmd -Pnative native:compile`
@@ -40,7 +43,8 @@ Tests (`src/test/java`):
   `RedisAclIntegrationTest`: the real ACL file; `RedisSentinelFailoverIntegrationTest`: a real
   failover with the real templates and entrypoints),
   Postgres (`UserFailedLoginIntegrationTest`), RabbitMQ (`StompRelayMultiInstanceIntegrationTest`:
-  two Spring instances share one broker).
+  two Spring instances share one broker), Kafka (`KafkaClusterFailoverIntegrationTest`: a 3-node
+  KRaft cluster loses a partition leader, acks=all writes go on).
 - `architecture/EndpointAccessMappingTest` fails when a controller endpoint is missing from
   `paths-by-role-mappings.json` (security denies unlisted paths).
 - `UniJourneyBackendApplicationTests` loads the full context and needs the whole local stack.
@@ -150,6 +154,23 @@ checks who gets which status on each area. WebSocket notification topics by even
 path is the constant `UniJourneyWebSocketConfig.ENDPOINT` (a contract with the frontend and nginx,
 so not a property).
 
+Admin permissions (V22): one admin is the *super admin* (`people.admins.super_admin`, at most one
+live): every panel, plus what is his alone: managing admins (`/api/v1/admins/**`: create with the
+panels in `NewAdminRequest`, `PUT /admins/{id}/permissions`), the ADMIN profile of an account and
+the Vault UI. Any other admin reaches only the panels granted to him (`AdminPermission`,
+`people.admin_permissions`) and never a URL holding the super admin's id. Enforced by
+`auth/infrastructure/security/authorization/AdminAreaAuthorizationManager` (rules: method + pattern
+-> permission, first match wins, no match = denied) on the whole `adminUrls` area, reading
+`AdminAccess` from the database on every request: a new admin endpoint needs a rule there too.
+The frontend asks `GET /api/v1/me/admin-access` to build the menu. The super admin's profile cannot
+be removed nor his permissions changed (`SUPER_ADMIN_PROTECTED`). Seeded super admin:
+`admin@unijourney.test` (V1017), whose password is not the shared test one and is not in the repo;
+seeded ordinary admin with some panels: `ops.admin@unijourney.test` (V1018, shared test password,
+used by the frontend end-to-end tests).
+Vault publishes no host port: its UI is `http://localhost/vault/` through nginx (`auth_request` on
+`/api/v1/system/vault/authorize`, super admin only), then Vault's own login; on the host use
+`docker exec unijourney-vault vault ...`.
+
 One account, many profiles: an account (`user` module, `auth.users` + `auth.user_roles`) holds
 any combination of the roles ADMIN/PROFESSOR/STUDENT, one per profile (`student`, `professor`,
 `admin` modules, keyed by the account id and referencing it by `UserId` only). A session acts
@@ -198,6 +219,9 @@ degree courses on the Politecnico di Bari 2025/26 plans (one curriculum each).
   sent together as multipart/alternative; every sentence and subject is in `mail/messages.properties`
   (MessageFormat everywhere: write a quote as `''`). One composer: `infrastructure/email/MailComposer`
   (dedicated engine in `MailTemplateConfig`, not the MVC view layer), `MailDelivery` sends.
+  With the `dev` profile every e-mail goes to Mailpit (`docker/mailpit`, UI http://localhost:8025),
+  never to a real mailbox; the SMTP account from Vault is used by the other profiles only.
+  Seeded accounts use the reserved `.test` domain: never seed a real address.
   Direct e-mails (one-time links) go through `EmailSenderPort.send(EmailMessage.of(to, template, model))`.
   Notifications: events and handlers carry data only; a handler returns a `NotificationContent`
   (key + args + optional user-written details), `TemplateNotificationContentRenderer` turns it into
@@ -205,6 +229,16 @@ degree courses on the Politecnico di Bari 2025/26 plans (one curriculum each).
   e-mail (template `notification`), stored on the delivery (`html_body`, V19) for the retries.
   Tests: `MailComposerTest`, `TemplateNotificationContentRendererTest` (every key renders),
   `MailDeliveryGreenMailTest` (real SMTP, GreenMail).
+- Admins create professors and other admins without a password (`StaffAccountRequest`,
+  `POST /api/v1/professors`, `POST /api/v1/admins`): the account gets a random secret nobody knows
+  and `UserRegisteredEvent.passwordSetupRequired`; the password module (`PasswordSetupRequestedHandler`)
+  e-mails a one-time link (template `account-setup`, 72h) to `/reset-password?setup=1&token=`, consumed
+  by the reset flow. Expired link: "Forgot password" works the same.
+- Server restart/shutdown (`POST /api/v1/system/restart|shutdown`, ADMIN) also need the 6-digit
+  system PIN in the body (`{"pin": "..."}`), checked by `SystemControlPin` against `SYSTEM_CONTROL_PIN`
+  in Vault (`secret/uni-journey/backend`; never in the repository, empty = both off). 5 wrong PINs in
+  15 min lock the account out of them for 15 min. A restart exits with code 75; `start.ps1` relaunches
+  Spring Boot when the backend leaves `APP_RESTART_MARKER` (mvnw hides the exit code).
 - Password reset tokens are stored as SHA-256 (`OneTimeTokens`, V17); the plain token only travels
   in the e-mail, which is why that e-mail is sent directly (`@Async`) and not through the outbox.
 - Retries: Spring Framework's `@Retryable` (`org.springframework.resilience.annotation`, enabled by
@@ -226,6 +260,11 @@ degree courses on the Politecnico di Bari 2025/26 plans (one curriculum each).
   `docker/vault/setup-redis.ps1`): the backend user may touch only `unijourney:*` keys and no
   `@dangerous` command, so every key the backend writes must start with `unijourney:` (cache keys
   get `unijourney:cache:`) and never use `KEYS`. Runbook: `docs/runbooks/redis-sentinel.md`.
+- Kafka runs as one node by default or as a 3-node KRaft cluster with `start.ps1 -HA` (profile `ha`
+  in `docker/kafka/compose.yaml`, own volumes): `KAFKA_*` variables pick the topology for Compose and
+  the backend (`spring.kafka.bootstrap-servers`, `app.kafka.topics.replication-factor` /
+  `min-insync-replicas`: 1/1 or 3/2, applied when a topic is created). Producer `acks=all` + idempotence.
+  Runbook: `docs/runbooks/kafka-ha.md`.
 - Caching: Redis `CacheManager` in `infrastructure/cache/redis`; cache read models (records),
   not domain objects or web DTOs.
 - Secrets (DB, mail, OAuth2, Redis, etc.) are sourced from HashiCorp Vault
@@ -241,7 +280,7 @@ degree courses on the Politecnico di Bari 2025/26 plans (one curriculum each).
   readable only by AppRole `postgres-bootstrap`, not by the backend). The one-shot `postgres-secrets`
   Vault Agent renders them into a Docker volume before Postgres starts — never write them to host files.
   Setup: `docker/vault/setup-postgres-bootstrap.ps1`.
-- Local infra (Postgres, Redis+Sentinel, Kafka+Kafka UI, RabbitMQ, Nginx, Vault+proxy, Loki/Alloy/Tempo/Prometheus/
+- Local infra (Postgres, Redis+Sentinel, Kafka+Kafka UI, RabbitMQ, Mailpit, Nginx, Vault+proxy, Loki/Alloy/Tempo/Prometheus/
   Grafana/cAdvisor/redis-exporter, nightly postgres-backup) is a single Compose project `unijourney`: `docker/compose.yaml` `include`s one
   `docker/<area>/compose.yaml` per area, all on the same network (reach services by service name).
   Observability services are behind the `observability` profile, the backend container behind `app`.

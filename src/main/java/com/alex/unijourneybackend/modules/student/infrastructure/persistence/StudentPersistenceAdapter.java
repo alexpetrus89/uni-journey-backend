@@ -14,7 +14,9 @@ import org.springframework.transaction.annotation.Transactional;
 import com.alex.unijourneybackend.common.domain.pagination.PageQuery;
 import com.alex.unijourneybackend.common.domain.pagination.PageResult;
 import com.alex.unijourneybackend.common.infrastructure.persistence.DataAccessGuard;
+import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.DegreeCourseId;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
+import com.alex.unijourneybackend.modules.student.domain.enums.CareerStatus;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
 import com.alex.unijourneybackend.modules.user.application.api.AccountDirectory;
@@ -72,7 +74,14 @@ public class StudentPersistenceAdapter implements StudentRepositoryPort {
     }
 
     @Override
-    @SuppressWarnings("null")
+    public List<UserId> findActiveAccountIdsByDegreeCourse(DegreeCourseId degreeCourseId) {
+        return DataAccessGuard.call(
+            "Database error while fetching the students of degree course '%s'.".formatted(degreeCourseId),
+            () -> repository.findCurrentAccountIds(degreeCourseId.id(), CareerStatus.ACTIVE)
+                .stream().map(UserId::new).toList());
+    }
+
+    @Override
     public List<Student> findByRegisters(Collection<Register> registers) {
         if (registers.isEmpty()) return List.of();
         return DataAccessGuard.call(
@@ -124,7 +133,7 @@ public class StudentPersistenceAdapter implements StudentRepositoryPort {
             "Database error while deleting student with id '%s'.".formatted(student.getId()),
             () -> {
                 // the profile goes as a whole: every career of the account
-                repository.findByAccountIdOrderByEnrolledOnDescRegister_ValueDesc(student.getId().id()).forEach(StudentJpaEntity::markDeleted);
+                repository.findByAccountIdOrderByEnrolledOnDescRegister_ValueDesc(student.getId().id()).forEach(entity -> Objects.requireNonNull(entity).markDeleted());
                 repository.flush();
             });
     }

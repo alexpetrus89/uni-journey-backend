@@ -18,7 +18,7 @@ import jakarta.servlet.ServletException;
 
 /**
  * The client IP the per-IP login limit sees. application.properties uses
- * {@code server.forward-headers-strategy=native}: Tomcat's RemoteIpValve, configured with our
+ * {@code server.request.header.forwarded.strategy=web-server}: Tomcat's RemoteIpValve, configured with our
  * {@code internal-proxies}. RemoteIpFilter is the same logic as a servlet filter, so this test runs
  * it with the very regex from application.properties.
  */
@@ -32,7 +32,7 @@ class ForwardedClientIpTest {
         try (InputStream in = getClass().getResourceAsStream("/application.properties")) {
             properties.load(in);
         }
-        assertThat(properties.getProperty("server.forward-headers-strategy")).isEqualTo("native");
+        assertThat(properties.getProperty("server.request.header.forwarded.strategy")).isEqualTo("web-server");
 
         MockFilterConfig config = new MockFilterConfig();
         config.addInitParameter("internalProxies", properties.getProperty("server.tomcat.remoteip.internal-proxies"));

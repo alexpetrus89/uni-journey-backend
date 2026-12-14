@@ -18,7 +18,6 @@ import com.alex.unijourneybackend.modules.degree_course.domain.model.DegreeCours
 import com.alex.unijourneybackend.modules.student.application.port.out.PassedCoursesPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 import com.alex.unijourneybackend.modules.student.domain.service.CareerEnrollmentPolicy;
-import com.alex.unijourneybackend.modules.student.domain.valueobject.Graduation;
 
 /** Builds the career read models; the actions come from the career rules of the domain. */
 @Component
@@ -70,9 +69,9 @@ public class CareerViewAssembler {
             career.getStatus().name(),
             current != null && career.equals(current),
             career.getEnrolledOn(),
-            career.getGraduation().map(Graduation::date).orElse(null),
-            career.getGraduation().map(Graduation::finalGrade).orElse(null),
-            career.getGraduation().map(Graduation::honors).orElse(false),
+            career.getGraduation().map(g -> g.date()).orElse(null),
+            career.getGraduation().map(g -> g.finalGrade()).orElse(null),
+            career.getGraduation().map(g -> g.honors()).orElse(false),
             earnedCfu,
             totalCfu);
     }
@@ -89,8 +88,9 @@ public class CareerViewAssembler {
         Map<Student, DegreeType> types = new LinkedHashMap<>();
         for (Student career : careers)
             // a degree course that no longer exists has no type (null): it counts as no bachelor
-            types.put(career, degreeCoursePort.findById(Objects.requireNonNull(career.getDegreeCourseId()))
-                .map(DegreeCourse::getGraduationClass).orElse(null));
+            types
+                .put(career, degreeCoursePort.findById(Objects.requireNonNull(career.getDegreeCourseId()))
+                .map(degreeCourse -> degreeCourse.getGraduationClass()).orElse(null)); // NOSONAR java:S1612
         return types;
     }
 }

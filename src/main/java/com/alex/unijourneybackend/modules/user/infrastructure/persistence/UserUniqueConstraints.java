@@ -24,9 +24,10 @@ public final class UserUniqueConstraints {
             if (USERNAME.equalsIgnoreCase(constraintName))
                 return Optional.of(new DuplicateUsernameException(user.getUsername(), cause));
             if (TAX_CODE.equalsIgnoreCase(constraintName))
-                return Optional.of(new DuplicateTaxCodeException(
-                    user.getTaxCode() != null ? user.getTaxCode().value() : null, cause));
+                return Optional.of(new DuplicateTaxCodeException(user.getTaxCode() != null ? user.getTaxCode().value() : null, cause));
             return Optional.empty();
         };
     }
+
+
 }

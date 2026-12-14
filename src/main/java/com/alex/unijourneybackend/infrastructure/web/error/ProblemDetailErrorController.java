@@ -33,21 +33,18 @@ public class ProblemDetailErrorController implements ErrorController {
 
     @RequestMapping("${server.error.path:${error.path:/error}}")
     public ResponseEntity<ProblemDetail> error(HttpServletRequest request) {
-        HttpStatusCode status = HttpStatusCode.valueOf(
-            request.getAttribute(RequestDispatcher.ERROR_STATUS_CODE) instanceof Integer code ? code : 500);
+
+        HttpStatusCode status = HttpStatusCode.valueOf(request.getAttribute(RequestDispatcher.ERROR_STATUS_CODE) instanceof Integer code ? code : 500);
         Throwable exception = request.getAttribute(RequestDispatcher.ERROR_EXCEPTION) instanceof Throwable t ? t : null;
 
-        ErrorCode code = exception instanceof UniJourneyException applicationException
-            ? applicationException.getCode()
-            : ErrorHttpMapping.codeOf(status);
-        String path = request.getAttribute(RequestDispatcher.ERROR_REQUEST_URI) instanceof String uri
-            ? uri
-            : request.getRequestURI();
+        ErrorCode code = exception instanceof UniJourneyException applicationException ? applicationException.getCode() : ErrorHttpMapping.codeOf(status);
+        String path = request.getAttribute(RequestDispatcher.ERROR_REQUEST_URI) instanceof String uri ? uri : request.getRequestURI();
 
         ProblemDetail problem = problems.create(code, status, code.title(), path, CorrelationIdFilter.currentTraceId(request));
         errorLogger.log(exception, status, code, request.getMethod(), path);
 
-        return ResponseEntity.status(status)
+        return ResponseEntity
+            .status(status)
             .contentType(MediaType.APPLICATION_PROBLEM_JSON)
             .body(problem);
     }

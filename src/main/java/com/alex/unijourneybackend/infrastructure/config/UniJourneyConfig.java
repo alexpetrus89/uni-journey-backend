@@ -11,7 +11,6 @@ import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 public class UniJourneyConfig {
 
     @Bean
-	@SuppressWarnings("unused")
 	LocalValidatorFactoryBean validator() {
 		return new LocalValidatorFactoryBean();
 	}

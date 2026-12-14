@@ -28,7 +28,6 @@ public class OutboxStateService {
 
     private final OutboxMessageRepository repository;
 
-    @SuppressWarnings("unused")
     OutboxStateService(OutboxMessageRepository repository) {
         this.repository = repository;
     }
@@ -42,7 +41,6 @@ public class OutboxStateService {
         return batch.stream().map(ClaimedMessage::from).toList();
     }
 
-    @SuppressWarnings("null")
     @Transactional
     public void markSent(UUID id, UUID claimToken) {
         findCurrentClaim(id, claimToken).ifPresentOrElse(claimed -> Objects.requireNonNull(claimed).markSent(), () -> logStaleCallback(id, claimToken, "markSent"));

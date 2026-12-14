@@ -1,6 +1,9 @@
 package com.alex.unijourneybackend.modules.admin.application.readmodel;
 
 import java.time.LocalDate;
+import java.util.Set;
+
+import com.alex.unijourneybackend.modules.admin.domain.model.AdminPermission;
 
 public record AdminView(
     String id,
@@ -16,6 +19,8 @@ public record AdminView(
     String street,
     String city,
     String country,
-    String zip
+    String zip,
+    boolean superAdmin,
+    Set<AdminPermission> permissions
 ) {}
 

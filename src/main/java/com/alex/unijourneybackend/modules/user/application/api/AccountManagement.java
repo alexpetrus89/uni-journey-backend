@@ -13,7 +13,10 @@ import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
  */
 public interface AccountManagement {
 
-    /** Creates an account whose first profile has {@code role} (password encoded and checked by the policy). */
+    /**
+     * Creates an account whose first profile has {@code role} (password encoded and checked by the
+     * policy). Without a password the holder is sent a link to choose it.
+     */
     User open(NewAccount account, RoleType role);
 
     /** Adds {@code role}: 409 PROFILE_EXISTS if the account already has it. */

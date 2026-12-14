@@ -14,7 +14,6 @@ public class UniJourneyPasswordEncoderConfig {
      * @return PasswordEncoder
      */
     @Bean
-    @SuppressWarnings("unused")
     PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }

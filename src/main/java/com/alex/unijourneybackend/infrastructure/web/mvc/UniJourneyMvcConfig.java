@@ -1,7 +1,6 @@
 package com.alex.unijourneybackend.infrastructure.web.mvc;
 
 
-import java.io.Serializable;
 
 import org.springframework.context.annotation.Configuration;
 import org.springframework.beans.factory.annotation.Value;
@@ -16,7 +15,7 @@ import com.alex.unijourneybackend.common.web.Paging;
 
 
 @Configuration
-public class UniJourneyMvcConfig implements WebMvcConfigurer, Serializable {
+public class UniJourneyMvcConfig implements WebMvcConfigurer {
 
     private final String allowedOrigins;
 
@@ -29,7 +28,6 @@ public class UniJourneyMvcConfig implements WebMvcConfigurer, Serializable {
      * @return
      */
     @Override
-    @SuppressWarnings("unused")
     public void addCorsMappings(CorsRegistry registry) {
         registry
             .addMapping("/api/**")

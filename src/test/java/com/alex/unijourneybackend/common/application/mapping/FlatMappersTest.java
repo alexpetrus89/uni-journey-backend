@@ -12,6 +12,8 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
+import com.alex.unijourneybackend.modules.admin.domain.model.AdminPermission;
+import com.alex.unijourneybackend.modules.admin.web.dto.NewAdminRequest;
 import com.alex.unijourneybackend.modules.admin.application.mapper.AdminMapperImpl;
 import com.alex.unijourneybackend.modules.admin.application.readmodel.AdminView;
 import com.alex.unijourneybackend.modules.admin.domain.model.Admin;
@@ -38,6 +40,7 @@ import com.alex.unijourneybackend.modules.user.application.api.AccountSummary;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 import com.alex.unijourneybackend.modules.user.web.dto.request.RegistrationRequest;
+import com.alex.unijourneybackend.modules.user.web.dto.request.StaffAccountRequest;
 
 /**
  * The MapStruct mappers match fields by name: every field gets a different value here, so a
@@ -52,23 +55,20 @@ class FlatMappersTest {
         "user@example.com", "pw-1", "pw-2", "First", "Last", DOB, "TAXCODE", "Street", "City",
         "IT", "00100", "+39000", RoleType.STUDENT, "DEGREE", "ORD270", "INVITE");
 
+    private static final StaffAccountRequest STAFF_REQUEST = new StaffAccountRequest(
+        "user@example.com", "First", "Last", DOB, "TAXCODE", "Street", "City", "IT", "00100", "+39000");
+
     private static final AccountSummary ACCOUNT = new AccountSummary(
         new UserId(UUID.randomUUID()), "user@example.com", "First", "Last", DOB, 25, "TAXCODE", "+39000",
         "Street", "City", "IT", "00100", Set.of(RoleType.STUDENT));
 
     @Test
-    void registrationRequestToTheThreeCommands() {
+    void registrationRequestToTheStudentAndInvitedProfessorCommands() {
         var student = new StudentRegistrationMapperImpl().toCommand(REQUEST);
         assertThat(student).extracting("username", "password", "confirm", "firstName", "lastName", "dob", "taxCode",
                 "street", "city", "country", "zip", "phone", "degreeCourse", "ordering")
             .containsExactly("user@example.com", "pw-1", "pw-2", "First", "Last", DOB, "TAXCODE",
                 "Street", "City", "IT", "00100", "+39000", "DEGREE", "ORD270");
-
-        var admin = new AdminRegistrationMapperImpl().toCommand(REQUEST);
-        assertThat(admin).extracting("username", "password", "confirm", "firstName", "lastName", "dob", "taxCode",
-                "street", "city", "country", "zip", "phone")
-            .containsExactly("user@example.com", "pw-1", "pw-2", "First", "Last", DOB, "TAXCODE",
-                "Street", "City", "IT", "00100", "+39000");
 
         var invited = new ProfessorRegistrationMapperImpl().toInvitedCommand(REQUEST);
         assertThat(invited.invitationCode()).isEqualTo("INVITE");
@@ -79,15 +79,33 @@ class FlatMappersTest {
     }
 
     @Test
+    void staffAccountRequestToTheAdminAndProfessorCommands() {
+        var admin = new AdminRegistrationMapperImpl().toCommand(
+            new NewAdminRequest(STAFF_REQUEST, Set.of(AdminPermission.STUDENTS, AdminPermission.AUDIT_LOG)));
+        assertThat(admin).extracting("username", "firstName", "lastName", "dob", "taxCode",
+                "street", "city", "country", "zip", "phone", "permissions")
+            .containsExactly("user@example.com", "First", "Last", DOB, "TAXCODE",
+                "Street", "City", "IT", "00100", "+39000", Set.of(AdminPermission.STUDENTS, AdminPermission.AUDIT_LOG));
+
+        var professor = new ProfessorRegistrationMapperImpl().toCommand(STAFF_REQUEST);
+        assertThat(professor).extracting("username", "firstName", "lastName", "dob", "taxCode",
+                "street", "city", "country", "zip", "phone")
+            .containsExactly("user@example.com", "First", "Last", DOB, "TAXCODE",
+                "Street", "City", "IT", "00100", "+39000");
+    }
+
+    @Test
     void adminView() {
         Admin admin = mock(Admin.class);
         when(admin.getId()).thenReturn(new UserId(PROFILE_ID));
         when(admin.getAdminCode()).thenReturn(new AdminCode("ADM12345678"));
+        when(admin.getPermissions()).thenReturn(Set.of(AdminPermission.SERVER));
 
         AdminView view = new AdminMapperImpl().toResponse(admin, ACCOUNT);
 
         assertThat(view).isEqualTo(new AdminView(PROFILE_ID.toString(), "user@example.com", "ADMIN", "First", "Last",
-            DOB, 25, "TAXCODE", "+39000", "ADM12345678", "Street", "City", "IT", "00100"));
+            DOB, 25, "TAXCODE", "+39000", "ADM12345678", "Street", "City", "IT", "00100",
+            false, Set.of(AdminPermission.SERVER)));
     }
 
     @Test

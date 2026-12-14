@@ -59,12 +59,10 @@ public class CorrelationIdFilter extends OncePerRequestFilter {
     }
 
     private static String resolve(HttpServletRequest request) {
-        if (request.getAttribute(REQUEST_ATTRIBUTE) instanceof String existing)
+        if (request.getAttribute(REQUEST_ATTRIBUTE) instanceof String existing) 
             return existing;
         String incoming = request.getHeader(HEADER);
-        return incoming != null && VALID_ID.matcher(incoming).matches()
-            ? incoming
-            : UUID.randomUUID().toString();
+        return incoming != null && VALID_ID.matcher(incoming).matches() ? incoming : UUID.randomUUID().toString();
     }
 
     /** traceId della richiesta corrente, se disponibile. */

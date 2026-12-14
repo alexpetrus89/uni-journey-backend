@@ -53,7 +53,7 @@ public class StudyPlanJpaEntity extends VersionedJpaEntity {
     @Column(name = "year_of_study", nullable = false)
     private final Map<UUID, Integer> placements = new HashMap<>();
 
-    protected StudyPlanJpaEntity() { }
+    protected StudyPlanJpaEntity() {}
 
     public StudyPlanIdEmbeddable getId() { return id; }
     public void setId(StudyPlanIdEmbeddable id) { this.id = id; }

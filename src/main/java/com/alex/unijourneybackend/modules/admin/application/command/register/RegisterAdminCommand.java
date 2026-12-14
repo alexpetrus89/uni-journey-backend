@@ -1,15 +1,15 @@
 package com.alex.unijourneybackend.modules.admin.application.command.register;
 
 import java.time.LocalDate;
+import java.util.Set;
 
 import com.alex.unijourneybackend.common.application.audit.AuditTarget;
 import com.alex.unijourneybackend.common.application.audit.Audited;
 import com.alex.unijourneybackend.common.application.bus.command.Command;
-import com.alex.unijourneybackend.common.validation.PasswordCarrier;
 import com.alex.unijourneybackend.common.validation.annotation.ValidBirthDate;
 import com.alex.unijourneybackend.common.validation.annotation.ValidCountry;
 import com.alex.unijourneybackend.common.validation.annotation.ValidTaxCode;
-import com.alex.unijourneybackend.modules.password_policy.application.validation.ValidPassword;
+import com.alex.unijourneybackend.modules.admin.domain.model.AdminPermission;
 import com.alex.unijourneybackend.modules.user.application.readmodel.RegistrationResult;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.PhoneNumber;
@@ -20,19 +20,16 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+/**
+ * The super admin creates another admin, without password (the new admin chooses it from the e-mailed
+ * link) and with the panels he may use.
+ */
 public record RegisterAdminCommand(
 
     @NotBlank(message = "username is required")
     @Size(min = 4, max = 50, message = "username must be between 4 and 50 characters")
     @Email
     String username,
-
-    @NotBlank(message = "Password is required")
-    @ValidPassword
-    String password,
-
-    @NotBlank(message = "Password confirmation is required")
-    String confirm,
 
     @NotBlank(message = "First name is required")
     @Size(max = User.NAME_MAX_LENGTH)
@@ -66,24 +63,16 @@ public record RegisterAdminCommand(
 
     @NotBlank(message = "Phone number is required")
     @Pattern(regexp = PhoneNumber.REGEX, message = PhoneNumber.FORMAT_MESSAGE)
-    String phone
-) implements Command<RegistrationResult>, PasswordCarrier, Audited {
+    String phone,
+
+    /** Panels the new admin may use, chosen by the super admin (none: an empty set). */
+    Set<AdminPermission> permissions
+) implements Command<RegistrationResult>, Audited {
 
     @Override
     public AuditTarget auditTarget() {
         return AuditTarget.of("ACCOUNT", username);
     }
-
-    @Override
-    public String getPassword() {
-        return password;
-    }
-
-    @Override
-    public String getConfirm() {
-        return confirm;
-    }
-
 
 }
 

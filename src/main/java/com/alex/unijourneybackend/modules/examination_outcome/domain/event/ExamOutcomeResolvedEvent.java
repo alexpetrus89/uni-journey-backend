@@ -10,7 +10,7 @@ public record ExamOutcomeResolvedEvent(
     String username,
     String studentId,
     String courseName,
-    /** The student's note when closing the result; null when there is none. */
+    // The student's note when closing the result; null when there is none.
     String note,
     Instant occurredAt
 ) implements DomainEvent {

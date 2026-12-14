@@ -47,12 +47,11 @@ public class SecurityUserAdapter implements UserDetails, CredentialsContainer {
     private final String username;
     private String password;
     /** Role names (RoleType#name) of the account, sorted ADMIN, PROFESSOR, STUDENT. */
-    @SuppressWarnings("serial") // List.copyOf(...) of String at runtime, Serializable
+    // List.copyOf(...) of String at runtime, Serializable
     private final List<String> roles;
     /** RoleType#name of the active role, null if none is selected. */
     private final String activeRole;
     // List.copyOf(...) of SimpleGrantedAuthority at runtime, both Serializable
-    @SuppressWarnings("serial")
     private final List<GrantedAuthority> authorities;
     private final boolean accountNonLocked;
     private final boolean enabled;

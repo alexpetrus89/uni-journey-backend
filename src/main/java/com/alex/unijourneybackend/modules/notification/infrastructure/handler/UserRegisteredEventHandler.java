@@ -43,7 +43,8 @@ public class UserRegisteredEventHandler
 
     @Override
     protected NotificationContent content(UserRegisteredEvent event) {
-        return NotificationContent.of("user-registered");
+        // created by an administrator: the password link comes in a separate e-mail (password module)
+        return NotificationContent.of(event.requiresPasswordSetup() ? "user-registered.by-administrator" : "user-registered");
     }
 
     /** Il neo-iscritto non ha ancora una sessione STOMP: il messaggio WebSocket non arriverebbe a nessuno. */

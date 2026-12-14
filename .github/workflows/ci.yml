@@ -65,6 +65,16 @@ jobs:
         # external volumes and Vault-provided values are not needed to validate the model
         run: docker compose -f docker/compose.yaml --profile observability --profile app config --quiet
 
+      # The same files as start.ps1 -HA: Kafka as a 3-node cluster (variables as the script sets them).
+      - name: Compose files (high availability)
+        env:
+          KAFKA_QUORUM_VOTERS: 1@kafka:9093,2@kafka-2:9093,3@kafka-3:9093
+          KAFKA_REPLICATION_FACTOR: '3'
+          KAFKA_MIN_INSYNC_REPLICAS: '2'
+          KAFKA_DATA_VOLUME: kafka_ha_1_data
+          KAFKA_INTERNAL_BOOTSTRAP: kafka:9092,kafka-2:9092,kafka-3:9092
+        run: docker compose -f docker/compose.yaml --profile observability --profile app --profile ha config --quiet
+
       - name: Prometheus configuration
         run: >
           docker run --rm -v "$PWD/docker/observability:/cfg:ro" --entrypoint promtool
@@ -113,7 +123,9 @@ jobs:
           ignore-unfixed: true
           exit-code: '1'
 
-      # HIGH and CRITICAL findings go to the repository's Security tab.
+      # HIGH and CRITICAL findings: an artifact of the run, and the repository's Security tab when
+      # code scanning is available (public repository, or GitHub Advanced Security on a private one:
+      # set the repository variable CODE_SCANNING=true).
       - name: Trivy scan (report)
         if: always()
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
@@ -124,8 +136,15 @@ jobs:
           output: trivy.sarif
           skip-setup-trivy: true
 
-      - name: Upload Trivy results
+      - uses: actions/upload-artifact@v4
         if: always()
+        with:
+          name: trivy-report
+          path: trivy.sarif
+          retention-days: 30
+
+      - name: Upload Trivy results to the Security tab
+        if: always() && vars.CODE_SCANNING == 'true'
         uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: trivy.sarif

@@ -90,9 +90,8 @@ public abstract class UserMapper {
     @AfterMapping
     protected void completeUser(UserSnapshot snapshot, @MappingTarget UserJpaEntity entity) {
         // Hibernate non vuole che si riassegni l'id di un'entità gestita
-        if (entity.getId() == null) {
+        if (entity.getId() == null)
             entity.setId(toJpa(snapshot.id()));
-        }
 
         CredentialsJpaEntity credentials = entity.getCredentials();
         if (credentials == null) {

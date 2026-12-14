@@ -30,6 +30,9 @@ public class ExaminationAppealPersistenceAdapter implements ExaminationAppealRep
 
     private static final String FIND_ERROR = "Database error while fetching examination appeals.";
 
+    @SuppressWarnings("null")   // TypedPropertyPath (Spring Data) carries no null annotations
+    private static final Sort BY_DATE = Sort.by(ExaminationAppealJpaEntity::getDate);
+
     private final ExaminationAppealJpaRepository repository;
     private final ExaminationAppealPersistenceMapper mapper;
 
@@ -45,7 +48,7 @@ public class ExaminationAppealPersistenceAdapter implements ExaminationAppealRep
     public PageResult<ExaminationAppeal> findAll(PageQuery query) {
         return DataAccessGuard.call(FIND_ERROR, () -> {
             Page<ExaminationAppealJpaEntity> page =
-                repository.findAll(PageRequest.of(query.page(), query.size(), Sort.by("date")));
+                repository.findAll(PageRequest.of(query.page(), query.size(), BY_DATE.ascending()));
             return new PageResult<>(page.getContent().stream().map(mapper::toDomain).toList(), page.getTotalElements());
         });
     }
@@ -68,14 +71,12 @@ public class ExaminationAppealPersistenceAdapter implements ExaminationAppealRep
     }
 
     @Override
-    @SuppressWarnings("null")
     public List<ExaminationAppeal> findByCourseIds(List<CourseId> courseIds) {
         return DataAccessGuard.call(FIND_ERROR, () -> repository
             .findByCourseIdIn(courseIds.stream().map(courseId -> Objects.requireNonNull(courseId).id()).toList()).stream().map(mapper::toDomain).toList());
     }
 
     @Override
-    @SuppressWarnings("null")
     public List<ExaminationAppeal> findAvailableFor(Register register, Collection<CourseId> courseIds, LocalDate today) {
         if (courseIds.isEmpty()) return List.of();
         return DataAccessGuard.call(FIND_ERROR, () -> repository
@@ -99,17 +100,15 @@ public class ExaminationAppealPersistenceAdapter implements ExaminationAppealRep
         return DataAccessGuard.call(FIND_ERROR, () -> {
             Page<ExaminationAppealJpaEntity> result = switch (filter) {
                 case UPCOMING -> repository.findByProfessorCodeAndDateAfter(
-                    code, today, PageRequest.of(page.page(), page.size(), Sort.by("date").ascending()));
+                    code, today, PageRequest.of(page.page(), page.size(), BY_DATE.ascending()));
                 case TO_GRADE -> repository.findToGrade(
-                    code, today, PageRequest.of(page.page(), page.size(), Sort.by("date").descending()));
+                    code, today, PageRequest.of(page.page(), page.size(), BY_DATE.descending()));
                 case ALL -> repository.findByProfessorCode(
-                    code, PageRequest.of(page.page(), page.size(), Sort.by("date").descending()));
+                    code, PageRequest.of(page.page(), page.size(), BY_DATE.descending()));
             };
             return new PageResult<>(result.getContent().stream().map(mapper::toDomain).toList(), result.getTotalElements());
         });
     }
-
-
 
     @Override
     @Transactional
@@ -131,6 +130,4 @@ public class ExaminationAppealPersistenceAdapter implements ExaminationAppealRep
         DataAccessGuard.run("Database error while deleting examination appeal.",
             () -> repository.findById(appeal.getId()).ifPresent(repository::delete));
     }
-
-
 }

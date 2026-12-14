@@ -13,6 +13,8 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import com.alex.unijourneybackend.modules.student.domain.enums.CareerStatus;
+
 public interface StudentJpaRepository
     extends JpaRepository<StudentJpaEntity, UUID> {
 
@@ -27,6 +29,10 @@ public interface StudentJpaRepository
     @EntityGraph(attributePaths = "studyPlan")
     List<StudentJpaEntity> findByAccountIdOrderByEnrolledOnDescRegister_ValueDesc(UUID accountId);
 
+
+    /** The accounts whose current career is active in the degree course. */
+    @Query("select s.accountId from StudentJpaEntity s where s.current = true and s.status = :status and s.degreeCourseId = :degreeCourseId")
+    List<UUID> findCurrentAccountIds(@Param("degreeCourseId") UUID degreeCourseId, @Param("status") CareerStatus status);
 
     List<StudentJpaEntity> findByRegister_ValueIn(Collection<String> values);
 

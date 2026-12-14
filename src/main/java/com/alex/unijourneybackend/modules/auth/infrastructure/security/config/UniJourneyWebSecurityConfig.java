@@ -13,6 +13,7 @@ import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 
+import com.alex.unijourneybackend.modules.auth.infrastructure.security.authorization.AdminAreaAuthorizationManager;
 import com.alex.unijourneybackend.modules.auth.infrastructure.security.handler.UniJourneyAccessDeniedHandler;
 import com.alex.unijourneybackend.modules.auth.infrastructure.security.handler.UniJourneyAuthenticationEntryPoint;
 import com.alex.unijourneybackend.modules.auth.infrastructure.security.handler.UniJourneyOAuth2AuthenticationSuccessHandler;
@@ -27,7 +28,6 @@ import com.alex.unijourneybackend.infrastructure.websocket.UniJourneyWebSocketCo
 public class UniJourneyWebSecurityConfig {
 
 	// constants
-	private static final String ADMIN = "ADMIN";
 	private static final String STUDENT = "STUDENT";
 	private static final String PROFESSOR = "PROFESSOR";
 	private static final String LOGIN_PAGE = "/api/v1/auth/login";
@@ -62,8 +62,7 @@ public class UniJourneyWebSecurityConfig {
 	 * @return AuthenticationManager that uses the provided UserDetailsService
 	 */
     @Bean
-	@SuppressWarnings("unused")
-    AuthenticationManager authenticationManager(AuthenticationConfiguration authConfig) throws Exception {
+    AuthenticationManager authenticationManager(AuthenticationConfiguration authConfig) {
         return authConfig.getAuthenticationManager();
     }
 
@@ -73,7 +72,7 @@ public class UniJourneyWebSecurityConfig {
 	 * token after signing in.
 	 */
 	@Bean
-	@SuppressWarnings({"unused", "java:S3330"})
+	@SuppressWarnings({"java:S3330"})
 	CsrfTokenRepository csrfTokenRepository() {
 		// HttpOnly=false is intentional: Angular reads XSRF-TOKEN to send it as X-XSRF-TOKEN.
 		return CookieCsrfTokenRepository.withHttpOnlyFalse();
@@ -84,13 +83,15 @@ public class UniJourneyWebSecurityConfig {
 	 * Configures the security filter chain for the application.
 	 * @param http the HttpSecurity object
 	 * @return SecurityFilterChain for the application
-	 * @throws Exception if an error occurs
 	 */
     @Bean
-	@SuppressWarnings({"unused", "java:S4502", "java:S3372", "java:S2092"})
-	SecurityFilterChain securityFilterChain(HttpSecurity http, UserDetailsService uds, CsrfTokenRepository csrfTokenRepository)
-		throws Exception
-	{
+	@SuppressWarnings({"java:S4502", "java:S3372", "java:S2092"})
+	SecurityFilterChain securityFilterChain(
+		HttpSecurity http,
+		UserDetailsService uds,
+		CsrfTokenRepository csrfTokenRepository,
+		AdminAreaAuthorizationManager adminArea
+	){
 		return http
 			.authorizeHttpRequests(requests -> requests
 				.requestMatchers(paths.publicUrlsArray()).permitAll()
@@ -98,8 +99,9 @@ public class UniJourneyWebSecurityConfig {
 				.requestMatchers(paths.authenticatedUrlsArray()).authenticated()
 				// separation of duties: the authorities hold only the ACTIVE role, and each area
 				// accepts only its own role (an admin who is also a student acts as a student
-				// only after switching role)
-				.requestMatchers(paths.adminUrlsArray()).hasRole(ADMIN)
+				// only after switching role). In the admin area the admin's permissions, read
+				// on every request, must cover the panel too (the super admin has them all).
+				.requestMatchers(paths.adminUrlsArray()).access(adminArea::decide)
 				.requestMatchers(paths.studentUrlsArray()).hasRole(STUDENT)
 				.requestMatchers(paths.professorUrlsArray()).hasRole(PROFESSOR)
 

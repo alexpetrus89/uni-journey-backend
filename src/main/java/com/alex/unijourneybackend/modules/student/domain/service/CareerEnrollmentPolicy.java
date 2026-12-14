@@ -22,9 +22,9 @@ public final class CareerEnrollmentPolicy {
     private CareerEnrollmentPolicy() {}
 
     /**
-     * @param careers     the account's careers, each with the type of its degree course
-     * @param target      the degree course of the new career
-     * @param targetType  its type (bachelor, master, ...)
+     * @param careers the account's careers, each with the type of its degree course
+     * @param target the degree course of the new career
+     * @param targetType its type (bachelor, master, ...)
      */
     public static void check(Map<Student, DegreeType> careers, DegreeCourseId target, DegreeType targetType) {
         Optional<String> refusal = refusal(careers, target, targetType);
@@ -40,11 +40,13 @@ public final class CareerEnrollmentPolicy {
         Objects.requireNonNull(careers, "careers must not be null");
         Objects.requireNonNull(targetType, "targetType must not be null");
 
-        if (careers.keySet().stream().anyMatch(Student::isActive))
+        if (careers.entrySet().stream().anyMatch(career -> career.getKey().isActive()))
             return Optional.of("The student is already enrolled in a degree course: complete it first.");
         if (targetType != DegreeType.MASTER)
             return Optional.of("After a degree, a student can only enroll in a master degree course.");
-        boolean bachelorCompleted = careers.entrySet().stream()
+        boolean bachelorCompleted = careers
+            .entrySet()
+            .stream()
             .anyMatch(career -> career.getKey().getStatus() == CareerStatus.GRADUATED && career.getValue() == DegreeType.BACHELOR);
         if (!bachelorCompleted)
             return Optional.of("Enrolling in a master degree course requires a bachelor degree.");
@@ -52,4 +54,6 @@ public final class CareerEnrollmentPolicy {
             return Optional.of("The student has already been enrolled in this degree course.");
         return Optional.empty();
     }
+
+
 }

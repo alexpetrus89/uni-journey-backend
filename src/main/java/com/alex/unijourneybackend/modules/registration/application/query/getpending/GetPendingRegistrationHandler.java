@@ -9,7 +9,6 @@ import com.alex.unijourneybackend.common.application.bus.query.QueryHandler;
 import com.alex.unijourneybackend.common.application.token.OneTimeTokens;
 import com.alex.unijourneybackend.modules.registration.application.InvalidActivationLinkException;
 import com.alex.unijourneybackend.modules.registration.application.port.out.PendingRegistrationRepositoryPort;
-import com.alex.unijourneybackend.modules.registration.domain.model.PendingRegistration;
 import com.alex.unijourneybackend.modules.registration.domain.model.RegistrationData;
 
 @Service
@@ -29,7 +28,9 @@ public class GetPendingRegistrationHandler implements QueryHandler<GetPendingReg
         if (query.token() == null || query.token().isBlank()) throw new InvalidActivationLinkException();
         return port.findByTokenHash(OneTimeTokens.hash(query.token()))
             .filter(pending -> !pending.isExpired(clock.instant()))
-            .map(PendingRegistration::data)
+            .map(pending -> pending.data()) // NOSONAR java:S1612: a method reference trips Eclipse null analysis (67109822)
             .orElseThrow(InvalidActivationLinkException::new);
     }
+
+
 }

@@ -65,15 +65,15 @@ public record PublicRegistrationRequest(
     @NotNull(message = "Role is mandatory")
     RoleType role,
 
-    /** Students only. */
+    // Students only.
     @Size(max = 100, message = "Degree course is too long")
     String degreeCourse,
 
-    /** Students only. */
+    // Students only.
     @Size(max = 20, message = "Ordering is too long")
     String ordering,
 
-    /** Professors only: the one-time code issued by an administrator. */
+    // Professors only: the one-time code issued by an administrator.
     @Size(max = 32, message = "Invitation code is too long")
     String invitationCode
 ) {}

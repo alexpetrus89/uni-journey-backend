@@ -8,8 +8,7 @@ public record TaxCode(String value) {
 
     public TaxCode {
         Guard.notNull(value, "tax code must not be null");
-        Guard.isTrue(value.matches("\\w{" + LENGTH + "}"),
-            "tax code must be a string of exactly " + LENGTH + " characters and digits");
+        Guard.isTrue(value.matches("\\w{" + LENGTH + "}"), "tax code must be a string of exactly " + LENGTH + " characters and digits");
     }
 
     @Override public String toString() { return value; }

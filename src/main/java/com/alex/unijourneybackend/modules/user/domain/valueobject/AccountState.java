@@ -13,8 +13,7 @@ public record AccountState(boolean enabled, boolean locked, LocalDate credential
     public boolean isEnabled() { return enabled; }
     public boolean isLocked() { return locked; }
     public boolean credentialsValid() {
-        return credentialsExpirationDate == null
-            || LocalDate.now(ZoneId.systemDefault()).isBefore(credentialsExpirationDate);
+        return credentialsExpirationDate == null || LocalDate.now(ZoneId.systemDefault()).isBefore(credentialsExpirationDate);
     }
 
 

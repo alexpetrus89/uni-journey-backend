@@ -22,4 +22,4 @@ public record UserSnapshot(
     Address address,
     CredentialsSnapshot credentials,
     boolean deleted
-) { }
+) {}

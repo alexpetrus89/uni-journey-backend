@@ -24,7 +24,7 @@ import com.alex.unijourneybackend.modules.examination.web.model.BookletEntryMode
 
 /** Student booklet (HAL). */
 @RestController
-@RequestMapping(path = "/api/v1/examination")
+@RequestMapping(path = "/api/v1/examination/booklet")
 public class ExaminationController {
 
     private final QueryBus queryBus;
@@ -33,7 +33,7 @@ public class ExaminationController {
         this.queryBus = queryBus;
     }
 
-    @GetMapping(path = "/booklet")
+    @GetMapping
     public ResponseEntity<CollectionModel<BookletEntryModel>> getBooklet(
         @RequestParam(required = false) String register,
         Principal principal
@@ -45,7 +45,7 @@ public class ExaminationController {
     }
 
     /** The integrated courses in progress: modules passed, modules missing, deadline. */
-    @GetMapping(path = "/booklet/partials")
+    @GetMapping(path = "/partials")
     public ResponseEntity<CollectionModel<PartialExamModel>> getPartialExams(
         @RequestParam(required = false) String register,
         Principal principal

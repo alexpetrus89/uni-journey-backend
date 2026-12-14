@@ -8,5 +8,11 @@
         "name": "app.frontend.allowed-origins",
         "type": "java.lang.String",
         "description": "A description for 'app.frontend.allowed-origins'"
+    },
+    {
+        "name": "app.redis.address-mapping",
+        "type": "java.lang.String",
+        "description": "Comma-separated 'host:port=host:port' pairs that rewrite the Redis node addresses announced by Sentinel (e.g. the Docker network IPs) into addresses reachable from the backend (e.g. the ports published on 127.0.0.1). Empty: no mapping. See RedisAddressMapping.",
+        "defaultValue": ""
     }
 ]}

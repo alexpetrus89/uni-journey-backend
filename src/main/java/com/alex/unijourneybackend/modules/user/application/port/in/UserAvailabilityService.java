@@ -20,4 +20,5 @@ public interface UserAvailabilityService {
      */
     boolean isTaxCodeTaken(String taxCode);
 
+
 }

@@ -80,15 +80,15 @@ public final class Examination {
         Objects.requireNonNull(register, "register must not be null");
         Guard.isTrue(course.isIntegrated(), "Only an integrated course is recorded from its modules");
         Guard.isTrue(results.size() == course.getModules().size()
-            && results.stream().map(ModuleResult::getModuleId).distinct().count() == results.size()
+            && results.stream().map(r -> r.getModuleId()).distinct().count() == results.size()
             && results.stream().allMatch(r -> course.findModule(r.getModuleId()).isPresent()),
             "One result per module of the course is needed");
 
-        int totalCfu = results.stream().mapToInt(ModuleResult::getCfu).sum();
+        int totalCfu = results.stream().mapToInt(r -> r.getCfu()).sum();
         int weighted = results.stream().mapToInt(r -> r.getGrade() * r.getCfu()).sum();
         int grade = BigDecimal.valueOf(weighted).divide(BigDecimal.valueOf(totalCfu), 0, RoundingMode.HALF_UP).intValue();
-        boolean honors = results.stream().allMatch(ModuleResult::isWithHonors);
-        LocalDate date = results.stream().map(ModuleResult::getDate).max(Comparator.naturalOrder()).orElseThrow();
+        boolean honors = results.stream().allMatch(r -> r.isWithHonors());
+        LocalDate date = results.stream().map(r -> r.getDate()).max(Comparator.naturalOrder()).orElseThrow();
         return of(course, register, studentFirstName, studentLastName, grade, honors, date);
     }
 

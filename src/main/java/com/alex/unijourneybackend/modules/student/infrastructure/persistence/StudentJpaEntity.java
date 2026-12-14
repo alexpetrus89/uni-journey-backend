@@ -82,7 +82,7 @@ public class StudentJpaEntity {
     )
     private StudyPlanJpaEntity studyPlan;
 
-    protected StudentJpaEntity() { }
+    protected StudentJpaEntity() {}
 
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }

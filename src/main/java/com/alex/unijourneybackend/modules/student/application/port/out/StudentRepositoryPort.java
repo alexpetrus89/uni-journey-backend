@@ -7,6 +7,7 @@ import java.util.Optional;
 
 import com.alex.unijourneybackend.common.domain.pagination.PageQuery;
 import com.alex.unijourneybackend.common.domain.pagination.PageResult;
+import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.DegreeCourseId;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
@@ -38,6 +39,13 @@ public interface StudentRepositoryPort {
      * @return The student.
      */
     Optional<Student> findByUsername(String username);
+
+    /**
+     * The accounts whose current career is active in the given degree course.
+     * @param degreeCourseId The degree course.
+     * @return The account ids, one per student.
+     */
+    List<UserId> findActiveAccountIdsByDegreeCourse(DegreeCourseId degreeCourseId);
 
     /**
      * Retrieves all students with the given registers.
