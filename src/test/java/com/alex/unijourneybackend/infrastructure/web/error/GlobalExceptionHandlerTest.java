@@ -1,5 +1,7 @@
 package com.alex.unijourneybackend.infrastructure.web.error;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -62,16 +64,19 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void applicationExceptionCarriesCodeAndFieldErrors() throws Exception {
-        mvc.perform(get("/duplicate").header(CorrelationIdFilter.HEADER, "test-trace-0001"))
+        var response = mvc.perform(get("/duplicate"))
             .andExpect(status().isConflict())
             .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
             .andExpect(jsonPath("$.type").value("urn:unijourney:problem:username-taken"))
             .andExpect(jsonPath("$.code").value("USERNAME_TAKEN"))
             .andExpect(jsonPath("$.errors.username").exists())
             .andExpect(jsonPath("$.instance").value("/duplicate"))
-            .andExpect(jsonPath("$.traceId").value("test-trace-0001"))
+            .andExpect(jsonPath("$.traceId").value(matchesPattern("[0-9a-f]{32}")))
             .andExpect(jsonPath("$.timestamp").value("2026-11-30T12:00:00Z"))
-            .andExpect(header().string(CorrelationIdFilter.HEADER, "test-trace-0001"));
+            .andReturn().getResponse();
+        // the reference shown to the user is the id of the response header
+        assertThat(response.getContentAsString())
+            .contains("\"traceId\":\"" + response.getHeader(CorrelationIdFilter.HEADER) + "\"");
     }
 
     @Test
