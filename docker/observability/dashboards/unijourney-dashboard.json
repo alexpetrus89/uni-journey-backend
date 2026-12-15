@@ -49,11 +49,17 @@
             "type": "timeseries",
             "datasource": { "type": "loki", "uid": "Loki" },
             "gridPos": { "h": 8, "w": 24, "x": 0, "y": 8 },
+            "description": "Backend: righe con livello ERROR (label level estratta da Alloy). Altri container: righe con un livello di errore riconoscibile (level=error, ERROR, FATAL, PANIC, [error], [crit]), non la parola \"error\" ovunque nel testo.",
             "targets": [
                 {
-                    "expr": "sum by (service) (count_over_time({service=~\"$loki_service\"} |~ \"(?i)error\"[1m]))",
+                    "expr": "sum by (service) (count_over_time({service=~\"$loki_service\", level=~\"ERROR|FATAL\"}[1m]))",
                     "legendFormat": "{{service}} errors",
                     "refId": "A"
+                },
+                {
+                    "expr": "sum by (service) (count_over_time({service=~\"$loki_service\", service!=\"unijourney-backend\"} |~ `(?i:level=\"?(error|fatal|crit))|\\b(ERROR|FATAL|PANIC)\\b|\\[(error|crit|alert|emerg)\\]`[1m]))",
+                    "legendFormat": "{{service}} errors",
+                    "refId": "B"
                 }
             ],
             "fieldConfig": {

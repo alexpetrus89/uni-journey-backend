@@ -33,3 +33,26 @@ scrape_configs:
   metrics_path: /actuator/prometheus
   static_configs:
   - targets: [ 'host.docker.internal:8082' ]
+
+# The observability stack watches itself too: a silent Loki, Alloy or Tempo would otherwise
+# look like "no errors" on the dashboards. Alerts: grafana-alerting.yml (uj-observability-*).
+- job_name: prometheus
+  static_configs:
+  - targets: [ 'localhost:9090' ]
+
+- job_name: loki
+  static_configs:
+  - targets: [ 'loki:3100' ]
+
+- job_name: alloy
+  static_configs:
+  - targets: [ 'alloy:12345' ]
+
+- job_name: tempo
+  static_configs:
+  - targets: [ 'tempo:3200' ]
+
+- job_name: grafana
+  metrics_path: /observability/grafana/metrics   # serve_from_sub_path: /metrics redirects there
+  static_configs:
+  - targets: [ 'grafana:3000' ]
