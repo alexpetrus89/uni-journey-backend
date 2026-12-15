@@ -51,7 +51,10 @@ ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError"
 # secrets, no Flyway, no Hibernate metadata lookup and no Kafka topic creation: none of them is
 # contacted before the context is refreshed. The cache must come from this very JVM, hence this stage;
 # it runs as root (the file only needs to be readable) and leaves the logs directory empty.
-RUN DB_URL=jdbc:postgresql://localhost:1/training \
+# BuildKit on CI passes its own OTEL_* tracing variables (unix socket endpoint) into RUN: drop them,
+# OpenTelemetry would read them and refuse the endpoint.
+RUN for v in $(env | sed -n 's/^\(OTEL_[A-Z0-9_]*\)=.*/\1/p'); do unset "$v"; done; \
+    DB_URL=jdbc:postgresql://localhost:1/training \
     EMAIL_USERNAME=training@unijourney.test MAIL_USERNAME=training MAIL_PASSWORD=training \
     GOOGLE_CLIENT_ID=training GOOGLE_CLIENT_SECRET=training \
     GITHUB_CLIENT_ID=training GITHUB_CLIENT_SECRET=training \
