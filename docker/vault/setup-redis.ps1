@@ -71,8 +71,14 @@ if (-not $env:VAULT_TOKEN) {
     $env:VAULT_TOKEN = [System.Net.NetworkCredential]::new("", $secure).Password
 }
 
-docker exec -e VAULT_TOKEN unijourney-vault vault token lookup *> $null
-Assert-LastExitCode "Vault token check (is Vault running and unsealed, is the token valid?)"
+# Vault's own answer is shown on failure: "permission denied" = a wrong or stale token (often an
+# old $env:VAULT_TOKEN of this session), "connection refused"/"sealed" = Vault not ready.
+$tokenCheck = docker exec -e VAULT_TOKEN unijourney-vault vault token lookup 2>&1
+if ($LASTEXITCODE -ne 0) {
+    throw ("Vault token check failed (exit code $LASTEXITCODE): " + (($tokenCheck | Out-String).Trim()) +
+        "`nThe token is taken from `$env:VAULT_TOKEN: set it to a valid root/admin token, or run" +
+        " Remove-Item Env:VAULT_TOKEN to be asked for it.")
+}
 
 # ------------------------------------------------------------
 # 1. The two secrets
