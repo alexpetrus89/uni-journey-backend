@@ -1,7 +1,7 @@
 # Monitoring stack, enabled with `--profile observability`.
 services:
   loki:
-    image: grafana/loki:3.1.0
+    image: grafana/loki:3.7.11
     container_name: unijourney-loki
     profiles: [observability]
     command: -config.file=/etc/loki/local-config.yaml
