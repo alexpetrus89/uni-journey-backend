@@ -65,7 +65,7 @@ RUN DB_URL=jdbc:postgresql://localhost:1/training \
         -Dspring.jpa.database-platform=org.hibernate.dialect.PostgreSQLDialect \
         -Dspring.jpa.properties.hibernate.boot.allow_jdbc_metadata_access=false \
         -Dspring.kafka.admin.auto-create=false \
-        -jar app.jar > /dev/null \
+        -jar app.jar \
     && test -s app.aot \
     && rm -rf logs/*
 
