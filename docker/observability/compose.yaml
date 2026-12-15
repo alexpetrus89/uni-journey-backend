@@ -156,9 +156,21 @@ services:
     restart: unless-stopped
 
   cadvisor:
-    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    image: gcr.io/cadvisor/cadvisor:v0.55.1
     container_name: unijourney-cadvisor
     profiles: [observability]
+    # Docker 29 (Docker Desktop included) keeps images in containerd: cAdvisor <= 0.49 could no longer
+    # name the containers (no `name` label, so every per-container panel had no data). 0.55 asks
+    # containerd, whose socket is in a different place depending on how Docker runs it: take the one
+    # that exists (/rootfs is the Docker host's / , i.e. the Docker Desktop VM on Windows).
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        for sock in /run/containerd/containerd.sock /var/run/docker/containerd/containerd.sock; do
+          if [ -S "/rootfs$$sock" ]; then exec /usr/bin/cadvisor -logtostderr --containerd="/rootfs$$sock"; fi
+        done
+        echo "no containerd socket found: containers will have no name label" >&2
+        exec /usr/bin/cadvisor -logtostderr
     # No published port: scraped by Prometheus on cadvisor:8080. The image ships its own HEALTHCHECK.
     # Privileged and host mounts: it reads every container's cgroups. Fine on a dev machine; in
     # production (Kubernetes) the kubelet's own cAdvisor metrics replace this container.
