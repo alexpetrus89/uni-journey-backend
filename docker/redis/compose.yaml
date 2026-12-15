@@ -5,10 +5,20 @@
 #
 # Users and passwords: ACL (users.acl) from Vault, rendered by the one-shot redis-secrets agent
 # into Docker volumes. Setup once: docker/vault/setup-redis.ps1.
+# Logs: "local" driver, rotated (Docker's default json-file never is). Repeated in every compose
+# file: YAML anchors do not cross files.
+x-logging: &logging
+  driver: local
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   redis-secrets:
     image: hashicorp/vault:1.20
     container_name: unijourney-redis-secrets
+    mem_limit: 64m
+    logging: *logging
     entrypoint:
       - sh
       - -c
@@ -30,6 +40,10 @@ services:
   redis-1:
     image: redis:7.4-alpine
     container_name: unijourney-redis-1
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    logging: *logging
     networks:
       redis:
         ipv4_address: 172.29.83.11
@@ -54,6 +68,10 @@ services:
   redis-2:
     image: redis:7.4-alpine
     container_name: unijourney-redis-2
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    logging: *logging
     networks:
       redis:
         ipv4_address: 172.29.83.12
@@ -80,6 +98,10 @@ services:
   redis-3:
     image: redis:7.4-alpine
     container_name: unijourney-redis-3
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    logging: *logging
     networks:
       redis:
         ipv4_address: 172.29.83.13
@@ -106,6 +128,10 @@ services:
   sentinel-1:
     image: redis:7.4-alpine
     container_name: unijourney-sentinel-1
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 64m
+    logging: *logging
     networks:
       redis:
         ipv4_address: 172.29.83.21
@@ -136,6 +162,10 @@ services:
   sentinel-2:
     image: redis:7.4-alpine
     container_name: unijourney-sentinel-2
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 64m
+    logging: *logging
     networks:
       redis:
         ipv4_address: 172.29.83.22
@@ -166,6 +196,10 @@ services:
   sentinel-3:
     image: redis:7.4-alpine
     container_name: unijourney-sentinel-3
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 64m
+    logging: *logging
     networks:
       redis:
         ipv4_address: 172.29.83.23
@@ -198,6 +232,10 @@ services:
     # for each node (job "redis"); the password per node comes from the Vault-rendered file.
     image: oliver006/redis_exporter:v1.92.1
     container_name: unijourney-redis-exporter
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 64m
+    logging: *logging
     profiles: [observability]
     # No published port: scraped by Prometheus on redis-exporter:9121.
     networks: [default, redis]

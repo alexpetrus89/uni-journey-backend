@@ -9,8 +9,22 @@
 # node. Each topology keeps its own volumes: a KRaft node formatted for one quorum cannot join another.
 # Runbook: docs/runbooks/kafka-ha.md.
 
+# Logs: "local" driver, rotated (Docker's default json-file never is). Repeated in every compose
+# file: YAML anchors do not cross files.
+x-logging: &logging
+  driver: local
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 x-kafka-node: &kafka-node
-  image: apache/kafka:3.8.0
+  image: apache/kafka:4.3.1
+  # 512 MB of heap (the image's default is 1 GB) inside a 1 GB container: the rest is page cache and
+  # off-heap buffers, which Kafka leans on heavily.
+  mem_limit: 1g
+  security_opt:
+    - no-new-privileges:true
+  logging: *logging
   healthcheck:
     test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
     interval: 10s
@@ -22,6 +36,7 @@ x-kafka-node: &kafka-node
 x-kafka-env: &kafka-env
   # same cluster id on every node (the apache/kafka image's default, kept by the existing volume)
   CLUSTER_ID: 5L6g3nShT-eMCtK--X86sw
+  KAFKA_HEAP_OPTS: -Xms512m -Xmx512m
   KAFKA_PROCESS_ROLES: broker,controller
   # PLAINTEXT      -> other containers (kafka:9092, kafka-2:9092, ...)
   # PLAINTEXT_HOST -> Spring Boot running on the host (localhost:29092, 29093, 29094)
@@ -87,13 +102,21 @@ services:
     environment:
       KAFKA_CLUSTERS_0_NAME: unijourney
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: ${KAFKA_INTERNAL_BOOTSTRAP:-kafka:9092}
-    ports:
-      - "127.0.0.1:9090:8080"
+      # Served under the prefix nginx proxies unchanged (http://localhost/observability/kafka/).
+      SERVER_SERVLET_CONTEXT_PATH: /observability/kafka
+      # the JVM sizes its heap from the container limit below
+      JAVA_OPTS: -XX:MaxRAMPercentage=70.0
+    # No host port: it reads and writes the topics of the domain events and has no login of its own,
+    # so it is reached only through nginx at /observability/kafka/, administrators only.
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    logging: *logging
     depends_on:
       kafka:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/actuator/health"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/observability/kafka/actuator/health"]
       interval: 10s
       timeout: 5s
       retries: 10

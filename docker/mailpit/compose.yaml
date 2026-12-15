@@ -1,3 +1,11 @@
+# Logs: "local" driver, rotated (Docker's default json-file never is). Repeated in every compose
+# file: YAML anchors do not cross files.
+x-logging: &logging
+  driver: local
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   # Local SMTP catcher for the "dev" profile: accepts every message, whatever the recipient,
   # and delivers nothing outside. Read them at http://localhost:8025 (one view per recipient,
@@ -5,6 +13,13 @@ services:
   mailpit:
     image: axllent/mailpit:v1.34
     container_name: unijourney-mailpit
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    read_only: true
+    tmpfs:
+      - /tmp
+    logging: *logging
     environment:
       # keep the messages across restarts, up to the most recent 2000
       MP_DATABASE: /data/mailpit.db
@@ -12,6 +27,10 @@ services:
       # plain SMTP without authentication: it only listens on the Compose network and 127.0.0.1
       MP_SMTP_AUTH_ACCEPT_ANY: "true"
       MP_SMTP_AUTH_ALLOW_INSECURE: "true"
+      # The inbox holds the activation and password-reset links of every dev account: anyone on this
+      # machine who opens it can take them over. Optional login for the web UI, "user:password" in
+      # .env (MAILPIT_UI_AUTH); empty = open, the default for a single-developer machine.
+      MP_UI_AUTH: ${MAILPIT_UI_AUTH:-}
     ports:
       - "127.0.0.1:1025:1025"   # SMTP, for the backend running on the host
       - "127.0.0.1:8025:8025"   # web UI

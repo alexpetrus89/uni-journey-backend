@@ -5,13 +5,13 @@
 | Data | How | Where | Kept |
 |---|---|---|---|
 | Postgres `uni_journey` (all schemas: accounts, exams, audit, outbox, ...) | `postgres-backup` container, `pg_dump -Fc` every 24 h (first one at start) | `./backups/postgres/uni_journey-<UTC timestamp>.dump` | 14 days |
-| Vault data (secrets, AppRoles, DB engine config) | Vault snapshot, by hand (see below) | wherever you store the unseal keys | your choice |
+| Vault data (secrets, AppRoles, DB engine config) | `vault-backup` container, Raft snapshot every 24 h (first one at start) | `./backups/vault/vault-<UTC timestamp>.snap` | 14 days |
 
 Redis (sessions, login counters, cache) and Kafka (already-delivered events) are not backed up:
 losing them signs users out and replays nothing that the outbox doesn't already hold.
 
-Settings (environment, `docker/postgres/compose.yaml`): `BACKUP_INTERVAL_SECONDS` (86400),
-`BACKUP_RETENTION_DAYS` (14).
+Settings (environment, `docker/postgres/compose.yaml` and `docker/vault/compose.yaml`):
+`BACKUP_INTERVAL_SECONDS` (86400), `BACKUP_RETENTION_DAYS` (14).
 
 Health: the container turns **unhealthy** when the newest dump is older than two intervals.
 Logs: `docker logs unijourney-postgres-backup`.
@@ -49,15 +49,30 @@ Point-in-time recovery (to the minute, not to the last dump) needs WAL archiving
 
 ## Vault
 
-Vault uses file storage here: back it up by copying the `vault_vault_data` volume while Vault
-is stopped. Without Vault the backend cannot read its secrets nor get database credentials, and
-a restored Vault opens only with its unseal keys.
+Vault uses Integrated Storage (Raft, volume `vault_raft_data`). The `vault-backup` container logs
+in with the `vault-backup` AppRole (it may only take snapshots, `setup-vault-operations.ps1`) and
+saves a snapshot every night, checked with `vault operator raft snapshot inspect`.
+
+A snapshot is encrypted by Vault's barrier: it opens only with the unseal keys, and the keys
+alone open nothing. Keep them apart: the snapshots with the other backups, the keys in the
+password manager. Without Vault the backend can neither read its secrets nor get database
+credentials.
+
+Restore (replaces every secret, policy and AppRole with the snapshot's; needs a root/admin token):
 
 ```powershell
-docker stop unijourney-vault-proxy unijourney-vault
-docker run --rm -v vault_vault_data:/data -v ${PWD}\backups:/out alpine tar czf /out/vault-$(Get-Date -Format yyyyMMdd).tgz -C /data .
-docker start unijourney-vault unijourney-vault-proxy   # then unseal
+docker cp .\backups\vault\vault-20261215T020000Z.snap unijourney-vault:/tmp/restore.snap
+$env:VAULT_TOKEN = '<root token>'
+docker exec -e VAULT_TOKEN unijourney-vault vault operator raft snapshot restore -force /tmp/restore.snap
+docker exec unijourney-vault rm /tmp/restore.snap
+docker restart unijourney-vault-proxy   # its token may not exist in the restored data
 ```
+
+`-force` is needed when the snapshot comes from another Vault (a new volume, another machine); the
+keys to unseal are then the ones of the Vault that took the snapshot.
+
+The audit log (`setup-vault-operations.ps1`) goes to the Vault container's output, hence to Loki:
+`{container="unijourney-vault"}` in Grafana Explore shows who read what (secrets appear as HMACs).
 
 ### Auto-unseal (production)
 

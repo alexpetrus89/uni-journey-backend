@@ -1,26 +1,58 @@
 # Monitoring stack, enabled with `--profile observability`.
+
+# Logs: "local" driver, rotated (Docker's default json-file never is). Repeated in every compose
+# file: YAML anchors do not cross files.
+x-logging: &logging
+  driver: local
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   loki:
-    image: grafana/loki:3.1.0
+    image: grafana/loki:3.7.11
     container_name: unijourney-loki
     profiles: [observability]
     command: -config.file=/etc/loki/local-config.yaml
-    ports:
-      - "127.0.0.1:3100:3100"
+    # No host port: Alloy pushes from inside the network, Grafana queries it there, and its API has
+    # no authentication (auth_enabled: false). Readiness for the monitoring page goes through nginx.
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    logging: *logging
     volumes:
       - ./loki-config.yml:/etc/loki/local-config.yaml:ro
       - loki_data:/loki
-    healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3100/ready"]
-      interval: 10s
-      timeout: 3s
-      retries: 10
-      start_period: 20s
+    # No healthcheck: since 3.x the image is distroless (no shell, no wget) and Loki has no CLI probe.
+    # Its readiness is still checked from outside: the monitoring page asks /observability/loki/ready
+    # through nginx, and Alloy retries its pushes until Loki answers.
+    restart: unless-stopped
+
+  # Read-only gate to the Docker API for Alloy. The socket gives full control of Docker (":ro" makes
+  # only the socket file read-only, not the API), i.e. root on the host: Alloy gets just the
+  # container list, their logs and the networks (GET only: every POST, exec, image or volume call refused).
+  docker-socket-proxy:
+    image: tecnativa/docker-socket-proxy:3.4
+    container_name: unijourney-docker-socket-proxy
+    profiles: [observability]
+    environment:
+      CONTAINERS: 1
+      NETWORKS: 1   # discovery.docker reads the networks too, for its labels
+      POST: 0
+      # listen on IPv4 only: the Compose networks have no IPv6, and haproxy refuses to start on [::]
+      DISABLE_IPV6: 1
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [docker-api]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 64m
+    logging: *logging
     restart: unless-stopped
 
   alloy:
     # Log collector (replaces Promtail, deprecated in favour of Alloy).
-    image: grafana/alloy:v1.22.0
+    image: grafana/alloy:v1.22.1
     container_name: unijourney-alloy
     profiles: [observability]
     command:
@@ -33,12 +65,19 @@ services:
     # through nginx, for administrators only.
     volumes:
       - ./alloy-config.alloy:/etc/alloy/config.alloy:ro
-      - /var/run/docker.sock:/var/run/docker.sock:ro
       - ../../logs:/backend-logs:ro   # Spring Boot logs while the backend runs on the host
       - alloy_data:/var/lib/alloy/data # read positions, so logs aren't re-shipped on restart
+    # Docker API only through docker-socket-proxy (tcp://docker-socket-proxy:2375), never the socket.
+    networks: [default, docker-api]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    logging: *logging
     depends_on:
       loki:
-        condition: service_healthy
+        condition: service_started
+      docker-socket-proxy:
+        condition: service_started
     healthcheck:
       # The image has no wget/curl: plain HTTP request through bash's /dev/tcp.
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/12345 && printf 'GET /-/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q ' 200 ' <&3"]
@@ -48,13 +87,32 @@ services:
       start_period: 10s
     restart: unless-stopped
 
+  # One-shot: hands the trace volume to Tempo's own user (10001), so Tempo does not run as root.
+  # The Tempo image is distroless (no shell), hence a separate container.
+  tempo-init:
+    image: alpine:3.23
+    container_name: unijourney-tempo-init
+    profiles: [observability]
+    command: ["chown", "-R", "10001:10001", "/var/tempo"]
+    volumes:
+      - tempo_data:/var/tempo
+    network_mode: none
+    logging: *logging
+    restart: "no"
+
   tempo:
     # Trace store: the backend (on the host) sends spans over OTLP to 127.0.0.1:4318.
-    image: grafana/tempo:2.10.10
+    image: grafana/tempo:2.10.11
     container_name: unijourney-tempo
     profiles: [observability]
     command: ["-config.file=/etc/tempo.yaml"]
-    user: "0"   # writes to the named volume
+    depends_on:
+      tempo-init:
+        condition: service_completed_successfully
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    logging: *logging
     ports:
       - "127.0.0.1:4318:4318"   # OTLP over HTTP
     volumes:
@@ -63,7 +121,7 @@ services:
     restart: unless-stopped
 
   prometheus:
-    image: prom/prometheus:v2.54.1
+    image: prom/prometheus:v3.17.0
     container_name: unijourney-prometheus
     profiles: [observability]
     command:
@@ -76,8 +134,14 @@ services:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus_data:/prometheus
     extra_hosts:
-      # Scrapes the Spring Boot actuator running on the host.
+      # Scrapes the Spring Boot actuator through the host's port 8082: the backend on the host and
+      # the backend container (which publishes 8082) are found at the same address, so the
+      # "backend down" alert never sees a target that is down only because of how it was started.
       - "host.docker.internal:host-gateway"
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1g
+    logging: *logging
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/-/ready"]
       interval: 10s
@@ -91,7 +155,11 @@ services:
     container_name: unijourney-cadvisor
     profiles: [observability]
     # No published port: scraped by Prometheus on cadvisor:8080. The image ships its own HEALTHCHECK.
+    # Privileged and host mounts: it reads every container's cgroups. Fine on a dev machine; in
+    # production (Kubernetes) the kubelet's own cAdvisor metrics replace this container.
     privileged: true
+    mem_limit: 256m
+    logging: *logging
     volumes:
       - /:/rootfs:ro
       - /var/run:/var/run:ro
@@ -101,12 +169,14 @@ services:
     restart: unless-stopped
 
   grafana:
-    image: grafana/grafana:11.2.0
+    image: grafana/grafana:13.3.3
     container_name: unijourney-grafana
     profiles: [observability]
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
       GF_AUTH_ANONYMOUS_ENABLED: "false"
+      # No Basic Auth on the API: with the login form off, the admin password above opens nothing.
+      GF_AUTH_BASIC_ENABLED: "false"
       # Behind nginx at http://localhost/observability/grafana/, administrators only (no host port)
       GF_SERVER_DOMAIN: localhost
       GF_SERVER_ROOT_URL: "%(protocol)s://%(domain)s/observability/grafana/"
@@ -116,6 +186,9 @@ services:
       GF_AUTH_PROXY_HEADER_NAME: X-WEBAUTH-USER
       GF_AUTH_PROXY_HEADER_PROPERTY: username
       GF_AUTH_PROXY_AUTO_SIGN_UP: "true"
+      # The header is trusted from nginx only (its fixed address on the "edge" network): any other
+      # container on the Compose network that sets X-WEBAUTH-USER is refused.
+      GF_AUTH_PROXY_WHITELIST: 172.29.84.10
       GF_USERS_AUTO_ASSIGN_ORG_ROLE: Admin
       GF_AUTH_DISABLE_LOGIN_FORM: "true"
       GF_AUTH_DISABLE_SIGNOUT_MENU: "true"
@@ -125,9 +198,18 @@ services:
       - ./grafana-dashboards-provider.yml:/etc/grafana/provisioning/dashboards/provider.yaml:ro
       - ./grafana-alerting.yml:/etc/grafana/provisioning/alerting/unijourney.yaml:ro
       - ./dashboards:/var/lib/grafana/dashboards:ro
+    networks:
+      default:
+      # nginx reaches Grafana here only (name grafana-edge), from its whitelisted address.
+      edge:
+        aliases: [grafana-edge]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    logging: *logging
     depends_on:
       loki:
-        condition: service_healthy
+        condition: service_started
       prometheus:
         condition: service_healthy
       tempo:
@@ -139,6 +221,11 @@ services:
       retries: 10
       start_period: 20s
     restart: unless-stopped
+
+networks:
+  # Alloy <-> docker-socket-proxy only: no other container can call the Docker API.
+  docker-api:
+    internal: true
 
 volumes:
   loki_data:
