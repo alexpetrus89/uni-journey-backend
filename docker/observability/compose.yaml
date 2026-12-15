@@ -20,7 +20,7 @@ services:
 
   alloy:
     # Log collector (replaces Promtail, deprecated in favour of Alloy).
-    image: grafana/alloy:v1.22.0
+    image: grafana/alloy:v1.22.1
     container_name: unijourney-alloy
     profiles: [observability]
     command:
