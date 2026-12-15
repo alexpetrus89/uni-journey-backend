@@ -28,7 +28,7 @@
         <spring.cloud.version>2026.0.0</spring.cloud.version>
         <!-- Latest GA. 2.2 targets Boot 4.2; we only use the structure model (api/core/docs), which
             doesn't depend on Boot's version-specific APIs. Move to 2.2.x once it is GA. -->
-        <spring.modulith.version>2.1.2</spring.modulith.version>
+        <spring.modulith.version>2.2.0</spring.modulith.version>
     </properties>
 
     <dependencyManagement>
@@ -51,7 +51,7 @@
             <dependency>
                 <groupId>com.tngtech.archunit</groupId>
                 <artifactId>archunit</artifactId>
-                <version>1.4.2</version>
+                <version>1.5.1</version>
             </dependency>
             <!-- CVE fixes for transitive dependencies of kafka-clients (docker scout, 2026-11).
                 Drop these overrides once the managed versions are at least as new. -->
@@ -63,7 +63,7 @@
             <dependency>
                 <groupId>at.yawk.lz4</groupId>
                 <artifactId>lz4-java</artifactId>
-                <version>1.11.4</version>
+                <version>1.16.0</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
@@ -186,7 +186,7 @@
         <dependency>
             <groupId>com.google.guava</groupId>
             <artifactId>guava</artifactId>
-            <version>33.7.2-jre</version>
+            <version>33.8.0-jre</version>
             <scope>compile</scope>
         </dependency>
 
@@ -305,7 +305,7 @@
         <dependency>
             <groupId>com.tngtech.archunit</groupId>
             <artifactId>archunit-junit5</artifactId>
-            <version>1.4.1</version>
+            <version>1.5.1</version>
             <scope>test</scope>
         </dependency>
 
@@ -317,7 +317,7 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
-                <version>3.14.0</version>
+                <version>3.16.0</version>
                 <configuration>
                     <release>${java.version}</release>
                     <compilerArgs>
