@@ -1,0 +1,14 @@
+# Rendered by the nginx image at start (envsubst) into /etc/nginx/conf.d/upstreams.conf.
+#
+#   backend on the host (start.ps1, default)  BACKEND_UPSTREAM=host.docker.internal:8081
+#                                            BACKEND_UPSTREAM_OPTIONS=   (resolved once, from /etc/hosts)
+#   backend container (--profile app)        BACKEND_UPSTREAM=backend:8081
+#                                            BACKEND_UPSTREAM_OPTIONS=resolve
+#
+# "resolve" asks Docker's DNS (resolver in nginx.conf) again while running: nginx starts even if the
+# backend container does not exist yet. It cannot be used for host.docker.internal, which lives only
+# in /etc/hosts (extra_hosts) and is unknown to Docker's DNS.
+upstream backend {
+    zone backend 64k;
+    server ${BACKEND_UPSTREAM} ${BACKEND_UPSTREAM_OPTIONS};
+}

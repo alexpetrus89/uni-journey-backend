@@ -1,9 +1,21 @@
 # Backend as a container, enabled with `--profile app`. The usual dev loop still runs
 # Spring Boot on the host (start.ps1 / mvnw); use this to run the full stack in Docker.
 #
+# nginx forwards to the backend on the host by default; to send it to this container start the stack
+# with BACKEND_UPSTREAM=backend:8081 and BACKEND_UPSTREAM_OPTIONS=resolve (docker/nginx/templates).
+#
 # Only the endpoints that differ from application.properties (written for a host run)
 # are overridden here. Environment variables take precedence over the values that
 # come from Vault through spring.config.import.
+
+# Logs: "local" driver, rotated (Docker's default json-file never is). Repeated in every compose
+# file: YAML anchors do not cross files.
+x-logging: &logging
+  driver: local
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   backend:
     build:
@@ -11,6 +23,11 @@ services:
       dockerfile: Dockerfile
     image: unijourney-backend:local
     container_name: unijourney-backend
+    security_opt:
+      - no-new-privileges:true
+    # the JVM takes 75% of it as heap (MaxRAMPercentage in the Dockerfile)
+    mem_limit: 1536m
+    logging: *logging
     profiles: [app]
     environment:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev,redis-sentinel}

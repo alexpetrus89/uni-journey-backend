@@ -78,20 +78,33 @@ jobs:
       - name: Prometheus configuration
         run: >
           docker run --rm -v "$PWD/docker/observability:/cfg:ro" --entrypoint promtool
-          prom/prometheus:v2.54.1 check config /cfg/prometheus.yml
+          prom/prometheus:v3.17.0 check config /cfg/prometheus.yml
 
       - name: Alloy configuration
         run: >
           docker run --rm -v "$PWD/docker/observability:/cfg:ro"
-          grafana/alloy:v1.22.0 fmt /cfg/alloy-config.alloy > /dev/null
+          grafana/alloy:v1.22.1 fmt /cfg/alloy-config.alloy > /dev/null
 
-      - name: nginx configuration
+      # -verify-config parses the file and checks it against Loki's rules (e.g. retention without
+      # the compactor's delete_request_store is refused), without starting Loki.
+      - name: Loki configuration
         run: >
-          docker run --rm --add-host host.docker.internal:127.0.0.1
-          -v "$PWD/docker/nginx/nginx.conf:/etc/nginx/nginx.conf:ro"
-          -v "$PWD/docker/nginx/security-headers.conf:/etc/nginx/security-headers.conf:ro"
-          -v "$PWD/docker/nginx/proxy-headers.conf:/etc/nginx/proxy-headers.conf:ro"
-          nginx:1.27-alpine nginx -t
+          docker run --rm -v "$PWD/docker/observability:/cfg:ro"
+          grafana/loki:3.7.11 -config.file=/cfg/loki-config.yml -verify-config
+
+      # Both upstream forms of templates/upstreams.conf.template: backend on the host (static) and the
+      # backend container (resolve). The image's entrypoint renders the template before `nginx -t`.
+      - name: nginx configuration
+        run: |
+          for upstream in "host.docker.internal:8081|" "backend:8081|resolve"; do
+            docker run --rm --add-host host.docker.internal:127.0.0.1 \
+              -e BACKEND_UPSTREAM="${upstream%%|*}" -e BACKEND_UPSTREAM_OPTIONS="${upstream#*|}" \
+              -v "$PWD/docker/nginx/nginx.conf:/etc/nginx/nginx.conf:ro" \
+              -v "$PWD/docker/nginx/security-headers.conf:/etc/nginx/security-headers.conf:ro" \
+              -v "$PWD/docker/nginx/proxy-headers.conf:/etc/nginx/proxy-headers.conf:ro" \
+              -v "$PWD/docker/nginx/templates:/etc/nginx/templates:ro" \
+              nginx:1.29-alpine nginx -t
+          done
 
   image:
     name: Image scan and SBOM

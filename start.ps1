@@ -201,6 +201,17 @@ if (-not $vaultReachable) {
 $vault = Get-VaultStatus
 
 if (-not $vault.Initialized) {
+    # Vault moved from the "file" storage (vault_vault_data) to Raft (vault_raft_data): an empty Raft
+    # volume next to the old one means "migrate", never "initialize" (that would start an empty Vault).
+    docker volume inspect vault_vault_data *> $null
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host ""
+        Write-Host "⚠️ Vault now uses Raft storage and your data is still in the old volume (vault_vault_data)."
+        Write-Host "   Do NOT initialize: migrate it once (same unseal keys and root token afterwards):"
+        Write-Host ""
+        Write-Host "   .\docker\vault\migrate-to-raft.ps1"
+        exit 1
+    }
     Write-Host ""
     Write-Host "⚠️ Vault is reachable but NOT initialized. On a fresh volume initialize it once"
     Write-Host "   (and store the unseal keys and the root token in a password manager):"
@@ -221,6 +232,26 @@ if ($vault.Sealed) {
 
 Write-Host "🔓 Vault is unsealed."
 
+# The one-shot agents and the Proxy log in with AppRoles whose role-id / secret-id live in Docker
+# volumes written by the setup scripts: without them `compose up` stops at "external volume not found".
+$approleSetup = [ordered]@{
+    "vault_proxy_approle"        = "the role-id / secret-id of the uni-journey-backend AppRole (README.md, First start on a new machine)"
+    "postgres_bootstrap_approle" = ".\docker\vault\setup-postgres-bootstrap.ps1"
+    "redis_bootstrap_approle"    = ".\docker\vault\setup-redis.ps1"
+    "rabbitmq_bootstrap_approle" = ".\docker\vault\setup-rabbitmq.ps1"
+    "vault_backup_approle"       = ".\docker\vault\setup-vault-operations.ps1"
+}
+foreach ($volume in $approleSetup.Keys) {
+    docker volume inspect $volume *> $null
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host ""
+        Write-Host "🛑 The Docker volume $volume is missing. Run once (it asks for a Vault admin token):"
+        Write-Host ""
+        Write-Host "   $($approleSetup[$volume])"
+        exit 1
+    }
+}
+
 Invoke-Compose @("up", "-d", "--wait", "--wait-timeout", "$waitTimeoutSeconds", "vault-proxy")
 
 $proxyOk = Wait-Until -Label "Vault Proxy secret access" -Check { Test-VaultProxySecretAccess } -Retries 60   # 120s: after an unseal, auto-auth may need a while
@@ -233,28 +264,6 @@ if (-not $proxyOk) {
 }
 
 Write-Host "✅ Vault Proxy can access application secrets."
-
-# Redis (ACL users, Sentinel passwords) and RabbitMQ get their credentials from Vault through
-# one-shot agents, which need the AppRoles written by the setup scripts.
-docker volume inspect redis_bootstrap_approle *> $null
-if ($LASTEXITCODE -ne 0) {
-    Write-Host ""
-    Write-Host "🛑 Redis is not set up yet. Run once (it asks for a Vault admin token):"
-    Write-Host ""
-    Write-Host "   .\docker\vault\setup-redis.ps1"
-    exit 1
-}
-
-# RabbitMQ (STOMP broker for WebSocket) gets its user from Vault through the one-shot
-# rabbitmq-secrets agent, which needs the AppRole written by setup-rabbitmq.ps1.
-docker volume inspect rabbitmq_bootstrap_approle *> $null
-if ($LASTEXITCODE -ne 0) {
-    Write-Host ""
-    Write-Host "🛑 RabbitMQ is not set up yet. Run once (it asks for a Vault admin token):"
-    Write-Host ""
-    Write-Host "   .\docker\vault\setup-rabbitmq.ps1"
-    exit 1
-}
 
 
 
@@ -272,7 +281,7 @@ Invoke-Compose @("up", "-d", "--wait", "--wait-timeout", "$waitTimeoutSeconds", 
 Write-Host ""
 Write-Host "✅ All containers are healthy:"
 Write-Host "   Nginx (app)   http://localhost"
-Write-Host "   Kafka UI      http://localhost:9090"
+Write-Host "   Kafka UI      http://localhost/observability/kafka/ (admins only)"
 Write-Host ("   Kafka         " + $(if ($HA) { "3-node cluster (kafka, kafka-2, kafka-3)" } else { "single node" }))
 Write-Host "   RabbitMQ UI   http://localhost/observability/rabbitmq/"
 Write-Host "   Mailpit       http://localhost:8025 (every e-mail sent in dev)"

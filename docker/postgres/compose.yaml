@@ -1,3 +1,11 @@
+# Logs: "local" driver, rotated (Docker's default json-file never is). Repeated in every compose
+# file: YAML anchors do not cross files.
+x-logging: &logging
+  driver: local
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   # One-shot Vault Agent: reads the bootstrap superuser credentials from Vault
   # (secret/uni-journey/postgres-admin, AppRole postgres-bootstrap) into the postgres_secrets
@@ -5,6 +13,8 @@ services:
   postgres-secrets:
     image: hashicorp/vault:1.20
     container_name: unijourney-postgres-secrets
+    mem_limit: 64m
+    logging: *logging
     # The fresh volume is root-owned: hand it to the `vault` user, then drop privileges
     # (same su-exec the image entrypoint uses) before running the agent.
     entrypoint:
@@ -23,6 +33,10 @@ services:
   postgres:
     image: postgres:16.15-alpine
     container_name: unijourney-postgres
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1g
+    logging: *logging
     environment:
       POSTGRES_DB: ${DB_NAME:-uni_journey}
       POSTGRES_USER_FILE: /run/secrets/postgres/username
@@ -50,6 +64,10 @@ services:
   postgres-backup:
     image: postgres:16.15-alpine
     container_name: unijourney-postgres-backup
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    logging: *logging
     entrypoint: ["/bin/sh", "/usr/local/bin/backup.sh"]
     environment:
       POSTGRES_DB: ${DB_NAME:-uni_journey}

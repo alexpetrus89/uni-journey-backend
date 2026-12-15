@@ -68,7 +68,7 @@ docker exec unijourney-kafka /opt/kafka/bin/kafka-metadata-quorum.sh --bootstrap
 docker exec unijourney-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --describe --topic unijourney.domain-events
 ```
 
-Kafka UI (http://localhost:9090) shows the same: brokers, and per topic the replicas and ISR.
+Kafka UI (http://localhost/observability/kafka/, admins only) shows the same: brokers, and per topic the replicas and ISR.
 
 ## Failover drill
 

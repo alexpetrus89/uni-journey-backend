@@ -285,8 +285,20 @@ degree courses on the Politecnico di Bari 2025/26 plans (one curriculum each).
   `docker/<area>/compose.yaml` per area, all on the same network (reach services by service name).
   Observability services are behind the `observability` profile, the backend container behind `app`.
   Ports are published on `127.0.0.1` only. Named volumes keep their pre-merge names
-  (`postgres_postgres_data`, `vault_vault_data`, ...) on purpose — don't rename them, data lives there.
+  (`postgres_postgres_data`, `kafka_kafka_data`, ...) on purpose — don't rename them, data lives there.
   Keep the `unijourney-*` `container_name`s: the Grafana dashboard selects containers by that prefix.
+  Every service: `logging: *logging` (driver `local`, rotated), a `mem_limit`, and
+  `no-new-privileges` except the Vault server, proxy and one-shot agents (the image's entrypoint
+  uses setcap). Tool UIs are never published: they go behind nginx `auth_request`
+  (`/observability/*`, Kafka UI included); Grafana trusts `X-WEBAUTH-USER` only from nginx's fixed
+  address on the `edge` network (`grafana-edge`). Alloy reaches Docker only through
+  `docker-socket-proxy` (GET containers/networks). nginx's `backend` upstream is rendered from
+  `docker/nginx/templates/upstreams.conf.template` (`BACKEND_UPSTREAM`).
+  Vault runs on Raft storage (`vault_raft_data`; the old `vault_vault_data` file storage is moved once
+  by `docker/vault/migrate-to-raft.ps1`), audit device on stdout and nightly snapshots by
+  `vault-backup` (`setup-vault-operations.ps1`). The backend image carries a JDK 25 AOT cache made
+  by a training run in the Dockerfile: a new mandatory property without a default must get a
+  placeholder value there too, or the image build fails.
 
 ## Conventions
 

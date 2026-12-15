@@ -43,7 +43,13 @@ The secrets never live in files: Vault holds them. Do these steps once:
      Postgres bootstrap agent;
    - `.\docker\vault\setup-database-engine.ps1`: dynamic Postgres users for the backend;
    - `.\docker\vault\setup-redis.ps1`: Redis users (ACL) and Sentinel passwords;
-   - `.\docker\vault\setup-rabbitmq.ps1`: the RabbitMQ user.
+   - `.\docker\vault\setup-rabbitmq.ps1`: the RabbitMQ user;
+   - `.\docker\vault\setup-vault-operations.ps1`: Vault's audit log and the AppRole of the nightly
+     Raft snapshots (`./backups/vault`).
+
+Vault keeps its data with Integrated Storage (Raft, volume `vault_raft_data`). An installation from
+before December 2026 still has it in the old `file` storage (`vault_vault_data`): `start.ps1` notices
+and asks you to run `.\docker\vault\migrate-to-raft.ps1` once (same unseal keys afterwards).
 
 ## Everyday
 
@@ -58,14 +64,15 @@ After every restart of the Vault container, unseal it again (`start.ps1` tells y
 |---|---|
 | Application (through nginx) | http://localhost |
 | API | http://localhost/api/v1/... (Swagger UI only with the `dev` profile: http://localhost:8081/swagger-ui.html) |
-| Monitoring: Grafana, Prometheus, Alloy, RabbitMQ console | Signed in as admin: *System → Monitoring* / *Message broker* in the app |
-| Kafka UI | http://localhost:9090 |
+| Monitoring: Grafana, Prometheus, Alloy, Kafka UI, RabbitMQ console | Signed in as admin: *System → Monitoring* / *Message broker* in the app |
+| Kafka UI | http://localhost/observability/kafka/ (admins only) |
+| Mailpit (every e-mail sent in dev) | http://localhost:8025 (optional login: `MAILPIT_UI_AUTH=user:password` in `.env`) |
 | Vault UI | http://localhost/vault/ (super admin only, then the Vault login) |
 
 ## Documentation
 
 - [Releasing](docs/RELEASING.md): tag `vX.Y.Z`, then the pipeline builds, scans and publishes the image
 - [Alerts runbook](docs/runbooks/alerts.md): what each Grafana alert means and what to check
-- [Backup and restore](docs/runbooks/backup-and-restore.md)
+- [Backup and restore](docs/runbooks/backup-and-restore.md) (Postgres and Vault)
 - [Running more than one instance](docs/runbooks/multiple-instances.md)
 - [Redis: ACL and Sentinel](docs/runbooks/redis-sentinel.md)
