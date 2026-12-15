@@ -136,14 +136,16 @@ function Remove-LegacyContainers {
     # Before the single "unijourney" project every area (vault, postgres, kafka, ...) was its own
     # Compose project. Same container names => those containers must go before the first `up`.
     # Data is safe: the named volumes are reused as-is by docker/compose.yaml.
-    $legacy = docker ps -a --filter "name=unijourney-" --format '{{.Names}}|{{.Label "com.docker.compose.project"}}' |
+    # @(...): with a single match the pipeline returns a plain string, and `docker rm -f @legacy`
+    # would then pass it one character at a time ("multiple IDs found with provided prefix").
+    $legacy = @(docker ps -a --filter "name=unijourney-" --format '{{.Names}}|{{.Label "com.docker.compose.project"}}' |
         Where-Object { $_ } |
         ForEach-Object {
             $name, $project = $_.Split('|')
             if ($name.StartsWith("unijourney-") -and $project -ne $projectName) { $name }
-        }
+        })
 
-    if (-not $legacy) {
+    if ($legacy.Count -eq 0) {
         return
     }
 
