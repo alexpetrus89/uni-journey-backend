@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # build-mode none: CodeQL reads the sources directly, no Maven build needed.
       - uses: github/codeql-action/init@v4
         with:
