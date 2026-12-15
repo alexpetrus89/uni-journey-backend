@@ -48,7 +48,7 @@ services:
     restart: unless-stopped
 
   prometheus:
-    image: prom/prometheus:v2.54.1
+    image: prom/prometheus:v3.17.0
     container_name: unijourney-prometheus
     profiles: [observability]
     ports:
