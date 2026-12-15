@@ -511,3 +511,129 @@ groups:
             type: gt
             params:
             - 0
+  - uid: uj-observability-down
+    title: Observability component down
+    condition: C
+    for: 5m
+    noDataState: Alerting
+    execErrState: Error
+    annotations:
+      summary: Prometheus cannot scrape Loki, Alloy, Tempo or Grafana (logs, traces or dashboards are blind)
+      runbook_url: docs/runbooks/alerts.md#observability-down
+    labels:
+      severity: warning
+      service: unijourney-observability
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 1800
+        to: 0
+      datasourceUid: Prometheus
+      model:
+        refId: A
+        expr: up{job=~"loki|alloy|tempo|grafana"}
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: lt
+            params:
+            - 1
+  - uid: uj-logs-not-shipped
+    title: Logs not reaching Loki
+    condition: C
+    for: 10m
+    noDataState: Alerting
+    execErrState: Error
+    annotations:
+      summary: 'Alloy has sent no log line to Loki for 10 minutes, so an empty log panel would look like "no errors"'
+      runbook_url: docs/runbooks/alerts.md#logs-not-shipped
+    labels:
+      severity: warning
+      service: unijourney-observability
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 1800
+        to: 0
+      datasourceUid: Prometheus
+      model:
+        refId: A
+        expr: sum(rate(loki_write_sent_entries_total{job="alloy"}[10m]))
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: lt
+            params:
+            - 0.001
+  - uid: uj-logs-dropped
+    title: Log lines dropped
+    condition: C
+    for: 0s
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: Alloy gave up on some log lines (Loki refused them or kept failing), so they are lost
+      runbook_url: docs/runbooks/alerts.md#logs-dropped
+    labels:
+      severity: warning
+      service: unijourney-observability
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 1800
+        to: 0
+      datasourceUid: Prometheus
+      model:
+        refId: A
+        expr: sum(increase(loki_write_dropped_entries_total{job="alloy"}[10m]))
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0

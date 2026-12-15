@@ -155,3 +155,36 @@ Usually a frontend release with a bug, or an API change the frontend does not ex
    WHERE state <> 'idle' ORDER BY running DESC;`
 2. Locks held by long transactions (same view, `wait_event_type = 'Lock'`).
 3. Vault credential rotation: look for `VaultDatabaseCredentialsRotator` errors in the logs.
+
+## observability-down
+
+**Rule:** `up{job=~"loki|alloy|tempo|grafana"} < 1` for 5 minutes (warning), one alert per component.
+
+The application may be fine, but part of the monitoring is blind: without Alloy or Loki the log
+panels stay empty (which looks like "no errors"), without Tempo there are no traces and no
+service map.
+
+1. `docker ps -a --filter name=unijourney-` : is the container running, restarting, or stopped
+   with an exit code?
+2. `docker logs --tail 50 unijourney-<loki|alloy|tempo|grafana>`: a configuration error after an
+   edit, or out of memory (`docker inspect -f '{{.State.OOMKilled}}' unijourney-<name>`).
+3. Alloy's own view of its pipeline: http://localhost/observability/alloy/ (red components).
+
+## logs-not-shipped
+
+**Rule:** Alloy sent no log line to Loki in the last 10 minutes, for 10 minutes (warning).
+No data (Alloy not scraped) also fires it.
+
+1. Check [observability-down](#observability-down) first: Alloy or Loki may simply be stopped.
+2. Alloy UI > `loki.source.docker.containers`: errors reaching `docker-socket-proxy`?
+3. `docker logs unijourney-loki`: does Loki refuse the pushes (rate limits, out-of-order lines)?
+
+## logs-dropped
+
+**Rule:** Alloy dropped log lines in the last 10 minutes (warning).
+
+Alloy retries a failed push for a while, then gives up: those lines are lost for good.
+
+1. `docker logs unijourney-alloy | Select-String "error"`: the reason Loki gave (e.g. `429` rate
+   limit, `400` line too long or too old).
+2. Loki stopped for a long time: the lines written meanwhile are gone; nothing to recover.

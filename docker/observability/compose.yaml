@@ -130,6 +130,11 @@ services:
       # UI behind nginx at /observability/prometheus/ (admins only); routes stay at "/"
       - --web.external-url=http://localhost/observability/prometheus/
       - --web.route-prefix=/
+      # Tempo's metrics generator pushes the service graph and span metrics here (POST /api/v1/write,
+      # reachable only on the compose network: no host port, and nginx refuses that path).
+      - --web.enable-remote-write-receiver
+      # Keeps the exemplars (trace ids) of those series: a point on a latency graph opens its trace.
+      - --enable-feature=exemplar-storage
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus_data:/prometheus
