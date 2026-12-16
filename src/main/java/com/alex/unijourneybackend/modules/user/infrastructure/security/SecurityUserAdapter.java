@@ -61,7 +61,9 @@ public class SecurityUserAdapter implements UserDetails, CredentialsContainer {
         this.user = Objects.requireNonNull(user);
         this.username = user.getUsername();
         this.password = user.getEncodedPasswordForAuth();
-        this.roles = RoleType.authoritiesOf(user.getRoles()).stream()
+        this.roles = RoleType
+            .authoritiesOf(user.getRoles())
+            .stream()
             .map(a -> a.substring(RoleType.AUTHORITY_PREFIX.length()))
             .toList();
         this.activeRole = roles.size() == 1 ? roles.get(0) : null;
