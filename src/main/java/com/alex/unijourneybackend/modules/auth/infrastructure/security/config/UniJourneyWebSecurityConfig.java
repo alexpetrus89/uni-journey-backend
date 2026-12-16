@@ -76,7 +76,10 @@ public class UniJourneyWebSecurityConfig {
 	@SuppressWarnings({"java:S3330"})
 	CsrfTokenRepository csrfTokenRepository() {
 		// HttpOnly=false is intentional: Angular reads XSRF-TOKEN to send it as X-XSRF-TOKEN.
-		return CookieCsrfTokenRepository.withHttpOnlyFalse();
+		CookieCsrfTokenRepository repository =  CookieCsrfTokenRepository.withHttpOnlyFalse();
+		// Secure always, not only when the request looks secure: the cookie never travels over plain HTTP
+		repository.setCookieCustomizer(cookie -> cookie.secure(true));
+		return repository;
 	}
 
 
