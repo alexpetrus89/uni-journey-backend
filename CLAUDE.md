@@ -211,6 +211,7 @@ degree courses on the Politecnico di Bari 2025/26 plans (one curriculum each).
   first, the schema repeats only stable integrity invariants (V23: grade CHECKs, composite FKs
   module -> its course, and the deferred constraint trigger `ck_course_modules_add_up`, which emulates an
   SQL assertion and locks the course row against write skew). Prefer CHECK/FK/UNIQUE over triggers.
+  Rationale: `docs/decisions/db-integrity-constraints.md`.
   `@DataJpaTest` never commits: test a deferred trigger with `set constraints all immediate`.
 - Profiles: `dev` (seed data, Swagger) locally; `prod` (`application-prod.properties`: Secure
   session cookie, no API docs, schema only) for HTTPS deployments.
