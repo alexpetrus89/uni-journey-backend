@@ -7,6 +7,7 @@ import org.springframework.security.config.annotation.authentication.configurati
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
@@ -85,7 +86,7 @@ public class UniJourneyWebSecurityConfig {
 	 * @return SecurityFilterChain for the application
 	 */
     @Bean
-	@SuppressWarnings({"java:S4502", "java:S3372", "java:S2092"})
+	@SuppressWarnings({"java:S4502", "java:S3372", "java:S2092", "null"})   // "null": Customizer (Spring Security) carries no null annotations
 	SecurityFilterChain securityFilterChain(
 		HttpSecurity http,
 		UserDetailsService uds,
@@ -145,11 +146,14 @@ public class UniJourneyWebSecurityConfig {
 				.ignoringRequestMatchers(UniJourneyWebSocketConfig.ENDPOINT + "/**")
 			)
 
+			// 🔒 HEADERS: HSTS belongs to the TLS edge (nginx), so it is not sent twice
+			.headers(headers -> headers.httpStrictTransportSecurity(HeadersConfigurer.HstsConfig::disable))
 
 			// 🚫 NO REDIRECT HTML
 			.exceptionHandling(ex -> ex
 				.authenticationEntryPoint(authenticationEntryPoint)
-				.accessDeniedHandler(accessDeniedHandler))
+				.accessDeniedHandler(accessDeniedHandler)
+			)
 
 			.build();
 	}
