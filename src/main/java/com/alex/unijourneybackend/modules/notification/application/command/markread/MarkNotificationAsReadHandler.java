@@ -36,7 +36,8 @@ public class MarkNotificationAsReadHandler implements CommandHandler<MarkNotific
             .findByUsername(username)
             .orElseThrow(() -> new NoSuchElementException("User with username '%s' not found.".formatted(username)));
 
-        Notification notification = port.findById(notificationId)
+        Notification notification = port
+            .findById(notificationId)
             // stesso messaggio per "non esiste" e "non è tua": a un non proprietario
             // non si conferma l'esistenza dell'id di un altro utente
             .filter(n -> n.belongsTo(user.getId()))

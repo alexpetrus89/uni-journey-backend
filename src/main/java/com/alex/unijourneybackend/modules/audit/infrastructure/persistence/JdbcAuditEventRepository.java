@@ -4,7 +4,6 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -28,6 +27,11 @@ import tools.jackson.databind.ObjectMapper;
 @Repository
 public class JdbcAuditEventRepository implements AuditEventRepositoryPort {
 
+    private static final String ACTOR = "actor";
+    private static final String ACTION = "action";
+    private static final String TARGET_TYPE = "targetType";
+    private static final String TARGET_ID = "targetId";
+    private static final String OUTCOME = "outcome";
     private static final TypeReference<Map<String, String>> DETAILS = new TypeReference<>() {};
 
     private static final String INSERT = """
@@ -37,6 +41,20 @@ public class JdbcAuditEventRepository implements AuditEventRepositoryPort {
             (:id, :occurredAt, :actor, :actorRole, :action, :targetType, :targetId, :outcome, :errorCode, :clientIp,
              CAST(:details AS jsonb))
         """;
+
+    /** Static on purpose: a null parameter switches its filter off (the casts give Postgres its type). */
+    private static final String SEARCH_FILTER = """
+         WHERE (CAST(:actor AS text) IS NULL OR actor ILIKE CAST(:actor AS text))
+           AND (CAST(:action AS text) IS NULL OR action = CAST(:action AS text))
+           AND (CAST(:targetType AS text) IS NULL OR target_type = CAST(:targetType AS text))
+           AND (CAST(:targetId AS text) IS NULL OR target_id ILIKE CAST(:targetId AS text))
+           AND (CAST(:outcome AS text) IS NULL OR outcome = CAST(:outcome AS text))
+           AND (CAST(:from AS timestamptz) IS NULL OR occurred_at >= CAST(:from AS timestamptz))
+           AND (CAST(:to AS timestamptz) IS NULL OR occurred_at < CAST(:to AS timestamptz))
+        """;
+    private static final String COUNT = "SELECT count(*) FROM audit.audit_event" + SEARCH_FILTER;
+    private static final String SEARCH = "SELECT * FROM audit.audit_event" + SEARCH_FILTER
+        + " ORDER BY occurred_at DESC, id LIMIT :limit OFFSET :offset";
 
     private final NamedParameterJdbcTemplate jdbc;
     private final ObjectMapper mapper;
@@ -51,12 +69,12 @@ public class JdbcAuditEventRepository implements AuditEventRepositoryPort {
         MapSqlParameterSource params = new MapSqlParameterSource()
             .addValue("id", UUID.randomUUID())
             .addValue("occurredAt", Timestamp.from(entry.occurredAt()))
-            .addValue("actor", entry.actor())
+            .addValue(ACTOR, entry.actor())
             .addValue("actorRole", entry.actorRole())
-            .addValue("action", entry.action())
-            .addValue("targetType", entry.target() == null ? null : entry.target().type())
-            .addValue("targetId", entry.target() == null ? null : entry.target().id())
-            .addValue("outcome", entry.outcome().name())
+            .addValue(ACTION, entry.action())
+            .addValue(TARGET_TYPE, entry.target() == null ? null : entry.target().type())
+            .addValue(TARGET_ID, entry.target() == null ? null : entry.target().id())
+            .addValue(OUTCOME, entry.outcome().name())
             .addValue("errorCode", entry.errorCode())
             .addValue("clientIp", entry.clientIp())
             .addValue("details", entry.details().isEmpty() ? null : mapper.writeValueAsString(entry.details()));
@@ -65,44 +83,19 @@ public class JdbcAuditEventRepository implements AuditEventRepositoryPort {
 
     @Override
     public PageResult<AuditEntryView> search(AuditSearch search, PageQuery page) {
-        List<String> where = new ArrayList<>();
-        MapSqlParameterSource params = new MapSqlParameterSource();
-        if (hasText(search.actor())) {
-            where.add("actor ILIKE :actor");
-            params.addValue("actor", "%" + escapeLike(search.actor().trim()) + "%");
-        }
-        if (hasText(search.action())) {
-            where.add("action = :action");
-            params.addValue("action", search.action().trim());
-        }
-        if (hasText(search.targetType())) {
-            where.add("target_type = :targetType");
-            params.addValue("targetType", search.targetType().trim());
-        }
-        if (hasText(search.targetId())) {
-            where.add("target_id ILIKE :targetId");
-            params.addValue("targetId", "%" + escapeLike(search.targetId().trim()) + "%");
-        }
-        if (hasText(search.outcome())) {
-            where.add("outcome = :outcome");
-            params.addValue("outcome", search.outcome().trim());
-        }
-        if (search.from() != null) {
-            where.add("occurred_at >= :from");
-            params.addValue("from", Timestamp.from(search.from()));
-        }
-        if (search.to() != null) {
-            where.add("occurred_at < :to");
-            params.addValue("to", Timestamp.from(search.to()));
-        }
-        String filter = where.isEmpty() ? "" : " WHERE " + String.join(" AND ", where);
-
-        params.addValue("limit", page.size()).addValue("offset", (long) page.page() * page.size());
+        MapSqlParameterSource params = new MapSqlParameterSource()
+            .addValue(ACTOR, containing(search.actor()))
+            .addValue(ACTION, trimToNull(search.action()))
+            .addValue(TARGET_TYPE, trimToNull(search.targetType()))
+            .addValue(TARGET_ID, containing(search.targetId()))
+            .addValue(OUTCOME, trimToNull(search.outcome()))
+            .addValue("from", toTimestamp(search.from()))
+            .addValue("to", toTimestamp(search.to()))
+            .addValue("limit", page.size())
+            .addValue("offset", (long) page.page() * page.size());
         return DataAccessGuard.call("Failed to search audit records", () -> {
-            Long total = jdbc.queryForObject("SELECT count(*) FROM audit.audit_event" + filter, params, Long.class);
-            List<AuditEntryView> rows = jdbc.query(
-                "SELECT * FROM audit.audit_event" + filter + " ORDER BY occurred_at DESC, id LIMIT :limit OFFSET :offset",
-                params, (rs, i) -> toView(rs));
+            Long total = jdbc.queryForObject(COUNT, params, Long.class);
+            List<AuditEntryView> rows = jdbc.query(SEARCH, params, (rs, i) -> toView(rs));
             return new PageResult<>(rows, total == null ? 0 : total);
         });
     }
@@ -136,23 +129,34 @@ public class JdbcAuditEventRepository implements AuditEventRepositoryPort {
         return new AuditEntryView(
             rs.getObject("id", UUID.class),
             rs.getTimestamp("occurred_at").toInstant(),
-            rs.getString("actor"),
+            rs.getString(ACTOR),
             rs.getString("actor_role"),
-            rs.getString("action"),
+            rs.getString(ACTION),
             rs.getString("target_type"),
             rs.getString("target_id"),
-            rs.getString("outcome"),
+            rs.getString(OUTCOME),
             rs.getString("error_code"),
             rs.getString("client_ip"),
             details == null ? Map.of() : mapper.readValue(details, DETAILS));
     }
 
-    private static boolean hasText(String value) {
-        return value != null && !value.isBlank();
+    private static String trimToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    private static String containing(String value) {
+        String text = trimToNull(value);
+        return text == null ? null : "%" + escapeLike(text) + "%";
+    }
+
+    private static Timestamp toTimestamp(Instant instant) {
+        return instant == null ? null : Timestamp.from(instant);
     }
 
     /** The user's text is matched literally: % and _ lose their LIKE meaning. */
     private static String escapeLike(String value) {
         return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
+
+
 }

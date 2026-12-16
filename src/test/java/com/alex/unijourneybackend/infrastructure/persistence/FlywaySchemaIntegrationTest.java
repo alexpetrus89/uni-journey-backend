@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 import javax.sql.DataSource;
 
@@ -18,9 +20,18 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
+import com.alex.unijourneybackend.common.application.audit.AuditOutcome;
+import com.alex.unijourneybackend.common.application.audit.AuditRecord;
+import com.alex.unijourneybackend.common.application.audit.AuditTarget;
+import com.alex.unijourneybackend.common.domain.pagination.PageQuery;
+import com.alex.unijourneybackend.common.domain.pagination.PageResult;
+import com.alex.unijourneybackend.modules.audit.application.readmodel.AuditEntryView;
+import com.alex.unijourneybackend.modules.audit.application.readmodel.AuditSearch;
+import com.alex.unijourneybackend.modules.audit.infrastructure.persistence.JdbcAuditEventRepository;
 import com.alex.unijourneybackend.modules.user.infrastructure.scheduling.DeletedAccountAnonymizer;
 
 import jakarta.persistence.EntityManager;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Migrates an empty Postgres with Flyway (schema + dev seed) and starts Hibernate with
@@ -147,6 +158,36 @@ class FlywaySchemaIntegrationTest {
         insertAuditRecord("now() - interval '2 years'");
 
         assertThat(em.createNativeQuery("delete from audit.audit_event").executeUpdate()).isEqualTo(1);
+    }
+
+    @Test
+    void auditSearchAppliesOnlyTheGivenFilters() {
+        JdbcAuditEventRepository repository =
+            new JdbcAuditEventRepository(new NamedParameterJdbcTemplate(dataSource), new ObjectMapper());
+        Instant now = Instant.now();
+        repository.append(new AuditRecord(now.minusSeconds(60), "a_b@example.com", "ADMIN", "UNLOCK_ACCOUNT",
+            new AuditTarget("ACCOUNT", "target-1"), AuditOutcome.SUCCESS, null, null, Map.of("key", "value")));
+        repository.append(new AuditRecord(now.minusSeconds(7200), "axb@example.com", "ADMIN", "SIGN_IN",
+            null, AuditOutcome.FAILURE, "BAD_CREDENTIALS", null, null));
+        PageQuery page = new PageQuery(0, 10);
+
+        PageResult<AuditEntryView> all = repository.search(AuditSearch.none(), page);
+        assertThat(all.content()).extracting(AuditEntryView::action).containsExactly("UNLOCK_ACCOUNT", "SIGN_IN");
+        assertThat(all.content().getFirst().targetType()).isEqualTo("ACCOUNT");
+        assertThat(all.content().getFirst().targetId()).isEqualTo("target-1");
+
+        List<AuditSearch> matchingTheFirstOnly = List.of(
+            new AuditSearch("A_B", " ", null, null, null, null, null),
+            new AuditSearch(null, "UNLOCK_ACCOUNT", null, null, null, null, null),
+            new AuditSearch(null, null, "ACCOUNT", null, null, null, null),
+            new AuditSearch(null, null, null, "TARGET", null, null, null),
+            new AuditSearch(null, null, null, null, "SUCCESS", null, null),
+            new AuditSearch(null, null, null, null, null, now.minusSeconds(3600), null),
+            new AuditSearch("a_b", "UNLOCK_ACCOUNT", "ACCOUNT", "target-1", "SUCCESS", now.minusSeconds(3600), now));
+        assertThat(matchingTheFirstOnly).allSatisfy(search -> assertThat(repository.search(search, page).content())
+            .extracting(AuditEntryView::action).containsExactly("UNLOCK_ACCOUNT"));
+        assertThat(repository.search(new AuditSearch(null, null, null, null, null, null, now.minusSeconds(3600)), page).content())
+            .extracting(AuditEntryView::action).containsExactly("SIGN_IN");
     }
 
     @Test

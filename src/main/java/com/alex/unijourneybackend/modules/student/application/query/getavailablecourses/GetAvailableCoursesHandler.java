@@ -21,4 +21,6 @@ public class GetAvailableCoursesHandler implements QueryHandler<GetAvailableCour
     public List<StudyPlanCourseView> handle(GetAvailableCoursesQuery query) {
         return service.getAvailableCourses(query);
     }
+
+
 }

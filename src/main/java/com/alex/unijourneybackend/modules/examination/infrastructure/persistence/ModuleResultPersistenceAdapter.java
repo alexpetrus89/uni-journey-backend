@@ -73,6 +73,7 @@ public class ModuleResultPersistenceAdapter implements ModuleResultRepositoryPor
             e.isWithHonors(),
             e.getDate(),
             new AcademicYear(e.getAcademicYear()),
-            e.getExaminationId() == null ? null : new ExaminationId(e.getExaminationId()));
+            e.getExaminationId() == null ? null : new ExaminationId(e.getExaminationId())
+        );
     }
 }
