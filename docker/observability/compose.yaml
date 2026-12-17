@@ -102,7 +102,7 @@ services:
 
   tempo:
     # Trace store: the backend (on the host) sends spans over OTLP to 127.0.0.1:4318.
-    image: grafana/tempo:2.10.11
+    image: grafana/tempo:3.1.2
     container_name: unijourney-tempo
     profiles: [observability]
     command: ["-config.file=/etc/tempo.yaml"]

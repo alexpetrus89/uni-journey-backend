@@ -1,4 +1,6 @@
-# Tempo, single binary: receives spans over OTLP from the backend, keeps them 7 days on disk.
+# Tempo 3, single binary: receives spans over OTLP from the backend, keeps them 7 days on disk.
+# Tempo 3 dropped the ingester and the compactor: the live-store serves recent traces and cuts the
+# blocks, the backend-scheduler/worker pair compacts them and applies the retention.
 # The metrics generator turns the spans into Prometheus series (remote write): the service graph
 # behind Grafana's service map and the RED metrics per span (rate, errors, duration).
 stream_over_http_enabled: true
@@ -16,10 +18,14 @@ distributor:
         grpc:
           endpoint: 0.0.0.0:4317
 
-ingester:
-  max_block_duration: 5m
+# Retention (7 days): the scheduler plans the retention jobs, the worker runs them; both read it.
+backend_scheduler:
+  provider:
+    compaction:
+      compaction:
+        block_retention: 168h
 
-compactor:
+backend_worker:
   compaction:
     block_retention: 168h
 
