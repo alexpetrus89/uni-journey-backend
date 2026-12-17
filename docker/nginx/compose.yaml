@@ -12,6 +12,7 @@ services:
     container_name: unijourney-nginx
     ports:
       - "127.0.0.1:80:80"
+      - "127.0.0.1:443:443"
     environment:
       # Where the backend runs (templates/upstreams.conf.template): on the host by default; with
       # --profile app set BACKEND_UPSTREAM=backend:8081 and BACKEND_UPSTREAM_OPTIONS=resolve.
@@ -22,6 +23,8 @@ services:
       - ./security-headers.conf:/etc/nginx/security-headers.conf:ro
       - ./proxy-headers.conf:/etc/nginx/proxy-headers.conf:ro
       - ./templates:/etc/nginx/templates:ro
+      - ../tls:/etc/nginx/tls:ro
+      - ./tls.conf:/etc/nginx/tls.conf:ro
     extra_hosts:
       # Backend (8081) and Angular dev server (4200) run on the host.
       - "host.docker.internal:host-gateway"

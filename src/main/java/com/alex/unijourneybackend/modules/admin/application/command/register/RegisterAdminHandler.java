@@ -17,7 +17,10 @@ import com.alex.unijourneybackend.modules.user.application.readmodel.Registratio
 import com.alex.unijourneybackend.modules.user.domain.model.User;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
 
-/** The super admin creates another admin: a new account and its admin profile, in one transaction. */
+/**
+ * The super admin creates another admin:
+ * a new account and its admin profile, in one transaction. 
+ */
 @Service
 public class RegisterAdminHandler
     extends AbstractRegistrationApplicationService

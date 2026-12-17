@@ -61,7 +61,7 @@ services:
       - --server.http.ui-path-prefix=/observability/alloy/
       - --storage.path=/var/lib/alloy/data
       - /etc/alloy/config.alloy
-    # No host port: the UI (pipeline graph, component health) is at http://localhost/observability/alloy/
+    # No host port: the UI (pipeline graph, component health) is at https://localhost/observability/alloy/
     # through nginx, for administrators only.
     volumes:
       - ./alloy-config.alloy:/etc/alloy/config.alloy:ro
@@ -128,7 +128,7 @@ services:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
       # UI behind nginx at /observability/prometheus/ (admins only); routes stay at "/"
-      - --web.external-url=http://localhost/observability/prometheus/
+      - --web.external-url=https://localhost/observability/prometheus/
       - --web.route-prefix=/
       # Tempo's metrics generator pushes the service graph and span metrics here (POST /api/v1/write,
       # reachable only on the compose network: no host port, and nginx refuses that path).
@@ -194,10 +194,13 @@ services:
       GF_AUTH_ANONYMOUS_ENABLED: "false"
       # No Basic Auth on the API: with the login form off, the admin password above opens nothing.
       GF_AUTH_BASIC_ENABLED: "false"
-      # Behind nginx at http://localhost/observability/grafana/, administrators only (no host port)
+      # Behind nginx at https://localhost/observability/grafana/, administrators only (no host port).
+      # The public URL is HTTPS: Grafana itself speaks plain HTTP on the internal network.)
       GF_SERVER_DOMAIN: localhost
-      GF_SERVER_ROOT_URL: "%(protocol)s://%(domain)s/observability/grafana/"
+      GF_SERVER_ROOT_URL: "https://localhost/observability/grafana/"
       GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      # Grafana's session cookie only over HTTPS
+      GF_SECURITY_COOKIE_SECURE: "true"
       # Single sign-on: nginx sends the UniJourney admin's username (checked by the backend)
       GF_AUTH_PROXY_ENABLED: "true"
       GF_AUTH_PROXY_HEADER_NAME: X-WEBAUTH-USER

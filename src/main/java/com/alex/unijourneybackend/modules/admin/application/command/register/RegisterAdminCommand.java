@@ -65,7 +65,10 @@ public record RegisterAdminCommand(
     @Pattern(regexp = PhoneNumber.REGEX, message = PhoneNumber.FORMAT_MESSAGE)
     String phone,
 
-    /** Panels the new admin may use, chosen by the super admin (none: an empty set). */
+    /**
+     * Panels the new admin may use, chosen by the super admin
+     * (none: an empty set).
+     */
     Set<AdminPermission> permissions
 ) implements Command<RegistrationResult>, Audited {
 
