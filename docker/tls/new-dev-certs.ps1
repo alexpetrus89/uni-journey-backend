@@ -28,7 +28,8 @@ $ErrorActionPreference = 'Stop'
 
 # Leaf certificates: name -> subjectAltName entries. Phase B adds 'backend' here.
 $Certificates = [ordered]@{
-    edge = 'DNS:localhost, IP:127.0.0.1, IP:::1'
+    edge    = 'DNS:localhost, IP:127.0.0.1, IP:::1'
+    backend = 'DNS:localhost, DNS:host.docker.internal, DNS:backend, DNS:unijourney-backend, IP:127.0.0.1'
 }
 
 $TlsDir = $PSScriptRoot
