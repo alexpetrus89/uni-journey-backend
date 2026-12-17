@@ -101,6 +101,7 @@ jobs:
           mkdir -p docker/tls
           openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc -days 1 \
             -subj "/CN=localhost" -keyout docker/tls/edge.key -out docker/tls/edge.crt
+          cp docker/tls/edge.crt docker/tls/ca.crt
           for upstream in "host.docker.internal:8081|" "backend:8081|resolve"; do
             docker run --rm --add-host host.docker.internal:127.0.0.1 \
               -e BACKEND_UPSTREAM="${upstream%%|*}" -e BACKEND_UPSTREAM_OPTIONS="${upstream#*|}" \
