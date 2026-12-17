@@ -305,7 +305,7 @@ Write-Host "🟢 Starting Spring Boot..."
 Set-Location $scriptDir
 # dev: adds the demo/QA data in db/seed to the Flyway migrations.
 # redis-sentinel: Redis through the three sentinels (application-redis-sentinel.properties).
-if (-not $env:SPRING_PROFILES_ACTIVE) { $env:SPRING_PROFILES_ACTIVE = "dev,redis-sentinel" }
+if (-not $env:SPRING_PROFILES_ACTIVE) { $env:SPRING_PROFILES_ACTIVE = "dev,redis-sentinel,tls" }
 # traces go to Tempo only when it runs (observability profile)
 if (-not $env:TRACING_EXPORT_ENABLED) { $env:TRACING_EXPORT_ENABLED = if ($SkipObservability) { "false" } else { "true" } }
 # "clean" by default: an incremental build trusts whatever is in target/. An IDE compiling into
