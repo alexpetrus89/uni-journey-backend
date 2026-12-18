@@ -30,7 +30,9 @@ services:
     logging: *logging
     profiles: [app]
     environment:
-      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev,redis-sentinel}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev,redis-sentinel,tls}
+      # profile tls: certificate and key mounted below (docker/tls/new-dev-certs.ps1)
+      TLS_DIR: /run/tls
       SPRING_CLOUD_VAULT_URI: http://vault-proxy:8100
       DB_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-uni_journey}
       # on the redis network the sentinels' answers (node IPs) are reachable as they are: no mapping
