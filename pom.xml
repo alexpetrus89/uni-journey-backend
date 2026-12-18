@@ -407,6 +407,13 @@
                             <artifactId>mapstruct-processor</artifactId>
                             <version>${mapstruct.version}</version>
                         </path>
+                        <!-- Metadata of the @ConfigurationProperties classes (types, defaults) for the IDE;
+                             @Value properties are described in META-INF/additional-spring-configuration-metadata.json.
+                             Version from Spring Boot's dependency management. -->
+                        <path>
+                            <groupId>org.springframework.boot</groupId>
+                            <artifactId>spring-boot-configuration-processor</artifactId>
+                        </path>
                     </annotationProcessorPaths>
                 </configuration>
             </plugin>
