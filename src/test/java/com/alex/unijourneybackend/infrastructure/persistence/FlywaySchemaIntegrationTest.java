@@ -172,7 +172,8 @@ class FlywaySchemaIntegrationTest {
         PageQuery page = new PageQuery(0, 10);
 
         PageResult<AuditEntryView> all = repository.search(AuditSearch.none(), page);
-        assertThat(all.content()).extracting(AuditEntryView::action).containsExactly("UNLOCK_ACCOUNT", "SIGN_IN");
+        assertThat(all.content()).extracting(entry -> entry.action()) // NOSONAR java:S1612
+            .containsExactly("UNLOCK_ACCOUNT", "SIGN_IN");
         assertThat(all.content().getFirst().targetType()).isEqualTo("ACCOUNT");
         assertThat(all.content().getFirst().targetId()).isEqualTo("target-1");
 
@@ -184,10 +185,10 @@ class FlywaySchemaIntegrationTest {
             new AuditSearch(null, null, null, null, "SUCCESS", null, null),
             new AuditSearch(null, null, null, null, null, now.minusSeconds(3600), null),
             new AuditSearch("a_b", "UNLOCK_ACCOUNT", "ACCOUNT", "target-1", "SUCCESS", now.minusSeconds(3600), now));
-        assertThat(matchingTheFirstOnly).allSatisfy(search -> assertThat(repository.search(search, page).content())
-            .extracting(AuditEntryView::action).containsExactly("UNLOCK_ACCOUNT"));
+        assertThat(matchingTheFirstOnly).isNotEmpty().allSatisfy(search -> assertThat(repository.search(search, page).content())
+            .extracting(entry -> entry.action()).containsExactly("UNLOCK_ACCOUNT")); // NOSONAR java:S1612
         assertThat(repository.search(new AuditSearch(null, null, null, null, null, null, now.minusSeconds(3600)), page).content())
-            .extracting(AuditEntryView::action).containsExactly("SIGN_IN");
+            .extracting(entry -> entry.action()).containsExactly("SIGN_IN"); // NOSONAR java:S1612
     }
 
     @Test
