@@ -138,6 +138,8 @@ services:
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus_data:/prometheus
+      # only the CA certificate, never the private keys next to it
+      - ../tls/ca.crt:/etc/prometheus/tls/ca.crt:ro
     extra_hosts:
       # Scrapes the Spring Boot actuator through the host's port 8082: the backend on the host and
       # the backend container (which publishes 8082) are found at the same address, so the
