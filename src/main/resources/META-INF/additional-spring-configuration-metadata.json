@@ -1,18 +1,173 @@
-{"properties": [
+{
+  "properties": [
     {
-        "name": "app.frontend.base-url",
-        "type": "java.lang.String",
-        "description": "A description for 'app.frontend.base-url'"
+      "name": "app.frontend.base-url",
+      "type": "java.lang.String",
+      "description": "Base URL of the frontend, used for absolute links in e-mails and for the OAuth2 redirects. Always HTTPS: nginx serves the app on port 443.",
+      "defaultValue": "https://localhost"
     },
     {
-        "name": "app.frontend.allowed-origins",
-        "type": "java.lang.String",
-        "description": "A description for 'app.frontend.allowed-origins'"
+      "name": "app.frontend.allowed-origins",
+      "type": "java.lang.String",
+      "description": "Comma-separated browser origins trusted by the REST API (CORS). Same-origin requests through nginx need no entry.",
+      "defaultValue": "http://localhost:4200"
     },
     {
-        "name": "app.redis.address-mapping",
-        "type": "java.lang.String",
-        "description": "Comma-separated 'host:port=host:port' pairs that rewrite the Redis node addresses announced by Sentinel (e.g. the Docker network IPs) into addresses reachable from the backend (e.g. the ports published on 127.0.0.1). Empty: no mapping. See RedisAddressMapping.",
-        "defaultValue": ""
+      "name": "app.email.from",
+      "type": "java.lang.String",
+      "description": "Sender address of every e-mail. Defaults to EMAIL_USERNAME, the SMTP account from Vault."
+    },
+    {
+      "name": "app.websocket.allowed-origins",
+      "type": "java.lang.String[]",
+      "description": "Browser origins allowed to open the WebSocket (STOMP) endpoint. Defaults to app.frontend.allowed-origins."
+    },
+    {
+      "name": "app.websocket.broker",
+      "type": "java.lang.String",
+      "description": "STOMP broker: 'relay' (RabbitMQ, needed as soon as more than one backend instance runs) or 'simple' (in-memory, one instance only: tests, e2e).",
+      "defaultValue": "relay"
+    },
+    {
+      "name": "app.websocket.relay.host",
+      "type": "java.lang.String",
+      "description": "Host of the RabbitMQ STOMP plugin (broker 'relay').",
+      "defaultValue": "localhost"
+    },
+    {
+      "name": "app.websocket.relay.port",
+      "type": "java.lang.Integer",
+      "description": "Port of the RabbitMQ STOMP plugin (broker 'relay').",
+      "defaultValue": 61613
+    },
+    {
+      "name": "app.websocket.relay.virtual-host",
+      "type": "java.lang.String",
+      "description": "RabbitMQ virtual host of the STOMP relay.",
+      "defaultValue": "unijourney"
+    },
+    {
+      "name": "app.websocket.relay.login",
+      "type": "java.lang.String",
+      "description": "RabbitMQ user of the STOMP relay, from Vault (secret/uni-journey/rabbitmq).",
+      "defaultValue": ""
+    },
+    {
+      "name": "app.websocket.relay.passcode",
+      "type": "java.lang.String",
+      "description": "Password of the RabbitMQ STOMP relay user, from Vault (secret/uni-journey/rabbitmq).",
+      "defaultValue": ""
+    },
+    {
+      "name": "app.redis.address-mapping",
+      "type": "java.lang.String",
+      "description": "Comma-separated 'host:port=host:port' pairs that rewrite the Redis node addresses announced by Sentinel (e.g. the Docker network IPs) into addresses reachable from the backend (e.g. the ports published on 127.0.0.1). Empty: no mapping. See RedisAddressMapping.",
+      "defaultValue": ""
+    },
+    {
+      "name": "app.kafka.topics.replication-factor",
+      "type": "java.lang.Integer",
+      "description": "Replicas of each domain-event topic, applied when the topic is created: 1 on the single node, 3 on the cluster (start.ps1 -HA).",
+      "defaultValue": 1
+    },
+    {
+      "name": "app.kafka.topics.min-insync-replicas",
+      "type": "java.lang.Integer",
+      "description": "Replicas that must hold a write before an acks=all producer gets its acknowledgement: 1 on the single node, 2 on the cluster.",
+      "defaultValue": 1
+    },
+    {
+      "name": "app.system.restart-marker",
+      "type": "java.lang.String",
+      "description": "File written before a restart from the admin page (exit code 75), so that start.ps1 starts Spring Boot again. Empty: nothing written.",
+      "defaultValue": ""
+    },
+    {
+      "name": "app.system.control-pin",
+      "type": "java.lang.String",
+      "description": "6-digit PIN asked by restart and shutdown, on top of the ADMIN role. From Vault only (SYSTEM_CONTROL_PIN), never in the repository. Empty: both are off.",
+      "defaultValue": ""
+    },
+    {
+      "name": "app.notification.delivery.max-attempts",
+      "type": "java.lang.Integer",
+      "description": "Attempts of an e-mail or WebSocket notification delivery before it is marked as failed.",
+      "defaultValue": 5
+    },
+    {
+      "name": "app.notification.delivery.retry-delay",
+      "type": "java.time.Duration",
+      "description": "Wait before a failed notification delivery is tried again.",
+      "defaultValue": "PT1M"
+    },
+    {
+      "name": "app.notification.delivery.batch-size",
+      "type": "java.lang.Integer",
+      "description": "Pending notification deliveries processed per worker run.",
+      "defaultValue": 50
+    },
+    {
+      "name": "app.privacy.cron",
+      "type": "java.lang.String",
+      "description": "Cron expression of the nightly data-retention jobs (GDPR storage limitation), one instance at a time through ShedLock.",
+      "defaultValue": "0 45 3 * * ?"
+    },
+    {
+      "name": "app.privacy.deleted-account-anonymize-after",
+      "type": "java.time.Duration",
+      "description": "Time after which a soft-deleted account loses name, e-mail, tax code, birth date, address and phone.",
+      "defaultValue": "P730D"
+    },
+    {
+      "name": "app.privacy.notification-delivery-retention",
+      "type": "java.time.Duration",
+      "description": "Retention of finished notification deliveries (copy of the message and the recipient's e-mail).",
+      "defaultValue": "P30D"
+    },
+    {
+      "name": "app.privacy.password-reset-token-retention",
+      "type": "java.time.Duration",
+      "description": "Retention of used or expired password reset tokens.",
+      "defaultValue": "P30D"
+    },
+    {
+      "name": "app.audit.retention",
+      "type": "java.time.Duration",
+      "description": "Retention of the audit trail. The database refuses deletions younger than one year.",
+      "defaultValue": "P1826D"
+    },
+    {
+      "name": "app.audit.retention-cron",
+      "type": "java.lang.String",
+      "description": "Cron expression of the audit trail retention job.",
+      "defaultValue": "0 15 3 * * ?"
+    },
+    {
+      "name": "app.events.inbox-retention",
+      "type": "java.time.Duration",
+      "description": "Retention of the processed domain-event ids in the idempotent inbox.",
+      "defaultValue": "P30D"
+    },
+    {
+      "name": "unijourney.professor-invitation.validity",
+      "type": "java.time.Duration",
+      "description": "Validity of a professor invitation code.",
+      "defaultValue": "7d"
     }
-]}
+  ],
+  "hints": [
+    {
+      "name": "app.websocket.broker",
+      "values": [
+        {
+          "value": "relay",
+          "description": "RabbitMQ through its STOMP plugin: works across backend instances."
+        },
+        {
+          "value": "simple",
+          "description": "In-memory broker of this instance: one instance only."
+        }
+      ]
+    }
+  ]
+}
