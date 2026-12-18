@@ -3,7 +3,9 @@
 # it completed (depends_on: service_completed_successfully). Nothing is written on the host.
 
 vault {
-  address = "http://vault:8200"
+  address = "https://vault:8200"
+  # verify Vault's certificate with the dev CA (HTTPS phase C1)
+  ca_cert = "/vault/tls/ca.crt"
 }
 
 auto_auth {

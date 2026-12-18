@@ -1,5 +1,7 @@
 vault {
-  address = "http://vault:8200"
+  address = "https://vault:8200"
+  # verify Vault's certificate with the dev CA (HTTPS phase C1)
+  ca_cert = "/vault/tls/ca.crt"
 }
 
 auto_auth {
@@ -12,15 +14,22 @@ auto_auth {
   }
 }
 
-# Whoever reaches this listener reads with the backend's identity (use_auto_auth_token = "force"):
-# the backend's static secrets and fresh Postgres credentials. It is published on 127.0.0.1 only,
-# for the backend running on the host, but any process on this machine can use it.
-# Planned fix, HTTPS phase C1: TLS on this listener with tls_require_and_verify_client_cert = true,
-# so only the holder of the backend's client certificate gets in (mutual TLS). The lighter
-# require_request_header = true would stop browser-borne calls only, and Spring Cloud Vault does
-# not send X-Vault-Request while it loads the configuration, so it would lock the backend out.
+# Whoever reaches this listener reads with the backend's identity (use_auto_auth_token = "force"),
+# so it accepts only the backend's client certificate (mutual TLS, HTTPS phase C1.3): signed by the
+# dev CA and with extended key usage clientAuth (Vault rejects server certificates here).
 listener "tcp" {
-  address     = "0.0.0.0:8100"
+  address                            = "0.0.0.0:8100"
+  tls_cert_file                      = "/vault/tls/vault-proxy.crt"
+  tls_key_file                       = "/vault/tls/vault-proxy.key"
+  tls_min_version                    = "tls13"
+  tls_client_ca_file                 = "/vault/tls/ca.crt"
+  tls_require_and_verify_client_cert = true
+}
+
+# For the healthcheck and start.ps1 only: the container's own loopback, not published, so reachable
+# only from inside this container (docker exec).
+listener "tcp" {
+  address     = "127.0.0.1:8101"
   tls_disable = true
 }
 

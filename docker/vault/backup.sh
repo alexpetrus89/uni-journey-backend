@@ -11,7 +11,7 @@
 # docs/runbooks/vault-backup-and-restore.md.
 set -eu
 
-export VAULT_ADDR="${VAULT_ADDR:-http://vault:8200}"
+export VAULT_ADDR="${VAULT_ADDR:-https://vault:8200}"
 DIR=/backups
 INTERVAL="${BACKUP_INTERVAL_SECONDS:-86400}"
 RETENTION="${BACKUP_RETENTION_DAYS:-14}"

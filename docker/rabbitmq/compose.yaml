@@ -24,6 +24,7 @@ services:
       - ./rabbitmq.conf.ctmpl:/vault/templates/rabbitmq.conf.ctmpl:ro
       - rabbitmq_bootstrap_approle:/vault/approle
       - rabbitmq_config:/vault/secrets
+      - ../tls/ca.crt:/vault/tls/ca.crt:ro
     depends_on:
       vault:
         condition: service_healthy
