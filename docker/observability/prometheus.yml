@@ -31,6 +31,10 @@ scrape_configs:
 
 - job_name: spring-boot-actuator
   metrics_path: /actuator/prometheus
+  # the actuator is HTTPS with the backend's profile tls; host.docker.internal is one of its SANs
+  scheme: https
+  tls_config:
+    ca_file: /etc/prometheus/tls/ca.crt
   static_configs:
   - targets: [ 'host.docker.internal:8082' ]
 

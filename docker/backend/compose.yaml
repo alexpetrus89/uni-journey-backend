@@ -30,7 +30,9 @@ services:
     logging: *logging
     profiles: [app]
     environment:
-      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev,redis-sentinel}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev,redis-sentinel,tls}
+      # profile tls: certificate and key mounted below (docker/tls/new-dev-certs.ps1)
+      TLS_DIR: /run/tls
       SPRING_CLOUD_VAULT_URI: http://vault-proxy:8100
       DB_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-uni_journey}
       # on the redis network the sentinels' answers (node IPs) are reachable as they are: no mapping
@@ -47,6 +49,18 @@ services:
       TRACING_EXPORT_ENABLED: ${TRACING_EXPORT_ENABLED:-true}
       OTLP_TRACES_ENDPOINT: http://tempo:4318/v1/traces
     networks: [default, redis]
+    volumes:
+      # only the backend's own certificate and key, never the rest of docker/tls
+      - ../tls/backend.crt:/run/tls/backend.crt:ro
+      - ../tls/backend.key:/run/tls/backend.key:ro
+    healthcheck:
+      # the actuator is HTTPS with profile tls. busybox wget cannot take our CA, and a loopback
+      # probe inside the container has no peer to authenticate, so it skips verification here only
+      test: ["CMD", "wget", "--no-check-certificate", "-q", "-O", "/dev/null", "https://127.0.0.1:8082/actuator/health/readiness"]
+      interval: 15s
+      timeout: 5s
+      start_period: 120s
+      retries: 5
     ports:
       # Same ports as the host run: nginx proxies the API (8081), Prometheus scrapes the
       # actuator on the management port (host.docker.internal:8082).
