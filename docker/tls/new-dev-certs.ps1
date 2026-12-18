@@ -30,6 +30,7 @@ $ErrorActionPreference = 'Stop'
 $Certificates = [ordered]@{
     edge    = 'DNS:localhost, IP:127.0.0.1, IP:::1'
     backend = 'DNS:localhost, DNS:host.docker.internal, DNS:backend, DNS:unijourney-backend, IP:127.0.0.1'
+    vault   = 'DNS:vault, DNS:unijourney-vault, DNS:localhost, IP:127.0.0.1'
 }
 
 $TlsDir = $PSScriptRoot
