@@ -3,7 +3,10 @@ ui = true
 listener "tcp" {
   address         = "0.0.0.0:8200"
   cluster_address = "0.0.0.0:8201"
-  tls_disable     = true
+  # TLS (HTTPS phase C1): certificate from the dev CA, docker/tls/new-dev-certs.ps1
+  tls_cert_file   = "/vault/tls/vault.crt"
+  tls_key_file    = "/vault/tls/vault.key"
+  tls_min_version = "tls13"
 }
 
 # Integrated Storage (Raft), single node: the storage HashiCorp recommends, with snapshots for the
@@ -15,8 +18,8 @@ storage "raft" {
   node_id = "vault-1"
 }
 
-api_addr     = "http://vault:8200"
-cluster_addr = "http://vault:8201"
+api_addr     = "https://vault:8200"
+cluster_addr = "https://vault:8201"
 
 # Recommended with Integrated Storage: mlock would also pin the memory-mapped Raft database, which
 # can use all the memory. Swap stays off in the Docker Desktop VM anyway.
