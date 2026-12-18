@@ -14,7 +14,6 @@ auto_auth {
   }
 }
 
-# Planned fix, HTTPS phase C1
 # Whoever reaches this listener reads with the backend's identity (use_auto_auth_token = "force"),
 # so it accepts only the backend's client certificate (mutual TLS, HTTPS phase C1.3): signed by the
 # dev CA and with extended key usage clientAuth (Vault rejects server certificates here).
