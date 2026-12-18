@@ -24,6 +24,8 @@ import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
 public class ExaminationPersistenceAdapter implements ExaminationRepositoryPort {
 
     private static final String FIND_ERROR = "Database error while fetching examinations.";
+    @SuppressWarnings("null")   // TypedPropertyPath (Spring Data) carries no null annotations
+    private static final Sort DEFAULT_SORT = Sort.by(Sort.Direction.DESC, ExaminationJpaEntity::getDate);
 
     private final ExaminationJpaRepository repository;
     private final ExaminationPersistenceMapper mapper;
@@ -37,7 +39,7 @@ public class ExaminationPersistenceAdapter implements ExaminationRepositoryPort 
     public PageResult<Examination> findAll(PageQuery query) {
         return DataAccessGuard.call(FIND_ERROR, () -> {
             Page<ExaminationJpaEntity> page =
-                repository.findAll(PageRequest.of(query.page(), query.size(), Sort.by(Sort.Direction.DESC, "date")));
+                repository.findAll(PageRequest.of(query.page(), query.size(), DEFAULT_SORT));
             return new PageResult<>(page.getContent().stream().map(mapper::toDomain).toList(), page.getTotalElements());
         });
     }
