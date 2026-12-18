@@ -1,13 +1,24 @@
 # Development TLS material
 
-This folder holds the TLS certificates nginx serves on `https://localhost`. Everything here except
-this README and `new-dev-certs.ps1` is ignored by git: private keys never go into the repository.
+This folder holds the development TLS material of the local stack, issued by `new-dev-certs.ps1`.
+Everything here except this README and `new-dev-certs.ps1` is ignored by git: private keys never go
+into the repository. Each container mounts only the files it needs.
 
-| File        | What it is                                                         |
-|-------------|--------------------------------------------------------------------|
-| `edge.key`  | private key of the edge certificate (EC P-256, unencrypted: nginx reads it at start) |
-| `edge.crt`  | edge certificate for `localhost`, `127.0.0.1`, `::1`, signed by the dev CA |
-| `ca.crt`    | public certificate of the dev CA (never its key)                   |
+| File                    | What it is                                                                 | Used by |
+|-------------------------|----------------------------------------------------------------------------|---------|
+| `ca.crt`                | public certificate of the dev CA (never its key)                           | every TLS client |
+| `edge.crt`, `.key`      | server, `localhost`, `127.0.0.1`, `::1`                                    | nginx (`https://localhost`) |
+| `backend.crt`, `.key`   | server, `localhost`, `backend`, `unijourney-backend`, `host.docker.internal`, `127.0.0.1` | Spring Boot (profile `tls`) |
+| `vault.crt`, `.key`     | server, `vault`, `unijourney-vault`, `localhost`, `127.0.0.1`              | Vault |
+| `vault-proxy.crt`, `.key` | server, `vault-proxy`, `unijourney-vault-proxy`, `localhost`, `127.0.0.1` | Vault Proxy (listener 8100) |
+| `vault-client.crt`, `.key`, `.p12` | client (`clientAuth`), the backend's identity towards Vault Proxy (mutual TLS) | Spring Cloud Vault |
+| `vault-client.env`      | `VAULT_CLIENT_KEYSTORE_PASSWORD`, random password of `vault-client.p12`     | `start.ps1`, the `app` container |
+
+Server certificates carry the extended key usage `serverAuth`, the client one `clientAuth`: a
+server certificate is not accepted where a client one is required. The private keys are not
+encrypted (the services read them at start): what protects them is who can read this folder. The
+same goes for the password of `vault-client.p12`, needed only because Java loads no private key
+from a password-less PKCS#12 file.
 
 ## How it fits together
 

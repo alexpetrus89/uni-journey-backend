@@ -25,7 +25,7 @@ $scriptDir = $PSScriptRoot
 $projectName = "unijourney"
 $composeFile = "$scriptDir\docker\compose.yaml"
 $envFile = "$scriptDir\.env"
-$vaultSecretUrl = "http://localhost:8100/v1/secret/data/uni-journey/backend"
+$vaultSecretUrl = "http://127.0.0.1:8101/v1/secret/data/uni-journey/backend"
 $waitTimeoutSeconds = 180
 
 # 🔐 Application secrets come from HashiCorp Vault. .env, when present, only feeds
@@ -123,13 +123,10 @@ function Get-VaultStatus {
 }
 
 function Test-VaultProxySecretAccess {
-    try {
-        $response = Invoke-WebRequest -Uri $vaultSecretUrl -UseBasicParsing -TimeoutSec 3
-        return $response.StatusCode -eq 200
-    }
-    catch {
-        return $false
-    }
+    # 8100 asks for the backend's client certificate (mTLS): check from inside the proxy container,
+    # through its loopback-only listener.
+    docker exec unijourney-vault-proxy wget -q -O /dev/null $vaultSecretUrl 2>$null
+    return $LASTEXITCODE -eq 0
 }
 
 function Remove-LegacyContainers {
@@ -303,6 +300,10 @@ Write-Host ""
 Write-Host "🟢 Starting Spring Boot..."
 
 Set-Location $scriptDir
+# Password of the backend's Vault client keystore (docker/tls/new-dev-certs.ps1), for Spring Cloud Vault.
+$vaultClientEnv = Join-Path $scriptDir "docker\tls\vault-client.env"
+if (-not (Test-Path $vaultClientEnv)) { throw "Missing $vaultClientEnv. Run .\docker\tls\new-dev-certs.ps1 first." }
+$env:VAULT_CLIENT_KEYSTORE_PASSWORD = ((Get-Content $vaultClientEnv -Raw) -split '=', 2)[1].Trim()
 # dev: adds the demo/QA data in db/seed to the Flyway migrations.
 # redis-sentinel: Redis through the three sentinels (application-redis-sentinel.properties).
 if (-not $env:SPRING_PROFILES_ACTIVE) { $env:SPRING_PROFILES_ACTIVE = "dev,redis-sentinel,tls" }
