@@ -44,7 +44,8 @@
     .degree .title { font-size: 15pt; font-weight: bold; color: #1d3a8a; }
     .degree .course { font-size: 13pt; font-weight: bold; margin-top: 3pt; }
     .degree .grade { margin-top: 6pt; }
-    .summary td { padding: 2.5pt 6pt; }
+    .summary th, .summary td { padding: 2.5pt 6pt; }
+    .summary th { text-align: left; font-weight: normal; }
     .summary td.value { text-align: right; font-weight: bold; width: 30%; }
     .note { font-size: 8.5pt; color: #6b7280; margin-top: 4pt; }
     .legal { font-size: 8.5pt; color: #4b5563; margin-top: 18pt; border: 0.5pt solid #d1d5db; padding: 6pt 8pt; }
@@ -60,17 +61,21 @@
   </div>
   <div id="footer">
     <table>
-      <tr>
-        <td th:text="#{doc.footer.id(${doc.documentId()})}">Document id</td>
-        <td style="text-align: right;">
-          <span th:text="#{doc.footer.page}">Page</span> <span class="page-number"></span>
-          <span th:text="#{doc.footer.of}">of</span> <span class="page-count"></span>
-        </td>
-      </tr>
-      <tr>
-        <td th:text="#{doc.footer.issued(${#temporals.format(doc.issuedOn(), #messages.msg('date.short'))})}">Issued on</td>
-        <td style="text-align: right;" th:text="#{doc.footer.generated}">Generated</td>
-      </tr>
+      <thead>
+        <tr>
+          <th scope="col" th:text="#{{doc.footer.id(${doc.documentId()})}">Document id</th>
+          <th scope="col" style="text-align: right;">
+            <span th:text="#{{doc.footer.page}">Page</span> <span class="page-number"></span>
+            <span th:text="#{{doc.footer.of}">of</span> <span class="page-count"></span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td th:text="#{{doc.footer.issued(${#temporals.format(doc.issuedOn(), #messages.msg('date.short'))})}">Issued on</td>
+          <td style="text-align: right;" th:text="#{{doc.footer.generated}">Generated</td>
+        </tr>
+      </tbody>
     </table>
   </div>
 
@@ -82,14 +87,14 @@
 
 <!--/* Personal and career data, as a two-column table. */-->
 <table class="data" th:fragment="holder">
-  <tr><td class="label" th:text="#{holder.name}">Name</td><td th:text="${holder.firstName() + ' ' + holder.lastName()}">Name</td></tr>
-  <tr><td class="label" th:text="#{holder.taxCode}">Tax code</td><td th:text="${holder.taxCode()}">Tax code</td></tr>
-  <tr><td class="label" th:text="#{holder.dob}">Date of birth</td><td th:text="${#temporals.format(holder.dateOfBirth(), #messages.msg('date.short'))}">dob</td></tr>
-  <tr><td class="label" th:text="#{career.register}">Register</td><td th:text="${career.register()}">Register</td></tr>
-  <tr><td class="label" th:text="#{career.degreeCourse}">Degree course</td>
+  <tr><th scope="row" class="label" th:text="#{holder.name}">Name</th><td th:text="${holder.firstName() + ' ' + holder.lastName()}">Name</td></tr>
+  <tr><th scope="row" class="label" th:text="#{holder.taxCode}">Tax code</th><td th:text="${holder.taxCode()}">Tax code</td></tr>
+  <tr><th scope="row" class="label" th:text="#{holder.dob}">Date of birth</th><td th:text="${#temporals.format(holder.dateOfBirth(), #messages.msg('date.short'))}">dob</td></tr>
+  <tr><th scope="row" class="label" th:text="#{career.register}">Register</th><td th:text="${career.register()}">Register</td></tr>
+  <tr><th scope="row" class="label" th:text="#{career.degreeCourse}">Degree course</th>
       <td th:text="${career.degreeCourseName() != null} ? #{${'degree.title.' + career.degreeType()}} + ' - ' + ${career.degreeCourseName()} : #{career.unknownDegreeCourse}">Degree course</td></tr>
-  <tr><td class="label" th:text="#{career.enrolledOn}">Enrolled on</td><td th:text="${#temporals.format(career.enrolledOn(), #messages.msg('date.short'))}">enrolled</td></tr>
-  <tr><td class="label" th:text="#{career.status}">Status</td><td th:text="#{${'career.status.' + career.status()}}">Status</td></tr>
+  <tr><th scope="row" class="label" th:text="#{career.enrolledOn}">Enrolled on</th><td th:text="${#temporals.format(career.enrolledOn(), #messages.msg('date.short'))}">enrolled</td></tr>
+  <tr><th scope="row" class="label" th:text="#{career.status}">Status</th><td th:text="#{${'career.status.' + career.status()}}">Status</td></tr>
 </table>
 
 <!--/* The exams of the career, oldest first. */-->
@@ -121,14 +126,14 @@
 <th:block th:fragment="summary">
   <h2 th:text="#{summary.heading}">Summary</h2>
   <table class="summary">
-    <tr><td th:text="#{summary.exams}">Exams</td><td class="value" th:text="${grades.examCount()}">0</td></tr>
-    <tr><td th:text="#{summary.cfu}">CFU</td>
+    <tr><th scope="row" th:text="#{summary.exams}">Exams</th><td class="value" th:text="${grades.examCount()}">0</td></tr>
+    <tr><th scope="row" th:text="#{summary.cfu}">CFU</th>
         <td class="value" th:text="${career.planCfu() > 0} ? #{summary.cfuOfPlan(${grades.earnedCfu()}, ${career.planCfu()})} : ${grades.earnedCfu()}">0</td></tr>
-    <tr><td th:text="#{summary.arithmetic}">Arithmetic</td>
+    <tr><th scope="row" th:text="#{summary.arithmetic}">Arithmetic</th>
         <td class="value" th:text="${grades.arithmeticMean() == null} ? #{summary.na} : ${#numbers.formatDecimal(grades.arithmeticMean(), 1, 'DEFAULT', 2, 'DEFAULT')}">-</td></tr>
-    <tr><td th:text="#{summary.weighted}">Weighted</td>
+    <tr><th scope="row" th:text="#{summary.weighted}">Weighted</th>
         <td class="value" th:text="${grades.weightedMean() == null} ? #{summary.na} : ${#numbers.formatDecimal(grades.weightedMean(), 1, 'DEFAULT', 2, 'DEFAULT')}">-</td></tr>
-    <tr><td th:text="#{summary.base}">Base</td>
+    <tr><th scope="row" th:text="#{summary.base}">Base</th>
         <td class="value" th:text="${grades.graduationBase() == null} ? #{summary.na} : ${#numbers.formatDecimal(grades.graduationBase(), 1, 'DEFAULT', 2, 'DEFAULT')}">-</td></tr>
   </table>
   <p class="note" th:text="#{summary.note}">Note</p>

@@ -1,5 +1,8 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" th:replace="~{html/layout :: layout(~{::main})}">
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{html/layout :: layout(~{::main})}">
+<head>
+  <title th:text="#{mail.account-setup.title}">Account setup</title>
+</head>
 <body>
 <main>
   <p th:text="#{mail.greeting(${firstName})}">Hello,</p>

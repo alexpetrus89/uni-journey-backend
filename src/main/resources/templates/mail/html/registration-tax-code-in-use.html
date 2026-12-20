@@ -1,5 +1,8 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" th:replace="~{html/layout :: layout(~{::main})}">
+<html xmlns:th="http://www.thymeleaf.org" lang="en" th:replace="~{html/layout :: layout(~{::main})}">
+<head>
+  <title th:text="#{{mail.registration-tax-code-in-use.title}}">Registration tax code in use</title>
+</head>
 <body>
 <main>
   <p th:text="#{mail.greeting(${firstName})}">Hello,</p>

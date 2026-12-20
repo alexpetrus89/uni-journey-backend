@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <!--/* Certificate of enrollment in the current academic year (open careers only). */-->
-<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::main})}">
+<html xmlns:th="http://www.thymeleaf.org" lang="en" xml:lang="en" th:replace="~{layout :: page(~{::main})}">
+<head>
+  <title>Enrollment Certificate</title>
+</head>
 <body>
 <main th:with="dateShort=#{date.short}, intro=${career.beyondDuration()} ? 'enrollment.intro.beyond' : 'enrollment.intro', courseKind=#{${'degree.course.' + (career.degreeType() ?: 'UNKNOWN')}}">
   <p class="statement" th:text="#{${intro}(

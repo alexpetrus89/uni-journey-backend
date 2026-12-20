@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <!--/* Degree certificate with the exams of the career (graduated careers only). */-->
-<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::main})}">
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::main})}" lang="en" xml:lang="en">
+<head>
+  <title th:text="#{degree.documentTitle}">Degree certificate</title>
+</head>
 <body>
 <main th:with="dateShort=#{date.short}">
   <p class="statement" th:text="#{degree.intro(

@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <!--/* Transcript of records (certificato degli esami sostenuti): formal statement, exams, averages. */-->
-<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::main})}">
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::main})}" lang="it" xml:lang="it">
+<head>
+  <title th:text="#{document.transcript.title}">Transcript of Records</title>
+</head>
 <body>
 <main th:with="dateShort=#{date.short}, courseKind=#{${'degree.course.' + (career.degreeType() ?: 'UNKNOWN')}}">
   <p class="statement" th:text="#{transcript.intro(

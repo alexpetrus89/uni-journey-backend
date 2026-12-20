@@ -1,9 +1,19 @@
 <!DOCTYPE html>
 <!--/* Printout of the booklet: personal and career data, every exam, averages. */-->
-<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::main})}">
+<html xmlns:th="http://www.thymeleaf.org" lang="en" xml:lang="en" th:replace="~{layout :: page(~{::main})}">
+<head>
+  <title>Booklet</title>
+</head>
 <body>
 <main>
-  <table th:replace="~{layout :: holder}"></table>
+  <table th:replace="~{layout :: holder}">
+    <thead>
+      <tr>
+        <th scope="col">Field</th>
+        <th scope="col">Value</th>
+      </tr>
+    </thead>
+  </table>
   <h2 th:text="#{exams.heading}">Exams</h2>
   <th:block th:replace="~{layout :: exams}"></th:block>
   <th:block th:replace="~{layout :: summary}"></th:block>
