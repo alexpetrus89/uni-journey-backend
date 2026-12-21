@@ -88,10 +88,14 @@ services:
       POSTGRES_DB: ${DB_NAME:-uni_journey}
       BACKUP_INTERVAL_SECONDS: ${BACKUP_INTERVAL_SECONDS:-86400}
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
+      # libpq (pg_dump here, pg_restore through restore.ps1's docker exec): TLS, server verified
+      PGSSLMODE: verify-full
+      PGSSLROOTCERT: /tls/ca.crt
     volumes:
       - ./backup.sh:/usr/local/bin/backup.sh:ro
       - postgres_secrets:/run/secrets/postgres:ro
       - ../../backups/postgres:/backups
+      - ../tls/ca.crt:/tls/ca.crt:ro
     depends_on:
       postgres:
         condition: service_healthy
