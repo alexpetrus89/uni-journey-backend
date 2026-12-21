@@ -33,6 +33,7 @@ $ErrorActionPreference = 'Stop'
 $Certificates = [ordered]@{
     edge          = @{ San = 'DNS:localhost, IP:127.0.0.1, IP:::1'; Usage = 'serverAuth' }
     backend       = @{ San = 'DNS:localhost, DNS:host.docker.internal, DNS:backend, DNS:unijourney-backend, IP:127.0.0.1'; Usage = 'serverAuth' }
+    postgres      = @{ San = 'DNS:postgres, DNS:unijourney-postgres, DNS:localhost, IP:127.0.0.1'; Usage = 'serverAuth' }
     vault         = @{ San = 'DNS:vault, DNS:unijourney-vault, DNS:localhost, IP:127.0.0.1'; Usage = 'serverAuth' }
     'vault-proxy' = @{ San = 'DNS:vault-proxy, DNS:unijourney-vault-proxy, DNS:localhost, IP:127.0.0.1'; Usage = 'serverAuth' }
     # The backend's identity towards Vault Proxy (HTTPS phase C1.3). Java reads it from a PKCS#12
