@@ -38,6 +38,19 @@ services:
       - no-new-privileges:true
     mem_limit: 1g
     logging: *logging
+    entrypoint: ["/bin/sh", "/usr/local/bin/tls-entrypoint.sh"]
+    command:
+      - postgres
+      - -c
+      - ssl=on
+      - -c
+      - ssl_cert_file=/run/postgresql-tls/postgres.crt
+      - -c
+      - ssl_key_file=/run/postgresql-tls/postgres.key
+      - -c
+      - ssl_min_protocol_version=TLSv1.3
+      - -c
+      - hba_file=/etc/postgresql/pg_hba.conf
     environment:
       POSTGRES_DB: ${DB_NAME:-uni_journey}
       POSTGRES_USER_FILE: /run/secrets/postgres/username
@@ -49,6 +62,10 @@ services:
       - postgres_secrets:/run/secrets/postgres:ro
       # Run only when the data volume is empty (first start). Roles for the Vault database engine.
       - ./init:/docker-entrypoint-initdb.d:ro
+      - ./tls-entrypoint.sh:/usr/local/bin/tls-entrypoint.sh:ro
+      - ../tls/postgres.crt:/tls/postgres.crt:ro
+      - ../tls/postgres.key:/tls/postgres.key:ro
+      - ./pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
     depends_on:
       postgres-secrets:
         condition: service_completed_successfully
@@ -74,10 +91,14 @@ services:
       POSTGRES_DB: ${DB_NAME:-uni_journey}
       BACKUP_INTERVAL_SECONDS: ${BACKUP_INTERVAL_SECONDS:-86400}
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
+      # libpq (pg_dump here, pg_restore through restore.ps1's docker exec): TLS, server verified
+      PGSSLMODE: verify-full
+      PGSSLROOTCERT: /tls/ca.crt
     volumes:
       - ./backup.sh:/usr/local/bin/backup.sh:ro
       - postgres_secrets:/run/secrets/postgres:ro
       - ../../backups/postgres:/backups
+      - ../tls/ca.crt:/tls/ca.crt:ro
     depends_on:
       postgres:
         condition: service_healthy

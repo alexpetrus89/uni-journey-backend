@@ -90,7 +90,7 @@ try {
     docker exec -e VAULT_TOKEN -e VAULT_ADMIN_DB_PASSWORD unijourney-vault sh -c (
         "vault write database/config/uni-journey " +
         "plugin_name=postgresql-database-plugin " +
-        "connection_url='postgresql://{{username}}:{{password}}@postgres:5432/${DatabaseName}?sslmode=disable' " +
+        "connection_url='postgresql://{{username}}:{{password}}@postgres:5432/${DatabaseName}?sslmode=verify-full&sslrootcert=/vault/tls/ca.crt' " +
         "allowed_roles=uni-journey-backend " +
         "password_authentication=scram-sha-256 " +
         "username=vault_admin " +

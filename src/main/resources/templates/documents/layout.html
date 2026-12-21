@@ -63,17 +63,17 @@
     <table>
       <thead>
         <tr>
-          <th scope="col" th:text="#{{doc.footer.id(${doc.documentId()})}">Document id</th>
+          <th scope="col" th:text="#{doc.footer.id(${doc.documentId()})}">Document id</th>
           <th scope="col" style="text-align: right;">
-            <span th:text="#{{doc.footer.page}">Page</span> <span class="page-number"></span>
-            <span th:text="#{{doc.footer.of}">of</span> <span class="page-count"></span>
+            <span th:text="#{doc.footer.page}">Page</span> <span class="page-number"></span>
+            <span th:text="#{doc.footer.of}">of</span> <span class="page-count"></span>
           </th>
         </tr>
       </thead>
       <tbody>
         <tr>
-          <td th:text="#{{doc.footer.issued(${#temporals.format(doc.issuedOn(), #messages.msg('date.short'))})}">Issued on</td>
-          <td style="text-align: right;" th:text="#{{doc.footer.generated}">Generated</td>
+          <td th:text="#{doc.footer.issued(${#temporals.format(doc.issuedOn(), #messages.msg('date.short'))})}">Issued on</td>
+          <td style="text-align: right;" th:text="#{doc.footer.generated}">Generated</td>
         </tr>
       </tbody>
     </table>
