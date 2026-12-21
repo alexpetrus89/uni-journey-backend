@@ -49,6 +49,8 @@ services:
       - ssl_key_file=/run/postgresql-tls/postgres.key
       - -c
       - ssl_min_protocol_version=TLSv1.3
+      - -c
+      - hba_file=/etc/postgresql/pg_hba.conf
     environment:
       POSTGRES_DB: ${DB_NAME:-uni_journey}
       POSTGRES_USER_FILE: /run/secrets/postgres/username
@@ -63,6 +65,7 @@ services:
       - ./tls-entrypoint.sh:/usr/local/bin/tls-entrypoint.sh:ro
       - ../tls/postgres.crt:/tls/postgres.crt:ro
       - ../tls/postgres.key:/tls/postgres.key:ro
+      - ./pg_hba.conf:/etc/postgresql/pg_hba.conf:ro  
     depends_on:
       postgres-secrets:
         condition: service_completed_successfully
