@@ -65,7 +65,7 @@ services:
       - ./tls-entrypoint.sh:/usr/local/bin/tls-entrypoint.sh:ro
       - ../tls/postgres.crt:/tls/postgres.crt:ro
       - ../tls/postgres.key:/tls/postgres.key:ro
-      - ./pg_hba.conf:/etc/postgresql/pg_hba.conf:ro  
+      - ./pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
     depends_on:
       postgres-secrets:
         condition: service_completed_successfully
