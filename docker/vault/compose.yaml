@@ -34,7 +34,7 @@ services:
       # `vault status` exits 0 only when Vault is initialized AND unsealed (2 = sealed).
       test: ["CMD", "vault", "status"]
       interval: 5s
-      timeout: 3s
+      timeout: 10s
       retries: 3
       start_period: 5s
     restart: unless-stopped
