@@ -23,12 +23,12 @@
     <properties>
         <java.version>25</java.version>
         <native.maven.plugin.version>0.10.6</native.maven.plugin.version>
-        <greenmail.version>2.1.17</greenmail.version>
+        <greenmail.version>2.1.18</greenmail.version>
         <mapstruct.version>1.6.3</mapstruct.version>
-        <openhtmltopdf.version>1.2.5</openhtmltopdf.version>
+        <openhtmltopdf.version>1.2.9</openhtmltopdf.version>
         <jsoup.version>1.24.1</jsoup.version>
         <!-- Spring Cloud release train compatible with Spring Boot 4.2.x -->
-        <spring.cloud.version>2026.0.0</spring.cloud.version>
+        <spring.cloud.version>2026.0.1</spring.cloud.version>
         <!-- Latest GA. 2.2 targets Boot 4.2; we only use the structure model (api/core/docs), which
             doesn't depend on Boot's version-specific APIs. Move to 2.2.x once it is GA. -->
         <spring.modulith.version>2.2.0</spring.modulith.version>
@@ -252,7 +252,7 @@
         <dependency>
             <groupId>org.springdoc</groupId>
             <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
-            <version>3.2.1</version>
+            <version>3.3.0</version>
         </dependency>
 
         <dependency>
