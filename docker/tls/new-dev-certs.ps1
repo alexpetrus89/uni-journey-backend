@@ -31,14 +31,16 @@ $ErrorActionPreference = 'Stop'
 # a server that asks for it (mutual TLS). The two are kept apart: a server's certificate is not
 # accepted as a client one, and vice versa.
 $Certificates = [ordered]@{
-    edge          = @{ San = 'DNS:localhost, IP:127.0.0.1, IP:::1'; Usage = 'serverAuth' }
-    backend       = @{ San = 'DNS:localhost, DNS:host.docker.internal, DNS:backend, DNS:unijourney-backend, IP:127.0.0.1'; Usage = 'serverAuth' }
-    postgres      = @{ San = 'DNS:postgres, DNS:unijourney-postgres, DNS:localhost, IP:127.0.0.1'; Usage = 'serverAuth' }
-    vault         = @{ San = 'DNS:vault, DNS:unijourney-vault, DNS:localhost, IP:127.0.0.1'; Usage = 'serverAuth' }
-    'vault-proxy' = @{ San = 'DNS:vault-proxy, DNS:unijourney-vault-proxy, DNS:localhost, IP:127.0.0.1'; Usage = 'serverAuth' }
+    edge                = @{ San = 'DNS:localhost, IP:127.0.0.1, IP:::1'; Usage = 'serverAuth' }
+    backend             = @{ San = 'DNS:localhost, DNS:host.docker.internal, DNS:backend, DNS:unijourney-backend, IP:127.0.0.1'; Usage = 'serverAuth' }
+    postgres            = @{ San = 'DNS:postgres, DNS:unijourney-postgres, DNS:localhost, IP:127.0.0.1'; Usage = 'serverAuth' }
+    redis               = @{ San = 'DNS:redis-1, DNS:redis-2, DNS:redis-3, DNS:unijourney-redis-1, DNS:unijourney-redis-2, DNS:unijourney-redis-3, DNS:localhost, IP:127.0.0.1, IP:172.29.83.11, IP:172.29.83.12, IP:172.29.83.13'; Usage = 'serverAuth' }
+    'redis-sentinel'    = @{ San = 'DNS:sentinel-1, DNS:sentinel-2, DNS:sentinel-3, DNS:unijourney-sentinel-1, DNS:unijourney-sentinel-2, DNS:unijourney-sentinel-3, DNS:localhost, IP:127.0.0.1, IP:172.29.83.21, IP:172.29.83.22, IP:172.29.83.23'; Usage = 'serverAuth' }
+    vault               = @{ San = 'DNS:vault, DNS:unijourney-vault, DNS:localhost, IP:127.0.0.1'; Usage = 'serverAuth' }
+    'vault-proxy'       = @{ San = 'DNS:vault-proxy, DNS:unijourney-vault-proxy, DNS:localhost, IP:127.0.0.1'; Usage = 'serverAuth' }
     # The backend's identity towards Vault Proxy (HTTPS phase C1.3). Java reads it from a PKCS#12
     # file, whose password goes to vault-client.env for start.ps1 and the app container.
-    'vault-client' = @{ San = 'DNS:uni-journey-backend'; Usage = 'clientAuth'; Pkcs12 = $true }
+    'vault-client'      = @{ San = 'DNS:uni-journey-backend'; Usage = 'clientAuth'; Pkcs12 = $true }
 }
  
 $TlsDir = $PSScriptRoot
