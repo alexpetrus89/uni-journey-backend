@@ -14,6 +14,8 @@ into the repository. Each container mounts only the files it needs.
 | `vault-client.crt`, `.key`, `.p12` | client (`clientAuth`), the backend's identity towards Vault Proxy (mutual TLS) | Spring Cloud Vault |
 | `vault-client.env`      | `VAULT_CLIENT_KEYSTORE_PASSWORD`, random password of `vault-client.p12`     | `start.ps1`, the `app` container |
 
+| `postgres.crt`, `.key`  | server, `postgres`, `unijourney-postgres`, `localhost`, `127.0.0.1`        | Postgres (copied with mode 0600 by `docker/postgres/tls-entrypoint.sh`) |
+
 Server certificates carry the extended key usage `serverAuth`, the client one `clientAuth`: a
 server certificate is not accepted where a client one is required. The private keys are not
 encrypted (the services read them at start): what protects them is who can read this folder. The
