@@ -35,7 +35,7 @@ no healthy replica). Redis holds the HTTP sessions, the sign-in IP limit and the
 1. Which nodes run: `docker ps --filter name=unijourney-redis --filter name=unijourney-sentinel`.
 2. What the sentinels think (password from Vault, `secret/uni-journey/redis`, key
    `REDIS_SENTINEL_PASSWORD`):
-   `docker exec -it unijourney-sentinel-1 redis-cli -p 26379 --askpass SENTINEL MASTER unijourney`
+   `docker exec -it unijourney-sentinel-1 redis-cli --tls --cacert /tls/ca.crt -p 26379 --askpass SENTINEL MASTER unijourney`
    (`flags`, `num-slaves`, `num-other-sentinels`, `quorum`).
 3. Logs of the sentinels (`docker logs unijourney-sentinel-1`): `+sdown` / `+odown` (down for one /
    for the quorum), `+switch-master` (failover done), `-failover-abort-*` (why it did not happen).

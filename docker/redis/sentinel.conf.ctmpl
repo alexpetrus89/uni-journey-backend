@@ -1,7 +1,7 @@
 # Sentinel configuration, rendered by the redis-secrets Vault Agent. sentinel-entrypoint.sh
 # copies it to /data/sentinel.conf only the first time: Sentinel then rewrites that file with what
 # it learns (current primary, replicas, other sentinels, epochs), which must survive a restart.
-port 26379
+# Ports: TLS only, on the command line of sentinel-entrypoint.sh (port 0, tls-port 26379).
 
 # Nodes are addressed by IP, never by name: when a container stops, Docker drops its name from
 # DNS, and Sentinel's (blocking) lookup of the missing name stalls it for seconds at a time, which

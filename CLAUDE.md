@@ -41,7 +41,8 @@ Tests (`src/test/java`):
   empty Postgres with schema + dev seed and starts Hibernate with `ddl-auto=validate`.
 - Other Testcontainers tests (need Docker): Redis (`RedisLoginAttemptCounterIntegrationTest`,
   `RedisAclIntegrationTest`: the real ACL file; `RedisSentinelFailoverIntegrationTest`: a real
-  failover with the real templates and entrypoints),
+  failover with the real templates and entrypoints and the backend connection built from
+  `application-redis-sentinel.properties`; both over TLS, certificates from the throwaway CA `TestPki`),
   Postgres (`UserFailedLoginIntegrationTest`), RabbitMQ (`StompRelayMultiInstanceIntegrationTest`:
   two Spring instances share one broker), Kafka (`KafkaClusterFailoverIntegrationTest`: a 3-node
   KRaft cluster loses a partition leader, acks=all writes go on).
@@ -259,7 +260,10 @@ degree courses on the Politecnico di Bari 2025/26 plans (one curriculum each).
   standalone otherwise (tests, e2e). ACL users from Vault (`secret/uni-journey/redis`, setup
   `docker/vault/setup-redis.ps1`): the backend user may touch only `unijourney:*` keys and no
   `@dangerous` command, so every key the backend writes must start with `unijourney:` (cache keys
-  get `unijourney:cache:`) and never use `KEYS`. Runbook: `docs/runbooks/redis-sentinel.md`.
+  get `unijourney:cache:`) and never use `KEYS`. TLS 1.3 only (no plain-text port, options on the
+  entrypoints' command line; certificates `redis` and `redis-sentinel` from `docker/tls`): the
+  `redis-sentinel` profile carries the SSL bundle, `redis-cli` needs `--tls --cacert /tls/ca.crt`.
+  Runbook: `docs/runbooks/redis-sentinel.md`.
 - Kafka runs as one node by default or as a 3-node KRaft cluster with `start.ps1 -HA` (profile `ha`
   in `docker/kafka/compose.yaml`, own volumes): `KAFKA_*` variables pick the topology for Compose and
   the backend (`spring.kafka.bootstrap-servers`, `app.kafka.topics.replication-factor` /
