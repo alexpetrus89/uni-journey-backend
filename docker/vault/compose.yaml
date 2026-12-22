@@ -8,7 +8,7 @@ x-logging: &logging
 
 services:
   vault:
-    image: hashicorp/vault:1.20
+    image: hashicorp/vault:2.1
     container_name: unijourney-vault
     mem_limit: 256m
     logging: *logging
@@ -42,7 +42,7 @@ services:
   # Nightly Raft snapshot into ./backups/vault (host folder, git-ignored), 14 days kept. Logs in with
   # the vault-backup AppRole (setup-vault-operations.ps1), which may only take snapshots.
   vault-backup:
-    image: hashicorp/vault:1.20
+    image: hashicorp/vault:2.1
     container_name: unijourney-vault-backup
     entrypoint: ["/bin/sh", "/usr/local/bin/vault-backup.sh"]
     environment:
@@ -72,7 +72,7 @@ services:
     restart: unless-stopped
 
   vault-proxy:
-    image: hashicorp/vault:1.20
+    image: hashicorp/vault:2.1
     container_name: unijourney-vault-proxy
     mem_limit: 128m
     logging: *logging
