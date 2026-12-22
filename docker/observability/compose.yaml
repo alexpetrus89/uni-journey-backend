@@ -90,7 +90,7 @@ services:
   # One-shot: hands the trace volume to Tempo's own user (10001), so Tempo does not run as root.
   # The Tempo image is distroless (no shell), hence a separate container.
   tempo-init:
-    image: alpine:3.23
+    image: alpine:3.25
     container_name: unijourney-tempo-init
     profiles: [observability]
     command: ["chown", "-R", "10001:10001", "/var/tempo"]
