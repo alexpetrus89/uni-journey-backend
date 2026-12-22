@@ -9,18 +9,20 @@ scrape_configs:
 
 # One exporter, three Redis nodes: Prometheus asks redis-exporter:9121/scrape?target=<node>.
 # The ACL user is part of the target: the exporter looks its password up by this exact URI.
+# rediss:// = Redis over TLS (the nodes have no plain-text port): the exporter verifies each node's
+# certificate against the dev CA and its name (redis-1... are in its SAN).
 - job_name: redis
   metrics_path: /scrape
   static_configs:
   - targets:
-    - redis://redis-exporter@redis-1:6379
-    - redis://redis-exporter@redis-2:6379
-    - redis://redis-exporter@redis-3:6379
+    - rediss://redis-exporter@redis-1:6379
+    - rediss://redis-exporter@redis-2:6379
+    - rediss://redis-exporter@redis-3:6379
   relabel_configs:
   - source_labels: [ __address__ ]
     target_label: __param_target
   - source_labels: [ __param_target ]
-    regex: 'redis://[^@]+@([^:]+):.*'
+    regex: 'rediss://[^@]+@([^:]+):.*'
     target_label: instance
   - target_label: __address__
     replacement: redis-exporter:9121

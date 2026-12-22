@@ -260,8 +260,11 @@ services:
     networks: [default, redis]
     environment:
       REDIS_PASSWORD_FILE: /config/exporter-passwords.json
+      # rediss:// targets: verify the nodes against the dev CA (chain and name)
+      REDIS_EXPORTER_TLS_CA_CERT_FILE: /tls/ca.crt
     volumes:
       - redis_exporter_config:/config:ro
+      - ../tls/ca.crt:/tls/ca.crt:ro
     depends_on:
       redis-secrets:
         condition: service_completed_successfully
