@@ -336,6 +336,14 @@
             <scope>test</scope>
         </dependency>
 
+        <!-- Throwaway CA and certificates for the TLS integration tests (RedisStack). Version from
+            the Bouncy Castle BOM that the spring-cloud-dependencies BOM imports. -->
+        <dependency>
+            <groupId>org.bouncycastle</groupId>
+            <artifactId>bcpkix-jdk18on</artifactId>
+            <scope>test</scope>
+        </dependency>
+
         <!-- Spring Modulith: @ApplicationModule / @NamedInterface in package-info.java -->
         <dependency>
             <groupId>org.springframework.modulith</groupId>
