@@ -10,6 +10,8 @@ import org.springframework.stereotype.Component;
 
 import com.alex.unijourneybackend.modules.account.application.readmodel.AccountView;
 import com.alex.unijourneybackend.modules.account.application.readmodel.MyAccountView;
+import com.alex.unijourneybackend.modules.admin.application.api.AdminAccess;
+import com.alex.unijourneybackend.modules.admin.application.api.AdminAccessView;
 import com.alex.unijourneybackend.modules.professor.application.api.ProfessorProfiles;
 import com.alex.unijourneybackend.modules.student.application.api.StudentProfiles;
 import com.alex.unijourneybackend.modules.user.application.api.AccountDirectory;
@@ -25,17 +27,20 @@ public class AccountViewAssembler {
     private final AccountDirectory accounts;
     private final StudentProfiles students;
     private final ProfessorProfiles professors;
+    private final AdminAccess adminAccess;
     private final Clock clock;
 
-    public AccountViewAssembler(AccountDirectory accounts, StudentProfiles students, ProfessorProfiles professors, Clock clock) {
+    public AccountViewAssembler(AccountDirectory accounts, StudentProfiles students, ProfessorProfiles professors, AdminAccess adminAccess, Clock clock) {
         this.accounts = accounts;
         this.students = students;
         this.professors = professors;
+        this.adminAccess = adminAccess;
         this.clock = clock;
     }
 
     /**
-     * @param actorId the administrator asking: on their own account no write action is offered
+     * @param actorId the administrator asking: on their own account no write action is offered,
+     *                and the ADMIN profile is offered to the super admin only (the URL is refused to the others)
      */
     public AccountView assemble(UserId accountId, UserId actorId) {
         AccountSummary account = accounts.requireById(accountId);
@@ -45,7 +50,9 @@ public class AccountViewAssembler {
         Set<RoleType> addable = EnumSet.noneOf(RoleType.class);
         Set<RoleType> removable = EnumSet.noneOf(RoleType.class);
         if (!self) {
+            boolean superAdmin = isSuperAdmin(actorId);
             for (RoleType role : RoleType.values()) {
+                if (role == RoleType.ADMIN && !superAdmin) continue;
                 if (!account.hasRole(role)) addable.add(role);
                 else if (account.roles().size() > 1) removable.add(role);
             }
@@ -69,6 +76,10 @@ public class AccountViewAssembler {
             security,
             !self && security.locked(),
             !self);
+    }
+
+    private boolean isSuperAdmin(UserId actorId) {
+        return adminAccess.forUsername(accounts.requireById(actorId).username()).map(AdminAccessView::superAdmin).orElse(false);
     }
 
     /** Sign-in state for the admin view. */
