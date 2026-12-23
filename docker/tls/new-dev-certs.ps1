@@ -36,6 +36,8 @@ $Certificates = [ordered]@{
     postgres            = @{ San = 'DNS:postgres, DNS:unijourney-postgres, DNS:localhost, IP:127.0.0.1'; Usage = 'serverAuth' }
     redis               = @{ San = 'DNS:redis-1, DNS:redis-2, DNS:redis-3, DNS:unijourney-redis-1, DNS:unijourney-redis-2, DNS:unijourney-redis-3, DNS:localhost, IP:127.0.0.1, IP:172.29.83.11, IP:172.29.83.12, IP:172.29.83.13'; Usage = 'serverAuth' }
     'redis-sentinel'    = @{ San = 'DNS:sentinel-1, DNS:sentinel-2, DNS:sentinel-3, DNS:unijourney-sentinel-1, DNS:unijourney-sentinel-2, DNS:unijourney-sentinel-3, DNS:localhost, IP:127.0.0.1, IP:172.29.83.21, IP:172.29.83.22, IP:172.29.83.23'; Usage = 'serverAuth' }
+    # Every Kafka node, single or cluster (start.ps1 -HA): the nodes check each other's names too.
+    kafka               = @{ San = 'DNS:kafka, DNS:kafka-2, DNS:kafka-3, DNS:unijourney-kafka, DNS:unijourney-kafka-2, DNS:unijourney-kafka-3, DNS:localhost, IP:127.0.0.1'; Usage = 'serverAuth' }
     vault               = @{ San = 'DNS:vault, DNS:unijourney-vault, DNS:localhost, IP:127.0.0.1'; Usage = 'serverAuth' }
     'vault-proxy'       = @{ San = 'DNS:vault-proxy, DNS:unijourney-vault-proxy, DNS:localhost, IP:127.0.0.1'; Usage = 'serverAuth' }
     # The backend's identity towards Vault Proxy (HTTPS phase C1.3). Java reads it from a PKCS#12
