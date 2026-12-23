@@ -45,7 +45,8 @@ Tests (`src/test/java`):
   `application-redis-sentinel.properties`; both over TLS, certificates from the throwaway CA `TestPki`),
   Postgres (`UserFailedLoginIntegrationTest`), RabbitMQ (`StompRelayMultiInstanceIntegrationTest`:
   two Spring instances share one broker), Kafka (`KafkaClusterFailoverIntegrationTest`: a 3-node
-  KRaft cluster loses a partition leader, acks=all writes go on).
+  KRaft cluster over TLS started by the real `tls-entrypoint.sh` loses a partition leader, acks=all
+  writes go on; the clients are built from `application.properties` + `application-tls.properties`).
 - `architecture/EndpointAccessMappingTest` fails when a controller endpoint is missing from
   `paths-by-role-mappings.json` (security denies unlisted paths).
 - `UniJourneyBackendApplicationTests` loads the full context and needs the whole local stack.
@@ -268,6 +269,11 @@ degree courses on the Politecnico di Bari 2025/26 plans (one curriculum each).
   in `docker/kafka/compose.yaml`, own volumes): `KAFKA_*` variables pick the topology for Compose and
   the backend (`spring.kafka.bootstrap-servers`, `app.kafka.topics.replication-factor` /
   `min-insync-replicas`: 1/1 or 3/2, applied when a topic is created). Producer `acks=all` + idempotence.
+  TLS 1.3 on every listener (`INTERNAL` 9092, `HOST` 29092+, `CONTROLLER` 9093; not named `SSL`, the
+  image's script would want JKS), one certificate `kafka` for all nodes, PEM key store built on a
+  tmpfs by `docker/kafka/tls-entrypoint.sh` (root, then appuser); the backend uses the SSL bundle
+  `kafka` in `application-tls.properties` (`KAFKA_SECURITY_PROTOCOL=PLAINTEXT` only without TLS, e.g.
+  the frontend e2e job). CLI tools in the containers need `--command-config /etc/kafka/client-ssl.properties`.
   Runbook: `docs/runbooks/kafka-ha.md`.
 - Caching: Redis `CacheManager` in `infrastructure/cache/redis`; cache read models (records),
   not domain objects or web DTOs.
