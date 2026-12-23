@@ -14,6 +14,8 @@ into the repository. Each container mounts only the files it needs.
 | `vault-client.crt`, `.key`, `.p12` | client (`clientAuth`), the backend's identity towards Vault Proxy (mutual TLS) | Spring Cloud Vault |
 | `vault-client.env`      | `VAULT_CLIENT_KEYSTORE_PASSWORD`, random password of `vault-client.p12`     | `start.ps1`, the `app` container |
 | `postgres.crt`, `.key`  | server, `postgres`, `unijourney-postgres`, `localhost`, `127.0.0.1`        | Postgres (copied with mode 0600 by `docker/postgres/tls-entrypoint.sh`) |
+| `redis.crt`, `.key`     | server, `redis-1..3`, `unijourney-redis-1..3`, `localhost`, `127.0.0.1`, `172.29.83.11..13` | the three Redis nodes (one identity: Sentinel may promote any) |
+| `redis-sentinel.crt`, `.key` | server, `sentinel-1..3`, `unijourney-sentinel-1..3`, `localhost`, `127.0.0.1`, `172.29.83.21..23` | the three Sentinels |
 
 Server certificates carry the extended key usage `serverAuth`, the client one `clientAuth`: a
 server certificate is not accepted where a client one is required. The private keys are not

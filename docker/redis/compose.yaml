@@ -55,12 +55,15 @@ services:
       - redis_data:/data
       - redis_config:/config:ro
       - ./node-entrypoint.sh:/scripts/node-entrypoint.sh:ro
+      - ../tls/redis.crt:/tls/tls.crt:ro
+      - ../tls/redis.key:/tls/tls.key:ro
+      - ../tls/ca.crt:/tls/ca.crt:ro
     depends_on:
       redis-secrets:
         condition: service_completed_successfully
     healthcheck:
       # The process answers; with no anonymous user it answers NOAUTH, which is fine here.
-      test: ["CMD-SHELL", "redis-cli ping 2>&1 | grep -qE 'PONG|NOAUTH'"]
+      test: ["CMD-SHELL", "redis-cli --tls --cacert /tls/ca.crt ping 2>&1 | grep -qE 'PONG|NOAUTH'"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -85,12 +88,15 @@ services:
       - redis_2_data:/data
       - redis_config:/config:ro
       - ./node-entrypoint.sh:/scripts/node-entrypoint.sh:ro
+      - ../tls/redis.crt:/tls/tls.crt:ro
+      - ../tls/redis.key:/tls/tls.key:ro
+      - ../tls/ca.crt:/tls/ca.crt:ro
     depends_on:
       redis-secrets:
         condition: service_completed_successfully
     healthcheck:
       # The process answers; with no anonymous user it answers NOAUTH, which is fine here.
-      test: ["CMD-SHELL", "redis-cli ping 2>&1 | grep -qE 'PONG|NOAUTH'"]
+      test: ["CMD-SHELL", "redis-cli --tls --cacert /tls/ca.crt ping 2>&1 | grep -qE 'PONG|NOAUTH'"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -115,12 +121,15 @@ services:
       - redis_3_data:/data
       - redis_config:/config:ro
       - ./node-entrypoint.sh:/scripts/node-entrypoint.sh:ro
+      - ../tls/redis.crt:/tls/tls.crt:ro
+      - ../tls/redis.key:/tls/tls.key:ro
+      - ../tls/ca.crt:/tls/ca.crt:ro
     depends_on:
       redis-secrets:
         condition: service_completed_successfully
     healthcheck:
       # The process answers; with no anonymous user it answers NOAUTH, which is fine here.
-      test: ["CMD-SHELL", "redis-cli ping 2>&1 | grep -qE 'PONG|NOAUTH'"]
+      test: ["CMD-SHELL", "redis-cli --tls --cacert /tls/ca.crt ping 2>&1 | grep -qE 'PONG|NOAUTH'"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -145,6 +154,9 @@ services:
       - redis_sentinel_1_data:/data
       - redis_config:/config:ro
       - ./sentinel-entrypoint.sh:/scripts/sentinel-entrypoint.sh:ro
+      - ../tls/redis-sentinel.crt:/tls/tls.crt:ro
+      - ../tls/redis-sentinel.key:/tls/tls.key:ro
+      - ../tls/ca.crt:/tls/ca.crt:ro
     depends_on:
       # started, not healthy: after a failover any node may be the one that is down
       redis-1:
@@ -154,7 +166,7 @@ services:
       redis-3:
         condition: service_started
     healthcheck:
-      test: ["CMD-SHELL", "redis-cli -p 26379 ping 2>&1 | grep -qE 'PONG|NOAUTH'"]
+      test: ["CMD-SHELL", "redis-cli --tls --cacert /tls/ca.crt -p 26379 ping 2>&1 | grep -qE 'PONG|NOAUTH'"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -179,6 +191,9 @@ services:
       - redis_sentinel_2_data:/data
       - redis_config:/config:ro
       - ./sentinel-entrypoint.sh:/scripts/sentinel-entrypoint.sh:ro
+      - ../tls/redis-sentinel.crt:/tls/tls.crt:ro
+      - ../tls/redis-sentinel.key:/tls/tls.key:ro
+      - ../tls/ca.crt:/tls/ca.crt:ro
     depends_on:
       # started, not healthy: after a failover any node may be the one that is down
       redis-1:
@@ -188,7 +203,7 @@ services:
       redis-3:
         condition: service_started
     healthcheck:
-      test: ["CMD-SHELL", "redis-cli -p 26379 ping 2>&1 | grep -qE 'PONG|NOAUTH'"]
+      test: ["CMD-SHELL", "redis-cli --tls --cacert /tls/ca.crt -p 26379 ping 2>&1 | grep -qE 'PONG|NOAUTH'"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -213,6 +228,9 @@ services:
       - redis_sentinel_3_data:/data
       - redis_config:/config:ro
       - ./sentinel-entrypoint.sh:/scripts/sentinel-entrypoint.sh:ro
+      - ../tls/redis-sentinel.crt:/tls/tls.crt:ro
+      - ../tls/redis-sentinel.key:/tls/tls.key:ro
+      - ../tls/ca.crt:/tls/ca.crt:ro
     depends_on:
       # started, not healthy: after a failover any node may be the one that is down
       redis-1:
@@ -222,7 +240,7 @@ services:
       redis-3:
         condition: service_started
     healthcheck:
-      test: ["CMD-SHELL", "redis-cli -p 26379 ping 2>&1 | grep -qE 'PONG|NOAUTH'"]
+      test: ["CMD-SHELL", "redis-cli --tls --cacert /tls/ca.crt -p 26379 ping 2>&1 | grep -qE 'PONG|NOAUTH'"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -242,8 +260,11 @@ services:
     networks: [default, redis]
     environment:
       REDIS_PASSWORD_FILE: /config/exporter-passwords.json
+      # rediss:// targets: verify the nodes against the dev CA (chain and name)
+      REDIS_EXPORTER_TLS_CA_CERT_FILE: /tls/ca.crt
     volumes:
       - redis_exporter_config:/config:ro
+      - ../tls/ca.crt:/tls/ca.crt:ro
     depends_on:
       redis-secrets:
         condition: service_completed_successfully

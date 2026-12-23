@@ -3,6 +3,8 @@ package com.alex.unijourneybackend.infrastructure.cache.redis;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.Duration;
+
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -10,6 +12,7 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.Network;
 
 import io.lettuce.core.RedisClient;
+import io.lettuce.core.RedisException;
 import io.lettuce.core.RedisURI;
 import io.lettuce.core.ScriptOutputType;
 import io.lettuce.core.api.StatefulRedisConnection;
@@ -17,7 +20,7 @@ import io.lettuce.core.api.sync.RedisCommands;
 
 /**
  * The ACL file of docker/redis (users.acl.ctmpl) on a real Redis: each user can do its job and
- * nothing more, and nobody gets in without a password. Requires Docker.
+ * nothing more, and nobody gets in without a password, nor without TLS. Requires Docker.
  */
 class RedisAclIntegrationTest {
 
@@ -27,10 +30,11 @@ class RedisAclIntegrationTest {
 
     @BeforeAll
     static void start() {
-        network = Network.newNetwork();
-        redis = RedisStack.node(network, "redis-1", null);
+        network = RedisStack.network("172.29.97");
+        redis = RedisStack.node(network, "redis-1", "172.29.97.11", null);
         redis.start();
         client = RedisClient.create();
+        client.setOptions(RedisStack.clientOptions());
     }
 
     @AfterAll
@@ -82,13 +86,51 @@ class RedisAclIntegrationTest {
 
     @Test
     void nobodyGetsInWithoutAPassword() {
-        RedisURI anonymous = RedisURI.create(redis.getHost(), redis.getMappedPort(6379));
+        RedisURI anonymous = RedisURI.builder()
+            .withHost(redis.getHost())
+            .withPort(redis.getMappedPort(6379))
+            .withSsl(true)
+            .build();
 
         assertThatThrownBy(() -> {
             try (StatefulRedisConnection<String, String> connection = client.connect(anonymous)) {
                 connection.sync().get("unijourney:acl-test");
             }
         }).hasStackTraceContaining("NOAUTH");
+    }
+
+    @Test
+    void aClientWithoutTlsIsRefused() {
+        // port 0: there is no plain-text listener to fall back to, the TLS port drops the connection
+        RedisURI plainText = RedisURI.builder()
+            .withHost(redis.getHost())
+            .withPort(redis.getMappedPort(6379))
+            .withAuthentication(RedisStack.BACKEND_USER, RedisStack.BACKEND_PASSWORD)
+            .withTimeout(Duration.ofSeconds(5))
+            .build();
+
+        assertThatThrownBy(() -> {
+            try (StatefulRedisConnection<String, String> connection = client.connect(plainText)) {
+                connection.sync().get("unijourney:acl-test");
+            }
+        }).isInstanceOf(RedisException.class);
+    }
+
+    @Test
+    void aServerOutsideTheTrustedCaIsRefused() {
+        // the client trusts only the JDK's public CAs: the test CA's certificate does not verify
+        RedisClient trustingOthers = RedisClient.create();
+        try {
+            assertThatThrownBy(() -> trustingOthers.connect(RedisURI.builder()
+                    .withHost(redis.getHost())
+                    .withPort(redis.getMappedPort(6379))
+                    .withAuthentication(RedisStack.BACKEND_USER, RedisStack.BACKEND_PASSWORD)
+                    .withSsl(true)
+                    .build()).close())
+                .hasStackTraceContaining("PKIX path building failed");
+        } finally {
+            trustingOthers.shutdown();
+        }
     }
 
     @Test
@@ -102,6 +144,7 @@ class RedisAclIntegrationTest {
             .withHost(redis.getHost())
             .withPort(redis.getMappedPort(6379))
             .withAuthentication(user, password)
+            .withSsl(true)
             .build());
     }
 }

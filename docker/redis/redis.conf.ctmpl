@@ -1,7 +1,7 @@
 # Redis node configuration, rendered by the redis-secrets Vault Agent. node-entrypoint.sh copies
 # it to /data/redis.conf at every start and keeps only the node's role (the "replicaof" line,
 # which Sentinel rewrites after a failover).
-port 6379
+# Ports: TLS only, on the command line of node-entrypoint.sh (port 0, tls-port 6379).
 protected-mode no
 
 # Users and permissions: users.acl (no anonymous "default" user).
