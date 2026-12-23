@@ -60,12 +60,16 @@ replication of an existing topic: a topology keeps what its topics were created 
 
 ## Checks
 
+Every listener is TLS (see [TLS](#tls)): the tools need `--command-config /etc/kafka/client-ssl.properties`
+(`--consumer.config` / `--producer.config` for the console consumer and producer), or they wait until
+their timeout without an answer.
+
 ```powershell
 # nodes and their roles in the quorum
-docker exec unijourney-kafka /opt/kafka/bin/kafka-metadata-quorum.sh --bootstrap-server localhost:9092 describe --status
+docker exec unijourney-kafka /opt/kafka/bin/kafka-metadata-quorum.sh --bootstrap-server localhost:9092 --command-config /etc/kafka/client-ssl.properties describe --status
 
 # leader, replicas and in-sync replicas of each partition
-docker exec unijourney-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --describe --topic unijourney.domain-events
+docker exec unijourney-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --command-config /etc/kafka/client-ssl.properties --describe --topic unijourney.domain-events
 ```
 
 Kafka UI (http://localhost/observability/kafka/, admins only) shows the same: brokers, and per topic the replicas and ISR.
@@ -77,3 +81,36 @@ Kafka UI (http://localhost/observability/kafka/, admins only) shows the same: br
 3. `--describe` again: a new leader, ISR of two. The app keeps working; notifications still arrive.
 4. `docker start unijourney-kafka-2`: it catches up and is back in the ISR within seconds.
 5. Stop two nodes: writes stop, the outbox grows (Grafana, "Outbox" panel); start them and it drains.
+
+## TLS
+
+Every listener speaks TLS 1.3 only, with no plain-text port (HTTPS phase C4):
+
+| Listener | Port | Who |
+|----------|------|-----|
+| `INTERNAL` | 9092 | containers (`app` backend, Kafka UI) and replication between brokers |
+| `HOST` | 29092 (29093, 29094) | the backend on the host (`start.ps1`) |
+| `CONTROLLER` | 9093 | the KRaft quorum |
+
+- One certificate for every node, `docker/tls/kafka.crt` (`docker/tls/new-dev-certs.ps1`), whose SAN
+  lists every node's name, `localhost` and `127.0.0.1`. When a broker talks to another broker or
+  to a controller it is a TLS client: it checks the chain against `ca.crt` and the peer's name
+  (`ssl.endpoint.identification.algorithm=https`, Kafka's default).
+- `docker/kafka/tls-entrypoint.sh` starts as root, writes key + certificate as one PEM key store on
+  the tmpfs `/run/kafka-tls` (mode 0600, owner appuser), then runs the image's start script as
+  appuser. A renewed certificate is picked up by a restart: `docker restart unijourney-kafka`
+  (one node at a time in the cluster, waiting for the ISR to be full again).
+- The listeners are not named `SSL`: the image's start script expects a JKS key store with password
+  files for a listener of that name.
+- The backend: `spring.kafka.security.protocol=SSL` and the SSL bundle `kafka` (trust `ca.crt`, TLS
+  1.3) in `application-tls.properties`. `KAFKA_SECURITY_PROTOCOL=PLAINTEXT` only for a broker
+  without TLS (the frontend end-to-end job). Kafka UI: `KAFKA_CLUSTERS_0_PROPERTIES_*`.
+- Not done yet: client authentication. Anyone who reaches a listener can still produce and consume;
+  TLS hides and protects the traffic and proves the broker's identity. Next step: mutual TLS
+  (`ssl.client.auth=required`, a `clientAuth` certificate per client) and ACLs.
+
+Check from the host (the certificate, the protocol, the name):
+
+```powershell
+openssl s_client -connect 127.0.0.1:29092 -CAfile docker/tls/ca.crt -verify_hostname localhost -brief
+```
