@@ -218,3 +218,24 @@ Alloy retries a failed push for a while, then gives up: those lines are lost for
 1. `docker logs unijourney-alloy | Select-String "error"`: the reason Loki gave (e.g. `429` rate
    limit, `400` line too long or too old).
 2. Loki stopped for a long time: the lines written meanwhile are gone; nothing to recover.
+
+## backup-stale
+
+**Rules:** `uj-backup-postgres-stale` and `uj-backup-vault-stale`: no `backup: done` line from
+`unijourney-postgres-backup` / `unijourney-vault-backup` in Loki for 26 hours, for 10 minutes
+(critical). No data fires them too: these are dead man's switches, silence is the failure.
+
+Both jobs run once at start and then every 24 hours, so a healthy stack always has one line in the
+window. Users notice nothing, which is exactly why it matters: the next restore would lose more
+than the RPO in [backup-and-restore.md](backup-and-restore.md#objectives).
+
+1. `docker ps -a --filter name=backup`: is the container running? A stopped stack (PC off for more
+   than a day) fires the alert too, and the first run after `start.ps1` clears it.
+2. `docker logs unijourney-postgres-backup` (or `unijourney-vault-backup`): a `backup: FAILED` line
+   and the error before it (Postgres not reachable, certificate refused, Vault token expired, disk
+   full).
+3. No log lines at all but the container is up: check [logs-not-shipped](#logs-not-shipped), the
+   backup may be fine and only its log missing. `Get-ChildItem .\backups\postgres` shows the newest
+   dump either way.
+4. Once fixed, run one by hand instead of waiting a day: `docker restart unijourney-postgres-backup`
+   (the job backs up at start).
