@@ -33,4 +33,10 @@ compactor:
   delete_request_store: filesystem
 
 limits_config:
-  retention_period: 720h # 30 days
+  # Development stack on a laptop: three days of logs are enough to look into a problem, and each
+  # day kept is more data the compactor rewrites (and Docker Desktop's disk never gives back by
+  # itself). Production would follow the retention policy, not this.
+  retention_period: 72h
+  # A line older than the retention would be deleted at the next compaction anyway: refuse it.
+  reject_old_samples: true
+  reject_old_samples_max_age: 72h

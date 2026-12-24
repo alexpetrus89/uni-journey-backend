@@ -127,6 +127,10 @@ services:
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
+      # Without limits Prometheus keeps 15 days. Here: 3 days or 2 GB, whichever comes first
+      # (the size counts blocks, WAL and chunks; the oldest block goes first).
+      - --storage.tsdb.retention.time=3d
+      - --storage.tsdb.retention.size=2GB
       # UI behind nginx at /observability/prometheus/ (admins only); routes stay at "/"
       - --web.external-url=https://localhost/observability/prometheus/
       - --web.route-prefix=/
