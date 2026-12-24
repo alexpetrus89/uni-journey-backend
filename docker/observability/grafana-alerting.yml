@@ -769,3 +769,91 @@ groups:
             type: lt
             params:
             - 1
+  - uid: uj-backup-pgbackrest-stale
+    title: No pgBackRest backup for over a day
+    condition: C
+    for: 10m
+    # a dead man's switch: silence is the failure (job stopped, container gone, every run FAILED),
+    # so no data means alerting. A full or differential backup runs at least every 24 h.
+    noDataState: Alerting
+    execErrState: Error
+    annotations:
+      summary: 'No "pgbackrest: done" line from unijourney-pgbackrest in the last 26 hours: no new base backup, the PITR chain grows and restores slow down'
+      runbook_url: docs/runbooks/alerts.md#backup-stale
+    labels:
+      severity: critical
+      service: backup
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 93600
+        to: 0
+      datasourceUid: Loki
+      model:
+        refId: A
+        expr: 'sum(count_over_time({container="unijourney-pgbackrest"} |= "pgbackrest: done" [26h]))'
+        queryType: instant
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: lt
+            params:
+            - 1
+  - uid: uj-wal-archive-failing
+    title: WAL archiving failing
+    condition: C
+    # Postgres retries the archive_command every minute: 15 minutes of failures is not a blip
+    for: 15m
+    # no failure line in the window is the normal case
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: 'Postgres cannot archive WAL into pgBackRest''s repository: point-in-time recovery stops at the last archived segment and pg_wal grows'
+      runbook_url: docs/runbooks/alerts.md#wal-archive-failing
+    labels:
+      severity: critical
+      service: backup
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 900
+        to: 0
+      datasourceUid: Loki
+      model:
+        refId: A
+        expr: 'sum(count_over_time({container="unijourney-postgres"} |= "archive command failed" [15m]))'
+        queryType: instant
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0

@@ -32,7 +32,11 @@ services:
     restart: "no"
 
   postgres:
-    image: postgres:16.15-alpine
+    # postgres:16.15-alpine + pgBackRest (Dockerfile): archive_command runs inside the server
+    image: unijourney/postgres:16-pgbackrest
+    build:
+      context: .
+      dockerfile: Dockerfile
     container_name: unijourney-postgres
     security_opt:
       - no-new-privileges:true
@@ -51,6 +55,14 @@ services:
       - ssl_min_protocol_version=TLSv1.3
       - -c
       - hba_file=/etc/postgresql/pg_hba.conf
+      # continuous WAL archiving into pgBackRest's repository (point-in-time recovery). A segment
+      # is archived when full or after archive_timeout seconds: at most 5 minutes of data lost
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_command=pgbackrest --stanza=uni_journey archive-push %p
+      - -c
+      - archive_timeout=300
     environment:
       POSTGRES_DB: ${DB_NAME:-uni_journey}
       POSTGRES_USER_FILE: /run/secrets/postgres/username
@@ -66,6 +78,11 @@ services:
       - ../tls/postgres.crt:/tls/postgres.crt:ro
       - ../tls/postgres.key:/tls/postgres.key:ro
       - ./pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+      - ./pgbackrest/pgbackrest.conf:/etc/pgbackrest/pgbackrest.conf:ro
+      - pgbackrest_repo:/var/lib/pgbackrest
+      - pgbackrest_spool:/var/spool/pgbackrest
+      # the socket directory, shared with the pgbackrest sidecar
+      - postgres_socket:/var/run/postgresql
     depends_on:
       postgres-secrets:
         condition: service_completed_successfully
@@ -111,6 +128,48 @@ services:
       start_period: 5m
     restart: unless-stopped
 
+  # Physical backups + WAL archive (pgBackRest): full every 7 days, differential every 24 h,
+  # checked hourly. Restore and point-in-time recovery: docs/runbooks/backup-and-restore.md.
+  pgbackrest:
+    image: unijourney/postgres:16-pgbackrest
+    container_name: unijourney-pgbackrest
+    user: postgres
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    logging: *logging
+    entrypoint: ["/bin/sh", "/usr/local/bin/pgbackrest.sh"]
+    command: ["schedule"]
+    environment:
+      POSTGRES_DB: ${DB_NAME:-uni_journey}
+      BACKUP_CHECK_SECONDS: ${PGBACKREST_CHECK_SECONDS:-3600}
+      BACKUP_FULL_EVERY_DAYS: ${PGBACKREST_FULL_EVERY_DAYS:-7}
+      BACKUP_DIFF_EVERY_HOURS: ${PGBACKREST_DIFF_EVERY_HOURS:-24}
+    volumes:
+      - ./pgbackrest/pgbackrest.sh:/usr/local/bin/pgbackrest.sh:ro
+      - ./pgbackrest/pgbackrest.conf:/etc/pgbackrest/pgbackrest.conf:ro
+      # read-only: a backup only reads the data files (the backup label comes back from
+      # pg_backup_stop, nothing is written there)
+      - postgres_data:/var/lib/postgresql/data:ro
+      - postgres_secrets:/run/secrets/postgres:ro
+      - postgres_socket:/var/run/postgresql
+      - pgbackrest_repo:/var/lib/pgbackrest
+      - pgbackrest_spool:/var/spool/pgbackrest
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      # healthy while the last hourly check found the repository up to date
+      test: ["CMD-SHELL", "test -n \"$$(find /var/spool/pgbackrest/last-success -mmin -$$(( $${BACKUP_CHECK_SECONDS} / 30 + 60 )) 2>/dev/null)\""]
+      interval: 1m
+      timeout: 10s
+      retries: 3
+      # start.ps1 waits for it: checked every 5 s until the first full backup (seconds on the
+      # dev database) or the "nothing due" check has run
+      start_period: 30m
+      start_interval: 5s
+    restart: unless-stopped
+
 volumes:
   postgres_data:
     name: postgres_postgres_data
@@ -120,3 +179,11 @@ volumes:
     # Provisioned by docker/vault/setup-postgres-bootstrap.ps1 (role-id / secret-id).
     name: postgres_bootstrap_approle
     external: true
+  # pgBackRest repository (backups + WAL archive), spool (async archiving queue, locks) and the
+  # Postgres socket directory shared with the sidecar.
+  pgbackrest_repo:
+    name: postgres_pgbackrest_repo
+  pgbackrest_spool:
+    name: postgres_pgbackrest_spool
+  postgres_socket:
+    name: postgres_socket

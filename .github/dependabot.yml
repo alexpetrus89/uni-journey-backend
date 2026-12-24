@@ -19,7 +19,7 @@ updates:
         update-types: [minor, patch]
 
   - package-ecosystem: docker
-    directory: /
+    directories: ["/", "/docker/postgres"]
     target-branch: uni-journey-backend-v2
     schedule:
       interval: weekly
