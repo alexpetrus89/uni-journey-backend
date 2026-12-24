@@ -66,10 +66,17 @@ loki.process "containers" {
       expression = `^(?P<timestamp>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}) \[(?P<thread>[^\]]+)\] \[(?P<trace_id>[0-9a-f]*)\] (?P<level>\w+)\s+(?P<logger>\S+) - (?P<message>.*)`
     }
 
+    // The line's own time, not the time Alloy read it: see the file block below.
+    stage.timestamp {
+      source   = "timestamp"
+      format   = "2006-01-02 15:04:05.000"
+      location = "Europe/Rome"
+    }
+
+    // Only the level is a label: see the file block below.
     stage.labels {
       values = {
-        level  = "",
-        logger = "",
+        level = "",
       }
     }
   }
@@ -105,10 +112,26 @@ loki.process "backend" {
     expression = `^(?P<timestamp>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}) \[(?P<thread>[^\]]+)\] \[(?P<trace_id>[0-9a-f]*)\] (?P<level>\w+)\s+(?P<logger>\S+) - (?P<message>.*)`
   }
 
+  // Every line keeps the time it was written, not the time Alloy read it. Without this, a file
+  // read again from the start (a restart without positions, a truncation seen through the Windows
+  // bind mount) was stored again with new timestamps: Loki cannot tell the copies apart and keeps
+  // all of them. With the line's own time a copy is either a duplicate (same time, same text:
+  // dropped by the ingester) or more than an hour behind the newest line of its stream
+  // (max_chunk_age / 2: refused as "too far behind").
+  // logback writes local time without a zone: Europe/Rome, as start.ps1's backend runs.
+  stage.timestamp {
+    source   = "timestamp"
+    format   = "2006-01-02 15:04:05.000"
+    location = "Europe/Rome"
+  }
+
+  // Only the level is a label. The logger was one too: one stream per Java class and level, i.e.
+  // thousands of small streams, each with its own chunks and index entries (Loki's guidance: few
+  // labels with few values). The logger stays in the line: {service="unijourney-backend"} |= "Kafka"
+  // or | regexp `(?P<logger>\S+) - ` filters by it at query time.
   stage.labels {
     values = {
-      level  = "",
-      logger = "",
+      level = "",
     }
   }
 
