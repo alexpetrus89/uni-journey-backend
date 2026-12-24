@@ -1,22 +1,34 @@
 package com.alex.unijourneybackend.infrastructure.websocket;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
+import javax.net.ssl.SSLException;
+
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.ssl.SslBundle;
+import org.springframework.boot.ssl.SslBundles;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.MessageDeliveryException;
 import org.springframework.messaging.simp.config.ChannelRegistration;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
+import org.springframework.messaging.simp.config.StompBrokerRelayRegistration;
 import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
+import org.springframework.messaging.simp.stomp.StompReactorNettyCodec;
 import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.messaging.support.MessageHeaderAccessor;
+import org.springframework.messaging.tcp.reactor.ReactorNettyTcpClient;
 import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
+
+import io.netty.handler.ssl.SslContext;
+import io.netty.handler.ssl.SslContextBuilder;
 
 /**
  * STOMP over WebSocket (SockJS) at {@code /api/v1/ws}. Browsers subscribe only to their own
@@ -30,6 +42,12 @@ import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerCo
  *       users through the broker, so {@code SimpUserRegistry} sees the users of all instances.</li>
  *   <li>{@code simple}: in-memory broker of this instance. Correct for a single instance only.</li>
  * </ul>
+ *
+ * <p>With {@code app.websocket.relay.ssl-bundle} set (profile tls) the relay speaks STOMP over
+ * TLS: it checks RabbitMQ's chain against the bundle's trust material and the broker's name
+ * against its certificate (endpoint identification "HTTPS", RFC 2818/6125). The frames carry the
+ * notifications, personal data included, and the relay's login, so they must not cross the
+ * network in clear.
  */
 @Configuration
 @EnableWebSocketMessageBroker
@@ -53,6 +71,8 @@ public class UniJourneyWebSocketConfig implements WebSocketMessageBrokerConfigur
     private final String[] allowedOrigins;
     private final String broker;
     private final StompRelay relay;
+    /** Netty TLS context for the relay, or null for plain TCP. */
+    private final SslContext relaySsl;
 
     public UniJourneyWebSocketConfig(
         @Value("${app.websocket.allowed-origins}") String[] allowedOrigins,
@@ -61,7 +81,9 @@ public class UniJourneyWebSocketConfig implements WebSocketMessageBrokerConfigur
         @Value("${app.websocket.relay.port:61613}") int relayPort,
         @Value("${app.websocket.relay.virtual-host:unijourney}") String virtualHost,
         @Value("${app.websocket.relay.login:}") String login,
-        @Value("${app.websocket.relay.passcode:}") String passcode
+        @Value("${app.websocket.relay.passcode:}") String passcode,
+        @Value("${app.websocket.relay.ssl-bundle:}") String sslBundle,
+        ObjectProvider<SslBundles> sslBundles
     ) {
         this.allowedOrigins = allowedOrigins;
         this.broker = broker.trim().toLowerCase(Locale.ROOT);
@@ -72,6 +94,29 @@ public class UniJourneyWebSocketConfig implements WebSocketMessageBrokerConfigur
             throw new IllegalStateException(
                 "app.websocket.broker=relay needs the RabbitMQ user (RABBITMQ_STOMP_USERNAME / RABBITMQ_STOMP_PASSWORD, "
                 + "from Vault: docker/vault/setup-rabbitmq.ps1), or set WEBSOCKET_BROKER=simple for a single instance");
+        this.relaySsl = usesRelay() && !sslBundle.isBlank()
+            ? relaySslContext(sslBundles.getObject().getBundle(sslBundle.trim()))
+            : null;
+    }
+
+    /**
+     * A client-side Netty TLS context from a Spring Boot SSL bundle: the bundle's trust managers
+     * (the dev CA), its protocols and ciphers, and host name verification switched on explicitly,
+     * so the relay refuses a certificate issued by our CA to another service.
+     */
+    static SslContext relaySslContext(SslBundle bundle) {
+        try {
+            SslContextBuilder builder = SslContextBuilder.forClient()
+                .trustManager(bundle.getManagers().getTrustManagerFactory())
+                .endpointIdentificationAlgorithm("HTTPS");
+            if (bundle.getOptions().getEnabledProtocols() != null)
+                builder.protocols(bundle.getOptions().getEnabledProtocols());
+            if (bundle.getOptions().getCiphers() != null)
+                builder.ciphers(List.of(bundle.getOptions().getCiphers()));
+            return builder.build();
+        } catch (SSLException e) {
+            throw new IllegalStateException("Cannot build the TLS context of the STOMP relay", e);
+        }
     }
 
     private boolean usesRelay() {
@@ -84,7 +129,7 @@ public class UniJourneyWebSocketConfig implements WebSocketMessageBrokerConfigur
         config.setApplicationDestinationPrefixes("/unj");
 
         if (usesRelay()) {
-            config.enableStompBrokerRelay(BROKER_PREFIX)
+            StompBrokerRelayRegistration registration = config.enableStompBrokerRelay(BROKER_PREFIX)
                 .setRelayHost(relay.host())
                 .setRelayPort(relay.port())
                 // STOMP "host" header = RabbitMQ virtual host
@@ -98,6 +143,12 @@ public class UniJourneyWebSocketConfig implements WebSocketMessageBrokerConfigur
                 .setSystemPasscode(relay.passcode())
                 .setUserDestinationBroadcast(UNRESOLVED_USER_DESTINATION)
                 .setUserRegistryBroadcast(USER_REGISTRY_BROADCAST);
+            if (relaySsl != null)
+                // Spring builds a plain TCP client from host and port; over TLS we hand it our own.
+                // Host and port above stay set: the broker status page reads them.
+                registration.setTcpClient(new ReactorNettyTcpClient<>(
+                    tcp -> tcp.host(relay.host()).port(relay.port()).secure(spec -> spec.sslContext(relaySsl)),
+                    new StompReactorNettyCodec()));
         } else {
             config.enableSimpleBroker(BROKER_PREFIX);
         }
