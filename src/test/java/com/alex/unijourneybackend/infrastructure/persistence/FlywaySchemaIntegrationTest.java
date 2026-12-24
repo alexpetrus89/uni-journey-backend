@@ -210,6 +210,71 @@ class FlywaySchemaIntegrationTest {
         assertThat(new DeletedAccountAnonymizer(new NamedParameterJdbcTemplate(dataSource), Duration.ofDays(730)).anonymize()).isZero();
     }
 
+    @Test
+    void bookletGradesStayOnTheThirtyScale() {
+        assertThatThrownBy(() -> em.createNativeQuery(
+                "update academic.examinations set grade = 45 where id = (select id from academic.examinations limit 1)")
+            .executeUpdate())
+            .hasStackTraceContaining("ck_examinations_grade");
+    }
+
+    @Test
+    void honorsOnlyWithThirty() {
+        assertThatThrownBy(() -> em.createNativeQuery("""
+                update academic.examination_outcomes set grade = 25, with_honors = true
+                where outcome_id = (select min(outcome_id) from academic.examination_outcomes)
+                """).executeUpdate())
+            .hasStackTraceContaining("ck_examination_outcomes_honors");
+    }
+
+    @Test
+    void anAppealCannotNameAModuleOfAnotherCourse() {
+        assertThatThrownBy(() -> em.createNativeQuery("""
+                update academic.examination_appeals
+                set module_id = (select id from academic.course_modules limit 1)
+                where examination_appeal_id = (
+                    select a.examination_appeal_id from academic.examination_appeals a
+                    where a.course_id <> (select course_id from academic.course_modules limit 1)
+                    limit 1)
+                """).executeUpdate())
+            .hasStackTraceContaining("fk_examination_appeals_module");
+    }
+
+    @Test
+    void integratedCourseModulesMayDisagreeWithinTheTransactionButNotAtCommit() {
+        Object courseId = em.createNativeQuery("select course_id from academic.course_modules limit 1").getSingleResult();
+
+        // the check is deferred to COMMIT: an intermediate state is allowed...
+        em.createNativeQuery("update academic.course_modules set cfu = cfu + 1 where course_id = :id and position = 1")
+            .setParameter("id", courseId).executeUpdate();
+        // ...and SET CONSTRAINTS runs it now (the test transaction never commits)
+        assertThatThrownBy(() -> em.createNativeQuery("set constraints all immediate").executeUpdate())
+            .hasStackTraceContaining("CFU, the course has");
+    }
+
+    @Test
+    void integratedCourseCfuCanBeRedistributedAcrossStatements() {
+        Object courseId = em.createNativeQuery("select course_id from academic.course_modules limit 1").getSingleResult();
+
+        em.createNativeQuery("update academic.course_modules set cfu = cfu + 1 where course_id = :id and position = 1")
+            .setParameter("id", courseId).executeUpdate();
+        em.createNativeQuery("update academic.course_modules set cfu = cfu - 1 where course_id = :id and position = 2")
+            .setParameter("id", courseId).executeUpdate();
+
+        em.createNativeQuery("set constraints all immediate").executeUpdate();
+    }
+
+    @Test
+    void aCourseCannotChangeItsCfuWithoutItsModules() {
+        assertThatThrownBy(() -> {
+            em.createNativeQuery("""
+                update academic.courses set cfu = cfu + 3
+                where id = (select course_id from academic.course_modules limit 1)
+                """).executeUpdate();
+            em.createNativeQuery("set constraints all immediate").executeUpdate();
+        }).hasStackTraceContaining("CFU, the course has");
+    }
+
     private void insertAuditRecord(String occurredAt) {
         em.createNativeQuery("""
             insert into audit.audit_event (id, occurred_at, actor, action, target_type, target_id, outcome)

@@ -214,6 +214,12 @@ degree courses on the Politecnico di Bari 2025/26 plans (one curriculum each).
   (`application-dev.properties`, enabled by `start.ps1` and the `app` compose service).
   Hibernate runs with `ddl-auto=validate`: every entity change needs a migration. New schema
   migrations take the next free number after the last `db/migration` one (dev allows out-of-order).
+- Database constraints are a safety net, not a second home for business rules: the domain checks
+  first, the schema repeats only stable integrity invariants (V23: grade CHECKs, composite FKs
+  module -> its course, and the deferred constraint trigger `ck_course_modules_add_up`, which emulates an
+  SQL assertion and locks the course row against write skew). Prefer CHECK/FK/UNIQUE over triggers.
+  Rationale: `docs/decisions/db-integrity-constraints.md`.
+  `@DataJpaTest` never commits: test a deferred trigger with `set constraints all immediate`.
 - Profiles: `dev` (seed data, Swagger) locally; `prod` (`application-prod.properties`: Secure
   session cookie, no API docs, schema only) for HTTPS deployments.
 - Public registration is confirmed by e-mail (`modules/registration`): `POST /api/v1/registration`
