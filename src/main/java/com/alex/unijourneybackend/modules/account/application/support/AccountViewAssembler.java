@@ -11,7 +11,6 @@ import org.springframework.stereotype.Component;
 import com.alex.unijourneybackend.modules.account.application.readmodel.AccountView;
 import com.alex.unijourneybackend.modules.account.application.readmodel.MyAccountView;
 import com.alex.unijourneybackend.modules.admin.application.api.AdminAccess;
-import com.alex.unijourneybackend.modules.admin.application.api.AdminAccessView;
 import com.alex.unijourneybackend.modules.professor.application.api.ProfessorProfiles;
 import com.alex.unijourneybackend.modules.student.application.api.StudentProfiles;
 import com.alex.unijourneybackend.modules.user.application.api.AccountDirectory;
@@ -65,10 +64,12 @@ public class AccountViewAssembler {
             account.lastName(),
             account.taxCode(),
             account.roleAuthorities(),
-            students.findProfile(accountId)
+            students
+                .findProfile(accountId)
                 .map(s -> new AccountView.StudentProfile(s.register(), s.degreeCourse()))
                 .orElse(null),
-            professors.findProfile(accountId)
+            professors
+                .findProfile(accountId)
                 .map(p -> new AccountView.ProfessorProfile(p.professorCode()))
                 .orElse(null),
             addable,
@@ -79,15 +80,24 @@ public class AccountViewAssembler {
     }
 
     private boolean isSuperAdmin(UserId actorId) {
-        return adminAccess.forUsername(accounts.requireById(actorId).username()).map(AdminAccessView::superAdmin).orElse(false);
+        return adminAccess
+            .forUsername(accounts.requireById(actorId).username())
+            .filter(view -> view.superAdmin())
+            .isPresent();
     }
 
     /** Sign-in state for the admin view. */
     public AccountView.Security security(UserId accountId) {
-        AccountSecurity s = accounts.securityOf(accountId)
+        AccountSecurity s = accounts
+            .securityOf(accountId)
             .orElseThrow(() -> new NoSuchElementException("Account with id '%s' not found.".formatted(accountId)));
-        return new AccountView.Security(s.locked(), s.failedLoginAttempts(), s.lastFailedLogin(), s.passwordExpiresOn(),
-            s.passwordExpired(LocalDate.now(clock)));
+        return new AccountView.Security(
+            s.locked(),
+            s.failedLoginAttempts(),
+            s.lastFailedLogin(),
+            s.passwordExpiresOn(),
+            s.passwordExpired(LocalDate.now(clock))
+        );
     }
 
     /** The account of {@code username}, for its holder ({@code GET /me/account}). */
@@ -105,11 +115,15 @@ public class AccountViewAssembler {
             account.city(),
             account.country(),
             account.roleAuthorities(),
-            students.findProfile(account.id())
+            students
+                .findProfile(account.id())
                 .map(s -> new AccountView.StudentProfile(s.register(), s.degreeCourse()))
                 .orElse(null),
-            professors.findProfile(account.id())
+            professors
+                .findProfile(account.id())
                 .map(p -> new AccountView.ProfessorProfile(p.professorCode()))
                 .orElse(null));
     }
+
+
 }

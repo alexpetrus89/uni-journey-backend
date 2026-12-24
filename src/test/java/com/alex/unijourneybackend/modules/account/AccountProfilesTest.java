@@ -30,7 +30,6 @@ import com.alex.unijourneybackend.modules.account.application.command.removeprof
 import com.alex.unijourneybackend.modules.account.application.query.getlocked.GetLockedAccountsHandler;
 import com.alex.unijourneybackend.modules.account.application.query.getlocked.GetLockedAccountsQuery;
 import com.alex.unijourneybackend.modules.account.application.readmodel.AccountView;
-import com.alex.unijourneybackend.modules.account.application.readmodel.LockedAccountView;
 import com.alex.unijourneybackend.modules.account.application.support.AccountAdministration;
 import com.alex.unijourneybackend.modules.account.application.support.AccountViewAssembler;
 import com.alex.unijourneybackend.modules.admin.application.api.AdminAccess;
@@ -119,10 +118,10 @@ class AccountProfilesTest {
         when(accounts.findAllById(List.of(TARGET))).thenReturn(Map.of(TARGET, summary(TARGET, "x@example.com", RoleType.ADMIN)));
         GetLockedAccountsHandler handler = new GetLockedAccountsHandler(accounts, administration, adminAccess);
 
-        assertThat(handler.handle(new GetLockedAccountsQuery(ADMIN))).extracting(LockedAccountView::canUnlock).containsExactly(true);
+        assertThat(handler.handle(new GetLockedAccountsQuery(ADMIN))).extracting(view -> view.canUnlock()).containsExactly(true);
 
         actingAsSuperAdmin(false); // here TARGET is the super admin
-        assertThat(handler.handle(new GetLockedAccountsQuery(ADMIN))).extracting(LockedAccountView::canUnlock).containsExactly(false);
+        assertThat(handler.handle(new GetLockedAccountsQuery(ADMIN))).extracting(view -> view.canUnlock()).containsExactly(false);
     }
 
     @Test
