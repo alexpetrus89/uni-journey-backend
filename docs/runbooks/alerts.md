@@ -79,6 +79,29 @@ next page load. The rest of the application works.
    `openssl s_client -connect localhost:61614 -CAfile docker/tls/ca.crt -verify_hostname localhost`
    must end with `Verify return code: 0 (ok)` and `TLSv1.3`.
 
+## tls-expiry
+
+**Rule:** a certificate of a TLS endpoint expires in less than 21 days, for 1 hour (warning).
+One alert per endpoint (`instance` label). Source: blackbox_exporter (`docker/observability/blackbox.yml`,
+job `tls-certificates`), which opens a TLS connection to each endpoint and reads the earliest
+`notAfter` of the chain it receives.
+
+The local certificates live 180 days and `docker/tls/new-dev-certs.ps1` renews any that has less
+than 30 days left, so in development this alert means the script has not been run for months.
+
+1. Which certificate: the `instance` label (e.g. `rabbitmq:61614`), or Prometheus
+   `(probe_ssl_earliest_cert_expiry - time()) / 86400` for the days left of every endpoint.
+2. Renew: `.\docker\tls\new-dev-certs.ps1` (only the expiring ones; `-Force` for all).
+3. Reload the services that do not reload by themselves: the backend reloads its certificate on its
+   own (`reload-on-update`); for the containers
+   `docker compose -f docker/compose.yaml up -d --force-recreate --no-deps <service>`
+   (for RabbitMQ also `rabbitmq-secrets`; never Vault without `--no-deps`: it comes back sealed).
+4. The CA itself (`$HOME\.unijourney\pki\ca.crt`) lasts until 2036; when its turn comes every
+   leaf certificate must be issued again.
+
+In production the certificates come from an ACME CA (`docs/https.md`): the alert then means that
+the automatic renewal has failed for three weeks.
+
 ## server-errors
 
 **Rule:** more than 0.1 HTTP 5xx per second over 5 minutes (critical).

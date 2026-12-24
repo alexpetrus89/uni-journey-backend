@@ -161,6 +161,34 @@ services:
       start_period: 10s
     restart: unless-stopped
 
+  blackbox:
+    # Certificate expiry of every TLS endpoint (HTTPS phase D2, blackbox.yml). Scraped by
+    # Prometheus (job tls-certificates); no published port.
+    image: prom/blackbox-exporter:v0.30.0
+    container_name: unijourney-blackbox
+    profiles: [observability]
+    command: ["--config.file=/etc/blackbox/blackbox.yml"]
+    volumes:
+      - ./blackbox.yml:/etc/blackbox/blackbox.yml:ro
+      # only the CA certificate, never the private keys next to it
+      - ../tls/ca.crt:/etc/blackbox/tls/ca.crt:ro
+    # redis: the Redis nodes and Sentinels live on their own network
+    networks: [default, redis]
+    extra_hosts:
+      # the backend on the host (or the app container's published port), as Prometheus reaches it
+      - "host.docker.internal:host-gateway"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 64m
+    logging: *logging
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9115/-/healthy"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
   cadvisor:
     image: gcr.io/cadvisor/cadvisor:v0.55.1
     container_name: unijourney-cadvisor

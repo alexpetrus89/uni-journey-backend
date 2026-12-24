@@ -1,0 +1,33 @@
+# blackbox_exporter (HTTPS phase D2): watches the certificates of every TLS endpoint of the stack.
+# Prometheus asks blackbox:9115/probe?module=<module>&target=<host:port> (job tls-certificates in
+# prometheus.yml); each probe opens a TLS connection like a client would, checks the chain against
+# the dev CA and the name against the SAN, and exports probe_ssl_earliest_cert_expiry: the
+# earliest notAfter of the chain the server sent. Grafana alerts 21 days before it (uj-tls-expiry).
+#
+# A plain TCP connection with TLS on top is enough for every service here, whatever protocol it
+# speaks afterwards (HTTP, Redis, Kafka, STOMP): the certificate is exchanged in the handshake,
+# before any byte of the application protocol. Postgres is the exception: it negotiates TLS
+# inside its own protocol (SSLRequest), so it is not probed here (docs/https.md).
+modules:
+  # Internal hops: TLS 1.3 only, like the services themselves.
+  tls:
+    prober: tcp
+    timeout: 5s
+    tcp:
+      preferred_ip_protocol: ip4
+      tls: true
+      tls_config:
+        ca_file: /etc/blackbox/tls/ca.crt
+        min_version: TLS13
+  # The public edge (nginx 443): TLS 1.2 and 1.3 (Mozilla "intermediate"); its certificate names
+  # localhost only, so the probe asks for that name instead of the container's.
+  tls_edge:
+    prober: tcp
+    timeout: 5s
+    tcp:
+      preferred_ip_protocol: ip4
+      tls: true
+      tls_config:
+        ca_file: /etc/blackbox/tls/ca.crt
+        server_name: localhost
+        min_version: TLS12
