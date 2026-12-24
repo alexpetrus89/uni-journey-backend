@@ -1,5 +1,24 @@
 # Backup and restore
 
+## Objectives
+
+How much data may be lost (RPO, set by how often backups run) and how long a restore may take
+(RTO, known only by measuring it in a drill), per kind of data. Development targets, agreed
+for the local stack; a real university would ask for seconds of RPO (synchronous replica).
+
+| Data | RPO | RTO | How |
+|---|---|---|---|
+| Postgres (accounts, careers, booklets, appeals, audit, outbox) | 24 h today, 5 min after WAL archiving (pgBackRest) | 30 min | `pg_dump` (below); pgBackRest + WAL next |
+| Vault (secrets, AppRoles, DB engine) | 24 h, plus a manual snapshot after every change | 15 min | Raft snapshot (below), drilled with `docker/vault/drill.ps1` |
+| Unseal keys, CA key and passphrase, backup passphrases | not backed up: kept | - | password manager + an offline copy, never only in Vault |
+| Redis, Kafka, RabbitMQ, Loki/Prometheus/Tempo | none (state is rebuilt or replayed from Postgres) | 0 | replication is not backup; dashboards and alerts are code |
+
+Order after losing everything: **Vault first, then Postgres.** Postgres' bootstrap credentials and
+the backend's database users come from Vault; Postgres restored first cannot be reached by anyone.
+
+The "no successful backup" alerts (`uj-backup-postgres-stale`, `uj-backup-vault-stale`, runbook
+`alerts.md#backup-stale`) watch both jobs: a backup nobody checks is a backup that silently stopped.
+
 ## What is backed up
 
 | Data | How | Where | Kept |
@@ -70,6 +89,18 @@ docker restart unijourney-vault-proxy   # its token may not exist in the restore
 
 `-force` is needed when the snapshot comes from another Vault (a new volume, another machine); the
 keys to unseal are then the ones of the Vault that took the snapshot.
+
+### Drill (do it monthly, and after changing the unseal keys)
+
+```powershell
+.\docker\vault\drill.ps1                       # newest snapshot in .\backups\vault
+.\docker\vault\drill.ps1 -Snapshot .\backups\vault\vault-20261215T020000Z.snap
+```
+
+The snapshot is restored into a throwaway Vault (own volume, no network, no TLS), which then asks
+for **your** unseal keys: `Sealed: false` proves that this snapshot opens with the keys you keep,
+the only proof that Vault comes back after a disaster. The time printed at the end is Vault's
+measured RTO. The real Vault is not touched; the throwaway one is removed at the end.
 
 The audit log (`setup-vault-operations.ps1`) goes to the Vault container's output, hence to Loki:
 `{container="unijourney-vault"}` in Grafana Explore shows who read what (secrets appear as HMACs).

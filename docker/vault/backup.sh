@@ -8,7 +8,7 @@
 #
 # A snapshot is encrypted by Vault's barrier: it is useless without the unseal keys, and the unseal
 # keys alone are useless without a snapshot. Keep both, in different places. Restore:
-# docs/runbooks/vault-backup-and-restore.md.
+# docs/runbooks/backup-and-restore.md (section "Vault"); drill: docker/vault/drill.ps1.
 set -eu
 
 export VAULT_ADDR="${VAULT_ADDR:-https://vault:8200}"

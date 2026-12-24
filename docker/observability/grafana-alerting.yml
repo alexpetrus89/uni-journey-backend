@@ -681,3 +681,91 @@ groups:
             type: gt
             params:
             - 0
+  - uid: uj-backup-postgres-stale
+    title: No Postgres backup for over a day
+    condition: C
+    for: 10m
+    # a dead man's switch: silence is the failure (job stopped, container gone, every run FAILED),
+    # so no data means alerting. The job runs at start and every 24 h; 26 h leaves room for a slow run.
+    noDataState: Alerting
+    execErrState: Error
+    annotations:
+      summary: 'No "backup: done" line from unijourney-postgres-backup in the last 26 hours, so the Postgres RPO is no longer met'
+      runbook_url: docs/runbooks/alerts.md#backup-stale
+    labels:
+      severity: critical
+      service: backup
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 93600
+        to: 0
+      datasourceUid: Loki
+      model:
+        refId: A
+        expr: 'sum(count_over_time({container="unijourney-postgres-backup"} |= "backup: done" [26h]))'
+        queryType: instant
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: lt
+            params:
+            - 1
+  - uid: uj-backup-vault-stale
+    title: No Vault backup for over a day
+    condition: C
+    for: 10m
+    # a dead man's switch: silence is the failure (job stopped, container gone, every run FAILED),
+    # so no data means alerting. The job runs at start and every 24 h; 26 h leaves room for a slow run.
+    noDataState: Alerting
+    execErrState: Error
+    annotations:
+      summary: 'No "backup: done" line from unijourney-vault-backup in the last 26 hours, so the Vault RPO is no longer met'
+      runbook_url: docs/runbooks/alerts.md#backup-stale
+    labels:
+      severity: critical
+      service: backup
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 93600
+        to: 0
+      datasourceUid: Loki
+      model:
+        refId: A
+        expr: 'sum(count_over_time({container="unijourney-vault-backup"} |= "backup: done" [26h]))'
+        queryType: instant
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: lt
+            params:
+            - 1
