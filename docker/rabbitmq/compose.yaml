@@ -42,23 +42,33 @@ services:
     logging: *logging
     # The node name (rabbit@<hostname>) names the data directory: keep the hostname fixed.
     hostname: rabbitmq
+    # TLS (HTTPS phase C5): tls-entrypoint.sh copies the key to the tmpfs below for the rabbitmq
+    # user, then starts the image's own entrypoint.
+    entrypoint: ["/bin/sh", "/scripts/tls-entrypoint.sh"]
+    tmpfs:
+      - /run/rabbitmq-tls:mode=0700
     environment:
       # Read the .conf files rendered by rabbitmq-secrets instead of /etc/rabbitmq/conf.d
       # (whose image defaults would create the guest user).
       RABBITMQ_CONFIG_FILES: /etc/rabbitmq/unijourney.d
     ports:
-      - "127.0.0.1:61613:61613"   # STOMP, for the backend running on the host
-      # The management UI (15672) is reached through nginx at /observability/rabbitmq/ (admins
-      # only); 5672 (AMQP) and 15692 (Prometheus metrics) stay inside the Compose network too.
+      - "127.0.0.1:61614:61614"   # STOMP over TLS, for the backend running on the host
+      # The management UI (15671, TLS) is reached through nginx at /observability/rabbitmq/
+      # (admins only); Prometheus metrics (15691, TLS) stay inside the Compose network. No AMQP.
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
       - rabbitmq_config:/etc/rabbitmq/unijourney.d:ro
       - ./enabled_plugins:/etc/rabbitmq/enabled_plugins:ro
+      # only RabbitMQ's own certificate and key, and the CA, never the rest of docker/tls
+      - ../tls/rabbitmq.crt:/tls/tls.crt:ro
+      - ../tls/rabbitmq.key:/tls/tls.key:ro
+      - ../tls/ca.crt:/tls/ca.crt:ro
+      - ./tls-entrypoint.sh:/scripts/tls-entrypoint.sh:ro
     depends_on:
       rabbitmq-secrets:
         condition: service_completed_successfully
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_listener", "61613"]
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_listener", "61614"]
       interval: 10s
       timeout: 10s
       retries: 10
