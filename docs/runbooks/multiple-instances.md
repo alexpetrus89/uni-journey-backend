@@ -24,6 +24,10 @@ to it may run on another one. With `app.websocket.broker=relay` (the default):
    instances. A user no instance knows yet goes to `/topic/unresolved-user-destination`, where
    every instance tries to deliver it locally.
 
+Every STOMP connection is TLS 1.3 (port 61614, SSL bundle `rabbitmq` of profile `tls`): each
+instance checks RabbitMQ's certificate against the dev CA and its name, so a second instance needs
+`docker/tls/ca.crt` like the first.
+
 `app.websocket.broker=simple` (env `WEBSOCKET_BROKER=simple`) keeps Spring's in-memory broker:
 correct for exactly one instance (the e2e workflow uses it).
 
