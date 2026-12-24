@@ -44,6 +44,39 @@ scrape_configs:
   static_configs:
   - targets: [ 'host.docker.internal:8082' ]
 
+# Certificates of every TLS endpoint, probed through blackbox (blackbox.yml): the exporter opens a
+# TLS connection to each target and reports when its certificate expires (alert uj-tls-expiry).
+# Postgres is missing on purpose: it starts TLS inside its own protocol, which a TCP probe cannot.
+- job_name: tls-certificates
+  metrics_path: /probe
+  params:
+    module: [ tls ]
+  static_configs:
+  - targets:
+    - host.docker.internal:8081   # backend API
+    - host.docker.internal:8082   # backend actuator
+    - vault:8200
+    - redis-1:6379
+    - redis-2:6379
+    - redis-3:6379
+    - sentinel-1:26379
+    - sentinel-2:26379
+    - sentinel-3:26379
+    - kafka:9092
+    - rabbitmq:61614
+    - rabbitmq:15671
+    - rabbitmq:15691
+  - targets: [ 'nginx:443' ]
+    labels:
+      __param_module: tls_edge
+  relabel_configs:
+  - source_labels: [ __address__ ]
+    target_label: __param_target
+  - source_labels: [ __param_target ]
+    target_label: instance
+  - target_label: __address__
+    replacement: blackbox:9115
+
 # The observability stack watches itself too: a silent Loki, Alloy or Tempo would otherwise
 # look like "no errors" on the dashboards. Alerts: grafana-alerting.yml (uj-observability-*).
 - job_name: prometheus

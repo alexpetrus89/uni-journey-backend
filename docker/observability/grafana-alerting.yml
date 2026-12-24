@@ -175,6 +175,50 @@ groups:
             type: lt
             params:
             - 1
+  - uid: uj-tls-expiry
+    title: TLS certificate expiring
+    condition: C
+    for: 1h
+    # no probe answered (stack starting, backend not running): nothing to say about expiry
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: A TLS certificate expires in less than 21 days (one alert per endpoint)
+      runbook_url: docs/runbooks/alerts.md#tls-expiry
+    labels:
+      severity: warning
+      service: tls
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: Prometheus
+      model:
+        refId: A
+        # days left before the earliest notAfter of each endpoint's chain (blackbox.yml)
+        expr: min by (instance) ((probe_ssl_earliest_cert_expiry{job="tls-certificates"} - time()) / 86400)
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: lt
+            params:
+            - 21
   - uid: uj-http-5xx
     title: Server errors
     condition: C
