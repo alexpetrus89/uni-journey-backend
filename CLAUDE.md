@@ -44,7 +44,8 @@ Tests (`src/test/java`):
   failover with the real templates and entrypoints and the backend connection built from
   `application-redis-sentinel.properties`; both over TLS, certificates from the throwaway CA `TestPki`),
   Postgres (`UserFailedLoginIntegrationTest`), RabbitMQ (`StompRelayMultiInstanceIntegrationTest`:
-  two Spring instances share one broker), Kafka (`KafkaClusterFailoverIntegrationTest`: a 3-node
+  two Spring instances share one broker over TLS, started by the real `tls-entrypoint.sh` and
+  `rabbitmq.conf.ctmpl`; plain client, foreign CA and wrong host name are refused), Kafka (`KafkaClusterFailoverIntegrationTest`: a 3-node
   KRaft cluster over TLS started by the real `tls-entrypoint.sh` loses a partition leader, acks=all
   writes go on; the clients are built from `application.properties` + `application-tls.properties`).
 - `architecture/EndpointAccessMappingTest` fails when a controller endpoint is missing from
@@ -138,7 +139,11 @@ Delivery is outbox/inbox + Kafka, not direct in-process publishing:
    `infrastructure/websocket/UniJourneyWebSocketConfig`), so it works across backend instances;
    `simple` is the in-memory broker for a single instance. RabbitMQ's user comes from Vault
    (`secret/uni-journey/rabbitmq`, `docker/vault/setup-rabbitmq.ps1`). Running several instances:
-   `docs/runbooks/multiple-instances.md`.
+   `docs/runbooks/multiple-instances.md`. RabbitMQ is TLS 1.3 only (no AMQP, no plain-text port):
+   STOMP 61614, management 15671 (nginx verifies it), metrics 15691; certificate `rabbitmq` from
+   `docker/tls`, key copied for the rabbitmq user on a tmpfs by `docker/rabbitmq/tls-entrypoint.sh`.
+   With profile `tls` the relay uses the SSL bundle `rabbitmq` (`app.websocket.relay.ssl-bundle`,
+   host name checked); without TLS: `RABBITMQ_SSL_BUNDLE=` and `RABBITMQ_STOMP_PORT=61613`.
 
 ### Security / authorization
 

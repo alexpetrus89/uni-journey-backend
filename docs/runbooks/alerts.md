@@ -70,7 +70,14 @@ next page load. The rest of the application works.
 2. Management UI http://localhost/observability/rabbitmq/ (admins; System → Message broker in the app): connections (one per open browser session plus one
    "system" connection per backend instance), memory and disk alarms.
 3. Backend logs: `StompBrokerRelayMessageHandler` reports `BrokerAvailabilityEvent[available=false]`
-   and reconnects every few seconds by itself.
+   and reconnects every few seconds by itself. A TLS problem shows up there as an
+   `SSLHandshakeException`: "PKIX path validation failed" = the certificate is not from the dev
+   CA, "No subject alternative names matching" = the host name (`RABBITMQ_HOST`) is not in it;
+   "BOOT FAILED ... keyfile invalid" in RabbitMQ's own log = `docker/tls/rabbitmq.key` missing
+   (run `docker/tls/new-dev-certs.ps1`).
+4. Check the TLS listener from the host:
+   `openssl s_client -connect localhost:61614 -CAfile docker/tls/ca.crt -verify_hostname localhost`
+   must end with `Verify return code: 0 (ok)` and `TLSv1.3`.
 
 ## server-errors
 

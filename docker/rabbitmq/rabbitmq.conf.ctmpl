@@ -15,11 +15,38 @@ default_permissions.write = .*
 # user without tags and keep an administrator apart.
 default_user_tags.administrator = true
 
-listeners.tcp.default = 5672
-stomp.listeners.tcp.1 = 61613
-management.tcp.port = 15672
-# The UI is reached through nginx at http://localhost/observability/rabbitmq/ (admins only)
+# TLS only (HTTPS phase C5): no plain-text listener at all. The certificate is `rabbitmq` from
+# docker/tls (new-dev-certs.ps1); the key is a copy made readable by the rabbitmq user only, on a
+# tmpfs, by docker/rabbitmq/tls-entrypoint.sh. TLS 1.3 only, as on every other internal hop. No
+# client certificate is asked for (verify_none): the clients authenticate with their user and
+# password, which now travel encrypted. Mutual TLS is a later step.
+ssl_options.cacertfile = /tls/ca.crt
+ssl_options.certfile = /tls/tls.crt
+ssl_options.keyfile = /run/rabbitmq-tls/tls.key
+ssl_options.versions.1 = tlsv1.3
+ssl_options.verify = verify_none
+ssl_options.fail_if_no_peer_cert = false
+
+# AMQP is not used by UniJourney (the backend speaks STOMP only): no listener at all.
+listeners.tcp = none
+# STOMP for the backend's broker relay: 61614 over TLS (the plugin's conventional TLS port).
+stomp.listeners.tcp = none
+stomp.listeners.ssl.1 = 61614
+
+# Management UI and HTTP API over TLS on 15671 (nginx verifies it, name "rabbitmq").
+# The UI is reached through nginx at https://localhost/observability/rabbitmq/ (admins only)
+management.ssl.port = 15671
+management.ssl.cacertfile = /tls/ca.crt
+management.ssl.certfile = /tls/tls.crt
+management.ssl.keyfile = /run/rabbitmq-tls/tls.key
+management.ssl.versions.1 = tlsv1.3
 management.path_prefix = /observability/rabbitmq
-prometheus.tcp.port = 15692
+
+# Prometheus metrics over TLS on 15691 (Prometheus verifies it with the dev CA).
+prometheus.ssl.port = 15691
+prometheus.ssl.cacertfile = /tls/ca.crt
+prometheus.ssl.certfile = /tls/tls.crt
+prometheus.ssl.keyfile = /run/rabbitmq-tls/tls.key
+prometheus.ssl.versions.1 = tlsv1.3
 # One metric series per queue/connection would explode with one queue per browser session.
 prometheus.return_per_object_metrics = false

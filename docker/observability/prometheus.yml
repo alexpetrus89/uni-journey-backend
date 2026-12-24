@@ -27,9 +27,13 @@ scrape_configs:
   - target_label: __address__
     replacement: redis-exporter:9121
 
+# RabbitMQ serves its metrics over TLS only (15691); "rabbitmq" is in its certificate's SAN.
 - job_name: rabbitmq
+  scheme: https
+  tls_config:
+    ca_file: /etc/prometheus/tls/ca.crt
   static_configs:
-  - targets: [ 'rabbitmq:15692' ]
+  - targets: [ 'rabbitmq:15691' ]
 
 - job_name: spring-boot-actuator
   metrics_path: /actuator/prometheus

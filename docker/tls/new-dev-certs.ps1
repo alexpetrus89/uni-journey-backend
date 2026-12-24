@@ -38,6 +38,8 @@ $Certificates = [ordered]@{
     'redis-sentinel'    = @{ San = 'DNS:sentinel-1, DNS:sentinel-2, DNS:sentinel-3, DNS:unijourney-sentinel-1, DNS:unijourney-sentinel-2, DNS:unijourney-sentinel-3, DNS:localhost, IP:127.0.0.1, IP:172.29.83.21, IP:172.29.83.22, IP:172.29.83.23'; Usage = 'serverAuth' }
     # Every Kafka node, single or cluster (start.ps1 -HA): the nodes check each other's names too.
     kafka               = @{ San = 'DNS:kafka, DNS:kafka-2, DNS:kafka-3, DNS:unijourney-kafka, DNS:unijourney-kafka-2, DNS:unijourney-kafka-3, DNS:localhost, IP:127.0.0.1'; Usage = 'serverAuth' }
+    # STOMP (broker relay), management UI and metrics of RabbitMQ (HTTPS phase C5).
+    rabbitmq            = @{ San = 'DNS:rabbitmq, DNS:unijourney-rabbitmq, DNS:localhost, IP:127.0.0.1'; Usage = 'serverAuth' }
     vault               = @{ San = 'DNS:vault, DNS:unijourney-vault, DNS:localhost, IP:127.0.0.1'; Usage = 'serverAuth' }
     'vault-proxy'       = @{ San = 'DNS:vault-proxy, DNS:unijourney-vault-proxy, DNS:localhost, IP:127.0.0.1'; Usage = 'serverAuth' }
     # The backend's identity towards Vault Proxy (HTTPS phase C1.3). Java reads it from a PKCS#12

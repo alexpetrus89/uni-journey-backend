@@ -37,7 +37,7 @@
     {
       "name": "app.websocket.relay.port",
       "type": "java.lang.Integer",
-      "description": "Port of the RabbitMQ STOMP plugin (broker 'relay').",
+      "description": "Port of the RabbitMQ STOMP plugin (broker 'relay'): 61613 plain, 61614 over TLS (profile tls).",
       "defaultValue": 61613
     },
     {
@@ -56,6 +56,12 @@
       "name": "app.websocket.relay.passcode",
       "type": "java.lang.String",
       "description": "Password of the RabbitMQ STOMP relay user, from Vault (secret/uni-journey/rabbitmq).",
+      "defaultValue": ""
+    },
+    {
+      "name": "app.websocket.relay.ssl-bundle",
+      "type": "java.lang.String",
+      "description": "SSL bundle (spring.ssl.bundle.*) for STOMP over TLS to RabbitMQ; empty = plain TCP. Profile tls sets 'rabbitmq'.",
       "defaultValue": ""
     },
     {

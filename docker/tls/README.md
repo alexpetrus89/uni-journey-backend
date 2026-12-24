@@ -17,6 +17,7 @@ into the repository. Each container mounts only the files it needs.
 | `redis.crt`, `.key`     | server, `redis-1..3`, `unijourney-redis-1..3`, `localhost`, `127.0.0.1`, `172.29.83.11..13` | the three Redis nodes (one identity: Sentinel may promote any) |
 | `redis-sentinel.crt`, `.key` | server, `sentinel-1..3`, `unijourney-sentinel-1..3`, `localhost`, `127.0.0.1`, `172.29.83.21..23` | the three Sentinels |
 | `kafka.crt`, `.key`     | server, `kafka`, `kafka-2`, `kafka-3`, `unijourney-kafka(-2,-3)`, `localhost`, `127.0.0.1` | every Kafka node (key store built on a tmpfs by `docker/kafka/tls-entrypoint.sh`) |
+| `rabbitmq.crt`, `.key`  | server, `rabbitmq`, `unijourney-rabbitmq`, `localhost`, `127.0.0.1`        | RabbitMQ: STOMP 61614, management 15671, metrics 15691 (key copied with mode 0600 by `docker/rabbitmq/tls-entrypoint.sh`) |
 
 Server certificates carry the extended key usage `serverAuth`, the client one `clientAuth`: a
 server certificate is not accepted where a client one is required. The private keys are not
