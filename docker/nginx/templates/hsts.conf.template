@@ -1,0 +1,14 @@
+# Rendered by the nginx image at start (envsubst) into /etc/nginx/conf.d/hsts.conf (HTTPS phase D1).
+# The Strict-Transport-Security policy of security-headers.conf, chosen per deployment (NGINX_HSTS):
+#
+#   local stack (default)   max-age=300
+#       short on purpose: HSTS binds the whole host name, and "localhost" also serves the dev
+#       server (:4200), Vault, Grafana...; five minutes undoes a mistake quickly.
+#   production              max-age=63072000; includeSubDomains; preload
+#       two years, every subdomain; "preload" only on a public domain submitted to
+#       hstspreload.org, and only once every subdomain serves HTTPS (docs/https.md).
+#
+# An empty value sends no header at all (nginx skips an add_header whose value is empty).
+map $host $hsts_policy {
+    default "${NGINX_HSTS}";
+}

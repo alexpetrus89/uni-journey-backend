@@ -108,6 +108,7 @@ jobs:
           for upstream in "host.docker.internal:8081|" "backend:8081|resolve"; do
             docker run --rm --add-host host.docker.internal:127.0.0.1 \
               -e BACKEND_UPSTREAM="${upstream%%|*}" -e BACKEND_UPSTREAM_OPTIONS="${upstream#*|}" \
+              -e NGINX_HSTS="max-age=300" \
               -v "$PWD/docker/nginx/nginx.conf:/etc/nginx/nginx.conf:ro" \
               -v "$PWD/docker/nginx/security-headers.conf:/etc/nginx/security-headers.conf:ro" \
               -v "$PWD/docker/nginx/proxy-headers.conf:/etc/nginx/proxy-headers.conf:ro" \
