@@ -1,4 +1,4 @@
-package com.alex.unijourneybackend.infrastructure.cache.redis;
+package com.alex.unijourneybackend.testsupport.tls;
 
 import java.io.IOException;
 import java.io.StringWriter;
@@ -40,8 +40,9 @@ import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
  * A throwaway certificate authority for the TLS integration tests, the same shape as the dev CA of
  * docker/tls/new-dev-certs.ps1 (EC P-256, ECDSA-SHA256, CA limited to path length 0, leaf
  * certificates with serverAuth only). It lives for one test run, in memory: no file, no password.
+ * Shared by the TLS integration tests of Redis and Kafka.
  */
-final class TestPki {
+public final class TestPki {
 
     private static final Duration VALIDITY = Duration.ofHours(1);
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -50,9 +51,9 @@ final class TestPki {
     private final X509Certificate caCertificate;
 
     /** A leaf certificate and its private key (unencrypted PKCS#8), both PEM. */
-    record Issued(String certificatePem, String privateKeyPem) {}
+    public record Issued(String certificatePem, String privateKeyPem) {}
 
-    TestPki() {
+    public TestPki() {
         try {
             caKeys = newKeyPair();
             X500Name ca = new X500Name("CN=UniJourney test CA");
@@ -66,7 +67,7 @@ final class TestPki {
     }
 
     /** A server certificate for these names: {@code DNS:...} or {@code IP:...}. */
-    Issued issue(String commonName, List<String> subjectAltNames) {
+    public Issued issue(String commonName, List<String> subjectAltNames) {
         try {
             KeyPair keys = newKeyPair();
             GeneralName[] names = subjectAltNames.stream().map(TestPki::generalName).toArray(GeneralName[]::new);
@@ -82,12 +83,12 @@ final class TestPki {
         }
     }
 
-    String caCertificatePem() {
+    public String caCertificatePem() {
         return pem(caCertificate);
     }
 
     /** Trusts this CA only: what a client verifying the servers needs. */
-    TrustManagerFactory trustManagerFactory() {
+    public TrustManagerFactory trustManagerFactory() {
         try {
             KeyStore trustStore = KeyStore.getInstance(KeyStore.getDefaultType());
             trustStore.load(null, null);

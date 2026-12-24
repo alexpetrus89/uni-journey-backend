@@ -27,6 +27,8 @@ import com.github.dockerjava.api.model.Network.Ipam;
 import io.lettuce.core.ClientOptions;
 import io.lettuce.core.SslOptions;
 
+import com.alex.unijourneybackend.testsupport.tls.TestPki;
+
 /**
  * Redis nodes and sentinels for tests, built from the real files of docker/redis: the Vault
  * templates (rendered here the way the Vault Agent renders them, with test passwords) and the

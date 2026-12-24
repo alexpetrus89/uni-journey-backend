@@ -8,6 +8,11 @@
 # variables below (set by start.ps1 -HA, defaults = single node) turn kafka into the cluster's first
 # node. Each topology keeps its own volumes: a KRaft node formatted for one quorum cannot join another.
 # Runbook: docs/runbooks/kafka-ha.md.
+#
+# TLS on every listener (TLS 1.3, HTTPS phase C4): clients, replication between brokers and the KRaft
+# quorum. One certificate for every node ("kafka", docker/tls/new-dev-certs.ps1), whose SAN holds all
+# the nodes' names, localhost and 127.0.0.1: the nodes are interchangeable, like the Redis ones.
+# No client certificates yet: TLS here hides and protects the traffic and proves the broker's identity.
 
 # Logs: "local" driver, rotated (Docker's default json-file never is). Repeated in every compose
 # file: YAML anchors do not cross files.
@@ -17,6 +22,16 @@ x-logging: &logging
     max-size: "10m"
     max-file: "3"
 
+# What every node mounts for TLS (anchors, as a list cannot be merged): only its own files, never the
+# rest of docker/tls. A missing source would be created as an empty directory, so the certificate
+# must exist first (docker/tls/new-dev-certs.ps1).
+x-kafka-tls-mounts:
+  - &kafka-tls-crt ../tls/kafka.crt:/tls/tls.crt:ro
+  - &kafka-tls-key ../tls/kafka.key:/tls/tls.key:ro
+  - &kafka-tls-ca ../tls/ca.crt:/tls/ca.crt:ro
+  - &kafka-tls-entrypoint ./tls-entrypoint.sh:/scripts/tls-entrypoint.sh:ro
+  - &kafka-tls-client ./client-ssl.properties:/etc/kafka/client-ssl.properties:ro
+
 x-kafka-node: &kafka-node
   image: apache/kafka:4.3.1
   # 512 MB of heap (the image's default is 1 GB) inside a 1 GB container: the rest is page cache and
@@ -25,8 +40,14 @@ x-kafka-node: &kafka-node
   security_opt:
     - no-new-privileges:true
   logging: *logging
+  # tls-entrypoint.sh builds the PEM key store on this tmpfs as root, then runs the image's own start
+  # script as appuser (uid 1000)
+  user: root
+  entrypoint: ["/bin/sh", "/scripts/tls-entrypoint.sh"]
+  tmpfs:
+    - /run/kafka-tls:uid=1000,gid=1000,mode=0700
   healthcheck:
-    test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+    test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 --command-config /etc/kafka/client-ssl.properties > /dev/null 2>&1"]
     interval: 10s
     timeout: 15s
     retries: 10
@@ -38,13 +59,26 @@ x-kafka-env: &kafka-env
   CLUSTER_ID: 5L6g3nShT-eMCtK--X86sw
   KAFKA_HEAP_OPTS: -Xms512m -Xmx512m
   KAFKA_PROCESS_ROLES: broker,controller
-  # PLAINTEXT      -> other containers (kafka:9092, kafka-2:9092, ...)
-  # PLAINTEXT_HOST -> Spring Boot running on the host (localhost:29092, 29093, 29094)
-  KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,PLAINTEXT_HOST://:29092
-  KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+  # INTERNAL   -> other containers and the other brokers (kafka:9092, kafka-2:9092, ...)
+  # HOST       -> Spring Boot running on the host (localhost:29092, 29093, 29094)
+  # CONTROLLER -> the KRaft quorum (kafka:9093, ...)
+  # All three speak SSL (TLS). The names are not "SSL": the image's start script expects a JKS
+  # key store with passwords for listeners called SSL, and this one is PEM, without passwords.
+  KAFKA_LISTENERS: INTERNAL://:9092,CONTROLLER://:9093,HOST://:29092
+  KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:SSL,INTERNAL:SSL,HOST:SSL
   KAFKA_CONTROLLER_QUORUM_VOTERS: ${KAFKA_QUORUM_VOTERS:-1@kafka:9093}
   KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
-  KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+  KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+  # The server side: the key store tls-entrypoint.sh writes. The client side, when a broker talks to
+  # another broker or to a controller: the dev CA, and the peer's name checked against its SAN
+  # (ssl.endpoint.identification.algorithm defaults to https). The key has no password: like every
+  # PEM key in docker/tls, it is protected by who can read the file.
+  KAFKA_SSL_KEYSTORE_TYPE: PEM
+  KAFKA_SSL_KEYSTORE_LOCATION: /run/kafka-tls/keystore.pem
+  KAFKA_SSL_TRUSTSTORE_TYPE: PEM
+  KAFKA_SSL_TRUSTSTORE_LOCATION: /tls/ca.crt
+  KAFKA_SSL_PROTOCOL: TLSv1.3
+  KAFKA_SSL_ENABLED_PROTOCOLS: TLSv1.3
   # internal topics (consumer offsets, transactions) and topics created without explicit settings
   KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: ${KAFKA_REPLICATION_FACTOR:-1}
   KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: ${KAFKA_REPLICATION_FACTOR:-1}
@@ -61,13 +95,18 @@ services:
     environment:
       <<: *kafka-env
       KAFKA_NODE_ID: 1
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:29092
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,HOST://localhost:29092
     ports:
       # Only the host listener is published: kafka:9092 is advertised with a
       # container hostname and is unusable from the host anyway.
       - "127.0.0.1:29092:29092"
     volumes:
       - kafka_data:/var/lib/kafka/data
+      - *kafka-tls-crt
+      - *kafka-tls-key
+      - *kafka-tls-ca
+      - *kafka-tls-entrypoint
+      - *kafka-tls-client
 
   kafka-2:
     <<: *kafka-node
@@ -76,11 +115,16 @@ services:
     environment:
       <<: *kafka-env
       KAFKA_NODE_ID: 2
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka-2:9092,PLAINTEXT_HOST://localhost:29093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka-2:9092,HOST://localhost:29093
     ports:
       - "127.0.0.1:29093:29092"
     volumes:
       - kafka_2_data:/var/lib/kafka/data
+      - *kafka-tls-crt
+      - *kafka-tls-key
+      - *kafka-tls-ca
+      - *kafka-tls-entrypoint
+      - *kafka-tls-client
 
   kafka-3:
     <<: *kafka-node
@@ -89,11 +133,16 @@ services:
     environment:
       <<: *kafka-env
       KAFKA_NODE_ID: 3
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka-3:9092,PLAINTEXT_HOST://localhost:29094
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka-3:9092,HOST://localhost:29094
     ports:
       - "127.0.0.1:29094:29092"
     volumes:
       - kafka_3_data:/var/lib/kafka/data
+      - *kafka-tls-crt
+      - *kafka-tls-key
+      - *kafka-tls-ca
+      - *kafka-tls-entrypoint
+      - *kafka-tls-client
 
   kafka-ui:
     # provectuslabs/kafka-ui is no longer maintained; kafbat/kafka-ui is its maintained fork.
@@ -102,6 +151,11 @@ services:
     environment:
       KAFKA_CLUSTERS_0_NAME: unijourney
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: ${KAFKA_INTERNAL_BOOTSTRAP:-kafka:9092}
+      # TLS 1.3 to the brokers, trusting the dev CA only (the brokers' names are checked too)
+      KAFKA_CLUSTERS_0_PROPERTIES_SECURITY_PROTOCOL: SSL
+      KAFKA_CLUSTERS_0_PROPERTIES_SSL_TRUSTSTORE_TYPE: PEM
+      KAFKA_CLUSTERS_0_PROPERTIES_SSL_TRUSTSTORE_LOCATION: /tls/ca.crt
+      KAFKA_CLUSTERS_0_PROPERTIES_SSL_ENABLED_PROTOCOLS: TLSv1.3
       # Served under the prefix nginx proxies unchanged (http://localhost/observability/kafka/).
       SERVER_SERVLET_CONTEXT_PATH: /observability/kafka
       # the JVM sizes its heap from the container limit below
@@ -112,6 +166,8 @@ services:
       - no-new-privileges:true
     mem_limit: 512m
     logging: *logging
+    volumes:
+      - *kafka-tls-ca
     depends_on:
       kafka:
         condition: service_healthy
