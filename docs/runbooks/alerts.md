@@ -221,9 +221,9 @@ Alloy retries a failed push for a while, then gives up: those lines are lost for
 
 ## backup-stale
 
-**Rules:** `uj-backup-postgres-stale` and `uj-backup-vault-stale`: no `backup: done` line from
-`unijourney-postgres-backup` / `unijourney-vault-backup` in Loki for 26 hours, for 10 minutes
-(critical). No data fires them too: these are dead man's switches, silence is the failure.
+**Rules:** `uj-backup-postgres-stale`, `uj-backup-vault-stale` and `uj-backup-pgbackrest-stale`:
+no `backup: done` line from `unijourney-postgres-backup` / `unijourney-vault-backup`, or no
+`pgbackrest: done` from `unijourney-pgbackrest`, in Loki for 26 hours, for 10 minutes (critical). No data fires them too: these are dead man's switches, silence is the failure.
 
 Both jobs run once at start and then every 24 hours, so a healthy stack always has one line in the
 window. Users notice nothing, which is exactly why it matters: the next restore would lose more
@@ -238,4 +238,24 @@ than the RPO in [backup-and-restore.md](backup-and-restore.md#objectives).
    backup may be fine and only its log missing. `Get-ChildItem .\backups\postgres` shows the newest
    dump either way.
 4. Once fixed, run one by hand instead of waiting a day: `docker restart unijourney-postgres-backup`
-   (the job backs up at start).
+   (the job backs up at start); for pgBackRest
+   `docker exec unijourney-pgbackrest sh /usr/local/bin/pgbackrest.sh --type=diff backup`.
+
+## wal-archive-failing
+
+**Rule:** `uj-wal-archive-failing`: `archive command failed` in the `unijourney-postgres` log in the
+last 15 minutes, for 15 minutes (critical).
+
+Postgres hands every finished WAL segment to `pgbackrest archive-push` and retries every minute
+until it succeeds. While it fails, point-in-time recovery stops at the last archived segment, and
+the segments wait in `pg_wal`: past `archive-push-queue-max` (1 GiB, `pgbackrest.conf`)
+pgBackRest drops them to keep the database up, and the PITR chain is broken until the next full.
+
+1. `docker logs unijourney-postgres --since 30m | Select-String -Context 0,3 "archive"`: the
+   pgBackRest error after `archive command failed` (repository not writable, disk full, stanza
+   missing).
+2. `docker exec unijourney-pgbackrest sh /usr/local/bin/pgbackrest.sh check`: end-to-end test;
+   a missing stanza is created again by `docker restart unijourney-pgbackrest`.
+3. Once it works, `select last_archived_wal, last_failed_wal from pg_stat_archiver;` shows the
+   archive catching up, then take a full backup (backup-and-restore.md, PITR section) if WAL was
+   dropped.
