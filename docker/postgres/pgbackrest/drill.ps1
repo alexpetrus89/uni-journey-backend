@@ -133,13 +133,13 @@ try {
         ForEach-Object { "  $($_.Line)" }
     Write-Host ''
     if ((Invoke-Sql "select to_regclass('auth.users') is not null") -eq 't') {
-        Invoke-Sql @"
+        (Invoke-Sql @"
 select 'accounts: ' || count(*) from auth.users
 union all select 'students: ' || count(*) from people.students
 union all select 'courses: ' || count(*) from academic.courses
 union all select 'audit records: ' || count(*) from audit.audit_event
 union all select 'newest audit record: ' || coalesce(max(occurred_at)::text, '-') from audit.audit_event
-"@ -split "`n" | ForEach-Object { "  $_" }
+"@) -split "`n" | ForEach-Object { "  $_" }
     } else {
         Write-Host "  (no UniJourney tables in $Database)"
     }
