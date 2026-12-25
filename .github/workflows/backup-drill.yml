@@ -1,0 +1,44 @@
+name: Backup drill
+
+# Point-in-time recovery of the backup chain, end to end (docker/postgres/pgbackrest/pitr-test.sh):
+# the real image and pgbackrest.conf archive WAL, back up, lose a table, and drill.ps1 must bring
+# it back. Protects the procedure (an image upgrade that loses pgBackRest, a renamed option); the
+# monthly drill on the real data protects the data (docs/runbooks/restore-drills.md).
+on:
+  pull_request:
+    paths:
+      - 'docker/postgres/**'
+      - 'docker/backup/**'
+      - '.github/workflows/backup-drill.yml'
+  push:
+    branches: [main, uni-journey-backend-v2]
+    paths:
+      - 'docker/postgres/**'
+      - 'docker/backup/**'
+      - '.github/workflows/backup-drill.yml'
+  # once a month even without changes: a new postgres:16 alpine patch or pgBackRest package
+  schedule:
+    - cron: '0 4 1 * *'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  pitr:
+    name: Point-in-time recovery
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the Postgres + pgBackRest image
+        run: docker build -t unijourney/postgres:16-pgbackrest docker/postgres
+
+      # pwsh is preinstalled on the GitHub Ubuntu runners
+      - name: Backup, mistake, point-in-time recovery
+        run: docker/postgres/pgbackrest/pitr-test.sh

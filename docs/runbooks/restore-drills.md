@@ -1,0 +1,25 @@
+# Restore drills
+
+A backup that was never restored is not a backup. This register is the evidence that restores are
+tested regularly (GDPR art. 32(1)(c)-(d)) and shows whether the measured RTO is getting worse.
+Objectives: [backup-and-restore.md](backup-and-restore.md#objectives).
+
+## Schedule
+
+| Drill | Command | How often |
+|---|---|---|
+| Logical dump | `.\docker\postgres\restore.ps1` | monthly |
+| pgBackRest, local repository | `.\docker\postgres\pgbackrest\drill.ps1` | monthly |
+| pgBackRest, off-site copy | `.\docker\postgres\pgbackrest\drill.ps1 -Repo 2` | quarterly |
+| Vault snapshot | `.\docker\vault\drill.ps1` | quarterly |
+| Point-in-time recovery of the procedure | CI workflow *Backup drill* (`pitr-test.sh`) | every change to `docker/postgres/**` or `docker/backup/**`, and monthly |
+
+The drill scripts print the line to add below. *Duration* is the machine time (restore + WAL
+replay + checks); the real RTO adds the time to notice, decide and switch the backend over.
+
+## Register
+
+| Date | Drill | Repository | Restored to | Duration | Result | Notes |
+|---|---|---|---|---|---|---|
+| 2026-12-25 | pgBackRest drill.ps1 (cloud test, synthetic data) | repo1 | point in time before a `DROP TABLE` | 4 s | OK | 1000 rows back, timeline 2 |
+| 2026-12-25 | pgBackRest drill.ps1 (cloud test, synthetic data) | repo2 (Garage, AES-256) | latest | 5 s | OK | repo1 not mounted |
