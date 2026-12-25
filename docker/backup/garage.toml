@@ -1,0 +1,22 @@
+# Garage: the S3 object store that stands in for "another site" (docs/runbooks/backup-and-restore.md,
+# Off-site copy). One node, one copy: a declared simulation. In production the bucket lives with a
+# provider in another region, or Garage runs on three nodes in three places (replication_factor 3).
+metadata_dir = "/var/lib/garage/meta"
+data_dir = "/var/lib/garage/data"
+db_engine = "sqlite"
+# a consistent copy of the metadata database every 6 hours, next to it: the object data is useless
+# without the metadata that names it
+metadata_auto_snapshot_interval = "6h"
+
+replication_factor = 1
+# 0.0.0.0, not [::]: Docker networks have no IPv6 by default and Garage stops on an IPv6 bind
+rpc_bind_addr = "0.0.0.0:3901"
+rpc_public_addr = "127.0.0.1:3901"
+# rendered by offsite-secrets from Vault (secret/uni-journey/offsite), mode 0400
+rpc_secret_file = "/run/secrets/garage/rpc_secret"
+
+[s3_api]
+s3_region = "garage"
+# plain HTTP on the Compose network only, no published port: clients come in through s3-tls
+api_bind_addr = "0.0.0.0:3900"
+root_domain = ".s3.unijourney.internal"

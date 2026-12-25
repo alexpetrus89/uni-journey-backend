@@ -10,6 +10,7 @@ for the local stack; a real university would ask for seconds of RPO (synchronous
 |---|---|---|---|
 | Postgres (accounts, careers, booklets, appeals, audit, outbox) | 5 min (`archive_timeout=300`) | 30 min | pgBackRest base backups + WAL archive (point in time), plus a daily `pg_dump` as an independent second copy |
 | Vault (secrets, AppRoles, DB engine) | 24 h, plus a manual snapshot after every change | 15 min | Raft snapshot (below), drilled with `docker/vault/drill.ps1` |
+| Off-site copy (Garage, simulated other site) | same as above, plus up to 6 h for the dumps and snapshots | 30 min from repo2 | pgBackRest repo2 (AES-256) + rclone crypt; see "Off-site copy" |
 | Unseal keys, CA key and passphrase, backup passphrases | not backed up: kept | - | password manager + an offline copy, never only in Vault |
 | Redis, Kafka, RabbitMQ, Loki/Prometheus/Tempo | none (state is rebuilt or replayed from Postgres) | 0 | replication is not backup; dashboards and alerts are code |
 
@@ -37,10 +38,73 @@ Settings (environment, `docker/postgres/compose.yaml` and `docker/vault/compose.
 Health: the container turns **unhealthy** when the newest dump is older than two intervals.
 Logs: `docker logs unijourney-postgres-backup`.
 
-## Keep a copy elsewhere
+## Off-site copy (Garage, encrypted)
 
-Dumps on the same disk as the database protect against mistakes, not against losing the
-machine. Copy `./backups/postgres` regularly to another place (NAS, cloud storage). The dumps
+The 3-2-1 rule: three copies, on two kinds of storage, one of them elsewhere. Here "elsewhere" is
+**simulated**: Garage, an S3 object store, runs on the same laptop with its own volume
+(`backup_garage_data`), or on a USB disk with `GARAGE_DATA=E:/unijourney-offsite` in `.env`.
+In production the bucket lives with a provider in another region (or Garage on three nodes in
+three places). Everything that goes there is encrypted **before** it leaves, with keys that are not
+stored next to it:
+
+| What | Tool | Bucket | Encryption | Kept |
+|---|---|---|---|---|
+| Physical backups + WAL (PITR) | pgBackRest `repo2` (`conf.d/repo2.conf`, rendered from Vault) | `unijourney-pgbackrest` | AES-256-CBC, passphrase `pgbackrest_cipher_pass` | 4 full backups (weekly, `PGBACKREST_REPO2_FULL_EVERY_DAYS`) with their WAL |
+| `pg_dump` files, Vault snapshots | `offsite-copy` (rclone `crypt`), every 6 h | `unijourney-files` | XSalsa20-Poly1305, names too, `rclone_crypt_password` + salt | 30 days (`OFFSITE_RETENTION_DAYS`) |
+
+One S3 key per bucket: whoever steals one cannot touch the other. The traffic goes through `s3-tls`
+(nginx, TLS 1.3, certificate `s3` for `s3.unijourney.internal`), because Garage speaks plain HTTP
+and pgBackRest refuses an S3 endpoint without HTTPS.
+
+**Setup** (once; afterwards `start.ps1` starts the `offsite` profile by itself):
+
+```powershell
+.\docker\tls\new-dev-certs.ps1          # certificate s3 (asks for the CA passphrase)
+.\start.ps1 -InfraOnly                    # Vault unsealed, Postgres and pgbackrest running
+.\docker\backup\setup-offsite.ps1         # asks for a Vault admin token
+```
+
+It generates the secrets in Vault (`secret/uni-journey/offsite`), creates layout, buckets and
+keys in Garage, the stanza and a first full backup on repo2, and starts `offsite-copy`. **Copy
+`pgbackrest_cipher_pass`, `rclone_crypt_password` and `rclone_crypt_salt` into your password
+manager too**: Vault itself may be what you lost, and without them the off-site copies are noise.
+
+Check:
+
+```powershell
+docker exec unijourney-pgbackrest sh /usr/local/bin/pgbackrest.sh info   # repo2: aes-256-cbc
+docker logs unijourney-offsite-copy                                       # offsite: done
+```
+
+**Restore from repo2** (repo1 lost with its disk): the PITR commands of the previous section with
+`--repo=2`, plus the volume that holds `repo2.conf` and the CA:
+
+```powershell
+docker run --rm -u postgres --network unijourney_default `
+  -v postgres_postgres_data:/var/lib/postgresql/data `
+  -v postgres_pgbackrest_repo:/var/lib/pgbackrest `
+  -v postgres_pgbackrest_spool:/var/spool/pgbackrest `
+  -v "${PWD}/docker/postgres/pgbackrest/pgbackrest.conf:/etc/pgbackrest/pgbackrest.conf:ro" `
+  -v backup_pgbackrest_offsite:/etc/pgbackrest/conf.d:ro `
+  -v "${PWD}/docker/tls/ca.crt:/etc/pgbackrest/tls/ca.crt:ro" `
+  unijourney/postgres:16-pgbackrest `
+  pgbackrest --stanza=uni_journey --repo=2 --delta --type=time "--target=2026-12-24 10:40:00+01" --target-action=promote restore
+```
+
+Then start `postgres` **and** `pgbackrest`: archive-push writes every WAL segment to both
+repositories and fails while one of them is missing, so the sidecar's `stanza-create` (at its start)
+must rebuild an empty repo1 before WAL can flow again. Garage and s3-tls must be up (profile
+`offsite`). Tried in the cloud on 2026-12-25: repo1 volume deleted, a dropped table came back from
+repo2 alone (timeline 3), archiving resumed on both repositories once the sidecar started.
+
+The dumps and snapshots come back with rclone through the same `crypt` remote (configuration in
+`docker/backup/offsite-copy.sh`), e.g. inside the container:
+`rclone copy crypt:postgres/<file> /tmp/` after loading its environment as the script does.
+
+## Offline copy
+
+The off-site copy above is online: ransomware or a mistake with the right credentials can reach it.
+Now and then put a copy on a disk that is then unplugged (the "1" offline of 3-2-1-1-0). The dumps
 hold personal data (names, tax codes, grades): encrypt them on the way, e.g.
 
 ```powershell

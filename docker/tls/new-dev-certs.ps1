@@ -40,6 +40,8 @@ $Certificates = [ordered]@{
     kafka               = @{ San = 'DNS:kafka, DNS:kafka-2, DNS:kafka-3, DNS:unijourney-kafka, DNS:unijourney-kafka-2, DNS:unijourney-kafka-3, DNS:localhost, IP:127.0.0.1'; Usage = 'serverAuth' }
     # STOMP (broker relay), management UI and metrics of RabbitMQ (HTTPS phase C5).
     rabbitmq            = @{ San = 'DNS:rabbitmq, DNS:unijourney-rabbitmq, DNS:localhost, IP:127.0.0.1'; Usage = 'serverAuth' }
+    # The S3 endpoint of the off-site backup copy (Garage behind nginx, docker/backup).
+    s3                  = @{ San = 'DNS:s3.unijourney.internal, DNS:s3-tls, DNS:unijourney-s3-tls, DNS:localhost, IP:127.0.0.1'; Usage = 'serverAuth' }
     vault               = @{ San = 'DNS:vault, DNS:unijourney-vault, DNS:localhost, IP:127.0.0.1'; Usage = 'serverAuth' }
     'vault-proxy'       = @{ San = 'DNS:vault-proxy, DNS:unijourney-vault-proxy, DNS:localhost, IP:127.0.0.1'; Usage = 'serverAuth' }
     # The backend's identity towards Vault Proxy (HTTPS phase C1.3). Java reads it from a PKCS#12

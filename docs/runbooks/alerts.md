@@ -259,3 +259,17 @@ pgBackRest drops them to keep the database up, and the PITR chain is broken unti
 3. Once it works, `select last_archived_wal, last_failed_wal from pg_stat_archiver;` shows the
    archive catching up, then take a full backup (backup-and-restore.md, PITR section) if WAL was
    dropped.
+
+## backup-failed
+
+**Rule:** `uj-backup-failed`: a `backup: FAILED`, `pgbackrest: FAILED` or `offsite: FAILED` line from
+a backup container in the last 2 hours (warning). The jobs retry on their own (pgBackRest every
+hour, the others at their next round): the alert says one round was lost and why to look.
+
+1. `docker logs <container> --since 3h | Select-String -Context 5,0 FAILED`: the error before the line.
+2. `pgbackrest: FAILED (... on repo2)` or `offsite: FAILED`: the off-site side. Is it up?
+   `docker ps --filter name=garage --filter name=s3-tls`; the certificate `s3` expired
+   (`uj-tls-expiry`)? A wrong S3 key or passphrase after a Vault restore: run
+   `.\docker\backup\setup-offsite.ps1` again (idempotent).
+3. `pgbackrest: FAILED (check ...)`: WAL does not reach a repository; see
+   [wal-archive-failing](#wal-archive-failing).

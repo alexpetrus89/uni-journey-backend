@@ -857,3 +857,47 @@ groups:
             type: gt
             params:
             - 0
+  - uid: uj-backup-failed
+    title: Backup job failed
+    condition: C
+    # one failed round is worth a look; the jobs retry by themselves (hourly or at the next round)
+    for: 0m
+    # no failure line in the window is the normal case
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: 'A backup job logged FAILED in the last 2 hours (pg_dump, Vault snapshot, pgBackRest on repo1 or repo2, off-site copy)'
+      runbook_url: docs/runbooks/alerts.md#backup-failed
+    labels:
+      severity: warning
+      service: backup
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 7200
+        to: 0
+      datasourceUid: Loki
+      model:
+        refId: A
+        expr: 'sum(count_over_time({container=~"unijourney-(postgres-backup|vault-backup|pgbackrest|offsite-copy)"} |~ "(backup|pgbackrest|offsite): FAILED" [2h]))'
+        queryType: instant
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0

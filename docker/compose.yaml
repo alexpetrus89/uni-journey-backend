@@ -3,6 +3,7 @@
 #   docker compose -f docker/compose.yaml up -d --wait                          # core infra
 #   docker compose -f docker/compose.yaml --profile observability up -d --wait  # + monitoring
 #   docker compose -f docker/compose.yaml --profile app up -d --wait            # + backend container
+#   docker compose -f docker/compose.yaml --profile offsite up -d --wait        # + off-site backup copy
 #
 # Every service joins the same project network (unijourney_default), so services reach
 # each other by service name (postgres, kafka, rabbitmq, mailpit, vault, ...). Ports are published on
@@ -22,3 +23,4 @@ include:
   - nginx/compose.yaml
   - observability/compose.yaml
   - backend/compose.yaml
+  - backup/compose.yaml

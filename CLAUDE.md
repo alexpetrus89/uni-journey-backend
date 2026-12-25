@@ -302,7 +302,7 @@ degree courses on the Politecnico di Bari 2025/26 plans (one curriculum each).
   Vault Agent renders them into a Docker volume before Postgres starts — never write them to host files.
   Setup: `docker/vault/setup-postgres-bootstrap.ps1`.
 - Local infra (Postgres, Redis+Sentinel, Kafka+Kafka UI, RabbitMQ, Mailpit, Nginx, Vault+proxy, Loki/Alloy/Tempo/Prometheus/
-  Grafana/cAdvisor/redis-exporter/blackbox, nightly postgres-backup, pgbackrest) is a single Compose project `unijourney`: `docker/compose.yaml` `include`s one
+  Grafana/cAdvisor/redis-exporter/blackbox, nightly postgres-backup, pgbackrest, Garage + rclone off-site copy) is a single Compose project `unijourney`: `docker/compose.yaml` `include`s one
   `docker/<area>/compose.yaml` per area, all on the same network (reach services by service name).
   Observability services are behind the `observability` profile, the backend container behind `app`.
   Ports are published on `127.0.0.1` only. Named volumes keep their pre-merge names
@@ -325,6 +325,13 @@ degree courses on the Politecnico di Bari 2025/26 plans (one curriculum each).
   24 h; point-in-time restore commands in the runbook. `pg_dump` stays as the independent logical copy.
   Dead man's switch alerts on Loki (`uj-backup-*-stale`, `uj-wal-archive-failing`) look for the
   jobs' `backup: done` / `pgbackrest: done` lines: keep those words when changing the scripts.
+  Off-site copy (profile `offsite`, `docker/backup/`, set up once by `setup-offsite.ps1`, then
+  started by `start.ps1` when the volume `offsite_backup_approle` exists): Garage v2 (S3, one node:
+  simulated other site) behind `s3-tls` (nginx, `s3.unijourney.internal:3443`); pgBackRest repo2
+  AES-256 whose options are rendered from Vault (`secret/uni-journey/offsite`) into
+  `/etc/pgbackrest/conf.d/repo2.conf` (empty = no repo2), and `offsite-copy` (rclone crypt) for dumps
+  and Vault snapshots. archive-push needs every configured repository: with repo2 on, Garage down
+  means WAL waits.
   Vault restore drill: `docker/vault/drill.ps1`.
   Vault runs on Raft storage (`vault_raft_data`; the old `vault_vault_data` file storage is moved once
   by `docker/vault/migrate-to-raft.ps1`), audit device on stdout and nightly snapshots by
