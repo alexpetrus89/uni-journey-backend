@@ -7,7 +7,8 @@
     Idempotent: a certificate is (re)issued only when it is missing, expires within -RenewDays
     days, no longer chains to the dev CA, or -Force is given. Otherwise nothing changes.
  
-    The dev CA lives outside the repository (default $HOME\.unijourney\pki, created once by hand:
+    The dev CA lives outside the repository (default $env:UNIJOURNEY_PKI, else $HOME\.unijourney\pki,
+    created once by hand:
     see README.md). Its private key never leaves that folder: OpenSSL reads it only to sign and
     asks for its passphrase. Only the public ca.crt is copied here, for containers that must
     trust the CA.
@@ -18,7 +19,7 @@
 #>
 [CmdletBinding()]
 param(
-    [string] $PkiDir = (Join-Path $HOME '.unijourney' 'pki'),
+    [string] $PkiDir = ($env:UNIJOURNEY_PKI ? $env:UNIJOURNEY_PKI : (Join-Path $HOME '.unijourney' 'pki')),
     [ValidateRange(1, 397)] [int] $Days = 180,
     [ValidateRange(1, 180)] [int] $RenewDays = 30,
     [switch] $Force

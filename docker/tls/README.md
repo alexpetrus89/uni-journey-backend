@@ -35,6 +35,11 @@ a leaf needs no change to any trust store.
 The CA lives **outside** the repository, in `$HOME\.unijourney\pki` (`ca.key` encrypted with a
 passphrase, readable only by your user). It can sign leaf certificates only (`pathlen:0`).
 
+Another folder (still outside any repository, never a synchronised one such as OneDrive) works
+too: set the user variable `UNIJOURNEY_PKI` to it, and `new-dev-certs.ps1` uses it instead of the
+default. Moving an existing CA: move the folder, then point `UNIJOURNEY_PKI` and
+`NODE_EXTRA_CA_CERTS` to the new place (the copy in the Windows trust store does not move).
+
 ## First setup on a new machine (once)
 
 Requirements: PowerShell 7, OpenSSL 3.x or later on `PATH`.
