@@ -251,6 +251,14 @@ foreach ($volume in $approleSetup.Keys) {
     }
 }
 
+# Off-site backup copy (docker/backup): optional, on once its setup script has run.
+docker volume inspect offsite_backup_approle *> $null
+if ($LASTEXITCODE -eq 0) {
+    $composeArgs += @("--profile", "offsite")
+} else {
+    Write-Host "ℹ️ Off-site backup copy not set up (optional): .\docker\backup\setup-offsite.ps1"
+}
+
 Invoke-Compose @("up", "-d", "--wait", "--wait-timeout", "$waitTimeoutSeconds", "vault-proxy")
 
 $proxyOk = Wait-Until -Label "Vault Proxy secret access" -Check { Test-VaultProxySecretAccess } -Retries 60   # 120s: after an unseal, auto-auth may need a while

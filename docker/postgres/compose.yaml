@@ -81,6 +81,10 @@ services:
       - ../tls/postgres.key:/tls/postgres.key:ro
       - ./pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
       - ./pgbackrest/pgbackrest.conf:/etc/pgbackrest/pgbackrest.conf:ro
+      # repo2.conf (off-site repository, rendered from Vault by offsite-secrets; empty volume =
+      # no repo2) and the CA that signs s3.unijourney.internal
+      - pgbackrest_offsite:/etc/pgbackrest/conf.d:ro
+      - ../tls/ca.crt:/etc/pgbackrest/tls/ca.crt:ro
       - pgbackrest_repo:/var/lib/pgbackrest
       - pgbackrest_spool:/var/spool/pgbackrest
       # the socket directory, shared with the pgbackrest sidecar
@@ -149,9 +153,12 @@ services:
       BACKUP_CHECK_SECONDS: ${PGBACKREST_CHECK_SECONDS:-3600}
       BACKUP_FULL_EVERY_DAYS: ${PGBACKREST_FULL_EVERY_DAYS:-7}
       BACKUP_DIFF_EVERY_HOURS: ${PGBACKREST_DIFF_EVERY_HOURS:-24}
+      BACKUP_REPO2_FULL_EVERY_DAYS: ${PGBACKREST_REPO2_FULL_EVERY_DAYS:-7}
     volumes:
       - ./pgbackrest/pgbackrest.sh:/usr/local/bin/pgbackrest.sh:ro
       - ./pgbackrest/pgbackrest.conf:/etc/pgbackrest/pgbackrest.conf:ro
+      - pgbackrest_offsite:/etc/pgbackrest/conf.d:ro
+      - ../tls/ca.crt:/etc/pgbackrest/tls/ca.crt:ro
       # read-only: a backup only reads the data files (the backup label comes back from
       # pg_backup_stop, nothing is written there)
       - postgres_data:/var/lib/postgresql/data:ro
@@ -191,3 +198,6 @@ volumes:
     name: postgres_pgbackrest_spool
   postgres_socket:
     name: postgres_socket
+  # off-site repository options (repo2.conf), written by offsite-secrets (docker/backup)
+  pgbackrest_offsite:
+    name: backup_pgbackrest_offsite

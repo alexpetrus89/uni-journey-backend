@@ -18,6 +18,7 @@ into the repository. Each container mounts only the files it needs.
 | `redis-sentinel.crt`, `.key` | server, `sentinel-1..3`, `unijourney-sentinel-1..3`, `localhost`, `127.0.0.1`, `172.29.83.21..23` | the three Sentinels |
 | `kafka.crt`, `.key`     | server, `kafka`, `kafka-2`, `kafka-3`, `unijourney-kafka(-2,-3)`, `localhost`, `127.0.0.1` | every Kafka node (key store built on a tmpfs by `docker/kafka/tls-entrypoint.sh`) |
 | `rabbitmq.crt`, `.key`  | server, `rabbitmq`, `unijourney-rabbitmq`, `localhost`, `127.0.0.1`        | RabbitMQ: STOMP 61614, management 15671, metrics 15691 (key copied with mode 0600 by `docker/rabbitmq/tls-entrypoint.sh`) |
+| `s3.crt`, `.key`        | server, `s3.unijourney.internal`, `s3-tls`, `unijourney-s3-tls`, `localhost`, `127.0.0.1` | `s3-tls` (nginx in front of Garage, port 3443): pgBackRest repo2 and rclone, off-site backup copy |
 
 Server certificates carry the extended key usage `serverAuth`, the client one `clientAuth`: a
 server certificate is not accepted where a client one is required. The private keys are not
