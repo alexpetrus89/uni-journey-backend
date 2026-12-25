@@ -1,5 +1,5 @@
 # Grafana alert rules (provisioned). Each links to its runbook in docs/runbooks/alerts.md.
-# Alerts appear in Grafana > Alerting; add a contact point (e-mail, Slack, ...) there to be notified.
+# Who gets notified, and how often: grafana-notifications.yml.
 apiVersion: 1
 groups:
 - orgId: 1
@@ -901,3 +901,50 @@ groups:
             type: gt
             params:
             - 0
+  - uid: uj-disk-space
+    title: Docker disk almost full
+    condition: C
+    for: 15m
+    # cAdvisor not running (observability profile off): nothing to say
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: A disk of the Docker host is more than 85% full (one alert per device)
+      runbook_url: docs/runbooks/alerts.md#disk-space
+    labels:
+      severity: warning
+      service: docker-host
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: Prometheus
+      model:
+        refId: A
+        # id="/" = the host's root cgroup: one series per mounted block device. Only real disks of
+        # more than 1 GB: the small read-only images Docker mounts are always "100% full".
+        expr: >-
+          100 * max by (device) (container_fs_usage_bytes{job="cadvisor", id="/", device=~"/dev/(sd|vd|nvme|xvd|mapper/).*"}
+          / (container_fs_limit_bytes{job="cadvisor", id="/"} > 1e9))
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 85

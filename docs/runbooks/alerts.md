@@ -1,8 +1,16 @@
 # Alerts runbook
 
 The rules are provisioned from `docker/observability/grafana-alerting.yml` and appear in
-Grafana > Alerting (folder *UniJourney*). They notify nobody until a contact point (e-mail,
-Slack, ...) and a notification policy are added in Grafana.
+Grafana > Alerting (folder *UniJourney*). Who is told, and how often, is provisioned too
+(`grafana-notifications.yml`): one e-mail per rule and service to `GRAFANA_ALERT_EMAIL`
+(default `ops@unijourney.test`), after 30 s of grouping, repeated every 4 h while it fires
+(every hour when critical), plus one when it is resolved. Grafana sends them through
+`GRAFANA_SMTP_HOST`, locally Mailpit: read them at http://localhost:8025. In production point
+these variables to a real relay (`GRAFANA_SMTP_STARTTLS_POLICY=MandatoryStartTLS`).
+
+A rule whose data source does not answer (Loki or Prometheus still starting) sends a
+`DatasourceError` e-mail for that rule: it says that the rule could not be evaluated, not that
+the condition is true.
 
 Each section says what the alert means, what users notice, and what to check first.
 
@@ -273,3 +281,22 @@ hour, the others at their next round): the alert says one round was lost and why
    `.\docker\backup\setup-offsite.ps1` again (idempotent).
 3. `pgbackrest: FAILED (check ...)`: WAL does not reach a repository; see
    [wal-archive-failing](#wal-archive-failing).
+
+## disk-space
+
+**Rule:** `uj-disk-space`: a real disk of the Docker host (more than 1 GB) is more than 85% full,
+for 15 minutes (warning). Source: cAdvisor's root cgroup (`id="/"`), one alert per device.
+
+When it fills up, Postgres stops writing (and with WAL archiving on, the WAL waiting for the
+archive grows), Loki and Prometheus drop data, and Docker cannot pull or build.
+
+1. What grows: `docker system df -v` (images, volumes, build cache); the biggest volumes are
+   usually `observability_loki_data`, `prometheus_data`, `postgres_pgbackrest_repo`.
+2. WAL piling up in `pg_wal`? See [wal-archive-failing](#wal-archive-failing): an archive that
+   fails keeps every segment.
+3. Free space safely: `.\maintenance\docker\docker-disk-report.ps1` (read-only) first, then
+   `docker-cleanup.ps1`. Never delete a backup volume to make room.
+
+On Docker Desktop the device is the virtual disk of its VM: its limit is the "Disk usage limit" in
+Docker Desktop's settings, not the free space on `C:`. Set that limit below the free space on `C:`,
+or the virtual disk can fill `C:` while this alert still sees room.

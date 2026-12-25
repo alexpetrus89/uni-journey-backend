@@ -246,11 +246,20 @@ services:
       GF_USERS_AUTO_ASSIGN_ORG_ROLE: Admin
       GF_AUTH_DISABLE_LOGIN_FORM: "true"
       GF_AUTH_DISABLE_SIGNOUT_MENU: "true"
+      # Alert e-mails (grafana-notifications.yml). Locally Mailpit: plain SMTP on the Compose
+      # network, no account, nothing delivered outside. Production: a real relay with STARTTLS.
+      GF_SMTP_ENABLED: "true"
+      GF_SMTP_HOST: ${GRAFANA_SMTP_HOST:-mailpit:1025}
+      GF_SMTP_STARTTLS_POLICY: ${GRAFANA_SMTP_STARTTLS_POLICY:-NoStartTLS}
+      GF_SMTP_FROM_ADDRESS: ${GRAFANA_SMTP_FROM:-grafana@unijourney.test}
+      GF_SMTP_FROM_NAME: UniJourney alerts
+      GRAFANA_ALERT_EMAIL: ${GRAFANA_ALERT_EMAIL:-ops@unijourney.test}
     volumes:
       - grafana_data:/var/lib/grafana
       - ./grafana-datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml:ro
       - ./grafana-dashboards-provider.yml:/etc/grafana/provisioning/dashboards/provider.yaml:ro
       - ./grafana-alerting.yml:/etc/grafana/provisioning/alerting/unijourney.yaml:ro
+      - ./grafana-notifications.yml:/etc/grafana/provisioning/alerting/notifications.yaml:ro
       - ./dashboards:/var/lib/grafana/dashboards:ro
     networks:
       default:
