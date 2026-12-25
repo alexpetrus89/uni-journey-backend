@@ -37,6 +37,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+    # local image: build it, never try Docker Hub first ("pull access denied")
+    pull_policy: build
     container_name: unijourney-postgres
     security_opt:
       - no-new-privileges:true
@@ -132,6 +134,8 @@ services:
   # checked hourly. Restore and point-in-time recovery: docs/runbooks/backup-and-restore.md.
   pgbackrest:
     image: unijourney/postgres:16-pgbackrest
+    # built by the postgres service
+    pull_policy: never
     container_name: unijourney-pgbackrest
     user: postgres
     security_opt:
