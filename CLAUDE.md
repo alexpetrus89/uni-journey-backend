@@ -336,6 +336,8 @@ degree courses on the Politecnico di Bari 2025/26 plans (one curriculum each).
   Restore drills: `docker/vault/drill.ps1`, `docker/postgres/pgbackrest/drill.ps1` (throwaway container,
   `-Repo 2` = off-site copy), register `docs/runbooks/restore-drills.md`; CI workflow `backup-drill.yml`
   runs `pitr-test.sh` (backup, drop, PITR) when `docker/postgres/**` or `docker/backup/**` change.
+  Disaster recovery by scenario + post-recovery checklist: `docs/runbooks/disaster-recovery.md`; monthly
+  offline copy (age, `docker/backup/age-recipients.txt` = public keys only): `docker/backup/offline-copy.ps1`.
   Vault runs on Raft storage (`vault_raft_data`; the old `vault_vault_data` file storage is moved once
   by `docker/vault/migrate-to-raft.ps1`), audit device on stdout and nightly snapshots by
   `vault-backup` (`setup-vault-operations.ps1`). The backend image carries a JDK 25 AOT cache made

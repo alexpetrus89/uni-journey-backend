@@ -16,7 +16,8 @@
        - repo1 read-only; with -Repo 2 only the off-site repository is mounted (as if the laptop's
          volume were lost) and the container joins the Compose network to reach s3-tls;
     3. checks: recovery finished, the key tables counted (as restore.ps1 does), -Assert true;
-    4. the total time, a line for docs/runbooks/restore-drills.md, then everything is removed.
+    4. the total time, a line for docs/runbooks/restore-drills.md, then everything is removed
+       (-KeepRunning: the copy stays up, to copy data out of it after a human error).
 
     Needs the stack's volumes (start.ps1 -InfraOnly has run once); the live containers may be
     running or not.
@@ -26,6 +27,7 @@
     .\docker\postgres\pgbackrest\drill.ps1 -Repo 2               # the same from the off-site copy
     .\docker\postgres\pgbackrest\drill.ps1 -Target "2026-12-25 21:00:00+01"
     .\docker\postgres\pgbackrest\drill.ps1 -Target "2026-12-25 21:00:00+01" -Assert "select count(*) = 1 from drill.probe"
+    .\docker\postgres\pgbackrest\drill.ps1 -Target "2026-12-25 21:00:00+01" -KeepRunning   # copy data out of it
 #>
 [CmdletBinding()]
 param(
@@ -41,6 +43,8 @@ param(
     # the bootstrap superuser of the live database (POSTGRES_USER of its first start)
     [string] $SuperUser = 'postgres',
     [ValidateRange(30, 7200)] [int] $RecoveryTimeoutSeconds = 900,
+    # leave the restored copy running (to copy data out of it), with the commands to remove it
+    [switch] $KeepRunning,
     # defaults: the names of docker/postgres/compose.yaml and docker/backup/compose.yaml
     [string] $Image = 'unijourney/postgres:16-pgbackrest',
     [string] $RepoVolume = 'postgres_pgbackrest_repo',
@@ -151,8 +155,17 @@ union all select 'newest audit record: ' || coalesce(max(occurred_at)::text, '-'
     $result = 'OK'
 } finally {
     $clock.Stop()
-    docker rm -f $name 2>&1 | Out-Null
-    docker volume rm $volume 2>&1 | Out-Null
+    if ($KeepRunning -and $result -eq 'OK') {
+        Write-Host ''
+        Write-Host "The restored copy keeps running (socket only, no network):" -ForegroundColor Yellow
+        Write-Host "  docker exec -it -u postgres $name psql -h $socket -U $SuperUser -d $Database"
+        Write-Host "  docker exec -u postgres $name pg_dump -h $socket -U $SuperUser -d $Database -Fc -t <schema.table> -f /tmp/table.dump"
+        Write-Host "  docker cp ${name}:/tmp/table.dump .   # then pg_restore it into the live database"
+        Write-Host "Remove it when done: docker rm -f $name; docker volume rm $volume"
+    } else {
+        docker rm -f $name 2>&1 | Out-Null
+        docker volume rm $volume 2>&1 | Out-Null
+    }
 }
 
 $total = [int]$clock.Elapsed.TotalSeconds

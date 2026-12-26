@@ -12,6 +12,8 @@ Objectives: [backup-and-restore.md](backup-and-restore.md#objectives).
 | pgBackRest, local repository | `.\docker\postgres\pgbackrest\drill.ps1` | monthly |
 | pgBackRest, off-site copy | `.\docker\postgres\pgbackrest\drill.ps1 -Repo 2` | quarterly |
 | Vault snapshot | `.\docker\vault\drill.ps1` | quarterly |
+| Offline copy (make it, then decrypt one file from it) | `.\docker\backup\offline-copy.ps1 -Destination E:\` | monthly |
+| Game day: rebuild everything from the runbook alone | [disaster-recovery.md](disaster-recovery.md#game-day-once-a-year-and-after-a-big-change-to-the-stack) | yearly |
 | Point-in-time recovery of the procedure | CI workflow *Backup drill* (`pitr-test.sh`) | every change to `docker/postgres/**` or `docker/backup/**`, and monthly |
 
 The drill scripts print the line to add below. *Duration* is the machine time (restore + WAL

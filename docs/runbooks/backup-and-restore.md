@@ -103,13 +103,35 @@ The dumps and snapshots come back with rclone through the same `crypt` remote (c
 
 ## Offline copy
 
-The off-site copy above is online: ransomware or a mistake with the right credentials can reach it.
-Now and then put a copy on a disk that is then unplugged (the "1" offline of 3-2-1-1-0). The dumps
-hold personal data (names, tax codes, grades): encrypt them on the way, e.g.
+The off-site copy above is online: ransomware or a mistake made with the right credentials can
+reach it. Once a month, put a copy on a disk that is unplugged afterwards (the "1 offline" of
+3-2-1-1-0):
 
 ```powershell
-age -r <your-public-key> -o uni_journey.dump.age backups\postgres\uni_journey-<timestamp>.dump
+.\docker\backup\offline-copy.ps1 -Destination E:\
 ```
+
+It writes to `E:\unijourney-offline\<date>\`:
+
+- the newest dump, the newest Vault snapshot, the whole pgBackRest repo1 and the `.unijourney`
+  folder (dev CA and break-glass), each encrypted with age;
+- a manifest with the SHA-256 of every file, read back from the disk.
+
+It keeps the last 3 copies. Then eject the disk.
+
+One-time setup, the age key pair:
+
+```powershell
+winget install FiloSottile.age                                     # then open a new terminal
+$dir = Join-Path (Split-Path $env:UNIJOURNEY_PKI -Parent) 'backup'
+New-Item -ItemType Directory -Force $dir | Out-Null
+age-keygen -o "$dir\age.key"                                       # prints the public key
+age-keygen -y "$dir\age.key" > docker\backup\age-recipients.txt   # public: commit it
+```
+
+Copy the content of `age.key` (the private key, `AGE-SECRET-KEY-...`) into the password manager.
+The script never copies it to the disk: whoever finds the disk without it finds only noise.
+Decrypting is described in [disaster-recovery.md](disaster-recovery.md#from-the-offline-copy).
 
 ## Test a restore (do it monthly)
 
@@ -249,3 +271,18 @@ restarted Vault opens by itself: the root key is protected by a KMS (AWS KMS, Az
 GCP KMS) or by the Transit engine of another Vault, configured with a `seal` stanza in the
 server config. Migrating an existing Vault: add the stanza, restart, run
 `vault operator unseal -migrate` with the current keys.
+
+## In production
+
+What the local stack only simulates, and what replaces it on a real deployment:
+
+| Here (laptop) | Production |
+|---|---|
+| Garage, one node, same machine (or `GARAGE_DATA` on a USB disk) | managed object storage in another EU region, in a separate account |
+| offline copy on a USB disk | bucket with S3 Object Lock in *compliance* mode, retention of 35 days or more |
+| CA of development + nginx in front of Garage | the provider's certificate |
+| alerts on log lines in Loki, e-mails to Mailpit | `postgres_exporter` (`pg_stat_archiver`) + `pgbackrest_exporter`, a real paging channel |
+| Vault unsealed by hand | auto-unseal (KMS or Transit, [Auto-unseal](#auto-unseal-production)), automatic snapshots |
+| pgBackRest through the shared socket, `trust` | a dedicated `pgbackrest` role with the least privileges, no `trust` |
+| restore in minutes from backups | a streaming-replication standby for an RTO of minutes; the backups stay, because a replica copies mistakes too |
+| drills when someone remembers | a quarterly drill with a written record; retention written in the record of processing activities (GDPR art. 30) |
