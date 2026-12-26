@@ -63,7 +63,7 @@ New-Item -ItemType Directory -Force $partial, $staging | Out-Null
 
 function Protect-File([string] $source, [string] $fileName) {
     age -R $Recipients -o (Join-Path $partial "$fileName.age") $source
-    if ($LASTEXITCODE -ne 0) { throw "age failed on $source" }
+    if ($LASTEXITCODE -ne 0) { throw "age failed on $source (a post-quantum key, age1pq1..., needs age 1.3 or later)" }
     Write-Host "  $fileName.age"
 }
 

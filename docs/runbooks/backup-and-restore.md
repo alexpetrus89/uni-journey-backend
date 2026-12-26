@@ -129,6 +129,10 @@ age-keygen -o "$dir\age.key"                                       # prints the 
 age-keygen -y "$dir\age.key" > docker\backup\age-recipients.txt   # public: commit it
 ```
 
+age 1.3 and later generate a post-quantum hybrid key (`age1pq1...`, ML-KEM-768 + X25519, about
+1950 characters): files encrypted today stay confidential even against a future quantum computer
+("harvest now, decrypt later"). Decrypting them needs age 1.3 or later too.
+
 Copy the content of `age.key` (the private key, `AGE-SECRET-KEY-...`) into the password manager.
 The script never copies it to the disk: whoever finds the disk without it finds only noise.
 Decrypting is described in [disaster-recovery.md](disaster-recovery.md#from-the-offline-copy).
