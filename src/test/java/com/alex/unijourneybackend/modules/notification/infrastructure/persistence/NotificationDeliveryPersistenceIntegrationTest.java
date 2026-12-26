@@ -37,7 +37,7 @@ class NotificationDeliveryPersistenceIntegrationTest {
 
     @Container
     @ServiceConnection
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.15-alpine");
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18.7-alpine");
 
     @TestConfiguration
     static class AdapterConfig {

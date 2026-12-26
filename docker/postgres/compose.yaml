@@ -32,8 +32,8 @@ services:
     restart: "no"
 
   postgres:
-    # postgres:16.15-alpine + pgBackRest (Dockerfile): archive_command runs inside the server
-    image: unijourney/postgres:16-pgbackrest
+    # postgres:18.7-alpine + pgBackRest (Dockerfile): archive_command runs inside the server
+    image: unijourney/postgres:18-pgbackrest
     build:
       context: .
       dockerfile: Dockerfile
@@ -72,7 +72,9 @@ services:
     ports:
       - "127.0.0.1:5433:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      # the postgres:18 image keeps its data in /var/lib/postgresql/18/docker (PGDATA): the volume
+      # goes on the parent, so a later pg_upgrade --link sees the old and new major on one mount
+      - postgres_data:/var/lib/postgresql
       - postgres_secrets:/run/secrets/postgres:ro
       # Run only when the data volume is empty (first start). Roles for the Vault database engine.
       - ./init:/docker-entrypoint-initdb.d:ro
@@ -103,7 +105,7 @@ services:
   # Nightly pg_dump into ./backups/postgres (host folder, git-ignored), 14 days kept.
   # Restore or test a restore with docker/postgres/restore.ps1.
   postgres-backup:
-    image: postgres:16.15-alpine
+    image: postgres:18.7-alpine
     container_name: unijourney-postgres-backup
     security_opt:
       - no-new-privileges:true
@@ -137,7 +139,7 @@ services:
   # Physical backups + WAL archive (pgBackRest): full every 7 days, differential every 24 h,
   # checked hourly. Restore and point-in-time recovery: docs/runbooks/backup-and-restore.md.
   pgbackrest:
-    image: unijourney/postgres:16-pgbackrest
+    image: unijourney/postgres:18-pgbackrest
     # built by the postgres service
     pull_policy: never
     container_name: unijourney-pgbackrest
@@ -161,7 +163,7 @@ services:
       - ../tls/ca.crt:/etc/pgbackrest/tls/ca.crt:ro
       # read-only: a backup only reads the data files (the backup label comes back from
       # pg_backup_stop, nothing is written there)
-      - postgres_data:/var/lib/postgresql/data:ro
+      - postgres_data:/var/lib/postgresql:ro
       - postgres_secrets:/run/secrets/postgres:ro
       - postgres_socket:/var/run/postgresql
       - pgbackrest_repo:/var/lib/pgbackrest
@@ -182,8 +184,11 @@ services:
     restart: unless-stopped
 
 volumes:
+  # PostgreSQL 18 data (docker/postgres/upgrade-major.ps1 moved it here from 16 by dump and
+  # restore). The 16 volume, postgres_postgres_data, is not used any more and is kept untouched
+  # as the way back until it is removed by hand: docs/runbooks/postgres-major-upgrade.md
   postgres_data:
-    name: postgres_postgres_data
+    name: postgres_postgres18_data
   # Rendered by postgres-secrets; Docker-internal, never on the host filesystem.
   postgres_secrets:
   postgres_bootstrap_approle:

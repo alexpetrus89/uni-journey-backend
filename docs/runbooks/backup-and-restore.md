@@ -81,13 +81,13 @@ docker logs unijourney-offsite-copy                                       # offs
 
 ```powershell
 docker run --rm -u postgres --network unijourney_default `
-  -v postgres_postgres_data:/var/lib/postgresql/data `
+  -v postgres_postgres18_data:/var/lib/postgresql `
   -v postgres_pgbackrest_repo:/var/lib/pgbackrest `
   -v postgres_pgbackrest_spool:/var/spool/pgbackrest `
   -v "${PWD}/docker/postgres/pgbackrest/pgbackrest.conf:/etc/pgbackrest/pgbackrest.conf:ro" `
   -v backup_pgbackrest_offsite:/etc/pgbackrest/conf.d:ro `
   -v "${PWD}/docker/tls/ca.crt:/etc/pgbackrest/tls/ca.crt:ro" `
-  unijourney/postgres:16-pgbackrest `
+  unijourney/postgres:18-pgbackrest `
   pgbackrest --stanza=uni_journey --repo=2 --delta --type=time "--target=2026-12-24 10:40:00+01" --target-action=promote restore
 ```
 
@@ -180,11 +180,11 @@ Back to a moment, e.g. one minute before a wrong `DELETE` (time with its offset,
 
    ```powershell
    docker run --rm -u postgres `
-     -v postgres_postgres_data:/var/lib/postgresql/data `
+     -v postgres_postgres18_data:/var/lib/postgresql `
      -v postgres_pgbackrest_repo:/var/lib/pgbackrest `
      -v postgres_pgbackrest_spool:/var/spool/pgbackrest `
      -v "${PWD}/docker/postgres/pgbackrest/pgbackrest.conf:/etc/pgbackrest/pgbackrest.conf:ro" `
-     unijourney/postgres:16-pgbackrest `
+     unijourney/postgres:18-pgbackrest `
      pgbackrest --stanza=uni_journey --delta --type=time "--target=2026-12-24 10:40:00+01" --target-action=promote restore
    ```
 
