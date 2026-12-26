@@ -172,6 +172,37 @@ Without `--type=time` the restore goes to the end of the archive (the latest sta
 volume, not a wrong statement). Tried in the cloud on 2026-12-24: 1000 deleted rows came back,
 timeline 2, restore + replay in seconds on a small database.
 
+### Drill (monthly; quarterly with `-Repo 2`)
+
+Rehearse the restore above without touching the live database, and measure how long it takes:
+
+```powershell
+.\docker\postgres\pgbackrest\drill.ps1                 # newest backup + every WAL, repo1
+.\docker\postgres\pgbackrest\drill.ps1 -Repo 2         # from the encrypted copy on Garage
+.\docker\postgres\pgbackrest\drill.ps1 -Target "2026-12-25 21:00:00+01"
+```
+
+The script restores into a new volume and starts a throwaway Postgres on it, then removes both:
+
+- `archive_mode=off`: the copy never pushes WAL into the real repository. A second server
+  archiving there would start a timeline that competes with the live one.
+- Only a socket, no network listener: the backend cannot reach the copy.
+- repo1 is mounted read-only. With `-Repo 2` only the off-site repository is mounted, as if the
+  laptop's volume were lost.
+
+It prints what recovery replayed, the key tables (as `restore.ps1`), the time, and the line for the
+[drill register](restore-drills.md).
+
+Full PITR rehearsal, at least once by hand:
+
+1. Insert a sentinel row: `create table drill_probe(t timestamptz default now()); insert into drill_probe default values;`.
+2. Note the time.
+3. Drop the table, then wait 5 minutes (`archive_timeout`).
+4. Run `drill.ps1 -Target "<noted time>" -Assert "select count(*) = 1 from drill_probe"`.
+
+The CI workflow *Backup drill* (`pitr-test.sh`) runs the same rehearsal on synthetic data at every
+change to the backup files, so the procedure cannot break silently.
+
 ## Vault
 
 Vault uses Integrated Storage (Raft, volume `vault_raft_data`). The `vault-backup` container logs

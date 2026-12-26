@@ -333,7 +333,9 @@ degree courses on the Politecnico di Bari 2025/26 plans (one curriculum each).
   `/etc/pgbackrest/conf.d/repo2.conf` (empty = no repo2), and `offsite-copy` (rclone crypt) for dumps
   and Vault snapshots. archive-push needs every configured repository: with repo2 on, Garage down
   means WAL waits.
-  Vault restore drill: `docker/vault/drill.ps1`.
+  Restore drills: `docker/vault/drill.ps1`, `docker/postgres/pgbackrest/drill.ps1` (throwaway container,
+  `-Repo 2` = off-site copy), register `docs/runbooks/restore-drills.md`; CI workflow `backup-drill.yml`
+  runs `pitr-test.sh` (backup, drop, PITR) when `docker/postgres/**` or `docker/backup/**` change.
   Vault runs on Raft storage (`vault_raft_data`; the old `vault_vault_data` file storage is moved once
   by `docker/vault/migrate-to-raft.ps1`), audit device on stdout and nightly snapshots by
   `vault-backup` (`setup-vault-operations.ps1`). The backend image carries a JDK 25 AOT cache made
