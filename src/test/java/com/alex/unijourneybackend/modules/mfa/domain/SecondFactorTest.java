@@ -13,6 +13,7 @@ import java.util.Locale;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.alex.unijourneybackend.modules.mfa.domain.model.Passkey;
 import com.alex.unijourneybackend.modules.mfa.domain.model.SecondFactor;
 import com.alex.unijourneybackend.modules.mfa.domain.service.Totp;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
@@ -108,5 +109,48 @@ class SecondFactorTest {
         Instant later = NOW.plusSeconds(60);
         assertThat(factor.totpSecret()).isEqualTo("encrypted");
         assertThat(factor.verifyTotp(secret, codeAt(later), later)).isEqualTo(ACCEPTED);
+    }
+
+    private static Passkey passkey(String id) {
+        return new Passkey(id, "Laptop", "b2JqZWN0", "internal", 0, true, NOW, null);
+    }
+
+    @Test
+    void theLastFactorCannotBeRemoved() {
+        assertThat(factor.removeTotp()).isFalse();
+        factor.addPasskey(passkey("a"));
+        assertThat(factor.removeTotp()).isTrue();
+        assertThat(factor.hasTotp()).isFalse();
+        assertThat(factor.enrolled()).isTrue();
+        assertThat(factor.removePasskey("a")).isFalse();
+
+        factor.addPasskey(passkey("b"));
+        assertThat(factor.removePasskey("a")).isTrue();
+        assertThat(factor.passkeys()).extracting(Passkey::id).containsExactly("b");
+    }
+
+    @Test
+    void withoutTheAppItsCodesAreWrongAndTheRecoveryCodesStillWork() {
+        factor.addPasskey(passkey("a"));
+        factor.removeTotp();
+        assertThat(factor.verifyTotp(null, codeAt(NOW.plusSeconds(60)), NOW.plusSeconds(60))).isEqualTo(WRONG);
+        assertThat(factor.useRecoveryCode(codes.getFirst(), NOW)).isEqualTo(ACCEPTED);
+    }
+
+    @Test
+    void aPasskeyEndsTheLockOfTheCodes() {
+        factor.addPasskey(passkey("a"));
+        for (int i = 0; i < SecondFactor.ATTEMPTS_BEFORE_LOCK; i++) factor.useRecoveryCode("WRONG", NOW);
+        assertThat(factor.useRecoveryCode(codes.getFirst(), NOW)).isEqualTo(LOCKED);
+
+        factor.passkeyUsed(passkey("a").usedAt(NOW, 7));
+        assertThat(factor.passkeys().getFirst().signatureCount()).isEqualTo(7);
+        assertThat(factor.useRecoveryCode(codes.getFirst(), NOW)).isEqualTo(ACCEPTED);
+    }
+
+    @Test
+    void thePasskeysAreLimited() {
+        for (int i = 0; i < SecondFactor.MAX_PASSKEYS; i++) assertThat(factor.addPasskey(passkey("p" + i))).isTrue();
+        assertThat(factor.addPasskey(passkey("one-more"))).isFalse();
     }
 }

@@ -1,8 +1,11 @@
 package com.alex.unijourneybackend.modules.auth.web.controller;
 
+import java.util.List;
+
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -21,6 +24,7 @@ import com.alex.unijourneybackend.modules.mfa.application.api.SecondFactors;
 import com.alex.unijourneybackend.modules.mfa.application.api.TotpSetup;
 import com.alex.unijourneybackend.modules.mfa.application.command.confirmtotp.ConfirmTotpSetupCommand;
 import com.alex.unijourneybackend.modules.mfa.application.command.recoverycodes.ReplaceRecoveryCodesCommand;
+import com.alex.unijourneybackend.modules.mfa.application.command.remove.RemoveTotpCommand;
 import com.alex.unijourneybackend.modules.mfa.application.command.setuptotp.StartTotpSetupCommand;
 import com.alex.unijourneybackend.modules.mfa.application.command.verify.VerifySecondFactorCommand;
 import com.alex.unijourneybackend.modules.mfa.domain.model.SecondFactorMethod;
@@ -71,7 +75,8 @@ public class SecondFactorController {
         return ResponseEntity.ok(new SecondFactorStatusResponse(
             sessions.describe(authentication).secondFactor().name(),
             view == null ? null : view.totpEnabledAt(),
-            view == null ? 0 : view.recoveryCodesLeft()));
+            view == null ? 0 : view.recoveryCodesLeft(),
+            view == null ? List.of() : view.passkeys()));
     }
 
     @Operation(summary = "Start the enrollment of an authenticator app")
@@ -96,6 +101,13 @@ public class SecondFactorController {
     @PostMapping("/me/second-factor/recovery-codes")
     public ResponseEntity<RecoveryCodes> replaceRecoveryCodes(Authentication authentication) {
         return secret(commandBus.dispatch(new ReplaceRecoveryCodesCommand(authentication.getName(), sessions.secondFactorProvedRecently(authentication))));
+    }
+
+    @Operation(summary = "Remove the authenticator app; refused if there is no passkey")
+    @DeleteMapping("/me/second-factor/totp")
+    public ResponseEntity<Void> removeTotp(Authentication authentication) {
+        commandBus.dispatch(new RemoveTotpCommand(authentication.getName(), sessions.secondFactorProvedRecently(authentication)));
+        return ResponseEntity.noContent().build();
     }
 
     private static <T> ResponseEntity<T> secret(T body) {

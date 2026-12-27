@@ -19,7 +19,8 @@ public class SecondFactorNotice {
 
     /** The key of the sentence in mail/messages.properties. */
     public enum Change {
-        ENABLED("enabled"), CODES_REPLACED("codes-replaced"), RECOVERY_CODE_USED("recovery-code-used"), RESET("reset");
+        ENABLED("enabled"), CODES_REPLACED("codes-replaced"), RECOVERY_CODE_USED("recovery-code-used"), RESET("reset"),
+        PASSKEY_ADDED("passkey-added"), PASSKEY_REMOVED("passkey-removed"), APP_REMOVED("app-removed");
 
         private final String key;
 
