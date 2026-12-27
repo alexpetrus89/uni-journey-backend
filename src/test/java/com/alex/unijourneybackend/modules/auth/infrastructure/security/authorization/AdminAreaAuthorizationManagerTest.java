@@ -1,7 +1,9 @@
 package com.alex.unijourneybackend.modules.auth.infrastructure.security.authorization;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
+import java.time.Clock;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
@@ -14,6 +16,7 @@ import org.springframework.security.authentication.TestingAuthenticationToken;
 
 import com.alex.unijourneybackend.modules.admin.application.api.AdminAccessView;
 import com.alex.unijourneybackend.modules.admin.domain.model.AdminPermission;
+import com.alex.unijourneybackend.modules.mfa.application.api.SecondFactors;
 
 class AdminAreaAuthorizationManagerTest {
 
@@ -92,7 +95,7 @@ class AdminAreaAuthorizationManagerTest {
         AdminAreaAuthorizationManager manager = new AdminAreaAuthorizationManager(username ->
             "admin@unijourney.test".equals(username)
                 ? Optional.of(admin(AdminPermission.STUDENTS))
-                : Optional.empty());
+                : Optional.empty(), mock(SecondFactors.class), Clock.systemUTC());
 
         assertThat(manager.isGranted(token("admin@unijourney.test", "ROLE_ADMIN"), "GET", "/api/v1/students")).isTrue();
         assertThat(manager.isGranted(token("admin@unijourney.test", "ROLE_STUDENT"), "GET", "/api/v1/students")).isFalse();

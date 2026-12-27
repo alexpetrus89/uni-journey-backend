@@ -2,7 +2,6 @@ package com.alex.unijourneybackend.modules.user.domain.model;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -18,7 +17,6 @@ final class Credentials {
 
     static final int MAX_FAILED_ATTEMPTS = 5;
     private static final int HISTORY_LIMIT = 5;
-    private static final int PASSWORD_VALIDITY_DAYS = 90;
 
     private String password;
     private AccountState accountState;
@@ -106,7 +104,7 @@ final class Credentials {
         String encoded = encoder.encode(raw);
         passwordHistory.add(PasswordHistoryEntry.of(encoded));
         password = encoded;
-        accountState = accountState.withExpiration(LocalDate.now(ZoneId.systemDefault()).plusDays(PASSWORD_VALIDITY_DAYS));
+        accountState = accountState.withExpiration(null);   // no periodic expiry (NIST SP 800-63B-4, 3.1.1.2)
         enforceHistoryLimit();
     }
 

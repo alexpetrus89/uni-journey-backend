@@ -128,7 +128,7 @@ public class AuthController {
         }
 
         // Case: user authenticated → home of the active role, or the role chooser
-        SessionAccount account = AccountSessionService.describe(authentication);
+        SessionAccount account = sessions.describe(authentication);
         response.sendRedirect(redirectService.resolveRedirectUrl(account.activeRole(), account.roles().size()));
     }
 
@@ -156,13 +156,14 @@ public class AuthController {
 
             Authentication authentication = manager.authenticate(token);
 
-            sessions.signIn(authentication, httpRequest);
+            SessionAccount account = sessions.signIn(authentication, httpRequest);
             rotateCsrfToken(httpRequest, httpResponse);
             attemptService.onLoginSuccess(ip, authentication.getName());   // the stored username (case may differ from the typed one)
             audit.signedIn(authentication.getName(), "password", ip);
 
-            // a single role is selected automatically; with several the client asks which one
-            return ResponseEntity.ok(toResponse(AccountSessionService.describe(authentication), "Login successful"));
+            // a single role is selected automatically (ADMIN once the second factor is proved);
+            // with several the client asks which one
+            return ResponseEntity.ok(toResponse(account, "Login successful"));
 
             } catch (InternalAuthenticationServiceException ex) {
                 // NUOVO: errore interno (es. DB non raggiungibile in loadUserByUsername).
@@ -221,8 +222,8 @@ public class AuthController {
     }
 
 
-    private static LoginResponse toResponse(SessionAccount account, String message) {
-        return new LoginResponse(account.username(), account.roles(), account.activeRole(), message);
+    static LoginResponse toResponse(SessionAccount account, String message) {
+        return new LoginResponse(account.username(), account.roles(), account.activeRole(), account.secondFactor().name(), message);
     }
 
 

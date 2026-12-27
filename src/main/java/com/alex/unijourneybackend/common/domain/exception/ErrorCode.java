@@ -33,6 +33,11 @@ public enum ErrorCode {
     SYSTEM_PIN_INVALID(ErrorCategory.FORBIDDEN, "Wrong system PIN"),
     /** The super admin cannot be removed, nor his permissions changed: he has them all. */
     SUPER_ADMIN_PROTECTED(ErrorCategory.FORBIDDEN, "The super admin cannot be changed this way"),
+    /** The ADMIN role needs a second factor this session has not proved (or not recently enough). */
+    SECOND_FACTOR_REQUIRED(ErrorCategory.FORBIDDEN, "Second factor required"),
+    /** The ADMIN role needs a second factor and the account has none yet: it must enroll one. */
+    SECOND_FACTOR_SETUP_REQUIRED(ErrorCategory.FORBIDDEN, "Second factor not set up"),
+    SECOND_FACTOR_INVALID(ErrorCategory.FORBIDDEN, "Wrong or already used code"),
 
     // 404
     RESOURCE_NOT_FOUND(ErrorCategory.NOT_FOUND, "Resource not found"),
@@ -60,12 +65,16 @@ public enum ErrorCode {
     TOO_MANY_REQUESTS(ErrorCategory.RATE_LIMITED, "Too many requests"),
     /** Too many wrong system PINs from this account: restart/shutdown refused for a while. */
     SYSTEM_PIN_LOCKED(ErrorCategory.RATE_LIMITED, "Too many wrong system PINs"),
+    /** Too many wrong second-factor codes: refused for a while, the right one included. */
+    SECOND_FACTOR_LOCKED(ErrorCategory.RATE_LIMITED, "Too many wrong codes"),
 
     // 5xx
     UPSTREAM_ERROR(ErrorCategory.UPSTREAM, "External service error"),
     SERVICE_UNAVAILABLE(ErrorCategory.UNAVAILABLE, "Service temporarily unavailable"),
     /** No system PIN configured (SYSTEM_CONTROL_PIN in Vault): restart/shutdown are off. */
     SYSTEM_PIN_NOT_CONFIGURED(ErrorCategory.UNAVAILABLE, "System PIN not configured"),
+    /** No key to encrypt the TOTP secrets (MFA_ENCRYPTION_KEY in Vault). */
+    SECOND_FACTOR_NOT_CONFIGURED(ErrorCategory.UNAVAILABLE, "Second factor not configured"),
     INTERNAL_ERROR(ErrorCategory.INTERNAL, "An unexpected error occurred"),
     CORRUPTED_STATE(ErrorCategory.INTERNAL, "An unexpected error occurred");
 

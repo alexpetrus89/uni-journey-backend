@@ -22,10 +22,12 @@ public class UniJourneyAuthenticationSuccessHandler implements AuthenticationSuc
 
     // instance variable
     private final RedirectLoginService redirectLoginService;
+    private final AccountSessionService sessions;
 
     // constructor
-    public UniJourneyAuthenticationSuccessHandler(RedirectLoginService redirectLoginService) {
+    public UniJourneyAuthenticationSuccessHandler(RedirectLoginService redirectLoginService, AccountSessionService sessions) {
         this.redirectLoginService = redirectLoginService;
+        this.sessions = sessions;
     }
 
     @Override
@@ -34,7 +36,7 @@ public class UniJourneyAuthenticationSuccessHandler implements AuthenticationSuc
         HttpServletResponse response,
         Authentication authentication
     ) throws IOException, ServletException {
-        SessionAccount account = AccountSessionService.describe(authentication);
+        SessionAccount account = sessions.describe(authentication);
         response.sendRedirect(redirectLoginService.resolveRedirectUrl(account.activeRole(), account.roles().size()));
 
     }

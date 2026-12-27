@@ -28,5 +28,10 @@ public class AdminModel extends RepresentationModel<AdminModel> {
         return new UserId(view.id());
     }
 
+    /** For the modules that add links (not serialized: not a bean getter). */
+    public boolean superAdmin() {
+        return view.superAdmin();
+    }
+
 
 }

@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /** Every direct e-mail renders in HTML and plain text, with its data and no unresolved message. */
 class MailComposerTest {
@@ -61,6 +63,17 @@ class MailComposerTest {
         assertComplete(email);
         assertThat(email.text()).startsWith("Hello Anna,").contains("administration has created your UniJourney account")
             .contains("https://uni.example/reset-password?setup=1&token=t").contains("expires in 72 hours");
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "enabled,authenticator app was set up", "codes-replaced,were replaced", "recovery-code-used,recovery code was used", "reset,removed the second" })
+    void secondFactorChanged(String change, String sentence) {
+        RenderedEmail email = composer.compose("second-factor-changed", Map.of("firstName", "Laura", "change", change));
+
+        assertThat(email.subject()).isEqualTo("Second sign-in step changed - UniJourney");
+        assertComplete(email);
+        assertThat(email.text()).startsWith("Hello Laura,").contains(sentence).contains("If this wasn't you");
+        assertThat(email.html()).contains(sentence);
     }
 
     @Test

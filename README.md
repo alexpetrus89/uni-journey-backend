@@ -75,4 +75,5 @@ After every restart of the Vault container, unseal it again (`start.ps1` tells y
 - [Alerts runbook](docs/runbooks/alerts.md): what each Grafana alert means and what to check
 - [Backup and restore](docs/runbooks/backup-and-restore.md) (Postgres and Vault)
 - [Running more than one instance](docs/runbooks/multiple-instances.md)
+- [Second factor of the administrators](docs/runbooks/second-factor.md): setup, lost phone, lost key
 - [Redis: ACL and Sentinel](docs/runbooks/redis-sentinel.md)
