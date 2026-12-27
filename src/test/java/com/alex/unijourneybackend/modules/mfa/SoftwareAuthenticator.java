@@ -4,7 +4,6 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 
-import com.webauthn4j.converter.util.JsonConverter;
 import com.webauthn4j.converter.util.ObjectConverter;
 import com.webauthn4j.data.AuthenticatorAssertionResponse;
 import com.webauthn4j.data.AuthenticatorAttestationResponse;
@@ -25,7 +24,7 @@ public class SoftwareAuthenticator {
 
     private static final JsonMapper JSON = new JsonMapper();
 
-    private final JsonConverter options = new ObjectConverter().getJsonConverter();
+    private final JsonMapper options = new ObjectConverter().getJsonMapper();
     private final ClientPlatform browser;
 
     public SoftwareAuthenticator(String origin) {

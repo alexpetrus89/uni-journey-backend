@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.alex.unijourneybackend.common.application.bus.command.CommandBus;
@@ -39,8 +40,9 @@ import io.swagger.v3.oas.annotations.tags.Tag;
  * takes two requests: the options, whose challenge stays in the session, and the authenticator's
  * answer, which uses the challenge up whatever the outcome.
  */
-@Tag(name = "auth", description = "Authentication endpoints")
 @RestController
+@RequestMapping("/api/v1")
+@Tag(name = "auth", description = "Authentication endpoints")
 public class PasskeyController {
 
     private static final String CHALLENGE = "unijourney.passkey-challenge";
@@ -56,14 +58,14 @@ public class PasskeyController {
     }
 
     @Operation(summary = "Options for navigator.credentials.create()")
-    @PostMapping("/api/v1/me/second-factor/passkeys/options")
+    @PostMapping("/me/second-factor/passkeys/options")
     public ResponseEntity<String> registrationOptions(Authentication authentication, HttpServletRequest request) {
         return options(Purpose.REGISTRATION, authentication, request);
     }
 
     /** The authenticator has just verified the holder: the session acts as ADMIN without asking again. */
     @Operation(summary = "Register a passkey; answers the recovery codes if it is the first factor")
-    @PostMapping("/api/v1/me/second-factor/passkeys")
+    @PostMapping("/me/second-factor/passkeys")
     public ResponseEntity<RecoveryCodes> register(
         @Valid @RequestBody PasskeyRegistrationRequest body, Authentication authentication, HttpServletRequest request
     ) {
@@ -74,20 +76,20 @@ public class PasskeyController {
     }
 
     @Operation(summary = "Remove a passkey; refused if it is the only second factor")
-    @DeleteMapping("/api/v1/me/second-factor/passkeys/{id}")
+    @DeleteMapping("/me/second-factor/passkeys/{id}")
     public ResponseEntity<Void> remove(@PathVariable String id, Authentication authentication) {
         commandBus.dispatch(new RemovePasskeyCommand(authentication.getName(), id, sessions.secondFactorProvedRecently(authentication)));
         return ResponseEntity.noContent().build();
     }
 
     @Operation(summary = "Options for navigator.credentials.get()")
-    @PostMapping("/api/v1/auth/second-factor/passkey/options")
+    @PostMapping("/auth/second-factor/passkey/options")
     public ResponseEntity<String> verificationOptions(Authentication authentication, HttpServletRequest request) {
         return options(Purpose.VERIFICATION, authentication, request);
     }
 
     @Operation(summary = "Prove the second factor with a passkey: the session may then act as ADMIN")
-    @PostMapping("/api/v1/auth/second-factor/passkey")
+    @PostMapping("/auth/second-factor/passkey")
     public ResponseEntity<LoginResponse> prove(
         @Valid @RequestBody PasskeyProofRequest body, Authentication authentication, HttpServletRequest request
     ) {
