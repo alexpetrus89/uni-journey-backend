@@ -162,9 +162,10 @@ try {
     if ($oldMajor -ge $TargetMajor) { throw "The server already runs PostgreSQL $oldMajor." }
     Write-Host "  old server: PostgreSQL $oldMajor, target: $TargetMajor"
 
-    # the superuser's own sessions (pgbackrest, pg_dump of postgres-backup) do not count: they stop
-    # with their containers
-    $sessions = @(Invoke-Helper "psql -X -A -t -F ' ' -c `"select usename, coalesce(nullif(application_name, ''), '-'), client_addr from pg_stat_activity where backend_type = 'client backend' and pid <> pg_backend_pid() and usename <> current_user`"")
+    # Not counted: the superuser's own sessions (pgbackrest, pg_dump of postgres-backup), which stop
+    # with their containers, and vault_admin's: Vault keeps an idle connection open for its database
+    # engine, and the v-... users it may create meanwhile are not carried over anyway
+    $sessions = @(Invoke-Helper "psql -X -A -t -F ' ' -c `"select usename, coalesce(nullif(application_name, ''), '-'), client_addr from pg_stat_activity where backend_type = 'client backend' and pid <> pg_backend_pid() and usename not in (current_user, 'vault_admin')`"")
     if ($sessions.Count -gt 0) {
         $sessions | ForEach-Object { "  connected: $_" }
         if (-not $Force) { throw "$($sessions.Count) other session(s) connected: stop the backend (or pass -Force)." }
