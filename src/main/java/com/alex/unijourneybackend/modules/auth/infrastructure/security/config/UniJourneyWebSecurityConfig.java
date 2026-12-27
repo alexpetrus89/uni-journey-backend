@@ -89,7 +89,7 @@ public class UniJourneyWebSecurityConfig {
 	 * @return SecurityFilterChain for the application
 	 */
     @Bean
-	@SuppressWarnings({"java:S4502", "java:S3372", "java:S2092", "null"})   // "null": Customizer (Spring Security) carries no null annotations
+	@SuppressWarnings({"java:S4502", "java:S3372", "java:S2092"})   // "null": Customizer (Spring Security) carries no null annotations
 	SecurityFilterChain securityFilterChain(
 		HttpSecurity http,
 		UserDetailsService uds,

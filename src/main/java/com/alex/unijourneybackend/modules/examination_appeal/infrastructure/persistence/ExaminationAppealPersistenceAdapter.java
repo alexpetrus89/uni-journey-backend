@@ -30,7 +30,7 @@ public class ExaminationAppealPersistenceAdapter implements ExaminationAppealRep
 
     private static final String FIND_ERROR = "Database error while fetching examination appeals.";
 
-    @SuppressWarnings("null")   // TypedPropertyPath (Spring Data) carries no null annotations
+    // TypedPropertyPath (Spring Data) carries no null annotations
     private static final Sort BY_DATE = Sort.by(ExaminationAppealJpaEntity::getDate);
 
     private final ExaminationAppealJpaRepository repository;
@@ -99,12 +99,12 @@ public class ExaminationAppealPersistenceAdapter implements ExaminationAppealRep
         String code = professorCode.value();
         return DataAccessGuard.call(FIND_ERROR, () -> {
             Page<ExaminationAppealJpaEntity> result = switch (filter) {
-                case UPCOMING -> repository.findByProfessorCodeAndDateAfter(
-                    code, today, PageRequest.of(page.page(), page.size(), BY_DATE.ascending()));
-                case TO_GRADE -> repository.findToGrade(
-                    code, today, PageRequest.of(page.page(), page.size(), BY_DATE.descending()));
-                case ALL -> repository.findByProfessorCode(
-                    code, PageRequest.of(page.page(), page.size(), BY_DATE.descending()));
+                case UPCOMING -> repository
+                    .findByProfessorCodeAndDateAfter(code, today, PageRequest.of(page.page(), page.size(), BY_DATE.ascending()));
+                case TO_GRADE -> repository
+                    .findToGrade(code, today, PageRequest.of(page.page(), page.size(), BY_DATE.descending()));
+                case ALL -> repository
+                    .findByProfessorCode(code, PageRequest.of(page.page(), page.size(), BY_DATE.descending()));
             };
             return new PageResult<>(result.getContent().stream().map(mapper::toDomain).toList(), result.getTotalElements());
         });
@@ -116,8 +116,7 @@ public class ExaminationAppealPersistenceAdapter implements ExaminationAppealRep
         return DataAccessGuard.call("Database error while saving examination appeal.", () -> {
             ExaminationAppealJpaEntity entity = appeal.getId() == null
                 ? mapper.newEntity()
-                : repository.findById(appeal.getId()).orElseThrow(() -> new NoSuchElementException(
-                    "Examination appeal with id '%s' not found.".formatted(appeal.getId())));
+                : repository.findById(appeal.getId()).orElseThrow(() -> new NoSuchElementException("Examination appeal with id '%s' not found.".formatted(appeal.getId())));
             mapper.copyInto(appeal, entity);
             return mapper.toDomain(repository.saveAndFlush(entity));   // l'istanza restituita ha l'id generato
         });
@@ -127,7 +126,8 @@ public class ExaminationAppealPersistenceAdapter implements ExaminationAppealRep
     @Transactional
     public void delete(ExaminationAppeal appeal) {
         if (appeal.getId() == null) return;
-        DataAccessGuard.run("Database error while deleting examination appeal.",
-            () -> repository.findById(appeal.getId()).ifPresent(repository::delete));
+        DataAccessGuard.run("Database error while deleting examination appeal.", () -> repository.findById(appeal.getId()).ifPresent(repository::delete));
     }
+
+
 }

@@ -43,7 +43,6 @@ public class CustomOAuth2User
      * DefaultOAuth2UserService already returns a DefaultOAuth2User; any other
      * implementation is copied into one, keyed by the attribute holding its name.
      */
-    @SuppressWarnings("null")
     private static DefaultOAuth2User toSerializable(OAuth2User user) {
         if (user instanceof DefaultOAuth2User defaultUser)
             return defaultUser;

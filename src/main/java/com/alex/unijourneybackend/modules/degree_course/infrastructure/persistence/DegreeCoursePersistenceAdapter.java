@@ -21,7 +21,7 @@ import com.alex.unijourneybackend.modules.degree_course.infrastructure.persisten
 public class DegreeCoursePersistenceAdapter implements DegreeCourseRepositoryPort {
 
     private static final String FIND_ERROR = "Database error while fetching degree courses.";
-    @SuppressWarnings("null")   // TypedPropertyPath (Spring Data) carries no null annotations
+    // TypedPropertyPath (Spring Data) carries no null annotations
     private static final Sort BY_NAME = Sort.by(DegreeCourseJpaEntity::getName);
 
     private final DegreeCourseJpaRepository repository;
