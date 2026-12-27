@@ -74,6 +74,9 @@ function Invoke-Compose {
 # password travels; the superuser's name is read from the Vault-rendered file.
 function Invoke-Helper([string] $script, [switch] $Root) {
     $user = if ($Root) { 'root' } else { 'postgres' }
+    # On Windows git checks this file out with CRLF line ends: the here-strings would hand sh a
+    # trailing \r on every line (pg_dumpall refuses "/upgrade/globals.sql\r")
+    $script = $script -replace "`r", ''
     $prelude = 'set -eu; export PGHOST=/var/run/postgresql PGUSER="$(cat /run/secrets/postgres/username)" ' +
         "PGDATABASE='$Database' PGBACKREST_STANZA=uni_journey PGBACKREST_PG1_USER=`"`$(cat /run/secrets/postgres/username)`"; "
     $out = docker run --rm -u $user --network $Network --volumes-from $Container -v "${work}:/upgrade" `
