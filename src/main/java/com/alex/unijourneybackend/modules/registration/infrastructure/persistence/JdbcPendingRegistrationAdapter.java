@@ -60,14 +60,16 @@ public class JdbcPendingRegistrationAdapter implements PendingRegistrationReposi
     public int deleteByUsername(String username) {
         return DataAccessGuard.call(ERROR, () -> jdbc.update(
             "DELETE FROM auth.pending_registrations WHERE username = :username",
-            new MapSqlParameterSource("username", username)));
+            new MapSqlParameterSource("username", username)
+        ));
     }
 
     @Override
     public int deleteExpired(Instant now) {
         return DataAccessGuard.call(ERROR, () -> jdbc.update(
             "DELETE FROM auth.pending_registrations WHERE expires_at <= :now",
-            new MapSqlParameterSource("now", Timestamp.from(now))));
+            new MapSqlParameterSource("now", Timestamp.from(now)
+        )));
     }
 
     private Optional<PendingRegistration> find(String sql, String tokenHash) {
@@ -85,4 +87,6 @@ public class JdbcPendingRegistrationAdapter implements PendingRegistrationReposi
             rs.getTimestamp("created_at").toInstant(),
             rs.getTimestamp("expires_at").toInstant());
     }
+
+
 }

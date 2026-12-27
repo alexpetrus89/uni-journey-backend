@@ -33,4 +33,6 @@ public record PendingRegistration(
     public boolean isExpired(Instant now) {
         return !now.isBefore(expiresAt);
     }
+
+
 }
