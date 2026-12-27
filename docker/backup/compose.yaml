@@ -16,7 +16,7 @@ x-logging: &logging
 
 services:
   offsite-secrets:
-    image: hashicorp/vault:1.20
+    image: hashicorp/vault:2.2
     container_name: unijourney-offsite-secrets
     profiles: [offsite]
     mem_limit: 64m
