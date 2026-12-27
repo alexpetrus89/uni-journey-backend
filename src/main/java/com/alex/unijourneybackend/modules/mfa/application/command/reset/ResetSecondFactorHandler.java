@@ -48,4 +48,6 @@ public class ResetSecondFactorHandler implements CommandHandler<ResetSecondFacto
         }
         return null;
     }
+
+
 }

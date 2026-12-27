@@ -132,7 +132,8 @@ public final class SecondFactor {
     public VerificationOutcome useRecoveryCode(String code, Instant now) {
         if (!enrolled()) return VerificationOutcome.NOT_ENROLLED;
         if (locked(now)) return VerificationOutcome.LOCKED;
-        OptionalInt index = IntStream.range(0, recoveryCodes.size())
+        OptionalInt index = IntStream
+            .range(0, recoveryCodes.size())
             .filter(i -> code != null && recoveryCodes.get(i).matches(code))
             .findFirst();
         if (index.isEmpty()) return failed(now);
@@ -156,4 +157,6 @@ public final class SecondFactor {
         failedAttempts = 0;
         lockedUntil = null;
     }
+
+
 }

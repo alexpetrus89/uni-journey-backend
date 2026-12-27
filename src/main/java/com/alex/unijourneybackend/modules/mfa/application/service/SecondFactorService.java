@@ -71,7 +71,8 @@ public class SecondFactorService implements SecondFactors {
     @Override
     @Transactional(readOnly = true)
     public Optional<SecondFactorView> describe(String username) {
-        return accounts.findByUsername(username)
+        return accounts
+            .findByUsername(username)
             .flatMap(account -> factors.find(account.id()))
             .filter(SecondFactor::enrolled)
             .map(factor -> new SecondFactorView(factor.totpEnabledAt(), factor.recoveryCodesLeft()));
@@ -112,7 +113,9 @@ public class SecondFactorService implements SecondFactors {
     @Transactional
     public List<String> replaceRecoveryCodes(String username, boolean proved) {
         AccountSummary account = administrator(username);
-        SecondFactor factor = factors.findForUpdate(account.id()).filter(SecondFactor::enrolled)
+        SecondFactor factor = factors
+            .findForUpdate(account.id())
+            .filter(SecondFactor::enrolled)
             .orElseThrow(() -> new SecondFactorException(ErrorCode.SECOND_FACTOR_SETUP_REQUIRED));
         requireProof(factor, proved);
         List<String> codes = factor.replaceRecoveryCodes();
@@ -151,7 +154,9 @@ public class SecondFactorService implements SecondFactors {
 
     /** Key URI format read by the authenticator apps. */
     private static String otpauthUri(String username, String secret) {
-        return "otpauth://totp/%s:%s?secret=%s&issuer=%s&algorithm=SHA1&digits=%d&period=%d".formatted(
-            ISSUER, URLEncoder.encode(username, StandardCharsets.UTF_8), secret, ISSUER, Totp.DIGITS, Totp.PERIOD_SECONDS);
+        return "otpauth://totp/%s:%s?secret=%s&issuer=%s&algorithm=SHA1&digits=%d&period=%d"
+            .formatted(ISSUER, URLEncoder.encode(username, StandardCharsets.UTF_8), secret, ISSUER, Totp.DIGITS, Totp.PERIOD_SECONDS);
     }
+
+
 }
