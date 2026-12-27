@@ -81,7 +81,7 @@ class LoginAttemptServiceTest {
     @BeforeEach
     void setUp() {
         when(users.recordFailedLogin(anyString(), anyInt(), any())).thenReturn(Optional.empty());
-        LoginPolicy policy = new LoginPolicy(3, Duration.ofMinutes(30), Duration.ofMinutes(15), Duration.ofDays(90), 5);
+        LoginPolicy policy = new LoginPolicy(3, Duration.ofMinutes(30), Duration.ofMinutes(15), 5);
         service = new LoginAttemptService(users, publisher, counter, policy, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 

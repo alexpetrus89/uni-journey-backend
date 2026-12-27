@@ -1,0 +1,8 @@
+[(#{mail.greeting(${firstName})})]
+
+[(#{${'mail.second-factor-changed.' + change}})]
+
+[(#{mail.second-factor-changed.warning})]
+
+--
+[(#{mail.footer})]

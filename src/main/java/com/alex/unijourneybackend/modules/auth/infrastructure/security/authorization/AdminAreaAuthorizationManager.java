@@ -1,5 +1,6 @@
 package com.alex.unijourneybackend.modules.auth.infrastructure.security.authorization;
 
+import java.time.Clock;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -18,11 +19,19 @@ import org.springframework.web.util.UrlPathHelper;
 import com.alex.unijourneybackend.modules.admin.application.api.AdminAccess;
 import com.alex.unijourneybackend.modules.admin.application.api.AdminAccessView;
 import com.alex.unijourneybackend.modules.admin.domain.model.AdminPermission;
+import com.alex.unijourneybackend.modules.auth.infrastructure.security.session.SecondFactorProof;
+import com.alex.unijourneybackend.modules.mfa.application.api.SecondFactors;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
+import com.alex.unijourneybackend.modules.user.infrastructure.security.SecurityUserAdapter;
 
 /**
  * Authorization of the admin area ({@code adminUrls} in paths-by-role-mappings.json): the session
  * must act as ADMIN, and the admin's permissions, read from the database on every request, must
  * cover the panel the URL belongs to. A change of permissions applies at the next request.
+ * <p>
+ * The session must also have proved the second factor, and the account must still have one. A
+ * session without it does not act as ADMIN in the first place ({@code AccountSessionService}): this
+ * is the second line of defence, and stops at once a session whose factor was reset.
  * <ul>
  *   <li>the super admin may do everything;</li>
  *   <li>the other admins never act on the super admin's account (a URL holding his id), never
@@ -62,9 +71,13 @@ public class AdminAreaAuthorizationManager {
     private static final AntPathMatcher MATCHER = new AntPathMatcher();
 
     private final AdminAccess access;
+    private final SecondFactors secondFactors;
+    private final Clock clock;
 
-    public AdminAreaAuthorizationManager(AdminAccess access) {
+    public AdminAreaAuthorizationManager(AdminAccess access, SecondFactors secondFactors, Clock clock) {
         this.access = access;
+        this.secondFactors = secondFactors;
+        this.clock = clock;
     }
 
     /** Used as {@code .access((authentication, context) -> adminArea.decide(authentication, context))}. */
@@ -72,6 +85,8 @@ public class AdminAreaAuthorizationManager {
         Authentication auth = authentication.get();
         String method = context.getRequest().getMethod();
         String path = UrlPathHelper.defaultInstance.getPathWithinApplication(context.getRequest());
+        if (auth != null && auth.isAuthenticated() && holdsAdmin(auth) && !secondFactorProved(auth))
+            return new SecondFactorDecision();
         return new AuthorizationDecision(isGranted(auth, method, path));
     }
 
@@ -79,6 +94,22 @@ public class AdminAreaAuthorizationManager {
         if (auth == null || !auth.isAuthenticated() || !actsAsAdmin(auth)) return false;
         Optional<AdminAccessView> admin = access.forUsername(auth.getName());
         return admin.isPresent() && allows(admin.get(), method, path);
+    }
+
+    private boolean secondFactorProved(Authentication auth) {
+        return SecondFactorProof.proved(auth.getAuthorities(), clock.instant()) && secondFactors.enrolled(auth.getName());
+    }
+
+    /** An account with the ADMIN role, active or not: the answer to a missing second factor names it. */
+    private static boolean holdsAdmin(Authentication auth) {
+        return actsAsAdmin(auth)
+            || auth.getPrincipal() instanceof SecurityUserAdapter principal
+                && principal.getActiveRole().isEmpty() && principal.hasRole(RoleType.ADMIN);
+    }
+
+    /** Refused for want of the second factor: 403 SECOND_FACTOR_REQUIRED instead of ACCESS_DENIED. */
+    public static final class SecondFactorDecision extends AuthorizationDecision {
+        SecondFactorDecision() { super(false); }
     }
 
     static boolean allows(AdminAccessView admin, String method, String path) {

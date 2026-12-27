@@ -7,6 +7,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Clock;
@@ -18,6 +19,7 @@ import java.util.Set;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -26,6 +28,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.core.authority.FactorGrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserService;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
@@ -56,6 +60,8 @@ import com.alex.unijourneybackend.modules.auth.infrastructure.security.handler.U
 import com.alex.unijourneybackend.modules.auth.infrastructure.security.handler.UniJourneyOAuth2AuthenticationSuccessHandler;
 import com.alex.unijourneybackend.modules.auth.infrastructure.security.oauth2.provider.OAuth2UserServiceProvider;
 
+import com.alex.unijourneybackend.modules.mfa.application.api.SecondFactors;
+
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -72,20 +78,22 @@ class AuthorizationRulesTest {
     private static final String ANONYMOUS = "ANONYMOUS";
     /** Logged in, but no active role chosen yet (multi-role account right after login). */
     private static final String NO_ACTIVE_ROLE = "NO_ACTIVE_ROLE";
-    private static final List<String> ROLES = List.of(ANONYMOUS, NO_ACTIVE_ROLE, "STUDENT", "PROFESSOR", "ADMIN");
+    /** A session acting as ADMIN that never proved the second factor (e.g. older than the MFA). */
+    private static final String ADMIN_WITHOUT_FACTOR = "ADMIN_WITHOUT_FACTOR";
+    private static final List<String> ROLES = List.of(ANONYMOUS, NO_ACTIVE_ROLE, "STUDENT", "PROFESSOR", "ADMIN", ADMIN_WITHOUT_FACTOR);
 
     /**
      * Who may call an endpoint. The authorities hold only the ACTIVE role: each area accepts only
      * its own role (separation of duties, an admin does not get into the student area).
      */
     private enum Access {
-        PUBLIC(Map.of(ANONYMOUS, 200, NO_ACTIVE_ROLE, 200, "STUDENT", 200, "PROFESSOR", 200, "ADMIN", 200)),
-        AUTHENTICATED(Map.of(ANONYMOUS, 401, NO_ACTIVE_ROLE, 200, "STUDENT", 200, "PROFESSOR", 200, "ADMIN", 200)),
-        STUDENT(Map.of(ANONYMOUS, 401, NO_ACTIVE_ROLE, 403, "STUDENT", 200, "PROFESSOR", 403, "ADMIN", 403)),
-        PROFESSOR(Map.of(ANONYMOUS, 401, NO_ACTIVE_ROLE, 403, "STUDENT", 403, "PROFESSOR", 200, "ADMIN", 403)),
-        ADMIN(Map.of(ANONYMOUS, 401, NO_ACTIVE_ROLE, 403, "STUDENT", 403, "PROFESSOR", 403, "ADMIN", 200)),
+        PUBLIC(Map.of(ANONYMOUS, 200, NO_ACTIVE_ROLE, 200, "STUDENT", 200, "PROFESSOR", 200, "ADMIN", 200, ADMIN_WITHOUT_FACTOR, 200)),
+        AUTHENTICATED(Map.of(ANONYMOUS, 401, NO_ACTIVE_ROLE, 200, "STUDENT", 200, "PROFESSOR", 200, "ADMIN", 200, ADMIN_WITHOUT_FACTOR, 200)),
+        STUDENT(Map.of(ANONYMOUS, 401, NO_ACTIVE_ROLE, 403, "STUDENT", 200, "PROFESSOR", 403, "ADMIN", 403, ADMIN_WITHOUT_FACTOR, 403)),
+        PROFESSOR(Map.of(ANONYMOUS, 401, NO_ACTIVE_ROLE, 403, "STUDENT", 403, "PROFESSOR", 200, "ADMIN", 403, ADMIN_WITHOUT_FACTOR, 403)),
+        ADMIN(Map.of(ANONYMOUS, 401, NO_ACTIVE_ROLE, 403, "STUDENT", 403, "PROFESSOR", 403, "ADMIN", 200, ADMIN_WITHOUT_FACTOR, 403)),
         /** Not listed in paths-by-role-mappings.json: denied by default, whoever asks. */
-        DENIED(Map.of(ANONYMOUS, 401, NO_ACTIVE_ROLE, 403, "STUDENT", 403, "PROFESSOR", 403, "ADMIN", 403));
+        DENIED(Map.of(ANONYMOUS, 401, NO_ACTIVE_ROLE, 403, "STUDENT", 403, "PROFESSOR", 403, "ADMIN", 403, ADMIN_WITHOUT_FACTOR, 403));
 
         final Map<String, Integer> expected;
 
@@ -111,6 +119,12 @@ class AuthorizationRulesTest {
 
         // any logged-in account, also with no active role
         new Endpoint(HttpMethod.PUT, "/api/v1/auth/active-role", Access.AUTHENTICATED),
+        new Endpoint(HttpMethod.POST, "/api/v1/auth/second-factor", Access.AUTHENTICATED),
+        new Endpoint(HttpMethod.GET, "/api/v1/me/second-factor", Access.AUTHENTICATED),
+        new Endpoint(HttpMethod.POST, "/api/v1/me/second-factor/totp", Access.AUTHENTICATED),
+        new Endpoint(HttpMethod.POST, "/api/v1/me/second-factor/totp/confirmation", Access.AUTHENTICATED),
+        new Endpoint(HttpMethod.POST, "/api/v1/me/second-factor/recovery-codes", Access.AUTHENTICATED),
+        new Endpoint(HttpMethod.DELETE, "/api/v1/admins/1/second-factor", Access.ADMIN),
         new Endpoint(HttpMethod.POST, "/api/v1/me/profiles/student", Access.AUTHENTICATED),
         new Endpoint(HttpMethod.POST, "/api/v1/me/profiles/professor", Access.AUTHENTICATED),
         new Endpoint(HttpMethod.GET, "/api/v1/me/account", Access.AUTHENTICATED),
@@ -203,6 +217,11 @@ class AuthorizationRulesTest {
         MockHttpServletRequestBuilder request = request(method, path).with(csrf());
         if (NO_ACTIVE_ROLE.equals(role))
             request = request.with(user("someone").authorities(List.of()));
+        else if (ADMIN_WITHOUT_FACTOR.equals(role))
+            request = request.with(user("someone").roles("ADMIN"));
+        else if ("ADMIN".equals(role))
+            request = request.with(user("someone").authorities(
+                new SimpleGrantedAuthority("ROLE_ADMIN"), FactorGrantedAuthority.fromAuthority("FACTOR_TOTP")));
         else if (!ANONYMOUS.equals(role))
             request = request.with(user("someone").roles(role));
 
@@ -210,6 +229,13 @@ class AuthorizationRulesTest {
         mvc.perform(request).andExpect(status().is(expectedStatus));
     }
 
+
+    @Test
+    void theAnswerSaysThatTheSecondFactorIsMissing() throws Exception {
+        mvc.perform(request(HttpMethod.GET, "/api/v1/students").with(user("someone").roles("ADMIN")))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.properties.code").value("SECOND_FACTOR_REQUIRED"));
+    }
 
     // =========================
     // Test context: the real security configuration, a stub controller answering 200 everywhere
@@ -228,8 +254,10 @@ class AuthorizationRulesTest {
         /** The admin here is the super admin: the panels of the others are AdminAreaAuthorizationManagerTest's. */
         @Bean
         AdminAreaAuthorizationManager adminAreaAuthorizationManager() {
+            SecondFactors enrolled = mock(SecondFactors.class);
+            when(enrolled.enrolled("someone")).thenReturn(true);
             return new AdminAreaAuthorizationManager(username ->
-                Optional.of(new AdminAccessView("1", true, Set.of(), "1")));
+                Optional.of(new AdminAccessView("1", true, Set.of(), "1")), enrolled, Clock.systemUTC());
         }
 
         @Bean

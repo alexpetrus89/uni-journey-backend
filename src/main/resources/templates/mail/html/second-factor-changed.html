@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{html/layout :: layout(~{::main})}">
+<head>
+  <title>Second sign-in step changed</title>
+</head>
+<body>
+<main>
+  <p th:text="#{mail.greeting(${firstName})}">Hello,</p>
+  <p th:text="#{${'mail.second-factor-changed.' + change}}">what changed</p>
+  <p th:text="#{mail.second-factor-changed.warning}">warning</p>
+</main>
+</body>
+</html>

@@ -58,7 +58,7 @@ Tests (`src/test/java`):
 
 Each business capability lives under `src/main/java/com/alex/unijourneybackend/modules/<name>/`
 (`user`, `admin`, `professor`, `student` (incl. the study plan, part of the Student aggregate),
-`registration`, `account` (admin management of accounts and their profiles), `auth`, `password`
+`mfa` (second factor of the administrators), `registration`, `account` (admin management of accounts and their profiles), `auth`, `password`
 (reset flow), `password_policy`, `degree_course`, `course`,
 `examination` (booklet), `examination_appeal`, `examination_outcome`, `notification`, `audit`
 (append-only audit trail of commands and sign-ins), `privacy` (personal data export), `document` (PDF
@@ -177,6 +177,19 @@ used by the frontend end-to-end tests).
 Vault publishes no host port: its UI is `http://localhost/vault/` through nginx (`auth_request` on
 `/api/v1/system/vault/authorize`, super admin only), then Vault's own login; on the host use
 `docker exec unijourney-vault vault ...`.
+
+Second factor (V24, module `mfa`, runbook `docs/runbooks/second-factor.md`): ADMIN is never the active
+role until the session has proved a second factor (TOTP or a recovery code), at most 12 hours ago.
+Enforced in `AccountSessionService` (sign-in, `/auth/me`, role switch) and again on every request by
+`AdminAreaAuthorizationManager`, which also re-checks the enrollment: a reset closes open sessions'
+admin area at once. The proof is a Spring Security `FactorGrantedAuthority` in the authentication
+(`SecondFactorProof`): whoever rebuilds the authentication must carry the factors over. `LoginResponse.secondFactor`
+(`NOT_NEEDED|SETUP_REQUIRED|REQUIRED|PROVED`) drives the frontend; errors `SECOND_FACTOR_*`. Wrong codes
+are counted in the same transaction: the service returns the outcome, the handler throws afterwards.
+TOTP secrets are AES-256-GCM with `MFA_ENCRYPTION_KEY` (Vault, `docker/vault/setup-mfa.ps1`; never
+replace it). Reset: super admin (`DELETE /admins/{id}/second-factor`), or for the super admin
+`docker/postgres/reset-second-factor.ps1`. Passwords do not expire (NIST SP 800-63B-4); the expiry
+column stays, to force a change.
 
 One account, many profiles: an account (`user` module, `auth.users` + `auth.user_roles`) holds
 any combination of the roles ADMIN/PROFESSOR/STUDENT, one per profile (`student`, `professor`,

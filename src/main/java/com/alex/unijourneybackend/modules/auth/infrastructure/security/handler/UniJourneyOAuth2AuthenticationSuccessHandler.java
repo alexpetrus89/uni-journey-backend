@@ -1,16 +1,17 @@
 package com.alex.unijourneybackend.modules.auth.infrastructure.security.handler;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.FactorGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.web.authentication.SimpleUrlAuthenticationSuccessHandler;
-import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
-import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.stereotype.Component;
 
 import com.alex.unijourneybackend.modules.auth.application.service.AuthenticationAudit;
@@ -67,7 +68,6 @@ public class UniJourneyOAuth2AuthenticationSuccessHandler extends SimpleUrlAuthe
     private final RedirectLoginService redirectLoginService;
     private final AuthenticationAudit audit;
     private final AccountSessionService sessions;
-    private final SecurityContextRepository securityContextRepository = new HttpSessionSecurityContextRepository();
 
     // constructor
     public UniJourneyOAuth2AuthenticationSuccessHandler(
@@ -96,23 +96,14 @@ public class UniJourneyOAuth2AuthenticationSuccessHandler extends SimpleUrlAuthe
 
         UserDetails userDetails = federated.getUserDetails();
 
-        UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
-            userDetails,
-            null,
-            userDetails.getAuthorities()
-        );
-        // the session lives in Redis: the password hash must not end up there
-        authToken.eraseCredentials();
-
-        SecurityContext context = SecurityContextHolder.createEmptyContext();
-        context.setAuthentication(authToken);
-        SecurityContextHolder.setContext(context);
-        securityContextRepository.saveContext(context, request, response);   // salvataggio esplicito
-        sessions.registerSession(authToken, request);   // so that it can be ended later (account closed, password reset)
+        // the provider is one factor, like the password: an administrator still proves the second
+        List<GrantedAuthority> authorities = new ArrayList<>(userDetails.getAuthorities());
+        authorities.add(FactorGrantedAuthority.fromAuthority(FactorGrantedAuthority.AUTHORIZATION_CODE_AUTHORITY));
+        SessionAccount account = sessions.signIn(
+            UsernamePasswordAuthenticationToken.authenticated(userDetails, null, authorities), request);
         audit.signedIn(userDetails.getUsername(), providerOf(authentication), request.getRemoteAddr());
 
-        // one role: its home; several: the frontend asks which role to act with
-        SessionAccount account = AccountSessionService.describe(authToken);
+        // one role: its home (ADMIN: the second factor first); several: the frontend asks which role to act with
         response.sendRedirect(redirectLoginService.resolveRedirectUrl(account.activeRole(), account.roles().size()));
 
     }

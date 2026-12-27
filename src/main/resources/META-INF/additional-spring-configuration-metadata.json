@@ -95,6 +95,12 @@
       "defaultValue": ""
     },
     {
+      "name": "app.mfa.encryption-key",
+      "type": "java.lang.String",
+      "description": "AES-256 key (32 bytes, Base64) that encrypts the administrators' TOTP secrets. From Vault only (MFA_ENCRYPTION_KEY), never in the repository. Empty: a TOTP cannot be set up or used.",
+      "defaultValue": ""
+    },
+    {
       "name": "app.notification.delivery.max-attempts",
       "type": "java.lang.Integer",
       "description": "Attempts of an e-mail or WebSocket notification delivery before it is marked as failed.",

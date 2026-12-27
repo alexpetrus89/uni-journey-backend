@@ -37,6 +37,11 @@ public class RedirectLoginServiceImpl implements RedirectLoginService {
         return frontendBaseUrl + "/choose-role";
     }
 
+    @Override
+    public String secondFactorUrl() {
+        return frontendBaseUrl + "/second-factor";
+    }
+
 
 
 }

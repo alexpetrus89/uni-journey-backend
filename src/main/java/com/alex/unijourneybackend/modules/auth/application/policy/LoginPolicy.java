@@ -10,7 +10,6 @@ public record LoginPolicy(
     @DefaultValue("5")   int maxAttempts,
     @DefaultValue("30m") Duration lockDuration,
     @DefaultValue("15m") Duration attemptWindow,
-    @DefaultValue("90d") Duration passwordValidity,
     @DefaultValue("5")   int passwordHistorySize
 ) {
     public LoginPolicy {

@@ -11,9 +11,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -26,6 +28,8 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.FactorGrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -45,6 +49,7 @@ import com.alex.unijourneybackend.modules.auth.infrastructure.security.session.R
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 import com.alex.unijourneybackend.modules.auth.web.controller.AuthController;
 import com.alex.unijourneybackend.modules.auth.web.support.ClientIpResolver;
+import com.alex.unijourneybackend.modules.mfa.application.api.SecondFactors;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.Address;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
@@ -61,6 +66,9 @@ class AuthControllerActiveRoleTest {
 
     private final RedisAccountSessionRegistry registry = mock(RedisAccountSessionRegistry.class);
 
+    private static final Instant NOW = Instant.parse("2026-12-03T12:00:00Z");
+    private final SecondFactors secondFactors = mock(SecondFactors.class);
+
     private MockMvc mvc;
 
     @BeforeEach
@@ -71,16 +79,17 @@ class AuthControllerActiveRoleTest {
             return new SecurityUserAdapter(stored.get());
         });
 
+        Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
+        when(secondFactors.enrolled(USERNAME)).thenReturn(true);
         AuthController controller = new AuthController(
             mock(AuthenticationManager.class),
             mock(RedirectLoginService.class),
             mock(LoginAttemptService.class),
             mock(ClientIpResolver.class),
-            new AccountSessionService(uds, registry),
+            new AccountSessionService(uds, registry, secondFactors, clock),
             mock(AuthenticationAudit.class),
             mock(CsrfTokenRepository.class));
 
-        Clock clock = Clock.fixed(Instant.parse("2026-12-03T12:00:00Z"), ZoneOffset.UTC);
         mvc = MockMvcBuilders.standaloneSetup(controller)
             .setControllerAdvice(new GlobalExceptionHandler(new ProblemDetailFactory(clock), new ErrorLogger()))
             .build();
@@ -99,6 +108,13 @@ class AuthControllerActiveRoleTest {
         SecurityUserAdapter principal = new SecurityUserAdapter(stored.get());
         principal.eraseCredentials();
         return UsernamePasswordAuthenticationToken.authenticated(principal, null, principal.getAuthorities());
+    }
+
+    /** The same session after the second factor was proved at {@code when}. */
+    private static Authentication proved(Authentication login, Instant when) {
+        List<GrantedAuthority> authorities = new ArrayList<>(login.getAuthorities());
+        authorities.add(FactorGrantedAuthority.withAuthority("FACTOR_TOTP").issuedAt(when).build());
+        return UsernamePasswordAuthenticationToken.authenticated(login.getPrincipal(), null, authorities);
     }
 
     private static List<String> authoritiesIn(MockHttpSession session) {
@@ -147,12 +163,75 @@ class AuthControllerActiveRoleTest {
 
     @Test
     void aSingleRoleAccountActsWithItsRoleRightAway() throws Exception {
-        stored.set(account(RoleType.ADMIN));
+        stored.set(account(RoleType.PROFESSOR));
 
         mvc.perform(get("/api/v1/auth/me").principal(login()))
             .andExpect(status().isOk())
+            .andExpect(jsonPath("$.roles[0]").value("ROLE_PROFESSOR"))
+            .andExpect(jsonPath("$.activeRole").value("ROLE_PROFESSOR"))
+            .andExpect(jsonPath("$.secondFactor").value("NOT_NEEDED"));
+    }
+
+    @Test
+    void anAdministratorDoesNotActAsAdminWithoutTheSecondFactor() throws Exception {
+        stored.set(account(RoleType.ADMIN));
+        MockHttpSession session = new MockHttpSession();
+
+        mvc.perform(get("/api/v1/auth/me").principal(login()).session(session))
+            .andExpect(status().isOk())
             .andExpect(jsonPath("$.roles[0]").value("ROLE_ADMIN"))
-            .andExpect(jsonPath("$.activeRole").value("ROLE_ADMIN"));
+            .andExpect(jsonPath("$.activeRole").doesNotExist())
+            .andExpect(jsonPath("$.secondFactor").value("REQUIRED"));
+
+        assertThat(authoritiesIn(session)).isEmpty();
+    }
+
+    @Test
+    void theProvedFactorSurvivesMeAndARoleSwitch() throws Exception {
+        stored.set(account(RoleType.ADMIN, RoleType.STUDENT));
+        MockHttpSession session = new MockHttpSession();
+
+        mvc.perform(put("/api/v1/auth/active-role").principal(proved(login(), NOW)).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"ROLE_STUDENT\"}"))
+            .andExpect(status().isOk());
+        assertThat(authoritiesIn(session)).contains("ROLE_STUDENT", "FACTOR_TOTP");
+
+        Authentication student = SecurityContextHolder.getContext().getAuthentication();
+        mvc.perform(get("/api/v1/auth/me").principal(student).session(session)).andExpect(status().isOk());
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).as("nothing changed, nothing replaced").isSameAs(student);
+
+        mvc.perform(put("/api/v1/auth/active-role").principal(student).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"ROLE_ADMIN\"}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.activeRole").value("ROLE_ADMIN"))
+            .andExpect(jsonPath("$.secondFactor").value("PROVED"));
+    }
+
+    @Test
+    void theAdminRoleIsRefusedWithoutTheSecondFactor() throws Exception {
+        stored.set(account(RoleType.ADMIN, RoleType.STUDENT));
+        String body = "{\"role\":\"ROLE_ADMIN\"}";
+
+        mvc.perform(put("/api/v1/auth/active-role").principal(login()).contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("SECOND_FACTOR_REQUIRED"));
+
+        when(secondFactors.enrolled(USERNAME)).thenReturn(false);
+        mvc.perform(put("/api/v1/auth/active-role").principal(login()).contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("SECOND_FACTOR_SETUP_REQUIRED"));
+    }
+
+    @Test
+    void anOldProofOrAResetFactorTakesTheAdminRoleAway() throws Exception {
+        stored.set(account(RoleType.ADMIN));
+
+        mvc.perform(get("/api/v1/auth/me").principal(proved(login(), NOW.minus(Duration.ofHours(12)))))
+            .andExpect(jsonPath("$.activeRole").doesNotExist())
+            .andExpect(jsonPath("$.secondFactor").value("REQUIRED"));
+
+        when(secondFactors.enrolled(USERNAME)).thenReturn(false);
+        mvc.perform(get("/api/v1/auth/me").principal(proved(login(), NOW)))
+            .andExpect(jsonPath("$.activeRole").doesNotExist())
+            .andExpect(jsonPath("$.secondFactor").value("SETUP_REQUIRED"));
     }
 
     @Test

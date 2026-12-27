@@ -54,6 +54,8 @@ public final class Rels {
     public static final String SET_PASSWORD = "set-password";
     /** Super admin changes the panels of another admin. PUT, body AdminPermissionsRequest. */
     public static final String UPDATE_PERMISSIONS = "update-permissions";
+    /** Super admin: an admin who lost phone and recovery codes enrolls again. DELETE /admins/{id}/second-factor. */
+    public static final String RESET_SECOND_FACTOR = "reset-second-factor";
     /** Admin: lift the block on an IP (failed sign-ins). POST /auth/blocked-ips/{ip}/unblock, no body. */
     public static final String UNBLOCK = "unblock";
 
