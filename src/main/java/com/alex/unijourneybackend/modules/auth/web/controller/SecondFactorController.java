@@ -6,6 +6,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.alex.unijourneybackend.common.application.bus.command.CommandBus;
@@ -35,10 +36,12 @@ import io.swagger.v3.oas.annotations.tags.Tag;
  * The second factor of the signed-in administrator. Here and not in the mfa module because proving
  * a factor changes the session. The URLs are open to any signed-in account: without the second
  * factor the session does not act as ADMIN yet. Whether the session has proved a factor is read
- * from the session, never from the request.
+ * from the session, never from the request. Changing the factor asks for a recent proof (step-up):
+ * a session left open is not enough to replace the phone.
  */
-@Tag(name = "auth", description = "Authentication endpoints")
 @RestController
+@RequestMapping("/api/v1")
+@Tag(name = "auth", description = "Authentication endpoints")
 public class SecondFactorController {
 
     private final CommandBus commandBus;
@@ -52,7 +55,7 @@ public class SecondFactorController {
     }
 
     @Operation(summary = "Prove the second factor: the session may then act as ADMIN")
-    @PostMapping("/api/v1/auth/second-factor")
+    @PostMapping("/auth/second-factor")
     public ResponseEntity<LoginResponse> prove(
         @Valid @RequestBody SecondFactorRequest body, Authentication authentication, HttpServletRequest request
     ) {
@@ -62,7 +65,7 @@ public class SecondFactorController {
     }
 
     @Operation(summary = "The second factor of the signed-in account")
-    @GetMapping("/api/v1/me/second-factor")
+    @GetMapping("/me/second-factor")
     public ResponseEntity<SecondFactorStatusResponse> status(Authentication authentication) {
         SecondFactorView view = secondFactors.describe(authentication.getName()).orElse(null);
         return ResponseEntity.ok(new SecondFactorStatusResponse(
@@ -72,30 +75,32 @@ public class SecondFactorController {
     }
 
     @Operation(summary = "Start the enrollment of an authenticator app")
-    @PostMapping("/api/v1/me/second-factor/totp")
+    @PostMapping("/me/second-factor/totp")
     public ResponseEntity<TotpSetup> startTotp(Authentication authentication) {
-        return secret(commandBus.dispatch(new StartTotpSetupCommand(authentication.getName(), sessions.secondFactorProved(authentication))));
+        return secret(commandBus.dispatch(new StartTotpSetupCommand(authentication.getName(), sessions.secondFactorProvedRecently(authentication))));
     }
 
     /** The code just confirmed is also a proof: the session acts as ADMIN without asking for another. */
     @Operation(summary = "Confirm the authenticator app with its first code; answers the recovery codes, once")
-    @PostMapping("/api/v1/me/second-factor/totp/confirmation")
+    @PostMapping("/me/second-factor/totp/confirmation")
     public ResponseEntity<RecoveryCodes> confirmTotp(
         @Valid @RequestBody TotpConfirmationRequest body, Authentication authentication, HttpServletRequest request
     ) {
         RecoveryCodes codes = commandBus.dispatch(new ConfirmTotpSetupCommand(
-            authentication.getName(), body.code().strip(), sessions.secondFactorProved(authentication)));
+            authentication.getName(), body.code().strip(), sessions.secondFactorProvedRecently(authentication)));
         sessions.secondFactorProved(authentication, SecondFactorMethod.TOTP, request);
         return secret(codes);
     }
 
     @Operation(summary = "Replace the recovery codes; answers the new ones, once")
-    @PostMapping("/api/v1/me/second-factor/recovery-codes")
+    @PostMapping("/me/second-factor/recovery-codes")
     public ResponseEntity<RecoveryCodes> replaceRecoveryCodes(Authentication authentication) {
-        return secret(commandBus.dispatch(new ReplaceRecoveryCodesCommand(authentication.getName(), sessions.secondFactorProved(authentication))));
+        return secret(commandBus.dispatch(new ReplaceRecoveryCodesCommand(authentication.getName(), sessions.secondFactorProvedRecently(authentication))));
     }
 
     private static <T> ResponseEntity<T> secret(T body) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
     }
+
+
 }

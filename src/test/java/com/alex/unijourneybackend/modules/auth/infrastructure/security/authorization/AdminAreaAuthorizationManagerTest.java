@@ -2,8 +2,12 @@ package com.alex.unijourneybackend.modules.auth.infrastructure.security.authoriz
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
@@ -12,10 +16,18 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.FactorGrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 
+import com.alex.unijourneybackend.common.domain.exception.ErrorCode;
 import com.alex.unijourneybackend.modules.admin.application.api.AdminAccessView;
 import com.alex.unijourneybackend.modules.admin.domain.model.AdminPermission;
+import com.alex.unijourneybackend.modules.auth.infrastructure.security.authorization.AdminAreaAuthorizationManager.SecondFactorDecision;
 import com.alex.unijourneybackend.modules.mfa.application.api.SecondFactors;
 
 class AdminAreaAuthorizationManagerTest {
@@ -101,6 +113,61 @@ class AdminAreaAuthorizationManagerTest {
         assertThat(manager.isGranted(token("admin@unijourney.test", "ROLE_STUDENT"), "GET", "/api/v1/students")).isFalse();
         assertThat(manager.isGranted(token("someone@unijourney.test", "ROLE_ADMIN"), "GET", "/api/v1/students")).isFalse();
         assertThat(manager.isGranted(null, "GET", "/api/v1/students")).isFalse();
+    }
+
+    @ParameterizedTest(name = "{0} {1} wants a proof of the last {2} minutes")
+    @CsvSource({
+        "POST,   /api/v1/system/restart,                                       5",
+        "POST,   /api/v1/system/shutdown,                                      5",
+        "POST,   /api/v1/admins,                                               5",
+        "PUT,    /api/v1/admins/" + OTHER_ID + "/permissions,                   5",
+        "DELETE, /api/v1/admins/" + OTHER_ID + ",                               5",
+        "DELETE, /api/v1/admins/" + OTHER_ID + "/second-factor,                 5",
+        "POST,   /api/v1/accounts/" + OTHER_ID + "/profiles/ADMIN,              5",
+        "DELETE, /api/v1/accounts/" + OTHER_ID + "/profiles/admin,              5",
+        "GET,    /api/v1/system/vault/authorize,                              30",
+    })
+    void criticalActionsWantARecentProof(String method, String path, int minutes) {
+        AdminAccessView superAdmin = new AdminAccessView(SUPER_ID, true, Set.of(), SUPER_ID);
+
+        assertThat(decide(superAdmin, method, path, Duration.ofMinutes(minutes).minusSeconds(1)).isGranted()).isTrue();
+        AuthorizationDecision late = decide(superAdmin, method, path, Duration.ofMinutes(minutes));
+        assertThat(late.isGranted()).isFalse();
+        assertThat(late).isInstanceOfSatisfying(SecondFactorDecision.class,
+            decision -> assertThat(decision.code()).isEqualTo(ErrorCode.SECOND_FACTOR_STEP_UP));
+    }
+
+    @ParameterizedTest(name = "{0} {1} only wants the session''s proof")
+    @CsvSource({
+        "GET,    /api/v1/admins",
+        "GET,    /api/v1/audit-events",
+        "DELETE, /api/v1/students/" + OTHER_ID,
+        "POST,   /api/v1/accounts/" + OTHER_ID + "/profiles/STUDENT",
+    })
+    void theOtherActionsDoNot(String method, String path) {
+        AdminAccessView superAdmin = new AdminAccessView(SUPER_ID, true, Set.of(), SUPER_ID);
+
+        assertThat(decide(superAdmin, method, path, Duration.ofHours(11)).isGranted()).isTrue();
+        assertThat(decide(superAdmin, method, path, Duration.ofHours(12))).isInstanceOfSatisfying(SecondFactorDecision.class,
+            decision -> assertThat(decision.code()).isEqualTo(ErrorCode.SECOND_FACTOR_REQUIRED));
+    }
+
+    @Test
+    void whoLacksThePermissionIsNotAskedForACode() {
+        assertThat(decide(admin(), "POST", "/api/v1/system/restart", Duration.ofHours(1)))
+            .isNotInstanceOf(SecondFactorDecision.class)
+            .returns(false, AuthorizationDecision::isGranted);
+    }
+
+    private static AuthorizationDecision decide(AdminAccessView admin, String method, String path, Duration proofAge) {
+        Instant now = Instant.parse("2026-12-27T20:00:00Z");
+        SecondFactors enrolled = mock(SecondFactors.class);
+        when(enrolled.enrolled("admin")).thenReturn(true);
+        List<GrantedAuthority> authorities = List.of(new SimpleGrantedAuthority("ROLE_ADMIN"),
+            FactorGrantedAuthority.withAuthority("FACTOR_TOTP").issuedAt(now.minus(proofAge)).build());
+        return new AdminAreaAuthorizationManager(username -> Optional.of(admin), enrolled, Clock.fixed(now, ZoneOffset.UTC))
+            .decide(() -> new TestingAuthenticationToken("admin", "n/a", authorities),
+                new RequestAuthorizationContext(new MockHttpServletRequest(method, path)));
     }
 
     private static TestingAuthenticationToken token(String username, String... authorities) {

@@ -24,7 +24,7 @@ import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
 public class ExaminationPersistenceAdapter implements ExaminationRepositoryPort {
 
     private static final String FIND_ERROR = "Database error while fetching examinations.";
-    @SuppressWarnings("null")   // TypedPropertyPath (Spring Data) carries no null annotations
+    // TypedPropertyPath (Spring Data) carries no null annotations
     private static final Sort DEFAULT_SORT = Sort.by(Sort.Direction.DESC, ExaminationJpaEntity::getDate);
 
     private final ExaminationJpaRepository repository;

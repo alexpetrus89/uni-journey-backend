@@ -165,21 +165,24 @@
       "type": "java.time.Duration",
       "description": "Validity of a professor invitation code.",
       "defaultValue": "7d"
+    },
+    {
+      "name": "app.mfa.encryption-key",
+      "type": "java.lang.String",
+      "description": "A description for 'app.mfa.encryption-key'"
     }
   ],
-  "hints": [
-    {
-      "name": "app.websocket.broker",
-      "values": [
-        {
-          "value": "relay",
-          "description": "RabbitMQ through its STOMP plugin: works across backend instances."
-        },
-        {
-          "value": "simple",
-          "description": "In-memory broker of this instance: one instance only."
-        }
-      ]
-    }
-  ]
+  "hints": [{
+    "name": "app.websocket.broker",
+    "values": [
+      {
+        "value": "relay",
+        "description": "RabbitMQ through its STOMP plugin: works across backend instances."
+      },
+      {
+        "value": "simple",
+        "description": "In-memory broker of this instance: one instance only."
+      }
+    ]
+  }]
 }

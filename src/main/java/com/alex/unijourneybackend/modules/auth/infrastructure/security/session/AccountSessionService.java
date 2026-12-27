@@ -176,6 +176,11 @@ public class AccountSessionService {
         return SecondFactorProof.proved(authentication.getAuthorities(), clock.instant());
     }
 
+    /** Whether the proof is recent enough for a critical action. */
+    public boolean secondFactorProvedRecently(Authentication authentication) {
+        return SecondFactorProof.provedWithin(authentication.getAuthorities(), clock.instant(), SecondFactorProof.CRITICAL_ACTION);
+    }
+
     /**
      * Records the second factor just proved, under a new session id. An account that is only
      * ADMIN acts as such from now on; one with more roles keeps its active role, or chooses it next.

@@ -133,7 +133,7 @@ class SecondFactorServiceIntegrationTest {
             () -> service.confirmTotp(USERNAME, "000000", false),
             () -> service.replaceRecoveryCodes(USERNAME, false)))
             assertThatThrownBy(attempt).isInstanceOfSatisfying(SecondFactorException.class,
-                e -> assertThat(e.getCode()).isEqualTo(ErrorCode.SECOND_FACTOR_REQUIRED));
+                e -> assertThat(e.getCode()).isEqualTo(ErrorCode.SECOND_FACTOR_STEP_UP));
         assertThat(service.startTotp(USERNAME, true).secret()).isNotBlank();
     }
 
