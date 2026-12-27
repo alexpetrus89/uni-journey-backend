@@ -45,7 +45,7 @@ public final class Totp {
     /** The code of one step, with its leading zeros. */
     public static String codeAt(byte[] secret, long step) {
         try {
-            Mac mac = Mac.getInstance("HmacSHA1");
+            Mac mac = Mac.getInstance("HmacSHA1"); // NOSONAR java:S4790: HMAC is not affected by SHA-1 collisions (see above)
             mac.init(new SecretKeySpec(secret, "HmacSHA1"));
             byte[] hash = mac.doFinal(ByteBuffer.allocate(Long.BYTES).putLong(step).array());
             // dynamic truncation (RFC 4226, 5.3): 31 bits at the offset given by the last nibble
@@ -69,4 +69,6 @@ public final class Totp {
                 match = OptionalLong.of(step);
         return match;
     }
+
+
 }

@@ -1,13 +1,18 @@
 package com.alex.unijourneybackend.modules.mfa.infrastructure.persistence;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.alex.unijourneybackend.common.infrastructure.persistence.DataAccessGuard;
 import com.alex.unijourneybackend.modules.mfa.application.port.out.SecondFactorRepositoryPort;
+import com.alex.unijourneybackend.modules.mfa.domain.model.Passkey;
 import com.alex.unijourneybackend.modules.mfa.domain.model.RecoveryCode;
 import com.alex.unijourneybackend.modules.mfa.domain.model.SecondFactor;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
@@ -36,7 +41,7 @@ public class SecondFactorPersistenceAdapter implements SecondFactorRepositoryPor
 
     @Override
     public boolean isEnrolled(UserId accountId) {
-        return DataAccessGuard.call(FIND_ERROR, () -> repository.existsByAccountIdAndTotpSecretIsNotNull(accountId.id()));
+        return DataAccessGuard.call(FIND_ERROR, () -> repository.isEnrolled(accountId.id()));
     }
 
     @Override
@@ -58,6 +63,7 @@ public class SecondFactorPersistenceAdapter implements SecondFactorRepositoryPor
                 entity.getRecoveryCodes().clear();
                 entity.getRecoveryCodes().addAll(codes);
             }
+            savePasskeys(entity.getPasskeys(), s.passkeys());
             repository.saveAndFlush(entity);
         });
     }
@@ -73,6 +79,13 @@ public class SecondFactorPersistenceAdapter implements SecondFactorRepositoryPor
         });
     }
 
+    private static void savePasskeys(List<PasskeyJpaEntity> stored, List<Passkey> passkeys) {
+        Map<String, Passkey> byId = passkeys.stream().collect(Collectors.toMap(Passkey::id, Function.identity(), (a, _) -> a, LinkedHashMap::new));
+        stored.removeIf(entity -> !byId.containsKey(entity.getCredentialId()));
+        stored.forEach(entity -> entity.used(byId.remove(entity.getCredentialId())));
+        byId.values().stream().map(PasskeyJpaEntity::new).forEach(stored::add);
+    }
+
     private static SecondFactor toDomain(SecondFactorJpaEntity e) {
         return SecondFactor.restore(new SecondFactor.Snapshot(
             new UserId(e.getAccountId()),
@@ -82,6 +95,7 @@ public class SecondFactorPersistenceAdapter implements SecondFactorRepositoryPor
             e.getPendingSecret(),
             e.getFailedAttempts(),
             e.getLockedUntil(),
-            e.getRecoveryCodes().stream().map(c -> new RecoveryCode(c.salt(), c.codeHash(), c.usedAt())).toList()));
+            e.getRecoveryCodes().stream().map(c -> new RecoveryCode(c.salt(), c.codeHash(), c.usedAt())).toList(),
+            e.getPasskeys().stream().map(PasskeyJpaEntity::toDomain).toList()));
     }
 }

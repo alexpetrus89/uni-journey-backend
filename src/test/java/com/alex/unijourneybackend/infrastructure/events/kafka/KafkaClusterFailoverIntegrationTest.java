@@ -116,7 +116,8 @@ class KafkaClusterFailoverIntegrationTest {
         await().atMost(Duration.ofSeconds(30)).ignoreExceptions()
             .until(() -> describeTopic().partitions().getFirst().isr().size() == 3);
 
-        Map<String, Object> props = new HashMap<>(backend.getBean(ProducerFactory.class).getConfigurationProperties());
+        ProducerFactory<?, ?> producerFactory = backend.getBean(ProducerFactory.class);
+        Map<String, Object> props = new HashMap<>(producerFactory.getConfigurationProperties());
         // shorter than the backend's, so that a failure shows up within the test's waits
         props.put(ProducerConfig.DELIVERY_TIMEOUT_MS_CONFIG, 60_000);
         props.put(ProducerConfig.REQUEST_TIMEOUT_MS_CONFIG, 10_000);
@@ -139,9 +140,7 @@ class KafkaClusterFailoverIntegrationTest {
 
         AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext();
         MutablePropertySources sources = context.getEnvironment().getPropertySources();
-        sources.addFirst(new MapPropertySource("developer-machine", Map.of(
-            "KAFKA_BOOTSTRAP_SERVERS", bootstrap(),
-            "TLS_DIR", tlsDir.toString())));
+        sources.addFirst(new MapPropertySource("developer-machine", Map.of("KAFKA_BOOTSTRAP_SERVERS", bootstrap(), "TLS_DIR", tlsDir.toString())));
         sources.addLast(new ResourcePropertySource("classpath:application-tls.properties"));
         sources.addLast(new ResourcePropertySource("classpath:application.properties"));
         context.register(BackendKafka.class);
@@ -164,7 +163,8 @@ class KafkaClusterFailoverIntegrationTest {
 
     @Test
     void theBackendTalksToTheClusterOverTls() {
-        Map<String, Object> config = backend.getBean(ProducerFactory.class).getConfigurationProperties();
+        ProducerFactory<?, ?> producerFactory = backend.getBean(ProducerFactory.class);
+        Map<String, Object> config = producerFactory.getConfigurationProperties();
         assertThat(config).containsEntry(CommonClientConfigs.SECURITY_PROTOCOL_CONFIG, "SSL");
         assertThat(config.get(SslConfigs.SSL_ENGINE_FACTORY_CLASS_CONFIG)).isNotNull();
     }
@@ -292,7 +292,8 @@ class KafkaClusterFailoverIntegrationTest {
     }
 
     private static List<String> readAll(TopicPartition partition) {
-        Map<String, Object> props = new HashMap<>(backend.getBean(ConsumerFactory.class).getConfigurationProperties());
+        ConsumerFactory<?, ?> consumerFactory = backend.getBean(ConsumerFactory.class);
+        Map<String, Object> props = new HashMap<>(consumerFactory.getConfigurationProperties());
         props.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrap());
         List<String> values = new ArrayList<>();
         try (KafkaConsumer<String, String> consumer = new KafkaConsumer<>(props, new StringDeserializer(), new StringDeserializer())) {

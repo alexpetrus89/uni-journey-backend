@@ -7,12 +7,15 @@ import java.util.UUID;
 
 import com.alex.unijourneybackend.common.infrastructure.persistence.VersionedJpaEntity;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 
@@ -49,6 +52,11 @@ public class SecondFactorJpaEntity extends VersionedJpaEntity {
     @OrderColumn(name = "position")
     private List<RecoveryCodeEmbeddable> recoveryCodes = new ArrayList<>();
 
+    @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true)
+    @JoinColumn(name = "account_id", nullable = false, updatable = false)
+    @OrderBy("createdAt")
+    private List<PasskeyJpaEntity> passkeys = new ArrayList<>();
+
     protected SecondFactorJpaEntity() { }
 
     SecondFactorJpaEntity(UUID accountId) { this.accountId = accountId; }
@@ -67,4 +75,5 @@ public class SecondFactorJpaEntity extends VersionedJpaEntity {
     Instant getLockedUntil() { return lockedUntil; }
     void setLockedUntil(Instant lockedUntil) { this.lockedUntil = lockedUntil; }
     List<RecoveryCodeEmbeddable> getRecoveryCodes() { return recoveryCodes; }
+    List<PasskeyJpaEntity> getPasskeys() { return passkeys; }
 }

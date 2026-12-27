@@ -2,11 +2,13 @@ package com.alex.unijourneybackend.modules.auth.infrastructure.security.session;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.FactorGrantedAuthority;
@@ -28,8 +30,8 @@ public final class SecondFactorProof {
     /** Every request of the Vault UI is checked: 5 minutes would interrupt the work there. */
     public static final Duration VAULT = Duration.ofMinutes(30);
 
-    private static final Set<String> SECOND_FACTORS = Set.of(
-        authorityOf(SecondFactorMethod.TOTP), authorityOf(SecondFactorMethod.RECOVERY_CODE));
+    private static final Set<String> SECOND_FACTORS = Arrays.stream(SecondFactorMethod.values())
+        .map(SecondFactorProof::authorityOf).collect(Collectors.toUnmodifiableSet());
 
     private SecondFactorProof() { }
 

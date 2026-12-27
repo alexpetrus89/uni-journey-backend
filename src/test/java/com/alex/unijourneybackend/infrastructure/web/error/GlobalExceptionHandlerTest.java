@@ -11,14 +11,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.io.IOException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 
+import org.apache.catalina.connector.ClientAbortException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.MediaType;
+import org.springframework.http.converter.HttpMessageNotWritableException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.CannotCreateTransactionException;
@@ -35,6 +41,7 @@ import com.alex.unijourneybackend.infrastructure.web.filter.CorrelationIdFilter;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 
+@ExtendWith(OutputCaptureExtension.class)
 class GlobalExceptionHandlerTest {
 
     record Payload(@NotBlank(message = "Name is mandatory") String name) {}
@@ -48,6 +55,12 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/db")         String db()         { throw new DataAccessServiceException("connection refused"); }
         @GetMapping("/no-tx")      String noTx()       { throw new CannotCreateTransactionException("Could not open JPA EntityManager for transaction"); }
         @GetMapping("/redis")      String redis()      { throw new DataAccessResourceFailureException("Unable to connect to Redis"); }
+        @GetMapping("/gone")       String gone()       {
+            // the operating system translates the message: only the type tells what happened
+            throw new HttpMessageNotWritableException("Could not write JSON",
+                new ClientAbortException(new IOException("Connessione interrotta dal software del computer host")));
+        }
+        @GetMapping("/unwritable") String unwritable() { throw new HttpMessageNotWritableException("No serializer found"); }
         @PostMapping("/validate")  String validate(@Valid @RequestBody Payload payload) { return "ok"; }
     }
 
@@ -142,5 +155,22 @@ class GlobalExceptionHandlerTest {
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"))
             .andExpect(jsonPath("$.type", startsWith("urn:unijourney:problem:")));
+    }
+
+    @Test
+    void clientGoneWhileWritingIsNotAServerError(CapturedOutput output) throws Exception {
+        String body = mvc.perform(get("/gone")).andReturn().getResponse().getContentAsString();
+
+        assertThat(body).isEmpty();
+        assertThat(output).doesNotContain("INTERNAL_ERROR");
+    }
+
+    @Test
+    void aBodyThatCannotBeWrittenStaysAServerError(CapturedOutput output) throws Exception {
+        mvc.perform(get("/unwritable"))
+            .andExpect(status().isInternalServerError())
+            .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"));
+
+        assertThat(output).contains("GET /unwritable -> 500 INTERNAL_ERROR");
     }
 }

@@ -14,6 +14,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotWritableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationTrustResolver;
 import org.springframework.security.authentication.AuthenticationTrustResolverImpl;
@@ -33,6 +34,7 @@ import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import org.springframework.web.util.DisconnectedClientHelper;
 
 import com.alex.unijourneybackend.common.domain.exception.ConcurrentUpdateException;
 import com.alex.unijourneybackend.common.domain.exception.DomainValidationException;
@@ -238,6 +240,29 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(RestClientException.class)
     public ResponseEntity<Object> handleUpstream(RestClientException ex, WebRequest request) {
         return respond(ex, ErrorCode.UPSTREAM_ERROR, ErrorCode.UPSTREAM_ERROR.title(), request);
+    }
+
+
+    // =========================
+    // Client gone while the response was being written
+    // =========================
+    /**
+     * A page left or reloaded before its data arrived closes the connection: nobody is there to
+     * read an answer and nothing is broken, so no 500 in the log. Any other failure to write the
+     * body (e.g. a type Jackson cannot serialize) is ours and stays an error.
+     */
+    @Override
+    protected ResponseEntity<Object> handleHttpMessageNotWritable(
+        HttpMessageNotWritableException ex,
+        HttpHeaders headers,
+        HttpStatusCode status,
+        WebRequest request
+    ) {
+        if (DisconnectedClientHelper.isClientDisconnectedException(ex)) {
+            logger.debug("Client disconnected: " + method(request) + " " + path(request));
+            return null;
+        }
+        return super.handleHttpMessageNotWritable(ex, headers, status, request);
     }
 
 
