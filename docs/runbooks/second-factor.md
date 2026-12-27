@@ -11,6 +11,7 @@ Whoever acts as administrator proves two things: something known (the password) 
 | A code works | once, TOTP and recovery codes alike |
 | Wrong codes | 5 in a row: nothing accepted for 15 minutes; 100 in a row: TOTP off until a recovery code is used or the factor is reset |
 | The proof lasts | 12 hours at most, and never longer than the session |
+| Asked again (step-up) | proof older than 5 minutes: restart and stop of the server, creating, changing or removing an administrator, resetting his factor, changing one's own app or codes; older than 30 minutes: Vault UI |
 | Stored | TOTP secret encrypted (AES-256-GCM) with `MFA_ENCRYPTION_KEY`, in Vault only; recovery codes as salted SHA-256 |
 | Every change | is in the audit log and is notified to the administrator by e-mail |
 

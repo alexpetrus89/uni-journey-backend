@@ -184,7 +184,9 @@ Enforced in `AccountSessionService` (sign-in, `/auth/me`, role switch) and again
 `AdminAreaAuthorizationManager`, which also re-checks the enrollment: a reset closes open sessions'
 admin area at once. The proof is a Spring Security `FactorGrantedAuthority` in the authentication
 (`SecondFactorProof`): whoever rebuilds the authentication must carry the factors over. `LoginResponse.secondFactor`
-(`NOT_NEEDED|SETUP_REQUIRED|REQUIRED|PROVED`) drives the frontend; errors `SECOND_FACTOR_*`. Wrong codes
+(`NOT_NEEDED|SETUP_REQUIRED|REQUIRED|PROVED`) drives the frontend; errors `SECOND_FACTOR_*`. Critical actions
+want a recent proof (`AdminAreaAuthorizationManager.STEP_UPS`: 5 minutes, Vault UI 30; own factor changes in
+`SecondFactorController`), otherwise `SECOND_FACTOR_STEP_UP`: the frontend asks for the code and repeats the request. Wrong codes
 are counted in the same transaction: the service returns the outcome, the handler throws afterwards.
 TOTP secrets are AES-256-GCM with `MFA_ENCRYPTION_KEY` (Vault, `docker/vault/setup-mfa.ps1`; never
 replace it). Reset: super admin (`DELETE /admins/{id}/second-factor`), or for the super admin

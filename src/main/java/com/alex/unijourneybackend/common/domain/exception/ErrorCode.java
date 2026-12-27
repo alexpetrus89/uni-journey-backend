@@ -35,6 +35,8 @@ public enum ErrorCode {
     SUPER_ADMIN_PROTECTED(ErrorCategory.FORBIDDEN, "The super admin cannot be changed this way"),
     /** The ADMIN role needs a second factor this session has not proved (or not recently enough). */
     SECOND_FACTOR_REQUIRED(ErrorCategory.FORBIDDEN, "Second factor required"),
+    /** Proved, but too long ago for this action: prove it again and repeat the request. */
+    SECOND_FACTOR_STEP_UP(ErrorCategory.FORBIDDEN, "Recent second factor required"),
     /** The ADMIN role needs a second factor and the account has none yet: it must enroll one. */
     SECOND_FACTOR_SETUP_REQUIRED(ErrorCategory.FORBIDDEN, "Second factor not set up"),
     SECOND_FACTOR_INVALID(ErrorCategory.FORBIDDEN, "Wrong or already used code"),

@@ -35,7 +35,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
  * The second factor of the signed-in administrator. Here and not in the mfa module because proving
  * a factor changes the session. The URLs are open to any signed-in account: without the second
  * factor the session does not act as ADMIN yet. Whether the session has proved a factor is read
- * from the session, never from the request.
+ * from the session, never from the request. Changing the factor asks for a recent proof (step-up):
+ * a session left open is not enough to replace the phone.
  */
 @Tag(name = "auth", description = "Authentication endpoints")
 @RestController
@@ -74,7 +75,7 @@ public class SecondFactorController {
     @Operation(summary = "Start the enrollment of an authenticator app")
     @PostMapping("/api/v1/me/second-factor/totp")
     public ResponseEntity<TotpSetup> startTotp(Authentication authentication) {
-        return secret(commandBus.dispatch(new StartTotpSetupCommand(authentication.getName(), sessions.secondFactorProved(authentication))));
+        return secret(commandBus.dispatch(new StartTotpSetupCommand(authentication.getName(), sessions.secondFactorProvedRecently(authentication))));
     }
 
     /** The code just confirmed is also a proof: the session acts as ADMIN without asking for another. */
@@ -84,7 +85,7 @@ public class SecondFactorController {
         @Valid @RequestBody TotpConfirmationRequest body, Authentication authentication, HttpServletRequest request
     ) {
         RecoveryCodes codes = commandBus.dispatch(new ConfirmTotpSetupCommand(
-            authentication.getName(), body.code().strip(), sessions.secondFactorProved(authentication)));
+            authentication.getName(), body.code().strip(), sessions.secondFactorProvedRecently(authentication)));
         sessions.secondFactorProved(authentication, SecondFactorMethod.TOTP, request);
         return secret(codes);
     }
@@ -92,7 +93,7 @@ public class SecondFactorController {
     @Operation(summary = "Replace the recovery codes; answers the new ones, once")
     @PostMapping("/api/v1/me/second-factor/recovery-codes")
     public ResponseEntity<RecoveryCodes> replaceRecoveryCodes(Authentication authentication) {
-        return secret(commandBus.dispatch(new ReplaceRecoveryCodesCommand(authentication.getName(), sessions.secondFactorProved(authentication))));
+        return secret(commandBus.dispatch(new ReplaceRecoveryCodesCommand(authentication.getName(), sessions.secondFactorProvedRecently(authentication))));
     }
 
     private static <T> ResponseEntity<T> secret(T body) {

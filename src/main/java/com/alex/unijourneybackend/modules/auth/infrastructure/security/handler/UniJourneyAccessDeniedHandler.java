@@ -49,8 +49,8 @@ public class UniJourneyAccessDeniedHandler implements AccessDeniedHandler {
 
     private static ErrorCode codeOf(AccessDeniedException ex) {
         if (ex instanceof CsrfException) return ErrorCode.CSRF_TOKEN_INVALID;
-        if (ex instanceof AuthorizationDeniedException denied && denied.getAuthorizationResult() instanceof SecondFactorDecision)
-            return ErrorCode.SECOND_FACTOR_REQUIRED;
+        if (ex instanceof AuthorizationDeniedException denied && denied.getAuthorizationResult() instanceof SecondFactorDecision decision)
+            return decision.code();
         return ErrorCode.ACCESS_DENIED;
     }
 

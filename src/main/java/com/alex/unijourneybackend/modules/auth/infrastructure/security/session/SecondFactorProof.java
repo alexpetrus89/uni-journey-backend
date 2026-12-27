@@ -22,6 +22,12 @@ public final class SecondFactorProof {
     /** After this long an administrator proves the second factor again, however active the session. */
     public static final Duration MAX_AGE = Duration.ofHours(12);
 
+    /** Actions that cannot be undone, or that decide who is administrator: whoever is here now. */
+    public static final Duration CRITICAL_ACTION = Duration.ofMinutes(5);
+
+    /** Every request of the Vault UI is checked: 5 minutes would interrupt the work there. */
+    public static final Duration VAULT = Duration.ofMinutes(30);
+
     private static final Set<String> SECOND_FACTORS = Set.of(
         authorityOf(SecondFactorMethod.TOTP), authorityOf(SecondFactorMethod.RECOVERY_CODE));
 

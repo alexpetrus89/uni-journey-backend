@@ -1,6 +1,7 @@
 package com.alex.unijourneybackend.modules.auth.infrastructure.security.authorization;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.AntPathMatcher;
 import org.springframework.web.util.UrlPathHelper;
 
+import com.alex.unijourneybackend.common.domain.exception.ErrorCode;
 import com.alex.unijourneybackend.modules.admin.application.api.AdminAccess;
 import com.alex.unijourneybackend.modules.admin.application.api.AdminAccessView;
 import com.alex.unijourneybackend.modules.admin.domain.model.AdminPermission;
@@ -38,6 +40,9 @@ import com.alex.unijourneybackend.modules.user.infrastructure.security.SecurityU
  *       manage admins, the ADMIN profile of an account or the Vault UI;</li>
  *   <li>a URL of the area no rule covers is denied.</li>
  * </ul>
+ * Critical actions ({@link #STEP_UPS}) also want a recent proof of the second factor (step-up, RFC
+ * 9470): a session left open on a desk, or stolen, is not enough for them. An admin who lacks the
+ * permission is refused as usual, without being asked for a code.
  */
 @Component
 public class AdminAreaAuthorizationManager {
@@ -65,6 +70,16 @@ public class AdminAreaAuthorizationManager {
         Rule.of(HttpMethod.POST, "/api/v1/system/shutdown", AdminPermission.SERVER)
     );
 
+    /** How recent the second factor must be; the actions not listed only need the session's proof. */
+    static final List<StepUp> STEP_UPS = List.of(
+        new StepUp(HttpMethod.POST, "/api/v1/system/restart", SecondFactorProof.CRITICAL_ACTION),
+        new StepUp(HttpMethod.POST, "/api/v1/system/shutdown", SecondFactorProof.CRITICAL_ACTION),
+        new StepUp(HttpMethod.POST, "/api/v1/admins", SecondFactorProof.CRITICAL_ACTION),
+        new StepUp(HttpMethod.PUT, "/api/v1/admins/**", SecondFactorProof.CRITICAL_ACTION),
+        new StepUp(HttpMethod.DELETE, "/api/v1/admins/**", SecondFactorProof.CRITICAL_ACTION),
+        new StepUp(null, "/api/v1/system/vault/authorize", SecondFactorProof.VAULT)
+    );
+
     /** Adding or removing the ADMIN profile of an account: the super admin's, like creating an admin. */
     private static final String ADMIN_PROFILE = "/api/v1/accounts/*/profiles/*";
 
@@ -86,8 +101,12 @@ public class AdminAreaAuthorizationManager {
         String method = context.getRequest().getMethod();
         String path = UrlPathHelper.defaultInstance.getPathWithinApplication(context.getRequest());
         if (auth != null && auth.isAuthenticated() && holdsAdmin(auth) && !secondFactorProved(auth))
-            return new SecondFactorDecision();
-        return new AuthorizationDecision(isGranted(auth, method, path));
+            return new SecondFactorDecision(ErrorCode.SECOND_FACTOR_REQUIRED);
+        if (!isGranted(auth, method, path)) return new AuthorizationDecision(false);
+        boolean recent = maxProofAge(method, path)
+            .map(maxAge -> SecondFactorProof.provedWithin(auth.getAuthorities(), clock.instant(), maxAge))
+            .orElse(true);
+        return recent ? new AuthorizationDecision(true) : new SecondFactorDecision(ErrorCode.SECOND_FACTOR_STEP_UP);
     }
 
     boolean isGranted(@Nullable Authentication auth, String method, String path) {
@@ -107,17 +126,32 @@ public class AdminAreaAuthorizationManager {
                 && principal.getActiveRole().isEmpty() && principal.hasRole(RoleType.ADMIN);
     }
 
-    /** Refused for want of the second factor: 403 SECOND_FACTOR_REQUIRED instead of ACCESS_DENIED. */
+    /** Refused for want of the second factor, missing or not recent: the 403 carries this code instead of ACCESS_DENIED. */
     public static final class SecondFactorDecision extends AuthorizationDecision {
-        SecondFactorDecision() { super(false); }
+        private final ErrorCode code;
+
+        SecondFactorDecision(ErrorCode code) {
+            super(false);
+            this.code = code;
+        }
+
+        public ErrorCode code() { return code; }
+    }
+
+    static Optional<Duration> maxProofAge(String method, String path) {
+        if (isAdminProfile(path)) return Optional.of(SecondFactorProof.CRITICAL_ACTION);
+        return STEP_UPS.stream().filter(stepUp -> stepUp.matches(method, path)).findFirst().map(StepUp::maxAge);
+    }
+
+    private static boolean isAdminProfile(String path) {
+        return MATCHER.match(ADMIN_PROFILE, path) && path.substring(path.lastIndexOf('/') + 1).equalsIgnoreCase("ADMIN");
     }
 
     static boolean allows(AdminAccessView admin, String method, String path) {
         if (admin.superAdmin()) return true;
         if (admin.superAdminAccountId() != null && path.toLowerCase(Locale.ROOT).contains(admin.superAdminAccountId().toLowerCase(Locale.ROOT)))
             return false;
-        if (MATCHER.match(ADMIN_PROFILE, path) && path.substring(path.lastIndexOf('/') + 1).equalsIgnoreCase("ADMIN"))
-            return false;
+        if (isAdminProfile(path)) return false;
         return RULES
             .stream()
             .filter(rule -> rule.matches(method, path))
@@ -130,6 +164,14 @@ public class AdminAreaAuthorizationManager {
         for (GrantedAuthority authority : auth.getAuthorities())
             if (ROLE_ADMIN.equals(authority.getAuthority())) return true;
         return false;
+    }
+
+    /** An action and how old the proof of the second factor may be. */
+    record StepUp(@Nullable HttpMethod method, String pattern, Duration maxAge) {
+
+        boolean matches(String requestMethod, String path) {
+            return (method == null || method.matches(requestMethod)) && MATCHER.match(pattern, path);
+        }
     }
 
     /** A URL of the admin area and the permission it needs ({@code null}: the super admin's only). */

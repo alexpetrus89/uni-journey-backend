@@ -81,7 +81,7 @@ public class SecondFactorService implements SecondFactors {
     // ----- use cases
 
     /**
-     * @param proved whether the session has proved the second factor: without it only a first
+     * @param proved whether the session has just proved the second factor: without it only a first
      *               enrollment is allowed, or a stolen password would be enough to replace the phone
      */
     @Transactional
@@ -149,7 +149,7 @@ public class SecondFactorService implements SecondFactors {
     }
 
     private static void requireProof(SecondFactor factor, boolean proved) {
-        if (factor.enrolled() && !proved) throw new SecondFactorException(ErrorCode.SECOND_FACTOR_REQUIRED);
+        if (factor.enrolled() && !proved) throw new SecondFactorException(ErrorCode.SECOND_FACTOR_STEP_UP);
     }
 
     /** Key URI format read by the authenticator apps. */
