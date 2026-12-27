@@ -306,7 +306,13 @@ degree courses on the Politecnico di Bari 2025/26 plans (one curriculum each).
   `docker/<area>/compose.yaml` per area, all on the same network (reach services by service name).
   Observability services are behind the `observability` profile, the backend container behind `app`.
   Ports are published on `127.0.0.1` only. Named volumes keep their pre-merge names
-  (`postgres_postgres_data`, `kafka_kafka_data`, ...) on purpose — don't rename them, data lives there.
+  (`kafka_kafka_data`, ...) on purpose — don't rename them, data lives there.
+  PostgreSQL 18 (`postgres:18.7-alpine`, image layout: volume `postgres_postgres18_data` on
+  `/var/lib/postgresql`, PGDATA and pgBackRest `pg1-path` = `/var/lib/postgresql/18/docker`). A major
+  upgrade is a dump/restore onto a NEW volume by `docker/postgres/upgrade-major.ps1` (fingerprint
+  compared before/after, then `pgbackrest stanza-upgrade` + full); the old volume
+  (`postgres_postgres_data`, 16) stays untouched as the way back until removed by hand. Testcontainers,
+  `postgres-backup` and the frontend e2e use the same major. Runbook: `docs/runbooks/postgres-major-upgrade.md`.
   Keep the `unijourney-*` `container_name`s: the Grafana dashboard selects containers by that prefix.
   Every service: `logging: *logging` (driver `local`, rotated), a `mem_limit`, and
   `no-new-privileges` except the Vault server, proxy and one-shot agents (the image's entrypoint

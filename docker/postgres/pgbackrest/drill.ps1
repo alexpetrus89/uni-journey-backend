@@ -46,7 +46,7 @@ param(
     # leave the restored copy running (to copy data out of it), with the commands to remove it
     [switch] $KeepRunning,
     # defaults: the names of docker/postgres/compose.yaml and docker/backup/compose.yaml
-    [string] $Image = 'unijourney/postgres:16-pgbackrest',
+    [string] $Image = 'unijourney/postgres:18-pgbackrest',
     [string] $RepoVolume = 'postgres_pgbackrest_repo',
     [string] $OffsiteConfigVolume = 'backup_pgbackrest_offsite',
     [string] $Network = 'unijourney_default'
@@ -59,6 +59,10 @@ $stamp = Get-Date -Format 'yyyyMMddHHmmss'
 $name = "unijourney-pg-drill-$stamp"
 $volume = "pg_drill_$stamp"
 $socket = '/tmp'
+# pg1-path of pgbackrest.conf: the layout of the postgres:18 image (volume on /var/lib/postgresql,
+# data in <major>/docker). A backup taken by an older major restores there too, with -Image of
+# that major.
+$pgData = '/var/lib/postgresql/18/docker'
 
 function Invoke-Docker {
     docker @args
@@ -87,7 +91,7 @@ $common = @(
     '-e', 'PGBACKREST_LOCK_PATH=/tmp/pgbackrest',
     '-e', 'PGBACKREST_ARCHIVE_ASYNC=n',
     '-v', "${conf}:/etc/pgbackrest/pgbackrest.conf:ro",
-    '-v', "${volume}:/var/lib/postgresql/data"
+    '-v', "${volume}:/var/lib/postgresql"
 )
 if ($Repo -eq 1) {
     $common += @('--network', 'none', '-v', "${RepoVolume}:/var/lib/pgbackrest:ro")
@@ -108,7 +112,8 @@ try {
     Write-Host "Drill: repo$Repo, target $(if ($Target) { $Target } else { 'end of the archive' })$(if ($Set) { ", set $Set" })"
     Invoke-Docker volume create $volume | Out-Null
     # a new volume is owned by root: Postgres wants its data directory owned by postgres, mode 0700
-    Invoke-Docker run --rm -u root -v "${volume}:/data" --entrypoint sh $Image -c 'chown postgres:postgres /data && chmod 700 /data'
+    Invoke-Docker run --rm -u root -v "${volume}:/var/lib/postgresql" --entrypoint sh $Image -c `
+        "install -d -o postgres -g postgres -m 700 $pgData && chown postgres:postgres /var/lib/postgresql"
 
     Write-Host 'Restoring the files ...'
     Invoke-Docker run --rm @common --entrypoint pgbackrest $Image @restoreArgs restore
@@ -116,7 +121,7 @@ try {
 
     Write-Host 'Starting the copy and replaying the WAL ...'
     Invoke-Docker run -d --name $name @common --entrypoint postgres $Image `
-        -D /var/lib/postgresql/data -c "listen_addresses=" -c "unix_socket_directories=$socket" | Out-Null
+        -D $pgData -c "listen_addresses=" -c "unix_socket_directories=$socket" | Out-Null
 
     $deadline = (Get-Date).AddSeconds($RecoveryTimeoutSeconds)
     do {

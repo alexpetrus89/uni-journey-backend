@@ -6,7 +6,7 @@
 # Needs docker and pwsh. IMAGE defaults to the image of docker/postgres/compose.yaml.
 set -euo pipefail
 
-IMAGE="${IMAGE:-unijourney/postgres:16-pgbackrest}"
+IMAGE="${IMAGE:-unijourney/postgres:18-pgbackrest}"
 here="$(cd "$(dirname "$0")" && pwd)"
 run="pitr-test-$$"
 repo="${run}-repo"
@@ -25,7 +25,7 @@ docker run -d --name "$run" --network none \
   -e POSTGRES_PASSWORD=ci-only-password -e POSTGRES_DB=uni_journey \
   -v "$here/pgbackrest.conf:/etc/pgbackrest/pgbackrest.conf:ro" \
   -v "$repo:/var/lib/pgbackrest" -v "${run}-spool:/var/spool/pgbackrest" \
-  -v "${run}-data:/var/lib/postgresql/data" \
+  -v "${run}-data:/var/lib/postgresql" \
   "$IMAGE" postgres -c archive_mode=on \
   -c "archive_command=pgbackrest --stanza=uni_journey archive-push %p" -c archive_timeout=60 >/dev/null
 for _ in $(seq 60); do

@@ -32,7 +32,7 @@ param(
     [string] $SecretsDir = ($env:UNIJOURNEY_PKI ? (Split-Path $env:UNIJOURNEY_PKI -Parent) : (Join-Path $HOME '.unijourney')),
     [ValidateRange(1, 24)] [int] $Keep = 3,
     [string] $RepoVolume = 'postgres_pgbackrest_repo',
-    [string] $Image = 'unijourney/postgres:16-pgbackrest'
+    [string] $Image = 'unijourney/postgres:18-pgbackrest'
 )
 
 $ErrorActionPreference = 'Stop'

@@ -26,3 +26,4 @@ replay + checks); the real RTO adds the time to notice, decide and switch the ba
 | 2026-12-25 | pgBackRest drill.ps1 (cloud test, synthetic data) | repo1 | point in time before a `DROP TABLE` | 4 s | OK | 1000 rows back, timeline 2 |
 | 2026-12-25 | pgBackRest drill.ps1 (cloud test, synthetic data) | repo2 (Garage, AES-256) | latest | 5 s | OK | repo1 not mounted |
 | 2026-12-25 | pgBackRest drill.ps1 (laptop, dev data) | repo1 | latest (full 20261225-091633F + WAL to 0/13000148) | 24 s | OK | 40.5 MB restored in 11 s, WAL replay 1.5 s; 25 accounts, 568 courses |
+| 2026-12-27 | pgBackRest drill.ps1 (laptop, dev data, first drill on PostgreSQL 18 after upgrade-major.ps1) | repo1 | latest (full 20261227-183242F + WAL to 0/A002E10) | 19 s | OK | 32.9 MB restored in 11 s, WAL replay 1 s; 25 accounts, 16 students, 568 courses, 78 audit records (newest written by the backend on 18) |

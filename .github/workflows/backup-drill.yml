@@ -16,7 +16,7 @@ on:
       - 'docker/postgres/**'
       - 'docker/backup/**'
       - '.github/workflows/backup-drill.yml'
-  # once a month even without changes: a new postgres:16 alpine patch or pgBackRest package
+  # once a month even without changes: a new postgres:18 alpine patch or pgBackRest package
   schedule:
     - cron: '0 4 1 * *'
   workflow_dispatch:
@@ -37,7 +37,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Build the Postgres + pgBackRest image
-        run: docker build -t unijourney/postgres:16-pgbackrest docker/postgres
+        run: docker build -t unijourney/postgres:18-pgbackrest docker/postgres
 
       # pwsh is preinstalled on the GitHub Ubuntu runners
       - name: Backup, mistake, point-in-time recovery
