@@ -48,6 +48,9 @@ public enum ErrorCode {
     USERNAME_TAKEN(ErrorCategory.CONFLICT, "Username already taken"),
     TAX_CODE_TAKEN(ErrorCategory.CONFLICT, "Tax code already registered"),
     PASSWORD_REUSED(ErrorCategory.CONFLICT, "Password already used"),
+    /** The only second factor left cannot be removed: only a reset leaves an administrator without. */
+    SECOND_FACTOR_LAST(ErrorCategory.CONFLICT, "Last second factor"),
+    SECOND_FACTOR_TOO_MANY_PASSKEYS(ErrorCategory.CONFLICT, "Too many passkeys"),
     STATE_CONFLICT(ErrorCategory.CONFLICT, "Operation not allowed in the current state"),
     CONCURRENT_MODIFICATION(ErrorCategory.CONFLICT, "The resource was modified by another request"),
     PROFILE_EXISTS(ErrorCategory.CONFLICT, "The account already has this profile"),

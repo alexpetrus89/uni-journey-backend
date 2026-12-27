@@ -22,6 +22,7 @@
 
     <properties>
         <java.version>25</java.version>
+        <webauthn4j-test.version>0.31.11.RELEASE</webauthn4j-test.version>
         <native.maven.plugin.version>0.10.6</native.maven.plugin.version>
         <greenmail.version>2.1.18</greenmail.version>
         <mapstruct.version>1.6.3</mapstruct.version>
@@ -136,6 +137,12 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-oauth2-client</artifactId>
+        </dependency>
+
+        <!-- Passkeys (WebAuthn): only its relying party operations, called by the mfa module -->
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-webauthn</artifactId>
         </dependency>
 
         <!-- Mail, Actuator, WebSocket -->
@@ -310,6 +317,14 @@
         <dependency>
             <groupId>org.springframework.security</groupId>
             <artifactId>spring-security-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- a software authenticator: real passkey ceremonies without a browser -->
+        <dependency>
+            <groupId>com.webauthn4j</groupId>
+            <artifactId>webauthn4j-test</artifactId>
+            <version>${webauthn4j-test.version}</version>
             <scope>test</scope>
         </dependency>
 

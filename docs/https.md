@@ -122,3 +122,5 @@ min by (instance) ((probe_ssl_earliest_cert_expiry{job="tls-certificates"} - tim
    `openssl s_client -connect <host>:<port> -brief`, and that `uj-tls-expiry` sees the new date.
 8. **Expiry alert wired**: Grafana > Alerting has a contact point, and `uj-tls-expiry` is evaluating
    (state Normal, not "No data" on every endpoint).
+9. **Passkeys on the public domain**: `PASSKEY_RELYING_PARTY_ID` is the site's host before the first
+   administrator enrolls (`docs/runbooks/second-factor.md`); one created on `localhost` does not work there.

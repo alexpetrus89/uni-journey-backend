@@ -178,8 +178,8 @@ Vault publishes no host port: its UI is `http://localhost/vault/` through nginx 
 `/api/v1/system/vault/authorize`, super admin only), then Vault's own login; on the host use
 `docker exec unijourney-vault vault ...`.
 
-Second factor (V24, module `mfa`, runbook `docs/runbooks/second-factor.md`): ADMIN is never the active
-role until the session has proved a second factor (TOTP or a recovery code), at most 12 hours ago.
+Second factor (V24, V25, module `mfa`, runbook `docs/runbooks/second-factor.md`): ADMIN is never the active
+role until the session has proved a second factor (passkey, TOTP or a recovery code), at most 12 hours ago.
 Enforced in `AccountSessionService` (sign-in, `/auth/me`, role switch) and again on every request by
 `AdminAreaAuthorizationManager`, which also re-checks the enrollment: a reset closes open sessions'
 admin area at once. The proof is a Spring Security `FactorGrantedAuthority` in the authentication
@@ -190,7 +190,10 @@ want a recent proof (`AdminAreaAuthorizationManager.STEP_UPS`: 5 minutes, Vault 
 are counted in the same transaction: the service returns the outcome, the handler throws afterwards.
 TOTP secrets are AES-256-GCM with `MFA_ENCRYPTION_KEY` (Vault, `docker/vault/setup-mfa.ps1`; never
 replace it). Reset: super admin (`DELETE /admins/{id}/second-factor`), or for the super admin
-`docker/postgres/reset-second-factor.ps1`. Passwords do not expire (NIST SP 800-63B-4); the expiry
+`docker/postgres/reset-second-factor.ps1`. Passkeys: `PasskeyController`
+(auth) keeps the challenge in the session, `WebAuthnPasskeyCeremony` (mfa) runs Spring Security's relying party
+operations on the holder's passkeys only (its filters, tables and principal are not used); user verification is
+required; bound to `app.mfa.passkeys.relying-party-id`. Tests: `SoftwareAuthenticator`. Passwords do not expire (NIST SP 800-63B-4); the expiry
 column stays, to force a change.
 
 One account, many profiles: an account (`user` module, `auth.users` + `auth.user_roles`) holds

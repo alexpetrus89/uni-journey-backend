@@ -29,6 +29,7 @@
                 "authenticatedUrls": [
                     "/api/v1/auth/active-role",
                     "/api/v1/auth/second-factor",
+                    "/api/v1/auth/second-factor/**",
                     "/api/v1/me/**",
                     "/api/v1/notification/**"
                 ],

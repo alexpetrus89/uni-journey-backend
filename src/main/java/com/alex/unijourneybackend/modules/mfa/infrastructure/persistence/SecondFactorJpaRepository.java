@@ -15,5 +15,6 @@ public interface SecondFactorJpaRepository extends JpaRepository<SecondFactorJpa
     @Query("select f from SecondFactorJpaEntity f where f.accountId = :accountId")
     Optional<SecondFactorJpaEntity> findForUpdate(UUID accountId);
 
-    boolean existsByAccountIdAndTotpSecretIsNotNull(UUID accountId);
+    @Query("select count(f) > 0 from SecondFactorJpaEntity f where f.accountId = :accountId and (f.totpSecret is not null or f.passkeys is not empty)")
+    boolean isEnrolled(UUID accountId);
 }

@@ -14,13 +14,15 @@ import com.alex.unijourneybackend.modules.mfa.domain.service.Totp;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 
 /**
- * The second factor of an account: its TOTP secret (encrypted, the plain one is passed in when
- * needed), the recovery codes and the wrong attempts, shared by both methods.
+ * The second factor of an account: its passkeys, its TOTP secret (encrypted, the plain one is passed
+ * in when needed), the recovery codes and the wrong codes, shared by TOTP and recovery codes.
  * <ul>
  *   <li>a TOTP code is accepted once: its step must be later than the last accepted one;</li>
  *   <li>every {@link #ATTEMPTS_BEFORE_LOCK} wrong codes in a row nothing is accepted for {@link #LOCK};</li>
  *   <li>after {@link #MAX_FAILURES} in a row TOTP is off until a recovery code is used or the factor
  *       is reset (NIST SP 800-63B-4, 3.2.2).</li>
+ *   <li>a passkey has no code to guess, so it works during a lock too, and ends it;</li>
+ *   <li>the last of passkeys and TOTP cannot be removed: only a reset leaves the account without.</li>
  * </ul>
  */
 public final class SecondFactor {
@@ -29,6 +31,7 @@ public final class SecondFactor {
     public static final int ATTEMPTS_BEFORE_LOCK = 5;
     public static final Duration LOCK = Duration.ofMinutes(15);
     public static final int MAX_FAILURES = 100;
+    public static final int MAX_PASSKEYS = 10;
     private static final long NO_STEP = -1;
 
     private final UserId accountId;
@@ -39,6 +42,7 @@ public final class SecondFactor {
     private int failedAttempts;
     private Instant lockedUntil;
     private final List<RecoveryCode> recoveryCodes;
+    private final List<Passkey> passkeys;
 
     private SecondFactor(Snapshot s) {
         this.accountId = Objects.requireNonNull(s.accountId(), "accountId must not be null");
@@ -49,6 +53,7 @@ public final class SecondFactor {
         this.failedAttempts = s.failedAttempts();
         this.lockedUntil = s.lockedUntil();
         this.recoveryCodes = new ArrayList<>(s.recoveryCodes());
+        this.passkeys = new ArrayList<>(s.passkeys());
     }
 
     /** The whole state, for the persistence adapter. Secrets are encrypted. */
@@ -60,25 +65,31 @@ public final class SecondFactor {
         String pendingSecret,
         int failedAttempts,
         Instant lockedUntil,
-        List<RecoveryCode> recoveryCodes
+        List<RecoveryCode> recoveryCodes,
+        List<Passkey> passkeys
     ) {
-        public Snapshot { recoveryCodes = List.copyOf(recoveryCodes); }
+        public Snapshot {
+            recoveryCodes = List.copyOf(recoveryCodes);
+            passkeys = List.copyOf(passkeys);
+        }
     }
 
     public static SecondFactor none(UserId accountId) {
-        return new SecondFactor(new Snapshot(accountId, null, null, NO_STEP, null, 0, null, List.of()));
+        return new SecondFactor(new Snapshot(accountId, null, null, NO_STEP, null, 0, null, List.of(), List.of()));
     }
 
     public static SecondFactor restore(Snapshot snapshot) { return new SecondFactor(snapshot); }
 
     public Snapshot snapshot() {
-        return new Snapshot(accountId, totpSecret, totpEnabledAt, lastStep, pendingSecret, failedAttempts, lockedUntil, recoveryCodes);
+        return new Snapshot(accountId, totpSecret, totpEnabledAt, lastStep, pendingSecret, failedAttempts, lockedUntil, recoveryCodes, passkeys);
     }
 
     // ----- queries
 
     public UserId accountId() { return accountId; }
-    public boolean enrolled() { return totpSecret != null; }
+    public boolean enrolled() { return hasTotp() || !passkeys.isEmpty(); }
+    public boolean hasTotp() { return totpSecret != null; }
+    public List<Passkey> passkeys() { return List.copyOf(passkeys); }
     public String totpSecret() { return totpSecret; }
     public Instant totpEnabledAt() { return totpEnabledAt; }
     public String pendingSecret() { return pendingSecret; }
@@ -109,6 +120,30 @@ public final class SecondFactor {
         return true;
     }
 
+    /** @return false if the account already has {@link #MAX_PASSKEYS} */
+    public boolean addPasskey(Passkey passkey) {
+        if (passkeys.size() >= MAX_PASSKEYS) return false;
+        passkeys.add(Objects.requireNonNull(passkey, "passkey must not be null"));
+        return true;
+    }
+
+    /** @return false if it is the only factor left */
+    public boolean removePasskey(String id) {
+        if (!hasTotp() && passkeys.size() == 1) return false;
+        passkeys.removeIf(passkey -> passkey.id().equals(id));
+        return true;
+    }
+
+    /** @return false if it is the only factor left */
+    public boolean removeTotp() {
+        if (passkeys.isEmpty()) return false;
+        totpSecret = null;
+        totpEnabledAt = null;
+        pendingSecret = null;
+        lastStep = NO_STEP;
+        return true;
+    }
+
     /** New recovery codes, returned in clear this once; the old ones stop working. */
     public List<String> replaceRecoveryCodes() {
         List<String> codes = Stream.generate(RecoveryCode::newCode).limit(RECOVERY_CODES).toList();
@@ -119,10 +154,17 @@ public final class SecondFactor {
 
     // ----- verification
 
+    /** A signature of this passkey was verified: its new state takes the place of the old one. */
+    public void passkeyUsed(Passkey used) {
+        passkeys.replaceAll(passkey -> passkey.id().equals(used.id()) ? used : passkey);
+        clearFailures();
+    }
+
+    /** @param plainSecret ignored if the account has no authenticator app: every code is wrong */
     public VerificationOutcome verifyTotp(byte[] plainSecret, String code, Instant now) {
         if (!enrolled()) return VerificationOutcome.NOT_ENROLLED;
         if (locked(now) || failedAttempts >= MAX_FAILURES) return VerificationOutcome.LOCKED;
-        OptionalLong step = Totp.matchingStep(plainSecret, code, now);
+        OptionalLong step = hasTotp() ? Totp.matchingStep(plainSecret, code, now) : OptionalLong.empty();
         if (step.isEmpty() || step.getAsLong() <= lastStep) return failed(now);
         lastStep = step.getAsLong();
         clearFailures();
