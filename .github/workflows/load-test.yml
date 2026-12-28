@@ -4,8 +4,6 @@ name: Load test
 # "smoke" when a change touches the kit, "expected" every week, any scenario by hand. The figures of a
 # shared runner compare versions with each other: they promise nothing about production.
 on:
-  push:
-    branches: [claude/project-thread-mzauch]
   schedule:
     - cron: '23 4 * * 3'
   pull_request:
@@ -37,10 +35,6 @@ jobs:
     name: k6
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        run: [capacity-1, capacity-2, capacity-3, classroom-1, endurance-1]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
@@ -49,12 +43,12 @@ jobs:
         shell: pwsh
         env:
           SCENARIO: ${{ inputs.scenario || (github.event_name == 'schedule' && 'expected') || 'smoke' }}
-        run: ./maintenance/load/load-test.ps1 -Scenario "${{ matrix.run }}".Split("-")[0]
+        run: ./maintenance/load/load-test.ps1 -Scenario $env:SCENARIO
       - name: Results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
-          name: load-test-${{ matrix.run }}
+          name: load-test
           path: target/load
           if-no-files-found: ignore
           retention-days: 90

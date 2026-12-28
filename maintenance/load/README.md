@@ -53,6 +53,14 @@ One run on a shared runner is not enough: run it three times and take the median
 queries that cost the database most, with the number of calls: a query called many more times than there
 were requests is one query per row, and belongs in a single one.
 
+| Measured in December 2026, median of three | Requests/s | What gives in first |
+|---|---|---|
+| Before | 150 | Postgres CPU: one query for each course and professor, no index by register |
+| After | 300 | Backend CPU: about 6 ms for each request, 2 CPUs |
+
+Beyond the capacity the throughput falls instead of levelling off: at 600 requests/s about 180 are answered
+and a third of them with a 503, after waiting 5 seconds for a database connection.
+
 ## Reading the result
 
 The table is printed, added to the CI summary and saved in `target/load/<time>-<scenario>/` with k6's
