@@ -69,11 +69,11 @@ public abstract class UserMapper {
     }
 
     protected AccountState toDomain(AccountStateEmbeddable e) {
-        return new AccountState(e.enabled(), e.locked(), e.credentialsExpirationDate());
+        return new AccountState(e.enabled(), e.lockedUntil(), e.credentialsExpirationDate());
     }
 
     protected AccountStateEmbeddable toJpa(AccountState s) {
-        return new AccountStateEmbeddable(s.isEnabled(), s.isLocked(), s.credentialsExpirationDate());
+        return new AccountStateEmbeddable(s.isEnabled(), s.lockedUntil(), s.credentialsExpirationDate());
     }
 
     protected PhoneNumber toDomain(PhoneNumberEmbeddable e) {

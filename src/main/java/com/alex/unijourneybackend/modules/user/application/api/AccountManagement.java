@@ -32,11 +32,11 @@ public interface AccountManagement {
     User unlock(UserId id);
 
     /**
-     * An administrator sets the password: same rules and history as any password change, and the
-     * account is unlocked. The returned user carries a PasswordChangedEvent (the holder is told):
-     * the caller publishes it.
+     * An administrator starts a password reset: the current password stops working, the sessions
+     * end, and the holder is sent a link to choose the next one, which no administrator ever
+     * knows. The returned user carries a PasswordResetRequiredEvent: the caller publishes it.
      */
-    User setPassword(UserId id, String rawPassword);
+    User requirePasswordReset(UserId id);
 
     /** Removes {@code role}; if it was the last one the account is soft deleted instead. */
     RoleRevocation revokeRoleOrClose(UserId id, RoleType role);

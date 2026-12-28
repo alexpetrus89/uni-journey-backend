@@ -42,7 +42,9 @@ import com.alex.unijourneybackend.infrastructure.web.error.ErrorLogger;
 import com.alex.unijourneybackend.infrastructure.web.error.GlobalExceptionHandler;
 import com.alex.unijourneybackend.infrastructure.web.error.ProblemDetailFactory;
 import com.alex.unijourneybackend.modules.auth.application.service.AuthenticationAudit;
+import com.alex.unijourneybackend.modules.auth.application.port.out.KnownDevices;
 import com.alex.unijourneybackend.modules.auth.application.service.LoginAttemptService;
+import com.alex.unijourneybackend.modules.auth.infrastructure.security.device.DeviceCookie;
 import com.alex.unijourneybackend.modules.auth.application.service.RedirectLoginService;
 import com.alex.unijourneybackend.modules.auth.infrastructure.security.session.AccountSessionService;
 import com.alex.unijourneybackend.modules.auth.infrastructure.security.session.RedisAccountSessionRegistry;
@@ -88,7 +90,7 @@ class AuthControllerActiveRoleTest {
             mock(ClientIpResolver.class),
             new AccountSessionService(uds, registry, secondFactors, clock),
             mock(AuthenticationAudit.class),
-            mock(CsrfTokenRepository.class));
+            mock(CsrfTokenRepository.class), new DeviceCookie(mock(KnownDevices.class)));
 
         mvc = MockMvcBuilders.standaloneSetup(controller)
             .setControllerAdvice(new GlobalExceptionHandler(new ProblemDetailFactory(clock), new ErrorLogger()))

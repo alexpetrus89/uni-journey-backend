@@ -7,7 +7,7 @@ import java.util.UUID;
 import com.alex.unijourneybackend.common.events.domain.model.DomainEvent;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
 
-/** A locked account can sign in again. Recorded only on an actual locked -> unlocked transition. */
+/** The pause of an account was lifted before its end. Recorded only if there was one. */
 public record AccountUnlockedEvent(
     UUID eventId,
     String userId,
@@ -23,8 +23,6 @@ public record AccountUnlockedEvent(
     public enum Reason {
         /** An administrator unlocked the account; the password is unchanged. */
         ADMINISTRATOR,
-        /** An administrator set a new password, which also unlocks the account. */
-        ADMINISTRATOR_SET_PASSWORD,
         /** The holder completed a password reset from the e-mail link. */
         PASSWORD_RESET
     }

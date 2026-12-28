@@ -15,7 +15,7 @@ import com.alex.unijourneybackend.modules.user.domain.valueobject.AccountState;
 
 final class Credentials {
 
-    static final int MAX_FAILED_ATTEMPTS = 5;
+    static final int MAX_FAILED_ATTEMPTS = SignInPause.THRESHOLD;
     private static final int HISTORY_LIMIT = 5;
 
     private String password;
@@ -60,6 +60,9 @@ final class Credentials {
 
     String password() { return password; }
     boolean isLocked() { return accountState.isLocked(); }
+    /** End of the current pause; null when there is none. */
+    Instant lockedUntil() { return accountState.isLocked() ? accountState.lockedUntil() : null; }
+
     boolean isActive() { return accountState.isEnabled(); }
     boolean hasValidCredentials() { return accountState.credentialsValid(); }
     int failedLoginAttempts() { return failedLoginAttempts; }
@@ -77,15 +80,13 @@ final class Credentials {
     }
 
     // ----- login
-    /** @return true se questo tentativo ha appena bloccato l'account */
+    /** Not counted during a pause. @return true if this failure started the first pause of the series */
     boolean registerFailedLogin() {
+        if (accountState.isLocked()) return false;
         failedLoginAttempts++;
         lastFailedLogin = Instant.now();
-        if (failedLoginAttempts >= MAX_FAILED_ATTEMPTS && !accountState.isLocked()) {
-            accountState = accountState.lock();
-            return true;
-        }
-        return false;
+        accountState = accountState.lockUntil(SignInPause.endOf(failedLoginAttempts, lastFailedLogin));
+        return failedLoginAttempts == MAX_FAILED_ATTEMPTS;
     }
 
     void unlock() {
@@ -93,7 +94,6 @@ final class Credentials {
         failedLoginAttempts = 0;
     }
 
-    void resetLoginAttempts() { failedLoginAttempts = 0; }
 
     // ----- private
     private void applyNewPassword(PasswordEncoderPort encoder, PasswordRuleEngine ruleEngine, String raw) {

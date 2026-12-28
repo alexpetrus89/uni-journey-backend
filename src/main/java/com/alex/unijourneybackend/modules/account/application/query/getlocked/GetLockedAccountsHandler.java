@@ -57,6 +57,7 @@ public class GetLockedAccountsHandler implements QueryHandler<GetLockedAccountsQ
             account.roleAuthorities(),
             security.failedLoginAttempts(),
             security.lastFailedLogin(),
+            security.lockedUntil(),
             !account.id().equals(actor) && !account.id().toString().equals(reserved)
         );
     }

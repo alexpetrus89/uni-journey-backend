@@ -4,7 +4,8 @@ import com.alex.unijourneybackend.common.application.audit.AuditTarget;
 import com.alex.unijourneybackend.common.application.audit.Audited;
 import com.alex.unijourneybackend.common.application.bus.command.Command;
 
-public record ResetPasswordCommand(String token, String newPassword) implements Command<Void>, Audited {
+/** Consumes a link sent by e-mail; returns the username of its account. */
+public record ResetPasswordCommand(String token, String newPassword) implements Command<String>, Audited {
 
     @Override
     public AuditTarget auditTarget() {

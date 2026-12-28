@@ -51,7 +51,6 @@ public class AccountUnlockedEventHandler extends AbstractNotificationEventHandle
     static NotificationContent contentFor(AccountUnlockedEvent.Reason reason) {
         return NotificationContent.of(switch (reason) {
             case ADMINISTRATOR -> "account-unlocked.administrator";
-            case ADMINISTRATOR_SET_PASSWORD -> "account-unlocked.administrator-set-password";
             case PASSWORD_RESET -> "account-unlocked.password-reset";
         });
     }

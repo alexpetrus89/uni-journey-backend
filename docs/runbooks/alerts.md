@@ -36,8 +36,8 @@ no healthy replica). Redis holds the HTTP sessions, the sign-in IP limit and the
 
 - every signed-in request fails (no session store): users must sign in again afterwards;
 - sign-ins still work but the per-IP limit is skipped (fail open, counted by
-  `unijourney_login_ip_limit_unavailable_total`); the per-account lock and nginx `limit_req`
-  still apply;
+  `unijourney_login_ip_limit_unavailable_total`); the per-account pause and nginx `limit_req`
+  still apply, and no device is recognised (`docs/runbooks/sign-in.md`);
 - the cache falls back to the database (slower, logged as warnings).
 
 1. Which nodes run: `docker ps --filter name=unijourney-redis --filter name=unijourney-sentinel`.

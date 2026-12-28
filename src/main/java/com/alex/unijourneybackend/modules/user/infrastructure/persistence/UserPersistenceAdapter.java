@@ -41,30 +41,31 @@ public class UserPersistenceAdapter implements UserRepositoryPort {
      * Row-locks the credentials (FOR UPDATE) to read the lock state before the update, so exactly
      * one concurrent request sees the unlocked -> locked transition.
      */
-    private static final String RECORD_FAILED_LOGIN_SQL = """
-        WITH target AS (
-            SELECT c.user_id, c.locked AS was_locked, u.username,
-                   (SELECT r.role FROM auth.user_roles r WHERE r.user_id = u.id
-                    ORDER BY CASE r.role WHEN 'ADMIN' THEN 0 WHEN 'PROFESSOR' THEN 1 ELSE 2 END
-                    LIMIT 1) AS role
+    /** Locks the row: concurrent failures queue here, and each one sees the pause set by the previous. */
+    private static final String LOCK_CREDENTIALS_SQL = """
+        SELECT c.user_id, u.username,
+               (SELECT r.role FROM auth.user_roles r WHERE r.user_id = u.id
+                ORDER BY CASE r.role WHEN 'ADMIN' THEN 0 WHEN 'PROFESSOR' THEN 1 ELSE 2 END
+                LIMIT 1) AS role,
+               c.failed_login_attempts
+        FROM auth.credentials c
+        JOIN auth.users u ON u.id = c.user_id
+        WHERE u.username = :username AND u.deleted = false
+          AND (c.locked_until IS NULL OR c.locked_until <= :at)
+        FOR UPDATE OF c
+        """;
 
-            FROM auth.credentials c
-            JOIN auth.users u ON u.id = c.user_id
-            WHERE u.username = :username AND u.deleted = false
-            FOR UPDATE OF c
-        )
-        UPDATE auth.credentials c
-        SET failed_login_attempts = c.failed_login_attempts + 1,
+    private static final String RECORD_FAILED_LOGIN_SQL = """
+        UPDATE auth.credentials
+        SET failed_login_attempts = :failures,
             last_failed_login     = :at,
-            locked                = c.locked OR c.failed_login_attempts + 1 >= :threshold
-        FROM target t
-        WHERE c.user_id = t.user_id
-        RETURNING c.user_id, t.username, t.role, (NOT t.was_locked AND c.locked) AS newly_locked
+            locked_until          = CAST(:until AS timestamptz)
+        WHERE user_id = :userId
         """;
 
     private static final String RESET_FAILED_LOGINS_SQL = """
         UPDATE auth.credentials c
-        SET failed_login_attempts = 0
+        SET failed_login_attempts = 0, locked_until = NULL
         FROM auth.users u
         WHERE u.id = c.user_id AND u.username = :username AND u.deleted = false AND c.failed_login_attempts <> 0
         """;
@@ -104,7 +105,7 @@ public class UserPersistenceAdapter implements UserRepositoryPort {
 
     @Override
     public List<UserId> findLockedIds() {
-        return DataAccessGuard.call(FIND_ERROR, () -> repository.findLockedIds().stream().map(UserId::new).toList());
+        return DataAccessGuard.call(FIND_ERROR, () -> repository.findLockedIds(Instant.now()).stream().map(UserId::new).toList());
     }
 
     @Override
@@ -144,21 +145,28 @@ public class UserPersistenceAdapter implements UserRepositoryPort {
 
     @Override
     @Transactional
-    public Optional<FailedLoginOutcome> recordFailedLogin(String username, int lockThreshold, Instant at) {
+    public Optional<FailedLoginOutcome> recordFailedLogin(String username, Instant at, PauseRule pause) {
         return DataAccessGuard.call(LOGIN_COUNTER_ERROR, () -> {
             List<?> rows = entityManager
-                .createNativeQuery(RECORD_FAILED_LOGIN_SQL)
+                .createNativeQuery(LOCK_CREDENTIALS_SQL)
                 .setParameter("username", username)
-                .setParameter("threshold", lockThreshold)
                 .setParameter("at", at)
                 .getResultList();
             if (rows.isEmpty()) return Optional.empty();
             Object[] row = (Object[]) rows.get(0);
+            int failures = ((Number) row[3]).intValue() + 1;
+            entityManager
+                .createNativeQuery(RECORD_FAILED_LOGIN_SQL)
+                .setParameter("failures", failures)
+                .setParameter("at", at)
+                .setParameter("until", pause.endOf(failures, at))
+                .setParameter("userId", row[0])
+                .executeUpdate();
             return Optional.of(new FailedLoginOutcome(
                 new UserId((UUID) row[0]),
                 (String) row[1],
                 RoleType.valueOf((String) row[2]),
-                Boolean.TRUE.equals(row[3])));
+                failures));
         });
     }
 

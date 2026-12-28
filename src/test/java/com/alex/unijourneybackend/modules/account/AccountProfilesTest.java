@@ -79,7 +79,7 @@ class AccountProfilesTest {
     void setUp() {
         actingAsSuperAdmin(true);
         when(accounts.securityOf(any())).thenAnswer(inv ->
-            Optional.of(new AccountSecurity(inv.getArgument(0), false, true, 0, null, null)));
+            Optional.of(new AccountSecurity(inv.getArgument(0), false, null, true, 0, null, null)));
         AccountSummary admin = summary(ADMIN_ID, ADMIN, RoleType.ADMIN, RoleType.STUDENT);
         when(accounts.requireByUsername(ADMIN)).thenReturn(admin);
         when(accounts.requireById(ADMIN_ID)).thenReturn(admin);

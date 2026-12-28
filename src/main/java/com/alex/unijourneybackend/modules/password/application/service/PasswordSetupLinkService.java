@@ -14,7 +14,8 @@ import com.alex.unijourneybackend.common.application.token.OneTimeTokens;
 import com.alex.unijourneybackend.modules.user.application.port.out.UserRepositoryPort;
 
 /**
- * First password of an account created by an administrator: a one-time link, sent by e-mail, to
+ * Links an administrator's action sends to the holder of an account: the first password of a new
+ * account, or a new password after a reset. A one-time link, sent by e-mail, to
  * the page that also serves the password reset ({@code ResetPasswordHandler} consumes the token).
  * The plain token only travels in the e-mail; the database keeps its hash.
  */
@@ -26,6 +27,13 @@ public class PasswordSetupLinkService {
     /** Longer than a reset link: the holder did not ask for it and may read it days later. */
     static final int VALIDITY_HOURS = 72;
     static final String SETUP_PASSWORD_URL = "/reset-password?setup=1&token=";
+
+    /** Reset started by an administrator (templates/mail/{html,text}/administrator-reset). */
+    static final String RESET_TEMPLATE = "administrator-reset";
+
+    static final int RESET_VALIDITY_HOURS = 24;
+
+    static final String RESET_PASSWORD_URL = "/reset-password?token=";
 
     private static final Logger log = LoggerFactory.getLogger(PasswordSetupLinkService.class);
 
@@ -47,15 +55,24 @@ public class PasswordSetupLinkService {
     }
 
     public void send(String username) {
+        send(username, TEMPLATE, SETUP_PASSWORD_URL, VALIDITY_HOURS);
+    }
+
+    /** The current password no longer works: the holder chooses the next one. */
+    public void sendReset(String username) {
+        send(username, RESET_TEMPLATE, RESET_PASSWORD_URL, RESET_VALIDITY_HOURS);
+    }
+
+    private void send(String username, String template, String url, int validityHours) {
         Objects.requireNonNull(username, "username must not be null");
         userPort.findByUsername(username).ifPresentOrElse(user -> {
             String token = OneTimeTokens.newToken();
-            tokenWriter.save(user.getId(), OneTimeTokens.hash(token), VALIDITY_HOURS * 60);
-            emailSender.send(EmailMessage.of(user.getUsername(), TEMPLATE, Map.of(
+            tokenWriter.save(user.getId(), OneTimeTokens.hash(token), validityHours * 60);
+            emailSender.send(EmailMessage.of(user.getUsername(), template, Map.of(
                 "firstName", user.getFirstName(),
-                "link", frontendBaseUrl + SETUP_PASSWORD_URL + token,
-                "hours", VALIDITY_HOURS)));
-            log.info("Password setup link sent to a new account");
-        }, () -> log.warn("Password setup requested for an account that no longer exists"));
+                "link", frontendBaseUrl + url + token,
+                "hours", validityHours)));
+            log.info("Password link sent ({})", template);
+        }, () -> log.warn("Password link requested for an account that no longer exists"));
     }
 }

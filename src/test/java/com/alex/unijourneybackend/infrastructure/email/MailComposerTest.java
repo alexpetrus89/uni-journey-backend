@@ -71,6 +71,17 @@ class MailComposerTest {
     }
 
     @Test
+    void administratorReset() {
+        RenderedEmail email = composer.compose("administrator-reset",
+            Map.of("firstName", "Anna", "link", "https://uni.example/reset-password?token=t", "hours", 24));
+
+        assertThat(email.subject()).isEqualTo("Choose a new password - UniJourney");
+        assertComplete(email);
+        assertThat(email.text()).startsWith("Hello Anna,").contains("Your old password no longer works")
+            .contains("https://uni.example/reset-password?token=t").contains("expires in 24 hours");
+    }
+
+    @Test
     void accountSetup() {
         RenderedEmail email = composer.compose("account-setup",
             Map.of("firstName", "Anna", "link", "https://uni.example/reset-password?setup=1&token=t", "hours", 72));

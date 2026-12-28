@@ -18,6 +18,7 @@ import com.alex.unijourneybackend.modules.auth.application.service.Authenticatio
 import com.alex.unijourneybackend.modules.auth.application.service.RedirectLoginService;
 import com.alex.unijourneybackend.modules.auth.infrastructure.security.oauth2.user.FederatedUser;
 import com.alex.unijourneybackend.modules.auth.infrastructure.security.session.AccountSessionService.SessionAccount;
+import com.alex.unijourneybackend.common.web.device.DeviceRecognition;
 import com.alex.unijourneybackend.modules.auth.infrastructure.security.session.AccountSessionService;
 
 import jakarta.servlet.ServletException;
@@ -68,16 +69,19 @@ public class UniJourneyOAuth2AuthenticationSuccessHandler extends SimpleUrlAuthe
     private final RedirectLoginService redirectLoginService;
     private final AuthenticationAudit audit;
     private final AccountSessionService sessions;
+    private final DeviceRecognition devices;
 
     // constructor
     public UniJourneyOAuth2AuthenticationSuccessHandler(
         RedirectLoginService redirectLoginService,
         AuthenticationAudit audit,
-        AccountSessionService sessions
+        AccountSessionService sessions,
+        DeviceRecognition devices
     ) {
         this.redirectLoginService = redirectLoginService;
         this.audit = audit;
         this.sessions = sessions;
+        this.devices = devices;
     }
 
     @Override
@@ -101,6 +105,7 @@ public class UniJourneyOAuth2AuthenticationSuccessHandler extends SimpleUrlAuthe
         authorities.add(FactorGrantedAuthority.fromAuthority(FactorGrantedAuthority.AUTHORIZATION_CODE_AUTHORITY));
         SessionAccount account = sessions.signIn(
             UsernamePasswordAuthenticationToken.authenticated(userDetails, null, authorities), request);
+        devices.remember(userDetails.getUsername(), request, response);
         audit.signedIn(userDetails.getUsername(), providerOf(authentication), request.getRemoteAddr());
 
         // one role: its home (ADMIN: the second factor first); several: the frontend asks which role to act with

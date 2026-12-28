@@ -21,7 +21,7 @@ import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 
 @Service
 public class ResetPasswordHandler
-    implements CommandHandler<ResetPasswordCommand, Void> {
+    implements CommandHandler<ResetPasswordCommand, String> {
 
     private final PasswordResetTokenRepositoryPort tokenPort;
     private final UserRepositoryPort userPort;
@@ -48,7 +48,7 @@ public class ResetPasswordHandler
 
     @Override
     @Transactional
-    public Void handle(ResetPasswordCommand command) {
+    public String handle(ResetPasswordCommand command) {
         String tokenValue = Objects.requireNonNull(command.token());
 
         PasswordResetToken token = tokenPort
@@ -75,7 +75,7 @@ public class ResetPasswordHandler
         invalidateOtherTokens(token.userId());
         // whoever knew the old password is signed out everywhere
         sessions.endAllSessions(user.getUsername());
-        return null;
+        return user.getUsername();
     }
 
     private void invalidateOtherTokens(UserId userId) {

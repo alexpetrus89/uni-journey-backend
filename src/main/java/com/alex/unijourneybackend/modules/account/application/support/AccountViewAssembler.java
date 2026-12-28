@@ -93,6 +93,7 @@ public class AccountViewAssembler {
             .orElseThrow(() -> new NoSuchElementException("Account with id '%s' not found.".formatted(accountId)));
         return new AccountView.Security(
             s.locked(),
+            s.lockedUntil(),
             s.failedLoginAttempts(),
             s.lastFailedLogin(),
             s.passwordExpiresOn(),

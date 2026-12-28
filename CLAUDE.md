@@ -307,8 +307,15 @@ degree courses on the Politecnico di Bari 2025/26 plans (one curriculum each).
   (`RedisAccountSessionRegistry`); `AccountSessionsPort.endAllSessions` ends them after commit when
   a profile is removed, the account is closed or the password is set/reset. Any new sign-in path
   must register its session there.
+  A session also ends 12 hours after its sign-in, in use or not (`SessionLifetimeFilter`, `unijourney.security.session.max-lifetime`).
   Per-IP login attempts are counted in Redis (`RedisLoginAttemptCounter`): 30 in 15 minutes, because an IP can be a
-  whole classroom; one account locks after 5 (`User.MAX_FAILED_LOGIN_ATTEMPTS`), whatever the IP.
+  whole classroom. One account, whatever the IP: from 5 failures in a row (`SignInPause`, V27: `auth.credentials.locked_until`;
+  the old `locked` column is unused) password sign-ins pause for 1 minute, doubling up to 1 hour; at 100 until a reset. The pause
+  never applies to a device the account already used (`KnownDevices`: cookie `UJ-DEVICE`, Redis `unijourney:known-device:*`, own
+  count of 5) nor to Google/GitHub, so nobody can shut the holder out by failing on purpose: keep it so. Whoever proves to be the
+  holder in a new way must call `DeviceRecognition.remember`. Runbook: `docs/runbooks/sign-in.md`.
+- No administrator ever chooses or sees somebody's password: `POST /accounts/{id}/password-reset` voids it, ends the sessions and
+  e-mails the holder a 24-hour link (`PasswordResetRequiredEvent`, handled by the password module).
 - Redis runs as a primary + two replicas + three Sentinels (`docker/redis/`); the backend reaches it
   through Sentinel with profile `redis-sentinel` (set by `start.ps1` and the `app` container),
   standalone otherwise (tests, e2e). ACL users from Vault (`secret/uni-journey/redis`, setup

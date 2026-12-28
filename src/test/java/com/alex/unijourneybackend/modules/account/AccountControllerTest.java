@@ -34,7 +34,7 @@ import com.alex.unijourneybackend.infrastructure.web.error.ErrorLogger;
 import com.alex.unijourneybackend.infrastructure.web.error.GlobalExceptionHandler;
 import com.alex.unijourneybackend.infrastructure.web.error.ProblemDetailFactory;
 import com.alex.unijourneybackend.modules.account.application.command.addprofile.AddAccountProfileCommand;
-import com.alex.unijourneybackend.modules.account.application.command.setpassword.SetAccountPasswordCommand;
+import com.alex.unijourneybackend.modules.account.application.command.resetpassword.ResetAccountPasswordCommand;
 import com.alex.unijourneybackend.modules.account.application.command.unlock.UnlockAccountCommand;
 import com.alex.unijourneybackend.modules.account.application.query.getaccount.GetAccountQuery;
 import com.alex.unijourneybackend.modules.account.application.query.getlocked.GetLockedAccountsQuery;
@@ -61,7 +61,7 @@ class AccountControllerTest {
             new AccountView.ProfessorProfile("PROF0001"),
             EnumSet.of(RoleType.ADMIN),
             EnumSet.of(RoleType.STUDENT, RoleType.PROFESSOR),
-            new AccountView.Security(true, 5, Instant.parse("2026-12-03T09:00:00Z"), LocalDate.of(2027, 3, 1), false),
+            new AccountView.Security(true, Instant.parse("2026-12-03T09:01:00Z"), 5, Instant.parse("2026-12-03T09:00:00Z"), LocalDate.of(2027, 3, 1), false),
             true,
             true);
     }
@@ -118,30 +118,29 @@ class AccountControllerTest {
     }
 
     @Test
-    void aLockedAccountOffersUnlockAndSetPassword() throws Exception {
+    void aLockedAccountOffersUnlockAndPasswordReset() throws Exception {
         mvc.perform(get("/api/v1/accounts/{id}", ID).principal(ADMIN))
             .andExpect(jsonPath("$.security.locked").value(true))
+            .andExpect(jsonPath("$.security.lockedUntil").value("2026-12-03T09:01:00Z"))
             .andExpect(jsonPath("$.security.failedLoginAttempts").value(5))
             .andExpect(jsonPath("$.links[*].rel").value(hasItem("unlock")))
-            .andExpect(jsonPath("$.links[*].rel").value(hasItem("set-password")));
+            .andExpect(jsonPath("$.links[*].rel").value(hasItem("reset-password")));
     }
 
     @Test
-    void unlockAndSetPasswordReachTheirCommands() throws Exception {
+    void unlockAndPasswordResetReachTheirCommands() throws Exception {
         mvc.perform(post("/api/v1/accounts/{id}/unlock", ID).principal(ADMIN)).andExpect(status().isOk());
-        mvc.perform(put("/api/v1/accounts/{id}/password", ID).principal(ADMIN)
-                .contentType(MediaType.APPLICATION_JSON).content("{\"password\":\"N3w!Password-2026\"}"))
-            .andExpect(status().isOk());
+        mvc.perform(post("/api/v1/accounts/{id}/password-reset", ID).principal(ADMIN)).andExpect(status().isOk());
 
         verify(commandBus).dispatch(new UnlockAccountCommand("admin@example.com", ID));
-        verify(commandBus).dispatch(new SetAccountPasswordCommand("admin@example.com", ID, "N3w!Password-2026"));
+        verify(commandBus).dispatch(new ResetAccountPasswordCommand("admin@example.com", ID));
     }
 
     @Test
     void lockedAccountsAreListedWithAccountAndUnlockLinks() throws Exception {
         when(queryBus.dispatch(any(GetLockedAccountsQuery.class))).thenReturn(List.of(
             new LockedAccountView(ID.toString(), "x@example.com", "Mario", "Rossi", List.of("ROLE_STUDENT"),
-                5, Instant.parse("2026-12-03T09:00:00Z"), true)));
+                5, Instant.parse("2026-12-03T09:00:00Z"), Instant.parse("2026-12-03T09:01:00Z"), true)));
 
         mvc.perform(get("/api/v1/accounts/locked").principal(ADMIN))
             .andExpect(status().isOk())

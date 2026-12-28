@@ -173,10 +173,9 @@ public class AccountService implements AccountDirectory, AccountManagement {
 
     @Override
     @Transactional
-    public User setPassword(UserId id, String rawPassword) {
+    public User requirePasswordReset(UserId id) {
         User user = load(id);
-        user.changePassword(encoder, ruleEngine, rawPassword);
-        user.unlock(AccountUnlockedEvent.Reason.ADMINISTRATOR_SET_PASSWORD);
+        user.requirePasswordReset(encoder, ruleEngine, unknownPassword());
         port.save(user);
         sessions.endAllSessions(user.getUsername());
         return user;

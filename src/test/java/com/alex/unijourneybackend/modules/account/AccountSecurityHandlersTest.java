@@ -15,8 +15,8 @@ import org.junit.jupiter.api.Test;
 
 import com.alex.unijourneybackend.common.application.events.PendingDomainEventsPublisher;
 import com.alex.unijourneybackend.common.domain.exception.SelfActionForbiddenException;
-import com.alex.unijourneybackend.modules.account.application.command.setpassword.SetAccountPasswordCommand;
-import com.alex.unijourneybackend.modules.account.application.command.setpassword.SetAccountPasswordHandler;
+import com.alex.unijourneybackend.modules.account.application.command.resetpassword.ResetAccountPasswordCommand;
+import com.alex.unijourneybackend.modules.account.application.command.resetpassword.ResetAccountPasswordHandler;
 import com.alex.unijourneybackend.modules.account.application.command.unlock.UnlockAccountCommand;
 import com.alex.unijourneybackend.modules.account.application.command.unlock.UnlockAccountHandler;
 import com.alex.unijourneybackend.modules.account.application.support.AccountAdministration;
@@ -60,14 +60,14 @@ class AccountSecurityHandlersTest {
     }
 
     @Test
-    void settingAPasswordPublishesThePasswordChangedEvent() {
+    void aPasswordResetPublishesTheEventThatSendsTheLink() {
         User user = mock(User.class);
-        when(management.setPassword(any(), any())).thenReturn(user);
+        when(management.requirePasswordReset(any())).thenReturn(user);
 
-        new SetAccountPasswordHandler(administration, management, assembler, publisher)
-            .handle(new SetAccountPasswordCommand(ADMIN, TARGET, "N3w!Password-2026"));
+        new ResetAccountPasswordHandler(administration, management, assembler, publisher)
+            .handle(new ResetAccountPasswordCommand(ADMIN, TARGET));
 
-        verify(management).setPassword(TARGET, "N3w!Password-2026");
+        verify(management).requirePasswordReset(TARGET);
         verify(publisher).publish(user);
     }
 
@@ -75,14 +75,8 @@ class AccountSecurityHandlersTest {
     void nothingCanBeDoneOnOnesOwnAccount() {
         assertThatThrownBy(() -> new UnlockAccountHandler(administration, management, assembler, publisher)
             .handle(new UnlockAccountCommand(ADMIN, ADMIN_ID))).isInstanceOf(SelfActionForbiddenException.class);
-        assertThatThrownBy(() -> new SetAccountPasswordHandler(administration, management, assembler, publisher)
-            .handle(new SetAccountPasswordCommand(ADMIN, ADMIN_ID, "N3w!Password-2026"))).isInstanceOf(SelfActionForbiddenException.class);
+        assertThatThrownBy(() -> new ResetAccountPasswordHandler(administration, management, assembler, publisher)
+            .handle(new ResetAccountPasswordCommand(ADMIN, ADMIN_ID))).isInstanceOf(SelfActionForbiddenException.class);
         verifyNoInteractions(management);
-    }
-
-    @Test
-    void thePasswordNeverAppearsInLogs() {
-        org.assertj.core.api.Assertions.assertThat(new SetAccountPasswordCommand(ADMIN, TARGET, "N3w!Password-2026").toString())
-            .doesNotContain("N3w!Password-2026");
     }
 }

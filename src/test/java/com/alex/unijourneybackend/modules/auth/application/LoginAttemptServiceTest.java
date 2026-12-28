@@ -3,7 +3,6 @@ package com.alex.unijourneybackend.modules.auth.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -30,6 +29,7 @@ import org.mockito.ArgumentCaptor;
 import com.alex.unijourneybackend.common.events.application.port.out.DomainEventPublisher;
 import com.alex.unijourneybackend.common.events.domain.model.DomainEvent;
 import com.alex.unijourneybackend.modules.auth.application.policy.LoginPolicy;
+import com.alex.unijourneybackend.modules.auth.application.port.out.KnownDevices;
 import com.alex.unijourneybackend.modules.auth.application.port.out.LoginAttemptCounter;
 import com.alex.unijourneybackend.modules.auth.application.readmodel.BlockedIpView;
 import com.alex.unijourneybackend.modules.auth.application.service.LoginAttemptService;
@@ -73,6 +73,18 @@ class LoginAttemptServiceTest {
         final Map<String, Duration> remaining = new HashMap<>();
     }
 
+    /** In-memory devices: known until the fifth failure in a row. */
+    static final class InMemoryDevices implements KnownDevices {
+        final Map<String, Integer> failures = new HashMap<>();
+
+        @Override public boolean isKnown(String username, String token) { return failures.containsKey(username + token); }
+        @Override public void remember(String username, String token) { failures.put(username + token, 0); }
+        @Override public void recordFailure(String username, String token) {
+            if (failures.merge(username + token, 1, Integer::sum) >= User.MAX_FAILED_LOGIN_ATTEMPTS) failures.remove(username + token);
+        }
+    }
+
+    private final InMemoryDevices devices = new InMemoryDevices();
     private final InMemoryCounter counter = new InMemoryCounter();
     private final UserRepositoryPort users = mock(UserRepositoryPort.class);
     private final DomainEventPublisher publisher = mock(DomainEventPublisher.class);
@@ -80,18 +92,18 @@ class LoginAttemptServiceTest {
 
     @BeforeEach
     void setUp() {
-        when(users.recordFailedLogin(anyString(), anyInt(), any())).thenReturn(Optional.empty());
+        when(users.recordFailedLogin(anyString(), any(), any())).thenReturn(Optional.empty());
         LoginPolicy policy = new LoginPolicy(3, Duration.ofMinutes(30), Duration.ofMinutes(15), 5);
-        service = new LoginAttemptService(users, publisher, counter, policy, Clock.fixed(NOW, ZoneOffset.UTC));
+        service = new LoginAttemptService(users, publisher, counter, devices, policy, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Test
     void ipIsBlockedAfterMaxAttemptsForTheConfiguredDuration() {
-        service.onLoginFailure("10.0.0.1", "nobody");
-        service.onLoginFailure("10.0.0.1", "nobody");
+        service.onLoginFailure("10.0.0.1", "nobody", null);
+        service.onLoginFailure("10.0.0.1", "nobody", null);
         assertThat(service.isIpBlocked("10.0.0.1")).isFalse();
 
-        service.onLoginFailure("10.0.0.1", "nobody");
+        service.onLoginFailure("10.0.0.1", "nobody", null);
 
         assertThat(service.isIpBlocked("10.0.0.1")).isTrue();
         assertThat(service.isIpBlocked("10.0.0.2")).isFalse();
@@ -101,9 +113,9 @@ class LoginAttemptServiceTest {
 
     @Test
     void successfulLoginClearsTheAccountCountButNotTheIpOne() {
-        service.onLoginFailure("10.0.0.1", "mario");
+        service.onLoginFailure("10.0.0.1", "mario", null);
 
-        service.onLoginSuccess("10.0.0.1", "mario");
+        service.onLoginSuccess("mario", null);
 
         assertThat(counter.counts).containsEntry("ip:10.0.0.1", 1L);
         verify(users).resetFailedLogins("mario");
@@ -112,32 +124,89 @@ class LoginAttemptServiceTest {
     @Test
     void aValidAccountCannotBeUsedToResetTheIpLimit() {
         // the attacker guesses other people's passwords and signs in with their own in between
-        service.onLoginFailure("10.0.0.1", "victim1");
-        service.onLoginFailure("10.0.0.1", "victim2");
-        service.onLoginSuccess("10.0.0.1", "attacker");
-        service.onLoginFailure("10.0.0.1", "victim3");
+        service.onLoginFailure("10.0.0.1", "victim1", null);
+        service.onLoginFailure("10.0.0.1", "victim2", null);
+        service.onLoginSuccess("attacker", null);
+        service.onLoginFailure("10.0.0.1", "victim3", null);
 
         assertThat(service.isIpBlocked("10.0.0.1")).isTrue();
-        service.onLoginSuccess("10.0.0.1", "attacker");
+        service.onLoginSuccess("attacker", null);
         assertThat(service.isIpBlocked("10.0.0.1")).isTrue();
     }
 
     @Test
-    void accountFailureIsCountedAtomicallyWithTheDomainThreshold() {
-        service.onLoginFailure("10.0.0.1", "mario");
+    void accountFailureIsCountedOnTheStoredUsernameWhateverTheCaseTyped() {
+        User mario = account("mario", false);
+        when(users.findByUsername("Mario")).thenReturn(Optional.of(mario));
 
-        verify(users).recordFailedLogin("mario", User.MAX_FAILED_LOGIN_ATTEMPTS, NOW);
+        service.onLoginFailure("10.0.0.1", "Mario", null);
+
+        verify(users).recordFailedLogin(eq("mario"), eq(NOW), any());
         verify(publisher, never()).publish(anyList());
     }
 
     @Test
-    @SuppressWarnings("unchecked")
-    void accountLockedEventIsPublishedOnlyByTheRequestThatLocks() {
-        UserId id = UserId.newId();
-        when(users.recordFailedLogin(eq("mario"), anyInt(), any()))
-            .thenReturn(Optional.of(new FailedLoginOutcome(id, "mario", RoleType.STUDENT, true)));
+    void laterPausesOfTheSameSeriesAreNotToldAgain() {
+        User mario = account("mario", false);
+        when(users.findByUsername("mario")).thenReturn(Optional.of(mario));
+        when(users.recordFailedLogin(eq("mario"), any(), any()))
+            .thenReturn(Optional.of(new FailedLoginOutcome(UserId.newId(), "mario", RoleType.STUDENT, 6)));
 
-        service.onLoginFailure("10.0.0.1", "mario");
+        service.onLoginFailure("10.0.0.1", "mario", null);
+
+        verify(publisher, never()).publish(anyList());
+    }
+
+    @Test
+    void thePauseStopsUnknownDevicesNotTheHolders() {
+        User mario = account("mario", true);
+        when(users.findByUsername("mario")).thenReturn(Optional.of(mario));
+        devices.remember("mario", "laptop");
+
+        assertThat(service.isPaused("mario", null)).isTrue();
+        assertThat(service.isPaused("mario", "stranger")).isTrue();
+        assertThat(service.isPaused("mario", "laptop")).isFalse();
+        assertThat(service.isPaused("nobody", null)).isFalse();
+    }
+
+    @Test
+    void aKnownDeviceHasItsOwnCountAndLosesItsPlaceAfterFiveFailures() {
+        User mario = account("mario", true);
+        when(users.findByUsername("mario")).thenReturn(Optional.of(mario));
+        devices.remember("mario", "laptop");
+
+        for (int i = 0; i < User.MAX_FAILED_LOGIN_ATTEMPTS; i++) service.onLoginFailure("10.0.0.1", "mario", "laptop");
+
+        verify(users, never()).recordFailedLogin(any(), any(), any());
+        assertThat(service.isPaused("mario", "laptop")).isTrue();
+    }
+
+    @Test
+    void theHoldersSignInFromAKnownDeviceDoesNotRestartTheGuessersCount() {
+        devices.remember("mario", "laptop");
+
+        service.onLoginSuccess("mario", "laptop");
+
+        verify(users, never()).resetFailedLogins(any());
+    }
+
+    private static User account(String username, boolean paused) {
+        User user = mock(User.class);
+        when(user.getUsername()).thenReturn(username);
+        when(user.isLocked()).thenReturn(paused);
+        return user;
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void theHolderIsToldWhenTheFirstPauseStarts() {
+        UserId id = UserId.newId();
+        User mario = account("mario", false);
+        when(users.findByUsername("mario")).thenReturn(Optional.of(mario));
+        when(users.recordFailedLogin(eq("mario"), any(), any()))
+            .thenReturn(Optional.of(new FailedLoginOutcome(id, "mario", RoleType.STUDENT, User.MAX_FAILED_LOGIN_ATTEMPTS)));
+
+        service.onLoginFailure("10.0.0.1", "mario", null);
 
         ArgumentCaptor<List<DomainEvent>> events = ArgumentCaptor.forClass(List.class);
         verify(publisher).publish(events.capture());
@@ -163,9 +232,9 @@ class LoginAttemptServiceTest {
 
     @Test
     void unblockingLiftsTheBlockSoTheIpCanSignInAgain() {
-        service.onLoginFailure("10.0.0.1", "nobody");
-        service.onLoginFailure("10.0.0.1", "nobody");
-        service.onLoginFailure("10.0.0.1", "nobody");
+        service.onLoginFailure("10.0.0.1", "nobody", null);
+        service.onLoginFailure("10.0.0.1", "nobody", null);
+        service.onLoginFailure("10.0.0.1", "nobody", null);
         assertThat(service.isIpBlocked("10.0.0.1")).isTrue();
 
         assertThat(service.unblockIp("10.0.0.1")).isTrue();

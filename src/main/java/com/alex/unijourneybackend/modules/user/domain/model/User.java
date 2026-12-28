@@ -24,6 +24,7 @@ import com.alex.unijourneybackend.modules.password_policy.domain.policy.Password
 import com.alex.unijourneybackend.modules.user.domain.event.AccountLockedEvent;
 import com.alex.unijourneybackend.modules.user.domain.event.AccountUnlockedEvent;
 import com.alex.unijourneybackend.modules.user.domain.event.PasswordChangedEvent;
+import com.alex.unijourneybackend.modules.user.domain.event.PasswordResetRequiredEvent;
 import com.alex.unijourneybackend.modules.user.domain.event.UserRegisteredEvent;
 import com.alex.unijourneybackend.modules.user.domain.port.PasswordEncoderPort;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.Address;
@@ -41,7 +42,7 @@ import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 public class User implements HasDomainEvents {
 
     public static final int USERNAME_MAX_LENGTH = 50;
-    /** Failed logins after which the account is locked (see Credentials#registerFailedLogin). */
+    /** Failed logins in a row that start the first pause (see {@link SignInPause}). */
     public static final int MAX_FAILED_LOGIN_ATTEMPTS = Credentials.MAX_FAILED_ATTEMPTS;
     public static final int NAME_MAX_LENGTH = 50;
 
@@ -142,6 +143,17 @@ public class User implements HasDomainEvents {
         registerEvent(PasswordChangedEvent.create(id.toString(), username, primaryRole()));
     }
 
+    /**
+     * An administrator starts a reset: the current password stops working at once, replaced by
+     * {@code unknownPassword}, a random secret nobody sees. Only the holder chooses the next one,
+     * from the link sent when {@link PasswordResetRequiredEvent} is handled.
+     */
+    public void requirePasswordReset(PasswordEncoderPort encoder, PasswordRuleEngine ruleEngine, String unknownPassword) {
+        credentials.encodePassword(encoder, ruleEngine, unknownPassword);
+        credentials.unlock();
+        registerEvent(PasswordResetRequiredEvent.create(id.toString(), username));
+    }
+
     public void encodePassword(PasswordEncoderPort encoder, PasswordRuleEngine ruleEngine, String raw) {
         credentials.encodePassword(encoder, ruleEngine, raw);
     }
@@ -165,13 +177,15 @@ public class User implements HasDomainEvents {
         if (wasLocked)
             registerEvent(AccountUnlockedEvent.create(id.toString(), username, primaryRole(), reason));
     }
-    public void resetLoginAttempts() { credentials.resetLoginAttempts(); }
 
 
     // =========================
     // Domain state queries
     // =========================
     public boolean isLocked() { return credentials.isLocked(); }
+    /** End of the current pause; null when there is none. */
+    public Instant getLockedUntil() { return credentials.lockedUntil(); }
+
     public boolean isActive() { return credentials.isActive(); }
     public boolean hasValidCredentials() { return credentials.hasValidCredentials(); }
     public Instant getLastFailedLogin() { return credentials.lastFailedLogin(); }

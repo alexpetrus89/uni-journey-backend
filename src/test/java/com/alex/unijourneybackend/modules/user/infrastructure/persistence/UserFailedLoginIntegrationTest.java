@@ -3,6 +3,7 @@ package com.alex.unijourneybackend.modules.user.infrastructure.persistence;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -17,6 +18,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import com.alex.unijourneybackend.modules.user.application.port.out.FailedLoginOutcome;
+import com.alex.unijourneybackend.modules.user.domain.model.SignInPause;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
 
 import jakarta.persistence.EntityManager;
@@ -34,7 +36,7 @@ import jakarta.persistence.EntityManager;
 class UserFailedLoginIntegrationTest {
 
     private static final String USERNAME = "stud.romano";
-    private static final Instant NOW = Instant.parse("2026-12-02T10:00:00Z");
+    private static final Instant NOW = Instant.now().truncatedTo(ChronoUnit.SECONDS);
 
     @Container
     @ServiceConnection
@@ -55,32 +57,54 @@ class UserFailedLoginIntegrationTest {
     private EntityManager em;
 
     @Test
-    void locksExactlyOnceWhenTheThresholdIsReached() {
-        Optional<FailedLoginOutcome> first = adapter.recordFailedLogin(USERNAME, 3, NOW);
-        Optional<FailedLoginOutcome> second = adapter.recordFailedLogin(USERNAME, 3, NOW);
-        Optional<FailedLoginOutcome> third = adapter.recordFailedLogin(USERNAME, 3, NOW);
-        Optional<FailedLoginOutcome> fourth = adapter.recordFailedLogin(USERNAME, 3, NOW);
+    void theFifthFailureStartsAPauseInWhichNothingIsCounted() {
+        for (int i = 1; i < SignInPause.THRESHOLD; i++) assertThat(fail(NOW)).isEqualTo(i);
+        assertThat(column("locked_until")).isNull();
 
-        assertThat(first).hasValueSatisfying(o -> {
-            assertThat(o.newlyLocked()).isFalse();
+        Optional<FailedLoginOutcome> fifth = adapter.recordFailedLogin(USERNAME, NOW, SignInPause::endOf);
+
+        assertThat(fifth).hasValueSatisfying(o -> {
+            assertThat(o.failures()).isEqualTo(SignInPause.THRESHOLD);
             assertThat(o.role()).isEqualTo(RoleType.STUDENT);
             assertThat(o.username()).isEqualTo(USERNAME);
         });
-        assertThat(second).hasValueSatisfying(o -> assertThat(o.newlyLocked()).isFalse());
-        assertThat(third).hasValueSatisfying(o -> assertThat(o.newlyLocked()).isTrue());
-        assertThat(fourth).hasValueSatisfying(o -> assertThat(o.newlyLocked()).isFalse());
-        assertThat(column("failed_login_attempts")).isEqualTo(4);
-        assertThat(column("locked")).isEqualTo(true);
+        assertThat(column("locked_until")).isEqualTo(NOW.plusSeconds(60));
+        assertThat(adapter.recordFailedLogin(USERNAME, NOW.plusSeconds(59), SignInPause::endOf)).isEmpty();
+        assertThat(column("failed_login_attempts")).isEqualTo(5);
+
+        // over by itself: the next failure starts a longer one
+        assertThat(fail(NOW.plusSeconds(60))).isEqualTo(6);
+        assertThat(column("locked_until")).isEqualTo(NOW.plusSeconds(180));
+    }
+
+    @Test
+    void onlyAccountsInAPauseNowAreListed() {
+        for (int i = 0; i < SignInPause.THRESHOLD; i++) fail(NOW.minus(1, ChronoUnit.HOURS));
+        assertThat(adapter.findLockedIds()).isEmpty();
+        assertThat(adapter.findByUsername(USERNAME)).hasValueSatisfying(user -> assertThat(user.isLocked()).isFalse());
+
+        fail(NOW);
+        em.clear();
+
+        assertThat(adapter.findLockedIds()).hasSize(1);
+        assertThat(adapter.findByUsername(USERNAME)).hasValueSatisfying(user -> {
+            assertThat(user.isLocked()).isTrue();
+            assertThat(user.getLockedUntil()).isEqualTo(NOW.plusSeconds(120));
+        });
+    }
+
+    private int fail(Instant at) {
+        return adapter.recordFailedLogin(USERNAME, at, SignInPause::endOf).orElseThrow().failures();
     }
 
     @Test
     void resetClearsTheCounterAndUnknownUsersAreIgnored() {
-        adapter.recordFailedLogin(USERNAME, 5, NOW);
+        adapter.recordFailedLogin(USERNAME, NOW, SignInPause::endOf);
 
         adapter.resetFailedLogins(USERNAME);
 
         assertThat(column("failed_login_attempts")).isEqualTo(0);
-        assertThat(adapter.recordFailedLogin("nobody@example.com", 5, NOW)).isEmpty();
+        assertThat(adapter.recordFailedLogin("nobody@example.com", NOW, SignInPause::endOf)).isEmpty();
     }
 
     private Object column(String name) {

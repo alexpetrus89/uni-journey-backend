@@ -1,8 +1,12 @@
 package com.alex.unijourneybackend.modules.user.domain;
 
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.NoSuchElementException;
 import java.util.Set;
@@ -12,7 +16,11 @@ import org.junit.jupiter.api.Test;
 import com.alex.unijourneybackend.common.domain.exception.InvalidDomainStateException;
 import com.alex.unijourneybackend.common.domain.exception.LastProfileException;
 import com.alex.unijourneybackend.common.domain.exception.ProfileExistsException;
+import com.alex.unijourneybackend.modules.password_policy.domain.policy.PasswordRuleEngine;
+import com.alex.unijourneybackend.modules.password_policy.domain.policy.PasswordValidationResult;
 import com.alex.unijourneybackend.modules.user.domain.event.AccountUnlockedEvent;
+import com.alex.unijourneybackend.modules.user.domain.event.PasswordResetRequiredEvent;
+import com.alex.unijourneybackend.modules.user.domain.port.PasswordEncoderPort;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
 import com.alex.unijourneybackend.modules.user.domain.model.UserSnapshot;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.Address;
@@ -42,6 +50,39 @@ class UserRolesTest {
                 assertThat(e.username()).isEqualTo(user.getUsername());
                 assertThat(e.reason()).isEqualTo(AccountUnlockedEvent.Reason.ADMINISTRATOR);
             });
+    }
+
+    @Test
+    void aPauseIsNotExtendedByFurtherFailures() {
+        User user = account(RoleType.STUDENT);
+        for (int i = 0; i < User.MAX_FAILED_LOGIN_ATTEMPTS; i++) user.registerFailedLogin();
+        Instant end = user.getLockedUntil();
+
+        user.registerFailedLogin();
+
+        assertThat(user.getLockedUntil()).isEqualTo(end);
+        assertThat(user.getFailedLoginAttempts()).isEqualTo(User.MAX_FAILED_LOGIN_ATTEMPTS);
+    }
+
+    @Test
+    void aResetStartedByAnAdministratorVoidsThePasswordAndLiftsThePause() {
+        PasswordEncoderPort encoder = mock(PasswordEncoderPort.class);
+        when(encoder.encode(anyString())).thenAnswer(call -> "hash of " + call.getArgument(0));
+        PasswordRuleEngine rules = mock(PasswordRuleEngine.class);
+        PasswordValidationResult valid = mock(PasswordValidationResult.class);
+        when(valid.isValid()).thenReturn(true);
+        when(rules.validate(anyString())).thenReturn(valid);
+        User user = account(RoleType.PROFESSOR);
+        user.encodePassword(encoder, rules, "old");
+        for (int i = 0; i < User.MAX_FAILED_LOGIN_ATTEMPTS; i++) user.registerFailedLogin();
+        user.clearEvents();
+
+        user.requirePasswordReset(encoder, rules, "random");
+
+        assertThat(user.getEncodedPasswordForAuth()).isEqualTo("hash of random");
+        assertThat(user.isLocked()).isFalse();
+        assertThat(user.getDomainEvents()).singleElement()
+            .isInstanceOfSatisfying(PasswordResetRequiredEvent.class, e -> assertThat(e.username()).isEqualTo(user.getUsername()));
     }
 
     @Test

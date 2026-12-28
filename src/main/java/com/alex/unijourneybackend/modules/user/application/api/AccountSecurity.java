@@ -3,19 +3,21 @@ package com.alex.unijourneybackend.modules.user.application.api;
 import java.time.Instant;
 import java.time.LocalDate;
 
+import com.alex.unijourneybackend.modules.user.domain.model.SignInPause;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 
 /**
  * Sign-in state of an account, for administrators.
  *
- * @param locked true after {@link User#MAX_FAILED_LOGIN_ATTEMPTS} wrong passwords in a row, until
- *               an administrator unlocks it or the holder resets the password
+ * @param locked password sign-ins are paused now after wrong passwords in a row ({@link SignInPause})
+ * @param lockedUntil end of the pause; null without one, or if only a reset or an administrator ends it
  * @param passwordExpiresOn null if the password never expires
  */
 public record AccountSecurity(
     UserId id,
     boolean locked,
+    Instant lockedUntil,
     boolean enabled,
     int failedLoginAttempts,
     Instant lastFailedLogin,
@@ -23,7 +25,9 @@ public record AccountSecurity(
 ) {
 
     public static AccountSecurity of(User user) {
-        return new AccountSecurity(user.getId(), user.isLocked(), user.isActive(), user.getFailedLoginAttempts(),
+        return new AccountSecurity(user.getId(), user.isLocked(),
+            SignInPause.endsByItself(user.getFailedLoginAttempts()) ? user.getLockedUntil() : null,
+            user.isActive(), user.getFailedLoginAttempts(),
             user.getLastFailedLogin(), user.getPasswordExpiresOn());
     }
 
