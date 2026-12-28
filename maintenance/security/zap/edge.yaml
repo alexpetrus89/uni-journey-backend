@@ -1,0 +1,64 @@
+# ZAP plan 1: what a browser receives through nginx (headers, cookies, content policy). Passive: it
+# only reads the answers to ordinary requests. An alert of any severity from Low up fails the run,
+# except the ones reviewed below. How to add one: ../README.md
+env:
+  contexts:
+    - name: edge
+      urls: ["https://edge/"]
+      includePaths: ["https://edge/.*"]
+  parameters:
+    failOnError: true
+    progressToStdout: true
+
+jobs:
+  - type: passiveScan-config
+    parameters:
+      maxAlertsPerRule: 0
+    rules:
+      # any 10-digit number, such as the random "entropy" of SockJS, may look like a date to it
+      - {id: 10096, name: Timestamp Disclosure, threshold: "off"}
+
+  - type: alertFilter
+    alertFilters:
+      # Angular writes the components' styles into the page at run time. Scripts stay 'self' only.
+      - ruleId: 10055-6
+        ruleName: "CSP: style-src unsafe-inline"
+        newRisk: Info
+      # Angular must read it to send it back as X-XSRF-TOKEN; it is no credential (the session cookie is HttpOnly).
+      - ruleId: 10010
+        ruleName: Cookie No HttpOnly Flag
+        parameter: XSRF-TOKEN
+        newRisk: Info
+
+  # one address for each nginx location that serves the application, with the answer it must give
+  - type: requestor
+    requests:
+      - {url: "https://edge/login", responseCode: 200}
+      - {url: "https://edge/en/login", responseCode: 200}
+      - {url: "https://edge/api/v1/csrf", responseCode: 200}
+      - {url: "https://edge/api/v1/degree-course/catalog", responseCode: 200}
+      - {url: "https://edge/api/v1/me/account", responseCode: 401}
+      - {url: "https://edge/api/v1/auth/login", responseCode: 405}
+      - {url: "https://edge/api/v1/ws/info", responseCode: 200}
+      - {url: "https://edge/observability/grafana/", responseCode: 302}
+      - {url: "https://edge/vault/", responseCode: 302}
+
+  - type: spider
+    parameters:
+      context: edge
+      url: "https://edge/"
+      maxDuration: 2
+
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 5
+
+  - type: report
+    parameters:
+      template: traditional-json
+      reportDir: /zap/wrk
+      reportFile: edge.json
+
+  - type: exitStatus
+    parameters:
+      errorLevel: Low

@@ -17,6 +17,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 
 import org.apache.catalina.connector.ClientAbortException;
+import org.apache.tomcat.util.http.InvalidParameterException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -25,6 +26,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.http.converter.HttpMessageNotWritableException;
+import org.springframework.security.web.firewall.RequestRejectedException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.CannotCreateTransactionException;
@@ -61,6 +63,8 @@ class GlobalExceptionHandlerTest {
                 new ClientAbortException(new IOException("Connessione interrotta dal software del computer host")));
         }
         @GetMapping("/unwritable") String unwritable() { throw new HttpMessageNotWritableException("No serializer found"); }
+        @GetMapping("/bad-query")  String badQuery()   { throw new InvalidParameterException("Invalid chunk"); }
+        @GetMapping("/rejected")   String rejected()   { throw new RequestRejectedException("The request was rejected"); }
         @PostMapping("/validate")  String validate(@Valid @RequestBody Payload payload) { return "ok"; }
     }
 
@@ -73,6 +77,14 @@ class GlobalExceptionHandlerTest {
             .setControllerAdvice(new GlobalExceptionHandler(new ProblemDetailFactory(clock), new ErrorLogger()))
             .addFilters(new CorrelationIdFilter())
             .build();
+    }
+
+    @Test
+    void unreadableParametersAreTheCallersMistake() throws Exception {
+        for (String path : new String[] { "/bad-query", "/rejected" })
+            mvc.perform(get(path))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"));
     }
 
     @Test

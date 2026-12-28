@@ -4,6 +4,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -69,16 +70,38 @@ public class JdbcAuditEventRepository implements AuditEventRepositoryPort {
         MapSqlParameterSource params = new MapSqlParameterSource()
             .addValue("id", UUID.randomUUID())
             .addValue("occurredAt", Timestamp.from(entry.occurredAt()))
-            .addValue(ACTOR, entry.actor())
-            .addValue("actorRole", entry.actorRole())
-            .addValue(ACTION, entry.action())
-            .addValue(TARGET_TYPE, entry.target() == null ? null : entry.target().type())
-            .addValue(TARGET_ID, entry.target() == null ? null : entry.target().id())
+            .addValue(ACTOR, storable(entry.actor(), 255))
+            .addValue("actorRole", storable(entry.actorRole(), 32))
+            .addValue(ACTION, storable(entry.action(), 64))
+            .addValue(TARGET_TYPE, entry.target() == null ? null : storable(entry.target().type(), 32))
+            .addValue(TARGET_ID, entry.target() == null ? null : storable(entry.target().id(), 255))
             .addValue(OUTCOME, entry.outcome().name())
-            .addValue("errorCode", entry.errorCode())
-            .addValue("clientIp", entry.clientIp())
-            .addValue("details", entry.details().isEmpty() ? null : mapper.writeValueAsString(entry.details()));
+            .addValue("errorCode", storable(entry.errorCode(), 64))
+            .addValue("clientIp", storable(entry.clientIp(), 64))
+            .addValue("details", entry.details().isEmpty() ? null : mapper.writeValueAsString(storable(entry.details())));
         DataAccessGuard.run("Failed to append audit record", () -> jdbc.update(INSERT, params));
+    }
+
+    /**
+     * The value as the table can hold it. Part of a record is typed by the caller (the username of a
+     * refused sign-in, a course name): a value longer than its column, or with the character U+0000,
+     * which PostgreSQL refuses in text and jsonb, would make the insert fail and the action leave no
+     * trace (CWE-778). A shortened record is worth more than a missing one.
+     */
+    static String storable(String value, int maxLength) {
+        if (value == null) return null;
+        String text = value.replace('\0', '\uFFFD');
+        if (text.length() <= maxLength) return text;
+        // one place for the mark, and never half of a surrogate pair
+        int end = maxLength - 1;
+        if (Character.isHighSurrogate(text.charAt(end - 1))) end--;
+        return text.substring(0, end) + '…';
+    }
+
+    private static Map<String, String> storable(Map<String, String> details) {
+        Map<String, String> clean = new LinkedHashMap<>();
+        details.forEach((key, value) -> clean.put(storable(key, 255), storable(value, 2000)));
+        return clean;
     }
 
     @Override

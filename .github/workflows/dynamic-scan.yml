@@ -1,0 +1,45 @@
+name: Dynamic scan
+
+# OWASP ZAP against the running application (maintenance/security/dynamic-scan.ps1): the real backend,
+# frontend and nginx configuration on a throwaway stack. Every week, and when a change touches what it
+# checks best: the edge's headers, the security configuration, the scan itself.
+on:
+  schedule:
+    - cron: '47 5 * * 1'
+  pull_request:
+    paths:
+      - 'docker/nginx/**'
+      - 'maintenance/security/dynamic-scan.ps1'
+      - 'maintenance/security/zap/**'
+      - 'src/main/java/com/alex/unijourneybackend/**/web/**'
+      - 'src/main/java/com/alex/unijourneybackend/**/security/**'
+      - 'src/main/resources/path/**'
+      - '.github/workflows/dynamic-scan.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dynamic-scan-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  zap:
+    name: OWASP ZAP
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          persist-credentials: false
+      - name: Checkout frontend
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          persist-credentials: false
+          repository: alexpetrus89/uni-journey-frontend
+          ref: uni-journey-frontend-v2
+          path: uni-journey-frontend
+      - name: ZAP
+        shell: pwsh
+        run: ./maintenance/security/dynamic-scan.ps1 -Frontend uni-journey-frontend

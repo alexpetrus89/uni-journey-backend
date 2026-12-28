@@ -1,0 +1,204 @@
+# dynamic-scan.ps1
+# OWASP ZAP against the running application, the same on a developer's machine and in CI:
+#
+#   .\maintenance\security\dynamic-scan.ps1               # builds both images, then scans
+#   .\maintenance\security\dynamic-scan.ps1 -SkipBuild    # again, with the images of the last run
+#   .\maintenance\security\dynamic-scan.ps1 -EdgeOnly     # part 1 only: headers and cookies
+#   .\maintenance\security\dynamic-scan.ps1 -Keep         # leaves the stack running, to look into a finding
+#
+# It starts a throwaway stack (zap/compose.yaml, Compose project "unijourney-dast") and removes it at
+# the end: the active scan sends attacks and writes data, so it never touches the local stack. Stop
+# that one first, the two together need about 10 GB of memory: docker compose -f docker/compose.yaml stop
+#
+#   1. edge.yaml   passive, through nginx: headers, cookies, content policy
+#   2. api.yaml    active, on the backend, signed in as a student and then as a professor
+#   3. the backend's log: no request may end in a 5xx, whatever ZAP sent
+#
+# It needs Docker and the frontend's repository on disk. Exit code 1 = findings, or a scan that did not
+# reach the application: never a silent pass. What to do with a finding: maintenance/security/README.md
+
+param(
+    # the frontend's working copy; by default it is looked for next to this repository
+    [string]$Frontend = "",
+    [switch]$SkipBuild,
+    [switch]$EdgeOnly,
+    [switch]$Keep
+)
+
+$ErrorActionPreference = "Stop"
+$repository = (Resolve-Path "$PSScriptRoot/../..").Path
+$composeFile = Join-Path $PSScriptRoot "zap/compose.yaml"
+$api = "https://127.0.0.1:18081"
+# the dev seed's shared password (db/seed): these accounts exist only where the seed is loaded
+$password = "UniJourney2026!"
+
+function Assert-LastExitCode([string]$What) {
+    if ($LASTEXITCODE -ne 0) { throw "$What failed (exit code $LASTEXITCODE)." }
+}
+
+function Connect-Account([string]$Username) {
+    $web = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+    $common = @{ WebSession = $web; SkipCertificateCheck = $true }
+    Invoke-RestMethod "$api/api/v1/csrf" @common | Out-Null
+    $csrf = $web.Cookies.GetCookies($api)["XSRF-TOKEN"].Value
+    Invoke-RestMethod "$api/api/v1/auth/login" @common -Method Post -ContentType "application/json" `
+        -Headers @{ "X-XSRF-TOKEN" = $csrf } -Body (@{ username = $Username; password = $password } | ConvertTo-Json) | Out-Null
+    $cookies = $web.Cookies.GetCookies($api)
+    return @{ Web = $web; Session = $cookies["JSESSIONID"].Value; Csrf = $cookies["XSRF-TOKEN"].Value }
+}
+
+function Get-Id($Account, [string]$Path, [string]$Relation, [int]$Index = 0) {
+    $answer = Invoke-RestMethod "$api/api/v1/$Path" -WebSession $Account.Web -SkipCertificateCheck
+    $item = @($answer._embedded.$Relation)[$Index]
+    if (-not $item) { throw "The seed has too few '$Relation' at $Path for this account: the scan would not reach the operations on them." }
+    return $item.id
+}
+
+# The API description cut down to what the role may call (paths-by-role-mappings.json, so a new
+# endpoint is scanned without touching this script), with values that exist in the seed
+function Write-ApiDescription([string]$Role, [hashtable]$Examples, [string]$Target) {
+    $mappings = (Get-Content "$repository/src/main/resources/path/paths-by-role-mappings.json" -Raw | ConvertFrom-Json).unijourney.security.paths
+    $allowed = @($mappings.publicUrls) + @($mappings.authenticatedUrls) + @($mappings."$($Role)Urls") | Where-Object { $_ -like "/api/*" } | ForEach-Object {
+        "^" + [regex]::Escape($_).Replace("/\*\*", "(/.*)?").Replace("\*", "[^/]+") + "$"
+    }
+    # left out: they end or change the session or lock the account the scan works with, and profile
+    # redirects to the frontend's public address
+    $leftOut = "^/api/v1/(auth/(login|active-role|profile)|password/(forgot|reset))$"
+    $description = (Invoke-WebRequest "$api/v3/api-docs" -SkipCertificateCheck).Content | ConvertFrom-Json -AsHashtable -Depth 100
+    foreach ($path in @($description.paths.Keys)) {
+        if ($path -match $leftOut -or -not ($allowed | Where-Object { $path -match $_ })) { $description.paths.Remove($path); continue }
+        foreach ($operation in $description.paths[$path].Values) {
+            foreach ($parameter in $operation.parameters) {
+                $name = $parameter.name
+                if ($Examples.ContainsKey("$path#$name")) { $parameter.example = $Examples["$path#$name"] }
+                elseif ($Examples.ContainsKey($name)) { $parameter.example = $Examples[$name] }
+            }
+        }
+    }
+    $description | ConvertTo-Json -Depth 100 | Set-Content $Target
+}
+
+function Invoke-Zap([string]$Plan) {
+    docker compose -f $composeFile run --rm --no-deps -T zap zap.sh -cmd -silent -autorun "/zap/wrk/$Plan.yaml" *> "$work/$Plan.log"
+    $code = $LASTEXITCODE
+    if (-not (Test-Path "$work/$Plan.json")) {
+        Get-Content "$work/$Plan.log" -Tail 30 | Write-Host
+        throw "ZAP produced no report for '$Plan' (exit code $code): nothing was checked."
+    }
+    $alerts = @((Get-Content "$work/$Plan.json" -Raw | ConvertFrom-Json).site.alerts | Where-Object { $_ -and [int]$_.riskcode -ge 1 })
+    foreach ($alert in $alerts) {
+        $where = @($alert.instances)[0]
+        Write-Host "❌ $Plan [$($alert.riskdesc)] $($alert.alertRef) $($alert.alert): $($alert.count) time(s), e.g. $($where.method) $($where.uri) $($where.param)"
+    }
+    # a plan can also fail without alerts: an address that did not answer as expected
+    $problems = @(Get-Content "$work/$Plan.log" | Select-String -Pattern "^Automation plan (failures|warnings):" -Context 0, 10)
+    if ($code -ne 0 -and -not $alerts) { $problems | Out-String | Write-Host }
+    $script:rows += "| $Plan | $(@($alerts | Where-Object riskcode -eq 3).Count) | $(@($alerts | Where-Object riskcode -eq 2).Count) | $(@($alerts | Where-Object riskcode -eq 1).Count) |"
+    if ($code -ne 0 -or $alerts) { $script:failed += $Plan }
+}
+
+docker info --format '{{.ServerVersion}}' *> $null
+if ($LASTEXITCODE -ne 0) { throw "Docker is not running: start Docker Desktop and try again." }
+
+if (-not $Frontend) {
+    $Frontend = @("$repository/../uni-journey-frontend", "$repository/../../frontend/uni-journey-frontend") |
+        Where-Object { Test-Path "$_/Dockerfile" } | Select-Object -First 1
+    if (-not $Frontend) { throw "Frontend not found next to this repository: pass -Frontend <folder of uni-journey-frontend>." }
+}
+$env:DAST_FRONTEND = (Resolve-Path $Frontend).Path
+
+$work = Join-Path ([System.IO.Path]::GetTempPath()) "uj-zap-$([guid]::NewGuid())"
+New-Item -ItemType Directory $work | Out-Null
+# the container's user is not the one who runs this script
+if (-not $IsWindows) { chmod 777 $work }
+$env:DAST_WORK = $work
+$env:DAST_MFA_KEY = [Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+$failed = @(); $rows = @()
+
+try {
+    # what a run that was interrupted may have left
+    docker compose -f $composeFile down --volumes --remove-orphans --timeout 5 *> $null
+    if (-not $SkipBuild) {
+        Write-Host "🔨 Building the backend and the frontend"
+        docker compose -f $composeFile build --quiet
+        Assert-LastExitCode "docker compose build"
+    }
+    Write-Host "🚀 Starting the throwaway stack"
+    docker compose --progress quiet -f $composeFile up -d --no-build --quiet-pull --wait --wait-timeout 300 edge
+    if ($LASTEXITCODE -ne 0) {
+        docker compose -f $composeFile logs --no-log-prefix --tail 60 backend | Write-Host
+        throw "The throwaway stack did not start."
+    }
+
+    Write-Host "🔎 1/3 Edge: headers and cookies (passive)"
+    Copy-Item "$PSScriptRoot/zap/edge.yaml" "$work/edge.yaml"
+    Invoke-Zap "edge"
+
+    $roles = [ordered]@{
+        student   = @{
+            Username = "brant.bjork@unijourney.test"
+            Examples = {
+                param($account)
+                $outcome = Get-Id $account "examination-outcome" "outcomes"
+                @{
+                    "/api/v1/examination-appeal/{id}/booking#id"  = Get-Id $account "examination-appeal/available" "appeals"
+                    "/api/v1/examination-outcome/{id}#id"         = $outcome
+                    "/api/v1/examination-outcome/{id}/resolve#id" = $outcome
+                    outcomeId = $outcome; register = "100001"; type = "transcript"; lang = "it"
+                    degreeCourse = "INGEGNERIA GESTIONALE MAGISTRALE"; degreeCourseName = "INGEGNERIA GESTIONALE"
+                    replacing = "lean production"; replacingDegreeCourse = "INGEGNERIA GESTIONALE MAGISTRALE"
+                }
+            }
+        }
+        professor = @{
+            Username = "marco.esposito@unijourney.test"
+            Examples = {
+                param($account)
+                # two different ones: the operation on "id" may delete it
+                @{ id = Get-Id $account "teaching/appeals" "appeals" 1; appealId = Get-Id $account "teaching/appeals" "appeals"; register = "100001"; degreeCourseName = "INGEGNERIA GESTIONALE" }
+            }
+        }
+    }
+    foreach ($role in @($roles.Keys | Where-Object { -not $EdgeOnly })) {
+        Write-Host "🔎 2/3 API: attacks as a $role (a few minutes)"
+        $account = Connect-Account $roles[$role].Username
+        Write-ApiDescription $role (& $roles[$role].Examples $account) "$work/$role-api.json"
+        (Get-Content "$PSScriptRoot/zap/api.yaml" -Raw).Replace("@ROLE@", $role).Replace("@SESSION@", $account.Session).Replace("@CSRF@", $account.Csrf) |
+            Set-Content "$work/$role.yaml"
+        Invoke-Zap $role
+
+        # Before attacking, ZAP called every operation once: a read that fails there means that the attacks
+        # on it stopped at the door, and "no findings" would say nothing about it
+        $calls = @((Get-Content "$work/$role.har" -Raw | ConvertFrom-Json).log.entries | Where-Object { $_.request.url -like "*/api/v1/*" })
+        $unread = @($calls | Where-Object { $_.request.method -eq "GET" -and $_.response.status -ne 200 })
+        $unread | ForEach-Object { Write-Host "❌ $role could not read $($_.request.url) ($($_.response.status)): give its parameters a value in dynamic-scan.ps1" }
+        Write-Host "   $($calls.Count) operations called, $(@($calls | Where-Object { $_.response.status -lt 300 }).Count) succeeded before the attacks"
+        if ($unread -or $calls.Count -eq 0) { $failed += "$role coverage" }
+    }
+
+    Write-Host "🔎 3/3 Server errors in the backend's log"
+    # an attacker's input is the caller's mistake (4xx): a 5xx, or an ERROR, is a case the code did not expect
+    $errors = @(docker compose -f $composeFile logs --no-log-prefix --no-color backend | Select-String -CaseSensitive -Pattern "^\S+ \S+ .* ERROR | -> 5\d\d ")
+    Assert-LastExitCode "docker compose logs"
+    if ($errors) {
+        $errors | ForEach-Object { $_.Line -replace "^\S+ \S+ (\[[^\]]*\] )*", "" -replace "/\d+", "/N" } | Group-Object | Sort-Object Count -Descending |
+            Select-Object -First 20 | ForEach-Object { Write-Host "❌ $($_.Count) x $($_.Name.Substring(0, [Math]::Min(220, $_.Name.Length)))" }
+        $failed += "server errors"
+    }
+    $rows += "| server errors | $($errors.Count) | | |"
+}
+finally {
+    # the plans hold the session of a stack that is about to disappear
+    Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
+    if ($Keep) { Write-Host "ℹ️ The stack is still running: docker compose -p unijourney-dast down --volumes" }
+    else { docker compose -f $composeFile down --volumes --remove-orphans --timeout 5 *> $null }
+}
+
+$table = @("| Scan | High | Medium | Low |", "|---|---|---|---|") + $rows
+$table | Write-Host
+if ($env:GITHUB_STEP_SUMMARY) { $table | Add-Content $env:GITHUB_STEP_SUMMARY }
+if ($failed) {
+    Write-Host "🛑 Findings in: $($failed -join ', '). See maintenance/security/README.md"
+    exit 1
+}
+Write-Host "✅ No findings."

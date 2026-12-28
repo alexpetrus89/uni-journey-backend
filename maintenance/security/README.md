@@ -7,6 +7,7 @@
 | CodeQL | data flows from untrusted input to a dangerous call | CI, results in the repository's Security tab |
 | Trivy | known vulnerabilities in the image | CI |
 | zizmor | workflows an attacker could abuse | CI |
+| OWASP ZAP | missing headers, injections and unexpected errors in the running application | PC (`dynamic-scan.ps1`), CI |
 
 ```powershell
 .\maintenance\security\security-check.ps1                # secrets and code
@@ -51,6 +52,48 @@ with the next release. Stopping on each would only teach people to ignore the ch
 Measured on 2026-12-28, 20 images: 18 CRITICAL with a fix before, 14 after moving Kafka to 4.3.2 (which fixes
 two denial-of-service flaws of the broker), 8 after moving Vault from 1.20 to 2.2.3.
 
+## The dynamic scan (OWASP ZAP)
+
+```powershell
+.\maintenance\security\dynamic-scan.ps1             # builds the two images, then scans
+.\maintenance\security\dynamic-scan.ps1 -SkipBuild  # again, with the images of the last run
+.\maintenance\security\dynamic-scan.ps1 -EdgeOnly   # only headers and cookies
+```
+
+It starts a throwaway stack, Compose project `unijourney-dast`, and removes it at the end. The active scan
+sends attacks and writes data: never point ZAP at the local stack, let alone at a system of someone else.
+Stop the local stack first (`docker compose -f docker/compose.yaml stop`), the two together do not fit on
+a small machine. ZAP's image takes about 3.5 GB of disk. CI runs the scan every Monday and on the pull requests
+that touch nginx, the web layer or the security configuration.
+
+| Part | What it does | Fails on |
+|---|---|---|
+| edge (`zap/edge.yaml`) | reads the answers of nginx to ordinary requests | an alert from Low up, an unexpected status |
+| API (`zap/api.yaml`) | attacks every operation a student and a professor may call | the same, and a read that did not answer 200 before the attacks |
+| backend log | reads what the attacks left there | a 5xx or an `ERROR` line |
+
+**An alert.** Fix it. If it is right as it is, add it to `alertFilter` in the plan, by alert reference and as
+narrow as possible (parameter, URL), with the reason. **"could not read".** A new endpoint needs a value
+that exists in the seed: add it to the role's examples in `dynamic-scan.ps1`. **A server error.** Whatever the
+client sends is the client's mistake (4xx). A 5xx is a case nobody thought of: find the line in the log with
+`-Keep` and `docker compose -p unijourney-dast logs backend`.
+
+What the first run found (2026-12-28), all fixed:
+
+| Found | Why it matters |
+|---|---|
+| a sign-in with a username of 300 characters, or a request with U+0000 in a field, left no audit record | the audit trail could be dodged on purpose (CWE-778) |
+| U+0000 in a field that reaches a query answered 503, broken percent-encoding 500 | false alarms, and work for the database that a caller can cause at will |
+| `XSRF-TOKEN` without `SameSite` | one defence less against requests from other sites |
+| no security headers on `/api/v1/ws`, two of them sent twice under `/api` | a repeated `X-Frame-Options` is not valid |
+
+ZAP reported only the cookie and the WebSocket address as alerts. The first two rows came from the backend's
+log, which is why the script reads it: a scanner sees the answer, not what went wrong behind it.
+
+Not covered: the administrators' area (it needs a second factor), sign-in and password reset (attacking them
+locks the accounts, which is their job), what only a browser shows (the Playwright tests), and authorization:
+ZAP cannot know that an answer was meant for someone else.
+
 ## Why these tools, and their limits
 
 Any non-trivial property of what a program does is undecidable (Rice, 1953), so a static analyzer
@@ -69,6 +112,12 @@ little about a tool. What counts is measured on known defects, planted on purpos
 Semgrep matches patterns inside one function and takes seconds, before the push. CodeQL follows data across
 methods and files, takes minutes and runs on GitHub. Neither understands authorization: a missing check on
 who may see what is covered by `AuthorizationRulesTest` and `EndpointAccessMappingTest`.
+
+Static and dynamic analysis miss different things. The first reads every path of the code but knows neither
+the configuration nor the proxy in front; the second sees the real system, but only the paths it manages to
+reach. A dynamic scan can therefore pass because it reached nothing: the first attempt here sent tens of
+thousands of requests without a valid session, was refused with 401 or 403, and reported almost nothing. Hence the
+checks that it is signed in, before and after, and that every read answered.
 
 ## Rules switched off for nginx
 

@@ -31,7 +31,9 @@ Use the Maven wrapper, not a system `mvn`, on Windows: `.\mvnw.cmd` (bash: `./mv
 - Security checks (Docker only): `.\maintenance\security\security-check.ps1` (gitleaks on the Git history, Semgrep
   on the code; `-Only secrets|code|images`, `-InstallHook` for the pre-commit hook). `images` = Trivy on the stack's
   images, weekly in CI (`image-scan.yml`); accepted risks expire (`accepted-image-risks.yaml`). CI runs the same script. What each
-  tool finds and misses, and how to treat a finding: `maintenance/security/README.md`. GitHub Actions are
+  tool finds and misses, and how to treat a finding: `maintenance/security/README.md`. Dynamic scan:
+  `.\maintenance\security\dynamic-scan.ps1` (OWASP ZAP on a throwaway stack, needs the frontend repo next to this
+  one; fails on alerts from Low up, on any 5xx, and when a GET of a student/professor has no example value). GitHub Actions are
   referenced by commit SHA only (checked by zizmor)
 - Containers only: `docker compose -f docker/compose.yaml [--profile observability] [--profile app] up -d --wait`
   (`app` = backend built from the root `Dockerfile`)
@@ -342,7 +344,7 @@ degree courses on the Politecnico di Bari 2025/26 plans (one curriculum each).
   (`/observability/*`, Kafka UI included); Grafana trusts `X-WEBAUTH-USER` only from nginx's fixed
   address on the `edge` network (`grafana-edge`). Alloy reaches Docker only through
   `docker-socket-proxy` (GET containers/networks). nginx's `backend` upstream is rendered from
-  `docker/nginx/templates/upstreams.conf.template` (`BACKEND_UPSTREAM`), its HSTS policy from
+  `docker/nginx/templates/upstreams.conf.template` (`BACKEND_UPSTREAM`, `FRONTEND_UPSTREAM`), its HSTS policy from
   `hsts.conf.template` (`NGINX_HSTS`: 5 minutes locally, 2 years in production). blackbox_exporter
   probes every TLS endpoint (`blackbox.yml`, job `tls-certificates`, alert `uj-tls-expiry` at 21
   days). Alert e-mails: contact point and policy in `grafana-notifications.yml`, Grafana SMTP

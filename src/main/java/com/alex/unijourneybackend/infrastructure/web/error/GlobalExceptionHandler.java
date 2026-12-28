@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.NoSuchElementException;
 
+import org.apache.tomcat.util.http.InvalidParameterException;
 import org.springframework.context.MessageSourceResolvable;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.dao.DataAccessResourceFailureException;
@@ -22,6 +23,7 @@ import org.springframework.security.authentication.LockedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.firewall.RequestRejectedException;
 import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
@@ -110,6 +112,16 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Object> handleIllegalArgument(IllegalArgumentException ex, WebRequest request) {
         return respond(ex, ErrorCode.INVALID_REQUEST, ErrorCode.INVALID_REQUEST.title(), request);
+    }
+
+    /**
+     * A query string or form that cannot be read: broken percent-encoding (Tomcat) or a character the
+     * request firewall refuses. Both surface when a parameter is first read, inside the controller
+     * call: the caller's mistake, so 400 and not the catch-all's 500.
+     */
+    @ExceptionHandler({ InvalidParameterException.class, RequestRejectedException.class })
+    public ResponseEntity<Object> handleUnreadableParameters(RuntimeException ex, WebRequest request) {
+        return respond(ex, ErrorCode.MALFORMED_REQUEST, ErrorCode.MALFORMED_REQUEST.title(), request);
     }
 
     /** Validazione fuori dal binding MVC, es. {@code ValidatingCommandBus}. */
