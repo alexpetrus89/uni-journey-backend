@@ -23,7 +23,7 @@
     <properties>
         <java.version>25</java.version>
         <!-- same version as webauthn4j-core, which Spring Security brings -->
-        <webauthn4j-test.version>0.31.11.RELEASE</webauthn4j-test.version>
+        <webauthn4j-test.version>0.32.1.RELEASE</webauthn4j-test.version>
         <native.maven.plugin.version>0.10.6</native.maven.plugin.version>
         <greenmail.version>2.1.18</greenmail.version>
         <mapstruct.version>1.6.3</mapstruct.version>
