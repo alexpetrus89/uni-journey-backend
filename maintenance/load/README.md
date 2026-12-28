@@ -1,0 +1,65 @@
+# Load tests
+
+They answer two questions: do the service level objectives (`docs/runbooks/error-budget.md`) hold under
+load, and is every booking confirmed to a student really in the database.
+
+```powershell
+.\maintenance\load\load-test.ps1                      # smoke
+.\maintenance\load\load-test.ps1 -Scenario expected
+```
+
+One command builds the backend, starts a throwaway stack (`compose.yaml`), adds 5,000 students
+(`students.sql`), runs k6 (`student-journey.js`) and removes everything, results excepted. It needs
+Docker and about 4 GB of memory. The address under test is written in the k6 script and exists only in
+that stack, so the local stack cannot be hit by mistake.
+
+## Scenarios
+
+| Scenario | Load, after a minute of warm-up | Question | Where |
+|---|---|---|---|
+| `smoke` | 1 request/s for 1 minute | Do the script and the stack work? | PC, and CI when the kit or the schema changes |
+| `expected` | 10 requests/s for 10 minutes | Do the objectives hold on a normal day? | CI, every week |
+| `opening` | from 5 to 50 requests/s in 30 s, then 5 minutes | Do they hold when the bookings open? | CI, by hand |
+
+50 requests/s is an estimate: 1,000 of 5,000 students arrive in the first 5 minutes and send 15
+requests each. By hand: *Actions > Load test > Run workflow*.
+
+On a PC run `smoke` only: a laptop that is suspended, or busy with something else, gives figures that
+cannot be compared.
+
+## How the load is made
+
+- **Open model.** Students arrive at a given pace, whatever the backend does. With a fixed number of
+  users who each wait for the answer (closed model), a slow backend would receive fewer requests, and the
+  test would hide the problem it looks for.
+- **A journey, not a URL.** Each student opens the first page, signs in, reads plan, booklet and
+  appeals, books one and checks: 15 requests with pauses of 1 to 3 seconds. Sign-in is part of the load,
+  because BCrypt is slow on purpose.
+- **Realistic amounts of data**, the same at every run: choices are hashes, not random numbers.
+- **Fixed CPU quotas** (`compose.yaml`), k6 included, so the generator does not take CPU from the backend.
+- **Straight to the backend.** nginx allows one address 20 requests/s: from a single k6 the test would
+  measure that limit.
+
+## Reading the result
+
+The table is printed, added to the CI summary and saved in `target/load/<time>-<scenario>/` with k6's
+figures (`summary.json`, `k6.log`) and the backend's log.
+
+| Message | Meaning |
+|---|---|
+| `http_req_duration{...} p(95)<...` | A latency objective is missed. Look for the resource that is full in the rows below |
+| `server_errors` | More than 0.5% of the requests ended in a 5xx, or without an answer |
+| `bookings: N confirmed, M saved` | Fewer saved: bookings were lost. More saved: students got an error for a booking that exists |
+| `dropped_iterations` | k6 ran out of virtual users: the load was not sent and the figures are not valid |
+| `refused_requests`, `checks` | The script asks for something the API does not accept (the lines `unexpected 4xx` say what): fix the script |
+
+What limits the system, in the lower rows:
+
+- *held back* close to 100% for a container: its CPU quota is the limit. If it is k6, the test is not valid.
+- *Requests waiting for a connection* above 0 with all the connections in use: the pool is the limit, or
+  the queries keep connections too long.
+- *Garbage collector pauses* above a few percent: the heap is too small.
+- *Bookings refused for a concurrent one*: two students booked the same appeal at the same moment and
+  one of them saw an error. It breaks no objective, because it is not a server error.
+
+The scenario's thresholds are the objectives of `docker/observability/rules/slo.yml`: change them together.
