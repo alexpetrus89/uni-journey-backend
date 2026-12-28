@@ -8,6 +8,7 @@
 | Trivy | known vulnerabilities in the image | CI |
 | zizmor | workflows an attacker could abuse | CI |
 | OWASP ZAP | missing headers, injections and unexpected errors in the running application | PC (`dynamic-scan.ps1`), CI |
+| image signature | a published image that is not the one our release built | PC (`maintenance/release/verify-image.ps1`), release ([RELEASING](../../docs/RELEASING.md)) |
 
 ```powershell
 .\maintenance\security\security-check.ps1                # secrets and code

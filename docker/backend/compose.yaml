@@ -21,7 +21,8 @@ services:
     build:
       context: ../..
       dockerfile: Dockerfile
-    image: unijourney-backend:local
+    # BACKEND_IMAGE: a published image, by digest, once verified (maintenance/release/verify-image.ps1)
+    image: ${BACKEND_IMAGE:-unijourney-backend:local}
     container_name: unijourney-backend
     security_opt:
       - no-new-privileges:true
