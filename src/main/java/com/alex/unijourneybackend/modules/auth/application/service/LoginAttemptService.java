@@ -25,10 +25,12 @@ import com.alex.unijourneybackend.modules.user.domain.model.User;
  *   <li>per IP: shared counter (Redis). {@code maxAttempts} failures within {@code attemptWindow}
  *       block the IP for {@code lockDuration}. A successful login does not lift the block nor
  *       clear the count: an attacker with one valid account could otherwise interleave a
- *       successful login and keep guessing other people's passwords;</li>
- *   <li>per account: counter and lock on the credentials, updated with a single atomic SQL
- *       statement so that concurrent failures neither lose increments nor conflict on the
- *       User version.</li>
+ *       successful login and keep guessing other people's passwords. It stops who tries a few
+ *       passwords on many accounts; it is higher than the account's limit because a classroom
+ *       behind one address (NAT) adds up its typing mistakes;</li>
+ *   <li>per account: {@link User#MAX_FAILED_LOGIN_ATTEMPTS} failures, whatever the IP.
+ *       Counter and lock on the credentials, updated with a single atomic SQL statement so that
+ *       concurrent failures neither lose increments nor conflict on the User version.</li>
  * </ul>
  * Thresholds and duration come from {@code unijourney.security.login.*} ({@link LoginPolicy}).
  */
