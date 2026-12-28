@@ -4,7 +4,7 @@
 #   .\maintenance\load\load-test.ps1                        # builds the image, "smoke": does it all work?
 #   .\maintenance\load\load-test.ps1 -Scenario expected     # a normal day, 10 requests/s for 10 minutes
 #   .\maintenance\load\load-test.ps1 -Scenario opening      # the bookings open, 50 requests/s
-#   .\maintenance\load\load-test.ps1 -Scenario capacity     # steps from 50 to 400 requests/s: where does it give in?
+#   .\maintenance\load\load-test.ps1 -Scenario capacity     # steps from 50 to 600 requests/s: where does it give in?
 #   .\maintenance\load\load-test.ps1 -Scenario endurance    # a normal day for an hour: does memory stay level?
 #   .\maintenance\load\load-test.ps1 -Scenario classroom    # 30 students behind one address, through nginx
 #   .\maintenance\load\load-test.ps1 -SkipBuild             # again, with the image of the last run

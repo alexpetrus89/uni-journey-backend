@@ -24,7 +24,7 @@ const SCENARIOS = {
   expected: { slo: true, warmUp: 10, start: 10, vus: 200, stages: [{ target: 10, duration: '10m' }] },
   opening: { slo: true, warmUp: 5, start: 5, vus: 800, stages: [{ target: 50, duration: '30s' }, { target: 50, duration: '5m' }] },
   endurance: { slo: true, warmUp: 10, start: 10, vus: 200, stages: [{ target: 10, duration: '60m' }] },
-  capacity: { steps: [50, 100, 150, 200, 250, 300, 350, 400], warmUp: 50, vus: 3000 },
+  capacity: { steps: [50, 100, 150, 200, 250, 300, 350, 400, 500, 600], warmUp: 50, vus: 3000 },
   classroom: { classroom: 30, warmUp: 5 },
 };
 // Capacity: the load goes up a step every two minutes. The first 45 seconds of a step belong to no

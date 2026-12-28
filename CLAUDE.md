@@ -35,7 +35,7 @@ Use the Maven wrapper, not a system `mvn`, on Windows: `.\mvnw.cmd` (bash: `./mv
   `.\maintenance\security\dynamic-scan.ps1` (OWASP ZAP on a throwaway stack, needs the frontend repo next to this
   one; fails on alerts from Low up, on any 5xx, and when a GET of a student/professor has no example value). GitHub Actions are
   referenced by commit SHA only (checked by zizmor)
-- Load tests (Docker only): `.\maintenance\load\load-test.ps1 [-Scenario smoke|expected|opening]`: k6 on a throwaway stack that
+- Load tests (Docker only): `.\maintenance\load\load-test.ps1 [-Scenario smoke|expected|opening|capacity|endurance|classroom]`: k6 on a throwaway stack that
   extends the ZAP one, with 5,000 students (`students.sql`); fails on a missed objective or when the bookings saved are not the
   ones confirmed. Scenarios and how to read the result: `maintenance/load/README.md`; CI `load-test.yml`. A schema change to the
   tables of students, appeals or exams may need `students.sql` updated. The thresholds repeat `docker/observability/rules/slo.yml`
