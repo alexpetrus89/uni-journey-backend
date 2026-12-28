@@ -11,7 +11,7 @@ procedure. When a change needs both, release the backend first.
 
 ## Steps
 
-1. Merge `develop` into `main` through a pull request (CI, CodeQL and the end-to-end tests must
+1. Align `main` to the working branch (`uni-journey-backend-v2`; CI, CodeQL and the end-to-end tests must
    be green). Give pull requests clear titles: they become the release notes.
 2. Tag `main` and push the tag:
 
