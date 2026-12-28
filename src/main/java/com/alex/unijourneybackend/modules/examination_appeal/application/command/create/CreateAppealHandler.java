@@ -2,6 +2,7 @@ package com.alex.unijourneybackend.modules.examination_appeal.application.comman
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 
@@ -11,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.alex.unijourneybackend.common.application.bus.command.CommandHandler;
 import com.alex.unijourneybackend.common.domain.exception.ResourceOwnershipException;
 import com.alex.unijourneybackend.common.domain.exception.StateConflictException;
+import com.alex.unijourneybackend.common.events.application.port.out.DomainEventPublisher;
 import com.alex.unijourneybackend.modules.course.application.port.out.CourseRepositoryPort;
 import com.alex.unijourneybackend.modules.course.domain.model.Course;
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
@@ -20,6 +22,7 @@ import com.alex.unijourneybackend.modules.examination_appeal.application.port.ou
 import com.alex.unijourneybackend.modules.examination_appeal.application.readmodel.AppealView;
 import com.alex.unijourneybackend.modules.examination_appeal.application.readmodel.AppealViewAssembler;
 import com.alex.unijourneybackend.modules.examination_appeal.application.support.ProfessorAppealAccess;
+import com.alex.unijourneybackend.modules.examination_appeal.domain.event.ExamAppealScheduledEvent;
 import com.alex.unijourneybackend.modules.examination_appeal.domain.model.ExaminationAppeal;
 import com.alex.unijourneybackend.modules.professor.domain.model.Professor;
 
@@ -31,19 +34,22 @@ public class CreateAppealHandler implements CommandHandler<CreateAppealCommand, 
     private final ProfessorAppealAccess access;
     private final AppealViewAssembler assembler;
     private final Clock clock;
+    private final DomainEventPublisher publisher;
 
     public CreateAppealHandler(
         ExaminationAppealRepositoryPort port,
         CourseRepositoryPort coursePort,
         ProfessorAppealAccess access,
         AppealViewAssembler assembler,
-        Clock clock
+        Clock clock,
+        DomainEventPublisher publisher
     ) {
         this.port = port;
         this.coursePort = coursePort;
         this.access = access;
         this.assembler = assembler;
         this.clock = clock;
+        this.publisher = publisher;
     }
 
     @Override
@@ -81,7 +87,13 @@ public class CreateAppealHandler implements CommandHandler<CreateAppealCommand, 
         ExaminationAppeal appeal = moduleId == null
             ? ExaminationAppeal.of(course, command.description(), date)
             : ExaminationAppeal.ofModule(course, moduleId, command.description(), date);
-        return assembler.forProfessor(port.save(Objects.requireNonNull(appeal)), today);
+        ExaminationAppeal saved = port.save(Objects.requireNonNull(appeal));
+        publisher.publish(List.of(ExamAppealScheduledEvent.create(
+            saved.getId(),
+            course.getName(),
+            moduleId == null ? null : course.requireModule(moduleId).name(),
+            date)));
+        return assembler.forProfessor(saved, today);
     }
 
 

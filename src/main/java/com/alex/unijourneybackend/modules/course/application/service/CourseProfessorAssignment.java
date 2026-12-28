@@ -1,14 +1,19 @@
 package com.alex.unijourneybackend.modules.course.application.service;
 
+import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Objects;
+import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.alex.unijourneybackend.common.domain.exception.ConflictOfInterestException;
+import com.alex.unijourneybackend.common.events.application.port.out.DomainEventPublisher;
 import com.alex.unijourneybackend.modules.course.application.port.out.CourseRepositoryPort;
 import com.alex.unijourneybackend.modules.course.application.port.out.ProfessorStudyPlanPort;
+import com.alex.unijourneybackend.modules.course.domain.event.CourseProfessorChangedEvent;
+import com.alex.unijourneybackend.modules.course.domain.event.CourseProfessorChangedEvent.Role;
 import com.alex.unijourneybackend.modules.course.domain.model.Course;
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseModuleId;
@@ -22,7 +27,7 @@ import com.alex.unijourneybackend.modules.professor.domain.valueobject.Professor
  * own study plan.
  * <p>
  * Appeals already scheduled keep the professor who created them (a snapshot in the appeal): the
- * new professor holds the next ones.
+ * new professor holds the next ones. Both professors are told ({@link CourseProfessorChangedEvent}).
  */
 @Service
 public class CourseProfessorAssignment {
@@ -30,11 +35,18 @@ public class CourseProfessorAssignment {
     private final CourseRepositoryPort port;
     private final ProfessorRepositoryPort professors;
     private final ProfessorStudyPlanPort studyPlans;
+    private final DomainEventPublisher publisher;
 
-    public CourseProfessorAssignment(CourseRepositoryPort port, ProfessorRepositoryPort professors, ProfessorStudyPlanPort studyPlans) {
+    public CourseProfessorAssignment(
+        CourseRepositoryPort port,
+        ProfessorRepositoryPort professors,
+        ProfessorStudyPlanPort studyPlans,
+        DomainEventPublisher publisher
+    ) {
         this.port = port;
         this.professors = professors;
         this.studyPlans = studyPlans;
+        this.publisher = publisher;
     }
 
     /**
@@ -51,9 +63,30 @@ public class CourseProfessorAssignment {
 
         if (professorCode != null) requireEligible(professorCode, course);
 
+        ProfessorCode previous = moduleId == null ? course.getProfessorCode() : course.requireModule(moduleId).professorCode();
+
         if (moduleId == null) course.assignProfessor(professorCode);
         else course.assignModuleProfessor(moduleId, professorCode);
-        return port.save(course);
+        Course saved = port.save(course);
+        if (!Objects.equals(previous, professorCode)) publishChange(course, moduleId, previous, professorCode);
+        return saved;
+    }
+
+    private void publishChange(Course course, CourseModuleId moduleId, ProfessorCode previous, ProfessorCode current) {
+        UUID previousId = accountOf(previous);
+        UUID currentId = accountOf(current);
+        if (previousId == null && currentId == null) return;   // the previous professor's profile was removed: nobody to tell
+        Role role;
+        if (moduleId != null) role = Role.MODULE;
+        else role = course.isIntegrated() ? Role.COORDINATOR : Role.TEACHER;
+        publisher.publish(List.of(CourseProfessorChangedEvent.create(
+            course.getName(),
+            moduleId == null ? null : course.requireModule(moduleId).name(),
+            role, previousId, currentId)));
+    }
+
+    private UUID accountOf(ProfessorCode code) {
+        return code == null ? null : professors.findByProfessorCode(code).map(professor -> professor.getId().id()).orElse(null);
     }
 
     private void requireEligible(ProfessorCode professorCode, Course course) {

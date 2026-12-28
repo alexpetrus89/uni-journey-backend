@@ -2,6 +2,7 @@ package com.alex.unijourneybackend.modules.examination.application.port.out;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 
 import com.alex.unijourneybackend.common.domain.pagination.PageQuery;
@@ -55,6 +56,13 @@ public interface ExaminationRepositoryPort {
      * @return true if the examination exists, false otherwise
      */
     boolean existsByRegisterAndCourseId(Register register, CourseId courseId);
+
+    /**
+     * The registers of the students who have passed the course.
+     * @param courseId the course id
+     * @return the registers
+     */
+    Set<Register> findRegistersByCourseId(CourseId courseId);
 
 
 }

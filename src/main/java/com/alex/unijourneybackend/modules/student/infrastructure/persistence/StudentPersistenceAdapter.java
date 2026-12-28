@@ -2,8 +2,10 @@ package com.alex.unijourneybackend.modules.student.infrastructure.persistence;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import java.util.Objects;
 
 import org.springframework.data.domain.Page;
@@ -14,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.alex.unijourneybackend.common.domain.pagination.PageQuery;
 import com.alex.unijourneybackend.common.domain.pagination.PageResult;
 import com.alex.unijourneybackend.common.infrastructure.persistence.DataAccessGuard;
+import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
 import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.DegreeCourseId;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.enums.CareerStatus;
@@ -79,6 +82,14 @@ public class StudentPersistenceAdapter implements StudentRepositoryPort {
             "Database error while fetching the students of degree course '%s'.".formatted(degreeCourseId),
             () -> repository.findCurrentAccountIds(degreeCourseId.id(), CareerStatus.ACTIVE)
                 .stream().map(UserId::new).toList());
+    }
+
+    @Override
+    public Map<Register, UserId> findActiveByStudyPlanCourse(CourseId courseId) {
+        return DataAccessGuard.call(
+            "Database error while fetching the students of course '%s'.".formatted(courseId),
+            () -> repository.findCurrentByStudyPlanCourse(courseId.id(), CareerStatus.ACTIVE).stream()
+                .collect(Collectors.toMap(career -> new Register(career.getRegister()), career -> new UserId(career.getAccountId()))));
     }
 
     @Override

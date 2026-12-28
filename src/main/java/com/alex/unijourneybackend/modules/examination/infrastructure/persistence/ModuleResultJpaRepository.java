@@ -10,4 +10,6 @@ public interface ModuleResultJpaRepository extends JpaRepository<ModuleResultJpa
     List<ModuleResultJpaEntity> findByRegisterAndCourseIdOrderByDateAsc(String register, UUID courseId);
 
     List<ModuleResultJpaEntity> findByRegisterOrderByDateAsc(String register);
+
+    List<ModuleResultJpaEntity> findByCourseId(UUID courseId);
 }

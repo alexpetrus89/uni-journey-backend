@@ -26,6 +26,13 @@ public interface ModuleResultRepositoryPort {
     List<ModuleResult> findByRegister(Register register);
 
     /**
+     * Every student's results for one integrated course, any academic year.
+     * @param courseId the integrated course
+     * @return the results
+     */
+    List<ModuleResult> findByCourseId(CourseId courseId);
+
+    /**
      * Saves module results (new ones, or ones just recorded in the booklet).
      * @param results the results
      */

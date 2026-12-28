@@ -1,18 +1,24 @@
 package com.alex.unijourneybackend.modules.examination_appeal.domain.event;
 
 import java.time.Instant;
-import java.time.LocalDateTime;
+import java.time.LocalDate;
 import java.util.Objects;
 import java.util.UUID;
 
 import com.alex.unijourneybackend.common.events.domain.model.DomainEvent;
 
-/** A new exam session for a course the student can book. Data only. */
+/**
+ * A professor published an appeal. One event per appeal, data only: who is told is worked out by
+ * the consumer, so publishing costs the professor the same with ten students or a thousand.
+ *
+ * @param moduleName the module examined, null for a course examined as a whole
+ */
 public record ExamAppealScheduledEvent(
     UUID eventId,
-    String username,
+    Long appealId,
     String courseName,
-    LocalDateTime date,
+    String moduleName,
+    LocalDate date,
     Instant occurredAt
 ) implements DomainEvent {
 
@@ -20,14 +26,14 @@ public record ExamAppealScheduledEvent(
 
     public ExamAppealScheduledEvent {
         Objects.requireNonNull(eventId, "eventId must not be null");
-        Objects.requireNonNull(username, "username must not be null");
+        Objects.requireNonNull(appealId, "appealId must not be null");
         Objects.requireNonNull(courseName, "courseName must not be null");
         Objects.requireNonNull(date, "date must not be null");
         Objects.requireNonNull(occurredAt, "occurredAt must not be null");
     }
 
-    public static ExamAppealScheduledEvent create(String username, String courseName, LocalDateTime date) {
-        return new ExamAppealScheduledEvent(UUID.randomUUID(), username, courseName, date, Instant.now());
+    public static ExamAppealScheduledEvent create(Long appealId, String courseName, String moduleName, LocalDate date) {
+        return new ExamAppealScheduledEvent(UUID.randomUUID(), appealId, courseName, moduleName, date, Instant.now());
     }
 
     @Override
