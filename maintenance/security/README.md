@@ -34,6 +34,23 @@ it adds; a scan of the whole code runs on `main`.
 | `java/log-injection` | 4 | A real weakness (CWE-117): a line break in a client's text could forge a log entry. Fixed for every logger at once, where the text is written (`LogText`, `logback-spring.xml`), not at each call. CodeQL does not read the Logback configuration, so it keeps reporting them: dismiss as "won't fix", mitigated in `LogText`. |
 | `java/csrf-unprotected-request-type` | 10 | False positives: GET requests that change no application data. Seven only dispatch a read-only query (the analysis cannot tell which handler a bus resolves by reflection), the others read or refresh the caller's own session. Every other method needs the CSRF token. The rule stays on: a GET that writes would be a real defect. |
 
+**An image (Trivy, `-Only images`).** The scan compares the packages in each image of the local stack with the
+published vulnerabilities. An image never changes, what is known about it does, so CI repeats the scan every
+Monday. It fails for a CRITICAL vulnerability that has a fix:
+
+1. update the image, if a newer one has the fix;
+2. otherwise read the advisory: does the image run the vulnerable code, and can an attacker reach it? If not,
+   accept it in `accepted-image-risks.yaml` with the reason and an end date, about three months away at most. After that
+   date the scan fails again: an acceptance is a decision to review, not a silence;
+3. if it is reachable and there is no fixed image, take the service off or shield it.
+
+HIGH findings are counted, not blocking. The severity says how bad a flaw is in general (CVSS base score), not
+how exposed this system is, and most of these come from a Go or Alpine library that the publisher will update
+with the next release. Stopping on each would only teach people to ignore the check.
+
+Measured on 2026-12-28, 20 images: 18 CRITICAL with a fix before, 14 after moving Kafka to 4.3.2 (which fixes
+two denial-of-service flaws of the broker); 6 of the 14 belong to Vault 1.20 and end with its migration to 2.2.
+
 ## Why these tools, and their limits
 
 Any non-trivial property of what a program does is undecidable (Rice, 1953), so a static analyzer

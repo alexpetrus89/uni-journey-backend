@@ -29,7 +29,8 @@ Use the Maven wrapper, not a system `mvn`, on Windows: `.\mvnw.cmd` (bash: `./mv
   MapStruct processor leaves no `*MapperImpl`,
   `-HA` for the high-availability topology: Kafka as a 3-node cluster)
 - Security checks (Docker only): `.\maintenance\security\security-check.ps1` (gitleaks on the Git history, Semgrep
-  on the code; `-Only secrets|code`, `-InstallHook` for the pre-commit hook). CI runs the same script. What each
+  on the code; `-Only secrets|code|images`, `-InstallHook` for the pre-commit hook). `images` = Trivy on the stack's
+  images, weekly in CI (`image-scan.yml`); accepted risks expire (`accepted-image-risks.yaml`). CI runs the same script. What each
   tool finds and misses, and how to treat a finding: `maintenance/security/README.md`. GitHub Actions are
   referenced by commit SHA only (checked by zizmor)
 - Containers only: `docker compose -f docker/compose.yaml [--profile observability] [--profile app] up -d --wait`

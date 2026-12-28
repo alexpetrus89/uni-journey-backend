@@ -249,7 +249,7 @@ services:
   redis-exporter:
     # Turns Redis INFO into Prometheus metrics. Multi-target: Prometheus asks /scrape?target=...
     # for each node (job "redis"); the password per node comes from the Vault-rendered file.
-    image: oliver006/redis_exporter:v1.92.1
+    image: oliver006/redis_exporter:v1.100.0
     container_name: unijourney-redis-exporter
     security_opt:
       - no-new-privileges:true

@@ -14,6 +14,9 @@ updates:
     cooldown:
       default-days: 7
     open-pull-requests-limit: 10
+    ignore:
+      # the test half of webauthn4j-core, whose version Spring Security decides: update them together
+      - dependency-name: "com.webauthn4j:*"
     groups:
       spring:
         patterns: ["org.springframework*", "io.micrometer*"]
@@ -29,6 +32,10 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    ignore:
+      # a major version is a data migration, not an update: docs/runbooks/postgres-major-upgrade.md
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: docker-compose
     directories: ["/docker/**"]
@@ -37,6 +44,15 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    groups:
+      # an image used in several files (vault, redis) gets one pull request, not one per file
+      same-image:
+        patterns: ["*"]
+        group-by: dependency-name
+    ignore:
+      # a major version is a data migration, not an update: docs/runbooks/postgres-major-upgrade.md
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
