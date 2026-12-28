@@ -52,7 +52,8 @@ Users are noticing now. It stops by itself a few minutes after the problem does,
 
 ## slow-burn
 
-**Rule:** burn rate above 1 over the last 3 days and the last 6 hours, with at least 50 requests (warning).
+**Rule:** burn rate above 1 over the last 3 days and the last 6 hours, with at least 50 requests
+and 3 days of history in Prometheus (warning).
 
 Nothing is broken, but at this pace the promise will not be kept. Plan the work, no need to drop everything:
 

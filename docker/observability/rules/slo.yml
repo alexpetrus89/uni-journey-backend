@@ -127,10 +127,11 @@ groups:
         (slo:burn_rate:6h > 6 and on (slo) slo:burn_rate:30m > 6 unless on (slo) slo:events:increase6h < 50)
       ) > bool 0
       or on (slo) 0 * slo:objective:ratio
-  # At this pace the objective will be missed: look into it in working hours
+  # At this pace the objective will be missed: look into it in working hours. Not before Prometheus has
+  # three days of history: until then the "3 days" are the last hours, and any blip would do
   - record: slo:slow_burn:bool
     expr: >-
-      (slo:burn_rate:3d > 1 and on (slo) slo:burn_rate:6h > 1 unless on (slo) slo:events:increase3d < 50) > bool 0
+      (slo:burn_rate:3d > 1 and on (slo) slo:burn_rate:6h > 1 and on () slo:history:days >= 3 unless on (slo) slo:events:increase3d < 50) > bool 0
       or on (slo) 0 * slo:objective:ratio
 
 # long windows: they move slowly and read a lot of history

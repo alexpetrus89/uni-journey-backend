@@ -153,14 +153,18 @@ tests:
   - { expr: 'slo:burn_rate:1h{slo="correctness"} > bool 14.4', eval_time: 60m, exp_samples: [ { labels: '{slo="correctness"}', value: 1 } ] }
   - { expr: 'slo:fast_burn:bool{slo="correctness"}', eval_time: 60m, exp_samples: [ { labels: 'slo:fast_burn:bool{slo="correctness"}', value: 0 } ] }
 
-- name: a small steady leak fires only the slow alert
+- name: a small steady leak fires only the slow alert, once there are three days of history
   interval: 10m
   input_series:
   # 1 error in 100 requests: twice what the 0.5 % budget allows
   - series: 'http_server_requests_seconds_count{job="spring-boot-actuator", instance="b", uri="/api/v1/study-plan", method="GET", status="200"}'
-    values: '0+99x432'
+    values: '0+99x450'
   - series: 'http_server_requests_seconds_count{job="spring-boot-actuator", instance="b", uri="/api/v1/study-plan", method="GET", status="500"}'
-    values: '0+1x432'
+    values: '0+1x450'
+  - series: 'prometheus_tsdb_lowest_timestamp_seconds{job="prometheus"}'
+    values: '0x450'
   promql_expr_test:
-  - { expr: 'max_over_time(slo:slow_burn:bool{slo="correctness"}[1h])', eval_time: 3d, exp_samples: [ { labels: '{slo="correctness"}', value: 1 } ] }
-  - { expr: 'max_over_time(slo:fast_burn:bool{slo="correctness"}[1h])', eval_time: 3d, exp_samples: [ { labels: '{slo="correctness"}', value: 0 } ] }
+  - { expr: 'slo:burn_rate:3d{slo="correctness"} > bool 1', eval_time: 2d, exp_samples: [ { labels: '{slo="correctness"}', value: 1 } ] }
+  - { expr: 'slo:slow_burn:bool{slo="correctness"}', eval_time: 2d, exp_samples: [ { labels: 'slo:slow_burn:bool{slo="correctness"}', value: 0 } ] }
+  - { expr: 'max_over_time(slo:slow_burn:bool{slo="correctness"}[1h])', eval_time: 73h, exp_samples: [ { labels: '{slo="correctness"}', value: 1 } ] }
+  - { expr: 'max_over_time(slo:fast_burn:bool{slo="correctness"}[1h])', eval_time: 73h, exp_samples: [ { labels: '{slo="correctness"}', value: 0 } ] }
