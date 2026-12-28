@@ -1,0 +1,73 @@
+# Throwaway stack of the load tests (load-test.ps1): the real backend on a database with the dev seed
+# plus thousands of students (students.sql). Its own Compose project, network and anonymous volumes:
+# it shares nothing with the local stack, and "down --volumes" leaves nothing.
+#
+# The services are those of the security scan (../security/zap/compose.yaml). What changes is the
+# CPU: each container has a quota, together about the 4 CPUs of a GitHub runner, so that k6 cannot
+# take the CPU of what it measures and two runs are comparable.
+name: unijourney-load
+
+services:
+  certificates:
+    extends: { file: ../security/zap/compose.yaml, service: certificates }
+
+  postgres:
+    extends: { file: ../security/zap/compose.yaml, service: postgres }
+    cpus: 1
+    mem_limit: 512m
+    # fsync stays on: a booking waits for the disk here as it does in production
+    shm_size: 128m
+
+  redis:
+    extends: { file: ../security/zap/compose.yaml, service: redis }
+    cpus: 0.25
+
+  kafka:
+    extends: { file: ../security/zap/compose.yaml, service: kafka }
+    cpus: 0.5
+
+  # every booking sends an e-mail: without a server the retries would be part of the load
+  mailpit:
+    image: axllent/mailpit:v1.35
+    cpus: 0.25
+    mem_limit: 256m
+    environment:
+      MP_MAX_MESSAGES: 500
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
+
+  backend:
+    extends: { file: ../security/zap/compose.yaml, service: backend }
+    cpus: 2
+    ports: !reset []
+    environment:
+      SPRING_MAIL_HOST: mailpit
+      SPRING_MAIL_PORT: "1025"
+    depends_on:
+      mailpit:
+        condition: service_started
+
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    cpus: 0.25
+    mem_limit: 256m
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - tls:/etc/prometheus/tls:ro
+
+  # run once by the script
+  k6:
+    image: grafana/k6:2.4.0@sha256:d41bb79cd8de5a7ad619b53570e3712633e8bff0937010a5c6c57a4747e7a276
+    profiles: [run]
+    cpus: 0.75
+    mem_limit: 1g
+    # its own CPU figures too: a generator short of CPU measures itself
+    entrypoint: ["sh", "-c", "k6 run --quiet --no-usage-report /scripts/student-journey.js; code=$$?; cat /sys/fs/cgroup/cpu.stat > /results/k6-cpu.stat 2>/dev/null; exit $$code"]
+    environment:
+      SCENARIO: ${LOAD_SCENARIO:-smoke}
+    volumes:
+      - ./student-journey.js:/scripts/student-journey.js:ro
+      - ${LOAD_RESULTS:-./results}:/results
+
+volumes:
+  tls:
