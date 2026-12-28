@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{html/layout :: layout(~{::main})}">
+<head>
+  <title th:text="#{mail.professor-invitation.subject}">Invitation</title>
+</head>
+<body>
+<main>
+  <p th:text="#{mail.greeting.anonymous}">Hello,</p>
+  <p th:text="#{mail.professor-invitation.intro}">intro</p>
+  <p th:if="${hasAccount}" th:text="#{mail.professor-invitation.existing-account}">existing account</p>
+  <p th:unless="${hasAccount}" th:text="#{mail.professor-invitation.new-account}">new account</p>
+  <p><span th:text="#{mail.professor-invitation.code}">code</span> <strong th:text="${code}">XXXX-XXXX-XXXX</strong></p>
+  <th:block th:replace="~{html/layout :: button(${link}, #{mail.professor-invitation.button})}" />
+  <p th:text="#{mail.professor-invitation.expiry(${expiry})}">expiry</p>
+</main>
+</body>
+</html>
