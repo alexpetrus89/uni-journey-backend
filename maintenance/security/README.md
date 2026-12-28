@@ -27,6 +27,13 @@ the reason.
 the reason; in the Security tab, dismiss the alert with a comment. A pull request is stopped only by findings
 it adds; a scan of the whole code runs on `main`.
 
+### CodeQL on the whole backend (2026-12-28)
+
+| Rule | Findings | Verdict |
+|---|---|---|
+| `java/log-injection` | 4 | A real weakness (CWE-117): a line break in a client's text could forge a log entry. Fixed for every logger at once, where the text is written (`LogText`, `logback-spring.xml`), not at each call. CodeQL does not read the Logback configuration, so it keeps reporting them: dismiss as "won't fix", mitigated in `LogText`. |
+| `java/csrf-unprotected-request-type` | 10 | False positives: GET requests that change no application data. Seven only dispatch a read-only query (the analysis cannot tell which handler a bus resolves by reflection), the others read or refresh the caller's own session. Every other method needs the CSRF token. The rule stays on: a GET that writes would be a real defect. |
+
 ## Why these tools, and their limits
 
 Any non-trivial property of what a program does is undecidable (Rice, 1953), so a static analyzer
