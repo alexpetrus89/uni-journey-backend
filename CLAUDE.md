@@ -31,7 +31,7 @@ Use the Maven wrapper, not a system `mvn`, on Windows: `.\mvnw.cmd` (bash: `./mv
 - Security checks (Docker only): `.\maintenance\security\security-check.ps1` (gitleaks on the Git history, Semgrep
   on the code; `-Only secrets|code|images`, `-InstallHook` for the pre-commit hook). `images` = Trivy on the stack's
   images, weekly in CI (`image-scan.yml`); accepted risks expire (`accepted-image-risks.yaml`). CI runs the same script. What each
-  tool finds and misses, and how to treat a finding: `maintenance/security/README.md`. Dynamic scan:
+  tool finds and misses, and how to treat a finding: `maintenance/security/README.md`, runbook `docs/runbooks/security-finding.md`. Dynamic scan:
   `.\maintenance\security\dynamic-scan.ps1` (OWASP ZAP on a throwaway stack, needs the frontend repo next to this
   one; fails on alerts from Low up, on any 5xx, and when a GET of a student/professor has no example value). GitHub Actions are
   referenced by commit SHA only (checked by zizmor)
