@@ -1,5 +1,6 @@
 package com.alex.unijourneybackend.modules.auth.infrastructure.security.authorization;
 
+import java.io.Serial;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
@@ -61,6 +62,7 @@ public class AdminAreaAuthorizationManager {
 
         Rule.of(null, "/api/v1/students/**", AdminPermission.STUDENTS),
         Rule.of(null, "/api/v1/professors/**", AdminPermission.PROFESSORS),
+        Rule.of(null, "/api/v1/courses/**", AdminPermission.PROFESSORS),
         Rule.of(null, "/api/v1/accounts/**", AdminPermission.ACCOUNTS),
         Rule.of(null, "/api/v1/auth/blocked-ips/**", AdminPermission.BLOCKED_IPS),
         Rule.of(null, "/api/v1/audit-events/**", AdminPermission.AUDIT_LOG),
@@ -128,6 +130,9 @@ public class AdminAreaAuthorizationManager {
 
     /** Refused for want of the second factor, missing or not recent: the 403 carries this code instead of ACCESS_DENIED. */
     public static final class SecondFactorDecision extends AuthorizationDecision {
+        @Serial
+        private static final long serialVersionUID = 1L;
+
         private final ErrorCode code;
 
         SecondFactorDecision(ErrorCode code) {

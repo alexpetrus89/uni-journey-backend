@@ -186,6 +186,11 @@
       "name": "app.mfa.passkeys.allowed-origins",
       "type": "java.lang.String",
       "description": "A description for 'app.mfa.passkeys.allowed-origins'"
+    },
+    {
+      "name": "app.frontend.activation-path",
+      "type": "java.lang.String",
+      "description": "A description for 'app.frontend.activation-path'"
     }
   ],
   "hints": [{

@@ -184,6 +184,8 @@ the Vault UI. Any other admin reaches only the panels granted to him (`AdminPerm
 `auth/infrastructure/security/authorization/AdminAreaAuthorizationManager` (rules: method + pattern
 -> permission, first match wins, no match = denied) on the whole `adminUrls` area, reading
 `AdminAccess` from the database on every request: a new admin endpoint needs a rule there too.
+Who teaches what (`/api/v1/courses/**`, `CourseAssignmentController`) belongs to the PROFESSORS panel: every change goes
+through `CourseProfessorAssignment`, and appeals already scheduled keep their professor (snapshot in the appeal).
 The frontend asks `GET /api/v1/me/admin-access` to build the menu. The super admin's profile cannot
 be removed nor his permissions changed (`SUPER_ADMIN_PROTECTED`). Seeded super admin:
 `admin@unijourney.test` (V1017), whose password is not the shared test one and is not in the repo;
