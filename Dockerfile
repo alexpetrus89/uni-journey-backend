@@ -40,8 +40,9 @@ COPY --from=build --chown=unijourney:unijourney /workspace/extracted/application
 # logback-spring.xml writes to ./logs.
 RUN mkdir logs && chown unijourney:unijourney logs
 
-# Same JVM options for the training run below and at run time.
-ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError"
+# Same JVM options for the training run below and at run time. 65% of the container for the heap: metaspace,
+# code and the rest take about 470 MB under load, so with 75% the two together could exceed the 1536 MB limit.
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=65.0 -XX:+ExitOnOutOfMemoryError"
 
 # AOT cache (JDK 25, JEP 483/514/515): a training run starts the Spring context and stops right after
 # the refresh (spring.context.exit=onRefresh, before any listener or scheduler starts). The JVM

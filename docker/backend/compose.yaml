@@ -26,7 +26,7 @@ services:
     container_name: unijourney-backend
     security_opt:
       - no-new-privileges:true
-    # the JVM takes 75% of it as heap (MaxRAMPercentage in the Dockerfile)
+    # the JVM takes 65% of it as heap (MaxRAMPercentage in the Dockerfile)
     mem_limit: 1536m
     logging: *logging
     profiles: [app]

@@ -1,6 +1,9 @@
 package com.alex.unijourneybackend.modules.professor.infrastructure.persistence;
 
+import java.util.Collection;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -58,6 +61,16 @@ public class ProfessorPersistenceAdapter implements ProfessorRepositoryPort {
     @Override
     public Optional<Professor> findByProfessorCode(ProfessorCode code) {
         return DataAccessGuard.call(FIND_ERROR, () -> repository.findByProfessorCode_Value(code.value()).map(mapper::toDomain));
+    }
+
+    @Override
+    public Map<ProfessorCode, Professor> findAllByProfessorCodes(Collection<ProfessorCode> codes) {
+        if (codes.isEmpty()) return Map.of();
+        return DataAccessGuard.call(FIND_ERROR, () -> repository
+            .findByProfessorCode_ValueIn(codes.stream().map(ProfessorCode::value).distinct().toList())
+            .stream()
+            .map(mapper::toDomain)
+            .collect(Collectors.toMap(Professor::getProfessorCode, professor -> professor)));
     }
 
     /** The username belongs to the account (user module): resolved to the account id first. */

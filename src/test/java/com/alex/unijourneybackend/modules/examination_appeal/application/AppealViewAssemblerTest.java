@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
@@ -27,10 +29,13 @@ import com.alex.unijourneybackend.modules.examination_appeal.application.readmod
 import com.alex.unijourneybackend.modules.examination_appeal.application.readmodel.AppealViewAssembler;
 import com.alex.unijourneybackend.modules.examination_appeal.domain.model.ExaminationAppeal;
 import com.alex.unijourneybackend.modules.professor.application.port.out.ProfessorRepositoryPort;
+import com.alex.unijourneybackend.modules.professor.domain.model.Professor;
 import com.alex.unijourneybackend.modules.professor.domain.valueobject.ProfessorCode;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
 import com.alex.unijourneybackend.modules.user.application.api.AccountDirectory;
+import com.alex.unijourneybackend.modules.user.application.api.AccountSummary;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 
 /** The actions (hence the HATEOAS links) follow the domain rules for each viewer. */
 class AppealViewAssemblerTest {
@@ -39,6 +44,11 @@ class AppealViewAssemblerTest {
     private static final CourseId COURSE_ID = new CourseId(UUID.randomUUID());
     private static final Register STUDENT = new Register("100001");
 
+    private static final ProfessorCode PROFESSOR = new ProfessorCode("PROF0001");
+
+    private final CourseRepositoryPort courses = mock(CourseRepositoryPort.class);
+    private final ProfessorRepositoryPort professors = mock(ProfessorRepositoryPort.class);
+    private final AccountDirectory accounts = mock(AccountDirectory.class);
     private AppealViewAssembler assembler;
 
     @BeforeEach
@@ -48,24 +58,40 @@ class AppealViewAssemblerTest {
         when(course.getCfu()).thenReturn(9);
         when(course.getDegreeCourseId()).thenReturn(DegreeCourseId.newId());
 
-        CourseRepositoryPort courses = mock(CourseRepositoryPort.class);
-        when(courses.findById(any())).thenReturn(Optional.of(course));
+        when(courses.findAllByIds(anyCollection())).thenReturn(Map.of(COURSE_ID, course));
         DegreeCourseRepositoryPort degreeCourses = mock(DegreeCourseRepositoryPort.class);
         when(degreeCourses.findById(any())).thenReturn(Optional.empty());
-        ProfessorRepositoryPort professors = mock(ProfessorRepositoryPort.class);
-        when(professors.findByProfessorCode(any())).thenReturn(Optional.empty());
+        UserId professorAccount = UserId.newId();
+        when(professors.findAllByProfessorCodes(anyCollection())).thenReturn(Map.of(PROFESSOR, new Professor(professorAccount, PROFESSOR)));
         StudentRepositoryPort students = mock(StudentRepositoryPort.class);
         when(students.findByRegisters(anyCollection())).thenReturn(List.of());
 
         // names come from the accounts (user module), not from the profiles
-        AccountDirectory accounts = mock(AccountDirectory.class);
+        AccountSummary professor = mock(AccountSummary.class);
+        when(professor.firstName()).thenReturn("Ada");
+        when(professor.lastName()).thenReturn("Rossi");
         when(accounts.findAllById(anyCollection())).thenReturn(Map.of());
+        when(accounts.findAllById(List.of(professorAccount))).thenReturn(Map.of(professorAccount, professor));
 
         assembler = new AppealViewAssembler(courses, degreeCourses, professors, students, accounts);
     }
 
     private static ExaminationAppeal appeal(Register... booked) {
-        return ExaminationAppeal.restore(1L, COURSE_ID, new ProfessorCode("PROF0001"), "Appello", APPEAL_DATE, Set.of(booked));
+        return ExaminationAppeal.restore(1L, COURSE_ID, PROFESSOR, "Appello", APPEAL_DATE, Set.of(booked));
+    }
+
+    /** The capacity test found one query per course and per professor here: it was the first limit of the system. */
+    @Test
+    void namesOfAnyNumberOfAppealsTakeOneQueryPerKind() {
+        List<AppealView> views = assembler.forStudent(List.of(appeal(), appeal(STUDENT), appeal()), STUDENT, APPEAL_DATE);
+
+        assertThat(views).hasSize(3).allSatisfy(view -> {
+            assertThat(view.course()).isEqualTo("Analisi 1");
+            assertThat(view.professorFullName()).isEqualTo("Ada Rossi");
+        });
+        verify(courses).findAllByIds(Set.of(COURSE_ID));
+        verify(professors).findAllByProfessorCodes(Set.of(PROFESSOR));
+        verifyNoMoreInteractions(courses, professors);
     }
 
     @Test

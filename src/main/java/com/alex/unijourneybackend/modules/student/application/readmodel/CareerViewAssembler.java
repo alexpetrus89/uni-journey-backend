@@ -1,5 +1,6 @@
 package com.alex.unijourneybackend.modules.student.application.readmodel;
 
+import java.util.Collection;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -46,9 +47,7 @@ public class CareerViewAssembler {
     /** A career with its progress (CFU registered in the booklet out of the CFU of the plan). */
     public CareerView view(Student career, Student current) {
         Set<CourseId> passed = passedCourses.passedCourseIds(career.getRegister());
-        List<Course> planCourses = career.getStudyPlan().getCourseIds().stream()
-            .flatMap(id -> coursePort.findById(Objects.requireNonNull(id)).stream())
-            .toList();
+        Collection<Course> planCourses = coursePort.findAllByIds(career.getStudyPlan().getCourseIds()).values();
         int totalCfu = planCourses.stream().mapToInt(c -> Objects.requireNonNull(c.getCfu())).sum();
         int earnedCfu = planCourses.stream().filter(c -> passed.contains(c.getId())).mapToInt(c -> Objects.requireNonNull(c.getCfu())).sum();
         return build(career, current, earnedCfu, totalCfu);
