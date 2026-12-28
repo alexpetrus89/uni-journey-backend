@@ -31,3 +31,20 @@ modules:
         ca_file: /etc/blackbox/tls/ca.crt
         server_name: localhost
         min_version: TLS12
+  # What a user gets (job edge-availability): a whole HTTP request through nginx to the backend. Only a
+  # 200 counts, so it fails when nginx, the backend or the way between them is broken: the cases
+  # in which the backend cannot count its own errors.
+  http_edge:
+    prober: http
+    timeout: 5s
+    http:
+      preferred_ip_protocol: ip4
+      valid_status_codes: [200]
+      follow_redirects: false
+      fail_if_not_ssl: true
+      headers:
+        Host: localhost
+      tls_config:
+        ca_file: /etc/blackbox/tls/ca.crt
+        server_name: localhost
+        min_version: TLS12
