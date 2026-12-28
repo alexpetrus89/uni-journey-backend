@@ -32,7 +32,7 @@ The **error budget** is what the promise allows to go wrong: 0.5% of the request
 
 **Rule:** burn rate above 14.4 over the last hour and the last 5 minutes, or above 6 over 6 hours and
 30 minutes, with at least 50 requests in the long window (critical). One alert per objective (`slo` label).
-Users are noticing now. It stops by itself a few minutes after the problem does, because of the short window.
+Users are noticing now. It stops by itself 5 to 30 minutes after the problem does, because of the short windows.
 
 1. Did a dependency alert fire at the same time ([redis-down](alerts.md#redis-down),
    [db-pool](alerts.md#db-pool), [heap](alerts.md#heap))? Start there.
