@@ -12,8 +12,8 @@ package com.alex.unijourneybackend.common.web.hateoas;
  *   book, accept, resolve, create-appeal, unlock,  POST
  *   unblock, enroll, graduate
  *   record, swap, update-contact, set-password,
- *   update-permissions                             PUT
- *   cancel-booking, delete                         DELETE
+ *   update-permissions, assign-professor           PUT
+ *   cancel-booking, delete, unassign-professor     DELETE
  * </pre>
  */
 public final class Rels {
@@ -56,6 +56,10 @@ public final class Rels {
     public static final String UPDATE_PERMISSIONS = "update-permissions";
     /** Super admin: an admin who lost phone and recovery codes enrolls again. DELETE /admins/{id}/second-factor. */
     public static final String RESET_SECOND_FACTOR = "reset-second-factor";
+    /** Admin: the professor of a course or of a module. PUT /courses/{id}[/modules/{moduleId}]/professor, body {"professorCode": "..."}. */
+    public static final String ASSIGN_PROFESSOR = "assign-professor";
+    /** Admin: leave a course or a module without a professor (only when it has one). DELETE, same address. */
+    public static final String UNASSIGN_PROFESSOR = "unassign-professor";
     /** Admin: lift the block on an IP (failed sign-ins). POST /auth/blocked-ips/{ip}/unblock, no body. */
     public static final String UNBLOCK = "unblock";
 

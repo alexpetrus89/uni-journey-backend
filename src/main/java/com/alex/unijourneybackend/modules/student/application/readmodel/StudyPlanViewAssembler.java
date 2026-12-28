@@ -61,8 +61,7 @@ public class StudyPlanViewAssembler {
 
     private StudyPlanView build(StudyPlan plan, boolean withActions) {
         Map<DegreeCourseId, String> degreeNames = new HashMap<>();
-        List<StudyPlanCourseView> courses = plan.getCourseIds().stream()
-            .flatMap(id -> coursePort.findById(Objects.requireNonNull(id, "Course ID cannot be null")).stream())
+        List<StudyPlanCourseView> courses = coursePort.findAllByIds(plan.getCourseIds()).values().stream()
             .map(c -> view(c,
                 degreeNames.computeIfAbsent(c.getDegreeCourseId(), this::degreeCourseName),
                 // a swapped-in course sits in the year of the course it replaced

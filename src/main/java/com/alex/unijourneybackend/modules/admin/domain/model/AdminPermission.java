@@ -8,7 +8,7 @@ package com.alex.unijourneybackend.modules.admin.domain.model;
 public enum AdminPermission {
     /** Students: list, careers, graduation, removal. */
     STUDENTS,
-    /** Professors: list and removal. */
+    /** Professors: list, removal, and the courses each one teaches. */
     PROFESSORS,
     /** New students and professors, professor invitations. */
     ACCOUNT_CREATION,

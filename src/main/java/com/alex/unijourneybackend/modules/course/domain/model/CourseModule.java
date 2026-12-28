@@ -29,6 +29,11 @@ public record CourseModule(CourseModuleId id, int position, String name, int cfu
         return new CourseModule(CourseModuleId.newId(), position, name, cfu, professorCode);
     }
 
+    /** The same module taught by another professor, or by nobody (null). */
+    CourseModule taughtBy(ProfessorCode newProfessor) {
+        return new CourseModule(id, position, name, cfu, newProfessor);
+    }
+
     public boolean isTaughtBy(ProfessorCode professor) {
         return professorCode != null && professorCode.equals(professor);
     }

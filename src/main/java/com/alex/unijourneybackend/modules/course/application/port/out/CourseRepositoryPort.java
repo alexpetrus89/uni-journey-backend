@@ -1,5 +1,7 @@
 package com.alex.unijourneybackend.modules.course.application.port.out;
 
+import java.util.Collection;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -27,6 +29,14 @@ public interface CourseRepositoryPort {
      * @return Optional containing the course if found
      */
     Optional<Course> findById(CourseId id);
+
+    /**
+     * Retrieves several courses with one query: for lists, where a {@link #findById} per row
+     * would send one query per course.
+     * @param ids the course ids
+     * @return the courses found, by id (missing ids are simply absent from the map)
+     */
+    Map<CourseId, Course> findAllByIds(Collection<CourseId> ids);
 
     /**
      * Retrieves a course by name and degree course id.

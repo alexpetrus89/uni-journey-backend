@@ -8,7 +8,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
@@ -50,7 +49,7 @@ public class BookletEntryViewAssembler {
 
     /** @param moduleResults the module results recorded in this entry (empty for a plain course) */
     public BookletEntryView assemble(Examination examination, Course course, Collection<ModuleResult> moduleResults) {
-        return build(examination, course, moduleResults.stream().filter(r -> r.isRecordedIn(examination)).toList(), new Lookups());
+        return build(examination, course, moduleResults.stream().filter(r -> r.isRecordedIn(examination)).toList(), new Lookups(List.of()));
     }
 
     public List<BookletEntryView> assembleAll(Collection<Examination> examinations) {
@@ -59,7 +58,7 @@ public class BookletEntryViewAssembler {
 
     /** @param moduleResults the student's module results: each recorded one goes under its entry */
     public List<BookletEntryView> assembleAll(Collection<Examination> examinations, Collection<ModuleResult> moduleResults) {
-        Lookups lookups = new Lookups();
+        Lookups lookups = new Lookups(examinations.stream().map(Examination::getCourseId).toList());
         Map<ExaminationId, List<ModuleResult>> byEntry = moduleResults.stream()
             .filter(r -> r.isRecorded())
             .collect(Collectors.groupingBy(r -> r.getExaminationId()));
@@ -74,10 +73,10 @@ public class BookletEntryViewAssembler {
      * modules passed in the latest academic year that has some, and the ones still missing.
      */
     public List<PartialExamView> partials(Collection<ModuleResult> moduleResults, LocalDate today) {
-        Lookups lookups = new Lookups();
         Map<CourseId, List<ModuleResult>> pendingByCourse = moduleResults.stream()
             .filter(r -> !r.isRecorded())
             .collect(Collectors.groupingBy(r -> r.getCourseId(), LinkedHashMap::new, Collectors.toList()));
+        Lookups lookups = new Lookups(pendingByCourse.keySet());
 
         return pendingByCourse.entrySet().stream()
             .map(entry -> {
@@ -93,7 +92,7 @@ public class BookletEntryViewAssembler {
 
     /** One integrated course in progress, in the academic year of its latest results. */
     public PartialExamView partial(Course course, IntegratedExamProgress progress, AcademicYear year, LocalDate today) {
-        return partial(course, progress, year, today, new Lookups());
+        return partial(course, progress, year, today, new Lookups(List.of()));
     }
 
     private PartialExamView partial(Course course, IntegratedExamProgress progress, AcademicYear year, LocalDate today, Lookups lookups) {
@@ -132,14 +131,18 @@ public class BookletEntryViewAssembler {
         return new BookletEntryView.ModuleEntry(r.getModuleNameSnapshot(), r.getCfu(), r.getGrade(), r.isWithHonors(), r.getDate());
     }
 
-    /** Per-response cache: each course and degree course is loaded once. */
+    /** What the entries of one response refer to: the courses are loaded with one query. */
     private final class Lookups {
-        private final Map<CourseId, Optional<Course>> courses = new HashMap<>();
+        private final Map<CourseId, Course> courses;
         private final Map<DegreeCourseId, String> degreeNames = new HashMap<>();
 
+        /** @param courseIds may hold nulls: a deleted course leaves only its name in the booklet */
+        Lookups(Collection<CourseId> courseIds) {
+            courses = coursePort.findAllByIds(courseIds.stream().filter(Objects::nonNull).toList());
+        }
+
         Course course(CourseId id) {
-            if (id == null) return null;   // a deleted course leaves only its name in the booklet
-            return courses.computeIfAbsent(id, coursePort::findById).orElse(null);
+            return id == null ? null : courses.get(id);
         }
 
         String degreeCourseName(DegreeCourseId id) {
