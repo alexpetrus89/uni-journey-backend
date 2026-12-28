@@ -8,11 +8,14 @@
 
     <property name="LOG_DIR" value="./logs"/>
 
-    <!-- %maskedMsg: the message with e-mails and tax codes masked (MaskingMessageConverter).
+    <!-- %maskedMsg: the message with e-mails and tax codes masked and no forged lines
+         (MaskingMessageConverter); %maskedEx: the same for the stack trace.
          The trace id right after the thread is parsed by Alloy and linked to Tempo by Grafana. -->
     <conversionRule conversionWord="maskedMsg"
                     class="com.alex.unijourneybackend.infrastructure.logging.MaskingMessageConverter"/>
-    <property name="LOG_PATTERN" value="%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] [%X{traceId:-}] %-5level %logger{36} - %maskedMsg%n"/>
+    <conversionRule conversionWord="maskedEx"
+                    class="com.alex.unijourneybackend.infrastructure.logging.MaskingThrowableConverter"/>
+    <property name="LOG_PATTERN" value="%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] [%X{traceId:-}] %-5level %logger{36} - %maskedMsg%n%maskedEx"/>
 
     <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
         <encoder>

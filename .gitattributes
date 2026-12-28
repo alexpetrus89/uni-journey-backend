@@ -4,6 +4,7 @@
 
 # Executed inside Linux containers or by the Linux CI runner
 mvnw          text eol=lf
+.githooks/*   text eol=lf
 *.sh          text eol=lf
 *.ctmpl       text eol=lf
 *.conf        text eol=lf
