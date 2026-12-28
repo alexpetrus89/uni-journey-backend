@@ -9,6 +9,7 @@
 set -eu
 
 INTERVAL="${OFFSITE_INTERVAL_SECONDS:-21600}"
+RETRY=600
 RETENTION="${OFFSITE_RETENTION_DAYS:-30}"
 SECRETS=/run/secrets/rclone/rclone.env
 MARKER=/tmp/last-success
@@ -45,16 +46,33 @@ round() {
     for kind in postgres vault; do
         rclone copy "/backups/$kind" "crypt:$kind" --stats-one-line --stats-log-level NOTICE
         rclone delete "crypt:$kind" --min-age "${RETENTION}d"
-        echo "offsite: $kind has $(rclone lsf "crypt:$kind" | wc -l) files off site"
+        # in a variable first: a pipe would hide the failure of rclone
+        files="$(rclone lsf "crypt:$kind")"
+        echo "offsite: $kind has $(printf '%s\n' "$files" | grep -c . || true) files off site"
     done
 }
 
+# Two traps of a plain `while backup; sleep "$INTERVAL"`:
+#   - sleep counts the time the machine is awake, so a suspended laptop delays the next run while the
+#     copies keep ageing: the due time is compared with the wall clock, every minute at most
+#   - `set -e` is off inside a function called by `if` or `||`, so a failed command would go on to the
+#     "done" line: the run gets a subshell of its own, outside any condition
+# A failed run is tried again after RETRY seconds, not after a whole interval.
+due=0
 while true; do
-    if round; then
-        touch "$MARKER"
-        echo "offsite: done"
-    else
-        echo "offsite: FAILED" >&2
+    if [ "$(date +%s)" -ge "$due" ]; then
+        set +e
+        ( set -e; round )
+        status=$?
+        set -e
+        if [ "$status" -eq 0 ]; then
+            touch "$MARKER"
+            echo "offsite: done"
+            due=$(( $(date +%s) + INTERVAL ))
+        else
+            echo "offsite: FAILED, next try in ${RETRY} seconds" >&2
+            due=$(( $(date +%s) + RETRY ))
+        fi
     fi
-    sleep "$INTERVAL"
+    sleep "$(( INTERVAL < 60 ? INTERVAL : 60 ))"
 done

@@ -244,6 +244,7 @@ Restore (replaces every secret, policy and AppRole with the snapshot's; needs a 
 
 ```powershell
 docker cp .\backups\vault\vault-20261215T020000Z.snap unijourney-vault:/tmp/restore.snap
+docker exec --user root unijourney-vault chown vault:vault /tmp/restore.snap   # Vault does not run as root
 $env:VAULT_TOKEN = '<root token>'
 docker exec -e VAULT_TOKEN unijourney-vault vault operator raft snapshot restore -force /tmp/restore.snap
 docker exec unijourney-vault rm /tmp/restore.snap

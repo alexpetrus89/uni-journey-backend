@@ -3,24 +3,6 @@
 # the day the acceptance ends: from then on the scan fails again and the reason must be checked anew.
 # Only fixable CRITICAL findings need an entry. Rules: README.md, "An image".
 vulnerabilities:
-  # --- hashicorp/vault:1.20: gone with the migration to 2.2 ---
-  - id: CVE-2025-68121
-    paths: ["bin/vault"]
-    statement: TLS session resumption with a configuration changed in between. Vault publishes no host port; it is reached only on the Docker network.
-    expired_at: 2027-01-31
-  - id: CVE-2026-33186
-    paths: ["bin/vault"]
-    statement: Bypass of gRPC rules that deny a path. Vault is a single node on the Docker network and no such rule is configured.
-    expired_at: 2027-01-31
-  - id: CVE-2026-33815
-    paths: ["bin/vault"]
-    statement: PostgreSQL client library. Vault connects only to this stack's own database.
-    expired_at: 2027-01-31
-  - id: CVE-2026-33816
-    paths: ["bin/vault"]
-    statement: PostgreSQL client library. Vault connects only to this stack's own database.
-    expired_at: 2027-01-31
-
   # --- gcr.io/cadvisor/cadvisor:v0.55.1, the latest release (2026-12-28) ---
   - id: CVE-2025-68121
     paths: ["usr/bin/cadvisor"]

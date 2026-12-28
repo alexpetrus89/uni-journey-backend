@@ -272,7 +272,7 @@ pgBackRest drops them to keep the database up, and the PITR chain is broken unti
 
 **Rule:** `uj-backup-failed`: a `backup: FAILED`, `pgbackrest: FAILED` or `offsite: FAILED` line from
 a backup container in the last 2 hours (warning). The jobs retry on their own (pgBackRest every
-hour, the others at their next round): the alert says one round was lost and why to look.
+hour, the others after 10 minutes): the alert says one round was lost and why to look.
 
 1. `docker logs <container> --since 3h | Select-String -Context 5,0 FAILED`: the error before the line.
 2. `pgbackrest: FAILED (... on repo2)` or `offsite: FAILED`: the off-site side. Is it up?

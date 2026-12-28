@@ -67,7 +67,7 @@ docker compose -f $composeFile stop vault-proxy vault
 Assert-LastExitCode "stop vault-proxy, vault"
 
 # Both volumes are handed to the image's `vault` user, then the copy runs as that user.
-docker compose -f $composeFile run --rm --no-deps `
+docker compose -f $composeFile run --rm --no-deps --user root `
     -v "${legacyVolume}:/vault/legacy-file" `
     --entrypoint sh vault -c `
     "chown -R vault:vault /vault/file /vault/legacy-file && exec su-exec vault vault operator migrate -config=/vault/config/migrate-file-to-raft.hcl"

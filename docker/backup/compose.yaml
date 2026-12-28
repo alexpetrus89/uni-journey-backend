@@ -16,7 +16,11 @@ x-logging: &logging
 
 services:
   offsite-secrets:
-    image: hashicorp/vault:1.20
+    image: hashicorp/vault:2.2.3
+    # the image's own user is `vault`; root only for the chown below
+    user: root
+    security_opt:
+      - no-new-privileges:true
     container_name: unijourney-offsite-secrets
     profiles: [offsite]
     mem_limit: 64m
