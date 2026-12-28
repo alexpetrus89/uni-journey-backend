@@ -18,8 +18,10 @@ import com.alex.unijourneybackend.common.application.token.OneTimeTokens;
 import com.alex.unijourneybackend.modules.registration.application.port.out.PendingRegistrationRepositoryPort;
 import com.alex.unijourneybackend.modules.registration.domain.model.PendingRegistration;
 import com.alex.unijourneybackend.modules.registration.domain.model.RegistrationData;
+import com.alex.unijourneybackend.modules.professor.application.api.ProfessorInvitations;
 import com.alex.unijourneybackend.modules.user.application.api.AccountDirectory;
 import com.alex.unijourneybackend.modules.user.application.api.AccountSummary;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
 
 /**
  * Registration with e-mail confirmation. The caller always gets the same answer; what happens is
@@ -32,6 +34,8 @@ import com.alex.unijourneybackend.modules.user.application.api.AccountSummary;
  *   <li>otherwise the request waits in {@code auth.pending_registrations} and the address gets the
  *       activation link, where the password is chosen.</li>
  * </ul>
+ * A professor's invitation code is checked first, whatever is registered: a wrong code is the only
+ * refusal the caller sees, and it says nothing about the existing accounts.
  * So the public endpoint no longer tells anyone whether a tax code or an e-mail is registered.
  */
 @Service
@@ -46,6 +50,7 @@ public class RequestRegistrationHandler implements CommandHandler<RequestRegistr
 
     private final PendingRegistrationRepositoryPort port;
     private final AccountDirectory accounts;
+    private final ProfessorInvitations invitations;
     private final EmailSenderPort email;
     private final Clock clock;
     private final String frontendBaseUrl;
@@ -54,6 +59,7 @@ public class RequestRegistrationHandler implements CommandHandler<RequestRegistr
     public RequestRegistrationHandler(
         PendingRegistrationRepositoryPort port,
         AccountDirectory accounts,
+        ProfessorInvitations invitations,
         EmailSenderPort email,
         Clock clock,
         @Value("${app.frontend.base-url}") String frontendBaseUrl,
@@ -61,6 +67,7 @@ public class RequestRegistrationHandler implements CommandHandler<RequestRegistr
     ) {
         this.port = port;
         this.accounts = accounts;
+        this.invitations = invitations;
         this.email = email;
         this.clock = clock;
         this.frontendBaseUrl = frontendBaseUrl;
@@ -71,6 +78,8 @@ public class RequestRegistrationHandler implements CommandHandler<RequestRegistr
     @Transactional
     public Void handle(RequestRegistrationCommand command) {
         RegistrationData data = Objects.requireNonNull(command.data(), "data must not be null");
+        if (data.role() == RoleType.PROFESSOR)
+            invitations.requireRedeemable(data.invitationCode(), data.username());
 
         if (accounts.findByUsername(data.username()).isPresent()) {
             log.info("Registration request for an e-mail that already has an account");

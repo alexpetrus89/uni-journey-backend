@@ -12,6 +12,8 @@ import jakarta.persistence.LockModeType;
 
 public interface ProfessorInvitationJpaRepository extends JpaRepository<ProfessorInvitationJpaEntity, UUID> {
 
+    Optional<ProfessorInvitationJpaEntity> findByCodeHash(String codeHash);
+
     /** SELECT ... FOR UPDATE: serializza i tentativi concorrenti di usare lo stesso codice. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select i from ProfessorInvitationJpaEntity i where i.codeHash = :codeHash")

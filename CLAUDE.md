@@ -259,7 +259,10 @@ degree courses on the Politecnico di Bari 2025/26 plans (one curriculum each).
   always answers 202 with the same body and stores a pending request (`auth.pending_registrations`,
   V18, token SHA-256, 24h, purged hourly) without password; an address or tax code that already has
   an account gets a notice e-mail instead, so the endpoint reveals nothing. `POST
-  /api/v1/registration/activation` (token + password) runs the student/professor use case.
+  /api/v1/registration/activation` (token + password) runs the student/professor use case. A professor's
+  invitation code is checked already at the request (`ProfessorInvitations.requireRedeemable`, before any
+  account look-up: 400 `INVALID_INVITATION`) and again, under a lock, at the activation that consumes it.
+  Issuing an invitation e-mails the code to the professor with a link that fills it in (`?invitation=`).
 - E-mails: Thymeleaf templates, never text in Java. `templates/mail/html/<name>.html` (shared
   `html/layout.html`: layout + button fragment, inline styles) and `templates/mail/text/<name>.txt`,
   sent together as multipart/alternative; every sentence and subject is in `mail/messages.properties`
