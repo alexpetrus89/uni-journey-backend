@@ -114,9 +114,28 @@ groups:
   - record: slo:burn_rate:6h
     expr: slo:error_ratio:6h / on (slo) (1 - slo:objective:ratio)
 
+  # --- alerts (Grafana only reads these: the conditions stay here, where promtool can test them) ---
+  # 1 = firing. The long window says that the problem matters, the short one that it is not over. Under
+  # 50 requests in the long window one unlucky request would be enough, so nothing fires.
+
+  # The budget would be gone in two days (14.4) or five (6): act now
+  - record: slo:fast_burn:bool
+    expr: >-
+      (
+        (slo:burn_rate:1h > 14.4 and on (slo) slo:burn_rate:5m > 14.4 unless on (slo) slo:events:increase1h < 50)
+        or on (slo)
+        (slo:burn_rate:6h > 6 and on (slo) slo:burn_rate:30m > 6 unless on (slo) slo:events:increase6h < 50)
+      ) > bool 0
+      or on (slo) 0 * slo:objective:ratio
+  # At this pace the objective will be missed: look into it in working hours
+  - record: slo:slow_burn:bool
+    expr: >-
+      (slo:burn_rate:3d > 1 and on (slo) slo:burn_rate:6h > 1 unless on (slo) slo:events:increase3d < 50) > bool 0
+      or on (slo) 0 * slo:objective:ratio
+
 # long windows: they move slowly and read a lot of history
 - name: slo-long-windows
-  interval: 5m
+  interval: 2m   # below the 5 minutes after which Prometheus forgets a sample
   rules:
   - record: slo:events:increase3d
     expr: sum by (slo) (increase(slo:events:count[3d]))
