@@ -11,7 +11,7 @@ services:
   # (secret/uni-journey/postgres-admin, AppRole postgres-bootstrap) into the postgres_secrets
   # volume and exits. Nothing is written on the host.
   postgres-secrets:
-    image: hashicorp/vault:1.20
+    image: hashicorp/vault:2.1
     container_name: unijourney-postgres-secrets
     mem_limit: 64m
     logging: *logging
