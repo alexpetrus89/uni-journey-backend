@@ -1,0 +1,128 @@
+# promtool unit tests of slo.yml (how to run them: the header of that file). Each group feeds the rules
+# invented series and checks the figures; samples are 1 minute apart.
+rule_files:
+- slo.yml
+
+evaluation_interval: 1m
+
+tests:
+- name: an error in a series that did not exist before is counted
+  interval: 1m
+  input_series:
+  - series: 'http_server_requests_seconds_count{job="spring-boot-actuator", instance="b", uri="/api/v1/study-plan", method="GET", status="200"}'
+    values: '0+10x60'
+  # born at minute 30 with the value 6, as Prometheus sees a first burst of errors; no uri: Redis is down
+  - series: 'http_server_requests_seconds_count{job="spring-boot-actuator", instance="b", uri="UNKNOWN", method="GET", status="500"}'
+    values: '_x29 6x30'
+  promql_expr_test:
+  - expr: round(slo:error_ratio:1h{slo="correctness"}, 0.0001)
+    eval_time: 60m
+    exp_samples:
+    - labels: '{slo="correctness"}'
+      value: 0.0099   # 6 / 606
+  - expr: round(slo:burn_rate:1h{slo="correctness"}, 0.01)
+    eval_time: 60m
+    exp_samples:
+    - labels: '{slo="correctness"}'
+      value: 1.98
+  - expr: slo:error_ratio:5m{slo="correctness"}
+    eval_time: 60m
+    exp_samples:
+    - labels: 'slo:error_ratio:5m{slo="correctness"}'
+      value: 0
+
+- name: without requests there is no figure, neither good nor bad
+  interval: 1m
+  input_series:
+  - series: 'http_server_requests_seconds_count{job="spring-boot-actuator", instance="b", uri="/api/v1/study-plan", method="GET", status="200"}'
+    values: '100x60'
+  promql_expr_test:
+  - expr: slo:error_ratio:1h{slo="correctness"}
+    eval_time: 60m
+    exp_samples: []
+  - expr: slo:events:increase1h{slo="correctness"}
+    eval_time: 60m
+    exp_samples:
+    - labels: 'slo:events:increase1h{slo="correctness"}'
+      value: 0
+
+- name: a restart of the backend neither invents nor hides errors
+  interval: 1m
+  input_series:
+  # 10 requests a minute; at minute 30 the process stops for 2 minutes and counts from zero again
+  - series: 'http_server_requests_seconds_count{job="spring-boot-actuator", instance="b", uri="/api/v1/study-plan", method="GET", status="200"}'
+    values: '1000+10x29 stale _ 0+10x28'
+  - series: 'http_server_requests_seconds_count{job="spring-boot-actuator", instance="b", uri="/api/v1/study-plan", method="GET", status="500"}'
+    values: '50x29 stale _x15 3x14'
+  promql_expr_test:
+  - expr: round(slo:error_ratio:1h{slo="correctness"}, 0.001)
+    eval_time: 60m
+    exp_samples:
+    - labels: '{slo="correctness"}'
+      value: 0.005   # 3 new errors in about 570 requests: the 50 of before belong to an earlier hour
+
+- name: latency counts the requests over the threshold, and leaves failed ones out
+  interval: 1m
+  input_series:
+  - series: 'http_server_requests_seconds_count{job="spring-boot-actuator", instance="b", uri="/api/v1/study-plan", method="GET", status="200"}'
+    values: '0+10x60'
+  - series: 'http_server_requests_seconds_bucket{job="spring-boot-actuator", instance="b", uri="/api/v1/study-plan", method="GET", status="200", le="0.3"}'
+    values: '0+8x60'
+  - series: 'http_server_requests_seconds_count{job="spring-boot-actuator", instance="b", uri="/api/v1/study-plan", method="GET", status="500"}'
+    values: '0+10x60'
+  - series: 'http_server_requests_seconds_bucket{job="spring-boot-actuator", instance="b", uri="/api/v1/study-plan", method="GET", status="500", le="0.3"}'
+    values: '0+10x60'
+  - series: 'http_server_requests_seconds_count{job="spring-boot-actuator", instance="b", uri="/api/v1/auth/login", method="POST", status="200"}'
+    values: '0+20x60'
+  - series: 'http_server_requests_seconds_bucket{job="spring-boot-actuator", instance="b", uri="/api/v1/auth/login", method="POST", status="200", le="1.0"}'
+    values: '0+19x60'
+  promql_expr_test:
+  - expr: round(slo:error_ratio:1h{slo=~"latency-.*"}, 0.0001)
+    eval_time: 60m
+    exp_samples:
+    - labels: '{slo="latency-read"}'
+      value: 0.2
+    - labels: '{slo="latency-write"}'
+      value: 0.05
+
+- name: the probe, documents and WebSocket are not user requests
+  interval: 1m
+  input_series:
+  - series: 'http_server_requests_seconds_count{job="spring-boot-actuator", instance="b", uri="/api/v1/degree-course/catalog", method="GET", status="500"}'
+    values: '0+4x60'
+  - series: 'http_server_requests_seconds_count{job="spring-boot-actuator", instance="b", uri="/api/v1/student/careers/{register}/documents/{type}", method="GET", status="200"}'
+    values: '0+4x60'
+  - series: 'http_server_requests_seconds_count{job="spring-boot-actuator", instance="b", uri="/api/v1/ws/**", method="GET", status="200"}'
+    values: '0+4x60'
+  promql_expr_test:
+  - expr: slo:events:count
+    eval_time: 60m
+    exp_samples: []
+
+- name: availability and freshness measure time, and the budget goes negative when the objective is missed
+  interval: 1m
+  input_series:
+  - series: 'probe_success{job="edge-availability", instance="edge"}'
+    values: '1x53 0x5'       # 6 of 60 minutes unreachable
+  - series: 'unijourney_outbox_oldest_unsent_age_seconds{job="spring-boot-actuator", instance="b"}'
+    values: '0x60'
+  promql_expr_test:
+  - expr: round(slo:error_ratio:1h, 0.01)
+    eval_time: 59m
+    exp_samples:
+    - labels: '{slo="availability"}'
+      value: 0.1
+    - labels: '{slo="freshness"}'
+      value: 0
+  - expr: round(slo:burn_rate:1h{slo="availability"}, 1)
+    eval_time: 59m
+    exp_samples:
+    - labels: '{slo="availability"}'
+      value: 20
+  - expr: slo:error_budget_remaining:ratio28d < bool 0
+    eval_time: 60m
+    exp_samples:
+    - labels: '{slo="availability"}'
+      value: 1
+    - labels: '{slo="freshness"}'
+      value: 0
