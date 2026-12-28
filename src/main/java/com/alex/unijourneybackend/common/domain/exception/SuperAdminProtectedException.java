@@ -8,4 +8,6 @@ public class SuperAdminProtectedException extends UniJourneyException {
     public SuperAdminProtectedException() {
         super(ErrorCode.SUPER_ADMIN_PROTECTED, ErrorCode.SUPER_ADMIN_PROTECTED.title());
     }
+
+
 }

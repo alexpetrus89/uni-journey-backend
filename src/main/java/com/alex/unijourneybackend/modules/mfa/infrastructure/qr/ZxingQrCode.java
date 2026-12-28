@@ -37,4 +37,6 @@ public class ZxingQrCode implements QrCodePort {
             throw new IllegalStateException("The QR code could not be drawn", e);
         }
     }
+
+
 }

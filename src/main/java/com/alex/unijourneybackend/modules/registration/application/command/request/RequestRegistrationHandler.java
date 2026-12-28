@@ -37,8 +37,6 @@ import com.alex.unijourneybackend.modules.user.application.api.AccountSummary;
 @Service
 public class RequestRegistrationHandler implements CommandHandler<RequestRegistrationCommand, Void> {
 
-    static final String ACTIVATION_PATH = "/activate-account?token=";
-
     /** E-mail templates (templates/mail/{html,text}/<name>); wording in mail/messages.properties. */
     static final String ACTIVATION_TEMPLATE = "registration-activation";
     static final String ALREADY_REGISTERED_TEMPLATE = "registration-already-registered";
@@ -51,19 +49,22 @@ public class RequestRegistrationHandler implements CommandHandler<RequestRegistr
     private final EmailSenderPort email;
     private final Clock clock;
     private final String frontendBaseUrl;
+    private final String activationPath;
 
     public RequestRegistrationHandler(
         PendingRegistrationRepositoryPort port,
         AccountDirectory accounts,
         EmailSenderPort email,
         Clock clock,
-        @Value("${app.frontend.base-url}") String frontendBaseUrl
+        @Value("${app.frontend.base-url}") String frontendBaseUrl,
+        @Value("${app.frontend.activation-path}") String activationPath
     ) {
         this.port = port;
         this.accounts = accounts;
         this.email = email;
         this.clock = clock;
         this.frontendBaseUrl = frontendBaseUrl;
+        this.activationPath = activationPath;
     }
 
     @Override
@@ -89,9 +90,11 @@ public class RequestRegistrationHandler implements CommandHandler<RequestRegistr
         port.save(PendingRegistration.create(OneTimeTokens.hash(token), data, clock.instant()));
         email.send(EmailMessage.of(data.username(), ACTIVATION_TEMPLATE, Map.of(
             "firstName", data.firstName(),
-            "link", frontendBaseUrl + ACTIVATION_PATH + token,
+            "link", frontendBaseUrl + activationPath + "?token=" + token,
             "hours", PendingRegistration.VALIDITY.toHours())));
         log.info("Registration request waiting for confirmation: role={}", data.role());
         return null;
     }
+
+
 }

@@ -7,6 +7,12 @@
       "defaultValue": "https://localhost"
     },
     {
+      "name": "app.frontend.activation-path",
+      "type": "java.lang.String",
+      "description": "Path of the frontend page that activates an account, appended to app.frontend.base-url in the registration e-mail; the token is added as ?token=.",
+      "defaultValue": "/activate-account"
+    },
+    {
       "name": "app.frontend.allowed-origins",
       "type": "java.lang.String",
       "description": "Comma-separated browser origins trusted by the REST API (CORS). Same-origin requests through nginx need no entry.",
@@ -165,6 +171,21 @@
       "type": "java.time.Duration",
       "description": "Validity of a professor invitation code.",
       "defaultValue": "7d"
+    },
+    {
+      "name": "app.mfa.passkeys.relying-party-id",
+      "type": "java.lang.String",
+      "description": "A description for 'app.mfa.passkeys.relying-party-id'"
+    },
+    {
+      "name": "app.mfa.passkeys.allowed-origins",
+      "type": "java.lang.String",
+      "description": "A description for 'app.mfa.passkeys.allowed-origins'"
+    },
+    {
+      "name": "app.mfa.passkeys.allowed-origins",
+      "type": "java.lang.String",
+      "description": "A description for 'app.mfa.passkeys.allowed-origins'"
     }
   ],
   "hints": [{

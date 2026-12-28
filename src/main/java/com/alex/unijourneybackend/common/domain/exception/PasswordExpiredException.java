@@ -12,4 +12,6 @@ public class PasswordExpiredException extends UniJourneyException {
     public PasswordExpiredException(Throwable cause) {
         super(ErrorCode.PASSWORD_EXPIRED, ErrorCode.PASSWORD_EXPIRED.title(), cause);
     }
+
+
 }

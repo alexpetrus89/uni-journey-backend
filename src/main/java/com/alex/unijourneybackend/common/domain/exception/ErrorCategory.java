@@ -11,11 +11,15 @@ public enum ErrorCategory {
     VALIDATION(true),
     /** Input valido ma vietato da una regola di business. */
     BUSINESS_RULE(true),
+    /** Utente non autenticato. */
     UNAUTHENTICATED(false),
+    /** Accesso vietato. */
     FORBIDDEN(false),
+    /** Risorsa non trovata. */
     NOT_FOUND(true),
     /** Conflitto con lo stato corrente (duplicati, transizioni non ammesse). */
     CONFLICT(true),
+    /** Limite di frequenza superato. */
     RATE_LIMITED(true),
     /** Errore a livello di protocollo HTTP (metodo, media type...): lo status lo decide l'eccezione. */
     PROTOCOL(true),
@@ -23,6 +27,7 @@ public enum ErrorCategory {
     UPSTREAM(false),
     /** Risorsa interna temporaneamente non disponibile (DB, broker). */
     UNAVAILABLE(false),
+    /** Errore interno del server. */
     INTERNAL(false);
 
     private final boolean exposeDetail;

@@ -41,4 +41,7 @@ public record AcademicYear(int startYear) implements Comparable<AcademicYear> {
 
     @Override
     public String toString() { return startYear + "/" + (startYear + 1); }
+
+
 }
+

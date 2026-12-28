@@ -18,7 +18,7 @@ public final class OneTimeTokens {
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final int TOKEN_BYTES = 32;
 
-    private OneTimeTokens() { }
+    private OneTimeTokens() {}
 
     /** A new token, URL safe (base64url without padding, 43 characters). */
     public static String newToken() {
@@ -37,4 +37,6 @@ public final class OneTimeTokens {
             throw new IllegalStateException("SHA-256 is not available", e);   // every JVM must provide it
         }
     }
+
+
 }

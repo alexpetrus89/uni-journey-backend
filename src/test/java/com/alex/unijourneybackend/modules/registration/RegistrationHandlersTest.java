@@ -48,7 +48,7 @@ class RegistrationHandlersTest {
     private final PendingRegistrationRepositoryPort port = mock(PendingRegistrationRepositoryPort.class);
     private final AccountDirectory accounts = mock(AccountDirectory.class);
     private final EmailSenderPort email = mock(EmailSenderPort.class);
-    private final RequestRegistrationHandler request = new RequestRegistrationHandler(port, accounts, email, CLOCK, BASE_URL);
+    private final RequestRegistrationHandler request = new RequestRegistrationHandler(port, accounts, email, CLOCK, BASE_URL, "/activate-account");
 
     private static final RegistrationData DATA = new RegistrationData("mario.rossi@example.com", "Mario", "Rossi",
         LocalDate.of(1980, 5, 15), "RSSMRA80E15H501Z", "Via Roma 1", "Milano", "IT", "20121", "+39021234567",
