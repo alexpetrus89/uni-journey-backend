@@ -137,6 +137,21 @@ class FlywaySchemaIntegrationTest {
             """)).as("open appeals to book").isPositive();
     }
 
+    /** V1020: the first career closed, the second with every course of its plan in the booklet. */
+    @Test
+    void aSeededStudentIsOneStepFromTheSecondDegree() {
+        assertThat(scalar("select count(*) from people.students where register = '100014' and status = 'GRADUATED' and not is_current"))
+            .as("bachelor completed").isEqualTo(1);
+        assertThat(scalar("select count(*) from people.students where register = '100015' and status = 'ACTIVE' and is_current"))
+            .as("master in progress").isEqualTo(1);
+        assertThat(scalar("""
+            select count(*) from people.students s
+            join study.study_plan_courses p on p.study_plan_id = s.study_plan_id
+            where s.register in ('100014', '100015')
+              and not exists (select 1 from academic.examinations e where e.register = s.register and e.course_id = p.course_id)
+            """)).as("plan courses missing from the booklets").isZero();
+    }
+
     @Test
     void auditRecordsCannotBeChanged() {
         insertAuditRecord("now()");
