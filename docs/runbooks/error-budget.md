@@ -17,8 +17,8 @@ The **error budget** is what the promise allows to go wrong: 0.5% of the request
 
 Where the thresholds come from: 300 ms and 1 s are what a person perceives as quick and as acceptable. The
 load tests of December 2026 (GitHub runners, 2 CPUs for the backend) confirm that they are within reach: at
-50 requests/s, the expected peak, 95% of the reads end within 10 ms and of the writes within 80 ms, and the
-objectives hold up to 300 requests/s. They are not lowered to match: a slower machine, or a page with more data,
+50 requests/s, the expected peak, 95% of the reads end within 15 ms and of the writes within 90 ms, and the
+objectives hold up to 200-300 requests/s, depending on the runner. They are not lowered to match: a slower machine, or a page with more data,
 would then raise alarms that no user notices.
 
 ## Policy

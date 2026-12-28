@@ -53,10 +53,13 @@ One run on a shared runner is not enough: run it three times and take the median
 queries that cost the database most, with the number of calls: a query called many more times than there
 were requests is one query per row, and belongs in a single one.
 
-| Measured in December 2026, median of three | Requests/s | What gives in first |
+| Measured in December 2026 | Requests/s | What gives in first |
 |---|---|---|
-| Before | 150 | Postgres CPU: one query for each course and professor, no index by register |
-| After | 300 | Backend CPU: about 6 ms for each request, 2 CPUs |
+| Before | 150, 150, 250 | Postgres CPU: one query for each course and professor, no index by register |
+| After | 300, 250, 300, 200 | Backend CPU: 6 to 9 ms for each request, 2 CPUs |
+
+The runners differ in speed: in the run that stopped at 200 every request cost 40% more CPU, in Postgres too.
+Compare the CPU at 50 and 100 requests/s before blaming the code.
 
 Beyond the capacity the throughput falls instead of levelling off: at 600 requests/s about 180 are answered
 and a third of them with a 503, after waiting 5 seconds for a database connection.
