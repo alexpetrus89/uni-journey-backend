@@ -15,6 +15,8 @@ services:
     extends: { file: ../security/zap/compose.yaml, service: postgres }
     cpus: 1
     mem_limit: 512m
+    # which queries cost most (the script saves them)
+    command: [postgres, -c, shared_preload_libraries=pg_stat_statements]
     # fsync stays on: a booking waits for the disk here as it does in production
     shm_size: 128m
 
@@ -55,14 +57,25 @@ services:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - tls:/etc/prometheus/tls:ro
 
-  # run once by the script
+  # the real edge proxy, for the classroom scenario only: everyone behind one address
+  edge:
+    extends: { file: ../security/zap/compose.yaml, service: edge }
+    profiles: [edge]
+    cpus: 0.25
+    environment:
+      # no pages in these tests: any server that exists
+      FRONTEND_UPSTREAM: backend:8081
+    depends_on: !override
+      backend:
+        condition: service_healthy
+
+  # started once by the script, which reads its CPU figures while it runs
   k6:
     image: grafana/k6:2.4.0@sha256:d41bb79cd8de5a7ad619b53570e3712633e8bff0937010a5c6c57a4747e7a276
     profiles: [run]
-    cpus: 0.75
-    mem_limit: 1g
-    # its own CPU figures too: a generator short of CPU measures itself
-    entrypoint: ["sh", "-c", "k6 run --quiet --no-usage-report /scripts/student-journey.js; code=$$?; cat /sys/fs/cgroup/cpu.stat > /results/k6-cpu.stat 2>/dev/null; exit $$code"]
+    cpus: 1
+    mem_limit: 3g
+    command: [run, --quiet, --no-usage-report, /scripts/student-journey.js]
     environment:
       SCENARIO: ${LOAD_SCENARIO:-smoke}
     volumes:
