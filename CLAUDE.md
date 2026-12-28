@@ -351,7 +351,10 @@ degree courses on the Politecnico di Bari 2025/26 plans (one curriculum each).
   `docker/nginx/templates/upstreams.conf.template` (`BACKEND_UPSTREAM`, `FRONTEND_UPSTREAM`), its HSTS policy from
   `hsts.conf.template` (`NGINX_HSTS`: 5 minutes locally, 2 years in production). blackbox_exporter
   probes every TLS endpoint (`blackbox.yml`, job `tls-certificates`, alert `uj-tls-expiry` at 21
-  days). Alert e-mails: contact point and policy in `grafana-notifications.yml`, Grafana SMTP
+  days) and, for availability as a user sees it, a public API page through nginx (job `edge-availability`).
+  Latency objectives need a histogram bucket at each threshold:
+  `management.metrics.distribution.slo.http.server.requests`. Prometheus keeps 35 days, at most 4 GB.
+  Alert e-mails: contact point and policy in `grafana-notifications.yml`, Grafana SMTP
   to Mailpit (`GRAFANA_SMTP_HOST`, `GRAFANA_ALERT_EMAIL`); `uj-disk-space` warns at 85% of a host disk. Production HTTPS (ACME, HSTS/preload, CAA, go-live checklist): `docs/https.md`.
   Backups (`docs/runbooks/backup-and-restore.md`): Postgres archives every WAL segment with
   pgBackRest (`archive_mode=on`, `archive_timeout=300`: RPO 5 min) into the volume

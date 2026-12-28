@@ -77,6 +77,24 @@ scrape_configs:
   - target_label: __address__
     replacement: blackbox:9115
 
+# Availability as a user sees it: every 15 s blackbox asks nginx for a public page of the API that
+# nginx forwards to the backend (module http_edge). probe_success is 0 also when the backend is down or
+# unreachable, which the backend's own metrics can never say. These requests are counted in
+# http_server_requests_seconds like any other: leave this uri out of figures about real users.
+- job_name: edge-availability
+  metrics_path: /probe
+  params:
+    module: [ http_edge ]
+  static_configs:
+  - targets: [ 'https://nginx/api/v1/degree-course/catalog' ]
+  relabel_configs:
+  - source_labels: [ __address__ ]
+    target_label: __param_target
+  - target_label: instance
+    replacement: edge
+  - target_label: __address__
+    replacement: blackbox:9115
+
 # The observability stack watches itself too: a silent Loki, Alloy or Tempo would otherwise
 # look like "no errors" on the dashboards. Alerts: grafana-alerting.yml (uj-observability-*).
 - job_name: prometheus
@@ -99,3 +117,9 @@ scrape_configs:
   metrics_path: /observability/grafana/metrics   # serve_from_sub_path: /metrics redirects there
   static_configs:
   - targets: [ 'grafana:3000' ]
+  # Grafana publishes about 3,500 series, more than any other target, and only "up" is used here: with
+  # 35 days of history they would take a quarter of the disk space. Its alerting metrics are kept.
+  metric_relabel_configs:
+  - source_labels: [ __name__ ]
+    regex: grafana_alerting_.+
+    action: keep
