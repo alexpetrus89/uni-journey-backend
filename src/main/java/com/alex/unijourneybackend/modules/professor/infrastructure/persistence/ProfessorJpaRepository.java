@@ -1,5 +1,7 @@
 package com.alex.unijourneybackend.modules.professor.infrastructure.persistence;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -13,6 +15,8 @@ public interface ProfessorJpaRepository
 
 
     Optional<ProfessorJpaEntity> findByProfessorCode_Value(String value);
+
+    List<ProfessorJpaEntity> findByProfessorCode_ValueIn(Collection<String> values);
 
     /** Professor codes stay unique among removed profiles too (courses and appeals reference them). */
     @Query(value = "select count(*) > 0 from people.professors where professor_code = :code", nativeQuery = true)

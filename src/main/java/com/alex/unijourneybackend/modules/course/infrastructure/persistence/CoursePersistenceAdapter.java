@@ -1,6 +1,8 @@
 package com.alex.unijourneybackend.modules.course.infrastructure.persistence;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -50,6 +52,16 @@ public class CoursePersistenceAdapter implements CourseRepositoryPort {
     public Optional<Course> findById(CourseId id) {
         return DataAccessGuard.call(FIND_ERROR,
             () -> repository.findById(new CourseIdEmbeddable(id.id())).map(mapper::toDomain));
+    }
+
+    @Override
+    public Map<CourseId, Course> findAllByIds(Collection<CourseId> ids) {
+        if (ids.isEmpty()) return Map.of();
+        return DataAccessGuard.call(FIND_ERROR, () -> repository
+            .findAllById(ids.stream().distinct().map(id -> new CourseIdEmbeddable(id.id())).toList())
+            .stream()
+            .map(mapper::toDomain)
+            .collect(Collectors.toMap(Course::getId, course -> course)));
     }
 
     @Override

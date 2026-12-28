@@ -1,5 +1,7 @@
 package com.alex.unijourneybackend.modules.professor.application.port.out;
 
+import java.util.Collection;
+import java.util.Map;
 import java.util.Optional;
 
 
@@ -32,6 +34,13 @@ public interface ProfessorRepositoryPort {
      * @return The professor.
      */
     Optional<Professor> findByProfessorCode(ProfessorCode code);
+
+    /**
+     * Retrieves several professors with one query.
+     * @param codes The professor codes.
+     * @return The professors found, by code (missing codes are simply absent from the map).
+     */
+    Map<ProfessorCode, Professor> findAllByProfessorCodes(Collection<ProfessorCode> codes);
 
     /**
      * Retrieves the professor profile of the account with this username (the authenticated principal name).

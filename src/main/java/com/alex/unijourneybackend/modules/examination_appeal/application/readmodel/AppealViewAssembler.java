@@ -20,6 +20,7 @@ import com.alex.unijourneybackend.modules.degree_course.application.port.out.Deg
 import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.DegreeCourseId;
 import com.alex.unijourneybackend.modules.examination_appeal.domain.model.ExaminationAppeal;
 import com.alex.unijourneybackend.modules.professor.application.port.out.ProfessorRepositoryPort;
+import com.alex.unijourneybackend.modules.professor.domain.model.Professor;
 import com.alex.unijourneybackend.modules.professor.domain.valueobject.ProfessorCode;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
@@ -29,8 +30,8 @@ import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
 
 /**
- * Builds {@link AppealView}s: course, degree course and professor names are looked up once per
- * response, and the allowed actions are derived from the domain rules for the given viewer.
+ * Builds {@link AppealView}s: courses, professors and degree courses are looked up with one
+ * query each per response, however many the appeals, and the allowed actions are derived from the domain rules for the given viewer.
  */
 @Component
 public class AppealViewAssembler {
@@ -58,7 +59,7 @@ public class AppealViewAssembler {
     /** Appeals as seen by a student: book / cancel-booking according to dates and bookings. */
     public List<AppealView> forStudent(Collection<ExaminationAppeal> appeals, Register student, LocalDate today) {
         Objects.requireNonNull(student, "student must not be null");
-        Lookups lookups = new Lookups();
+        Lookups lookups = new Lookups(appeals);
         return appeals
             .stream()
             .map(a -> build(a, lookups, List.of(), studentActions(a, student, today)))
@@ -71,7 +72,7 @@ public class AppealViewAssembler {
 
     /** Appeals as seen by the professor who manages them: booked students, delete / record outcomes. */
     public List<AppealView> forProfessor(Collection<ExaminationAppeal> appeals, LocalDate today) {
-        Lookups lookups = new Lookups();
+        Lookups lookups = new Lookups(appeals);
         Map<Register, AccountSummary> students = studentsOf(appeals);
         return appeals
             .stream()
@@ -85,7 +86,7 @@ public class AppealViewAssembler {
 
     /** Appeals embedded in another resource (e.g. an outcome): data only, no actions. */
     public List<AppealView> plain(Collection<ExaminationAppeal> appeals) {
-        Lookups lookups = new Lookups();
+        Lookups lookups = new Lookups(appeals);
         return appeals.stream().map(a -> build(a, lookups, List.of(), Set.of())).toList();
     }
 
@@ -151,17 +152,32 @@ public class AppealViewAssembler {
             .toList();
     }
 
-    /** Per-response cache: each course, degree course or professor is loaded once. */
+    /** What the appeals of one response refer to, loaded in blocks: a query per appeal would make long lists slow. */
     private final class Lookups {
-        private final Map<CourseId, Course> courses = new HashMap<>();
-        private final Map<DegreeCourseId, String> degreeNames = new HashMap<>();
-        private final Map<ProfessorCode, String> professorNames = new HashMap<>();
+        private final Map<CourseId, Course> courses;
+        private final Map<ProfessorCode, String> professorNames;
+        private final Map<DegreeCourseId, String> degreeNames = new HashMap<>();   // few: usually the student's only
+
+        Lookups(Collection<ExaminationAppeal> appeals) {
+            courses = coursePort.findAllByIds(appeals.stream().map(ExaminationAppeal::getCourseId).collect(Collectors.toSet()));
+            professorNames = namesOf(appeals.stream().map(ExaminationAppeal::getProfessorCode).collect(Collectors.toSet()));
+        }
+
+        private Map<ProfessorCode, String> namesOf(Set<ProfessorCode> codes) {
+            Map<ProfessorCode, Professor> professors = professorPort.findAllByProfessorCodes(codes);
+            Map<UserId, AccountSummary> byId = accounts.findAllById(professors.values().stream().map(Professor::getId).toList());
+            Map<ProfessorCode, String> names = new HashMap<>();
+            professors.forEach((code, professor) -> {
+                AccountSummary account = byId.get(professor.getId());
+                if (account != null) names.put(code, account.firstName() + " " + account.lastName());
+            });
+            return names;
+        }
 
         Course course(CourseId id) {
-            return courses
-                .computeIfAbsent(id, i -> coursePort
-                    .findById(Objects.requireNonNull(i, "Id cannot be null"))
-                    .orElseThrow(() -> new IllegalStateException("Course not found: " + i)));
+            Course course = courses.get(id);
+            if (course == null) throw new IllegalStateException("Course not found: " + id);
+            return course;
         }
 
         String degreeCourseName(DegreeCourseId id) {
@@ -172,14 +188,8 @@ public class AppealViewAssembler {
                     .orElse(null));
         }
 
-        String professorFullName(ProfessorCode code) {
-            return professorNames
-                .computeIfAbsent(code, c -> professorPort
-                    .findByProfessorCode(Objects.requireNonNull(c, "Professor code cannot be null"))
-                    .flatMap(p -> accounts.findById(p.getId()))
-                    .map(a -> a.firstName() + " " + a.lastName())
-                    .orElse(null));
-        }
+        /** Null when the professor's profile or account no longer exists. */
+        String professorFullName(ProfessorCode code) { return professorNames.get(code); }
     }
 
 
