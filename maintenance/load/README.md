@@ -80,6 +80,11 @@ What limits the system, in the lower rows:
 - *held back* close to 100% for a container: its CPU quota is the limit. If it is k6, the test is not valid.
 - *Requests waiting for a connection* above 0 with all the connections in use: the pool is the limit, or
   the queries keep connections too long.
+- *Heap that stays in use* climbing during `endurance`: a leak, or only garbage in the old generation, which
+  is collected when it fills up. To tell them apart add `-XX:+PrintClassHistogram` to `JAVA_TOOL_OPTIONS`, run with
+  `-Keep` and send `docker kill -s QUIT <backend>` at the start and at the end: each one forces a full collection and
+  prints what is really alive. In December 2026 the hour went from 96 to 130 MB, but after a full collection
+  the live objects were 99 MB before 37,000 requests and 95 MB after them: no leak.
 - *Garbage collector pauses* above a few percent: the heap is too small.
 - *Bookings refused for a concurrent one*: two students booked the same appeal at the same moment and
   one of them saw an error. It breaks no objective, because it is not a server error.
