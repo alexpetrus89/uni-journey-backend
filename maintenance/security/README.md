@@ -20,6 +20,9 @@ The Semgrep image takes about 1.6 GB of disk (`docker image rm` it if space is s
 
 ## A finding
 
+Step by step, with deadlines and how to replace each secret:
+[docs/runbooks/security-finding.md](../../docs/runbooks/security-finding.md). In short:
+
 **A secret (gitleaks).** If it was never committed, take it out of the file and commit again. If it was
 pushed, treat it as stolen: revoke or rotate it first, then remove it. Deleting it in a new commit is not
 enough, because the history keeps it. A false positive goes into `.gitleaks.toml` as one exact value, with
