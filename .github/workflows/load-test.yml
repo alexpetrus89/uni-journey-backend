@@ -22,7 +22,7 @@ on:
       scenario:
         description: What to run (maintenance/load/README.md)
         type: choice
-        options: [smoke, expected, opening]
+        options: [smoke, expected, opening, capacity, endurance, classroom]
         default: expected
 
 permissions:
@@ -40,7 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: [capacity-1, capacity-2, capacity-3, classroom-1]
+        run: [capacity-1, capacity-2, capacity-3, classroom-1, endurance-1]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
