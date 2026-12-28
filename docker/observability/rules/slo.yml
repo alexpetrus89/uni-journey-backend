@@ -1,0 +1,142 @@
+# Service level objectives: the five indicators (SLI), their error ratio on every window the alerts
+# need, the burn rate and the error budget left. Tests: slo_test.yml, run in CI:
+#
+#   docker run --rm -v "${PWD}/docker/observability:/cfg:ro" --entrypoint promtool prom/prometheus:v3.17.0 test rules /cfg/rules/slo_test.yml
+#
+# slo label      good event                                                   objective, over 28 days
+# availability   the probe through nginx gets a 200                           99.5 %
+# correctness    a request does not end in a 5xx                              99.5 %
+# latency-read   a GET of the API ends within 300 ms                          95 %
+# latency-write  a POST, PUT, PATCH or DELETE of the API ends within 1 s      95 %
+# freshness      no domain event has waited in the outbox for more than 60 s  99 %
+#
+# Left out: the probe's own page (its 240 requests an hour would hide the real users' errors), WebSocket,
+# the administration of the system and PDF documents, which are slow by nature.
+#
+# Why the counters are summed BEFORE increase(), against the usual advice: Prometheus sees no increase in
+# a series that is born with the value 1, and an error is just that (a new uri + status + exception). On
+# little traffic the first errors would all be lost. Summed by instance, the counter goes from 0 to 1. The
+# usual advice is there for resets: here all the series of an instance restart together, so they stay visible.
+groups:
+- name: slo
+  interval: 1m
+  rules:
+  - record: slo:objective:ratio
+    labels: { slo: availability }
+    expr: vector(0.995)
+  - record: slo:objective:ratio
+    labels: { slo: correctness }
+    expr: vector(0.995)
+  - record: slo:objective:ratio
+    labels: { slo: latency-read }
+    expr: vector(0.95)
+  - record: slo:objective:ratio
+    labels: { slo: latency-write }
+    expr: vector(0.95)
+  - record: slo:objective:ratio
+    labels: { slo: freshness }
+    expr: vector(0.99)
+
+  # --- indicators that count requests: events and bad events, since the instance started ---
+
+  # Every uri, also UNKNOWN: a request that fails before reaching a controller (Redis down: no session)
+  # has no uri, and is an error the user sees.
+  - record: slo:events:count
+    labels: { slo: correctness }
+    expr: sum by (instance) (http_server_requests_seconds_count{job="spring-boot-actuator", uri!~"/actuator.*|/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog"})
+  - record: slo:bad_events:count
+    labels: { slo: correctness }
+    expr: >-
+      sum by (instance) (http_server_requests_seconds_count{job="spring-boot-actuator", uri!~"/actuator.*|/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog", status=~"5.."})
+      or 0 * sum by (instance) (http_server_requests_seconds_count{job="spring-boot-actuator", uri!~"/actuator.*|/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog"})
+
+  # Failed requests are left to correctness: a quick error must not count as a quick answer.
+  - record: slo:events:count
+    labels: { slo: latency-read }
+    expr: sum by (instance) (http_server_requests_seconds_count{job="spring-boot-actuator", uri=~"/api/v1/.*", uri!~"/actuator.*|/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog", method="GET", status!~"5.."})
+  - record: slo:bad_events:count
+    labels: { slo: latency-read }
+    expr: >-
+      sum by (instance) (http_server_requests_seconds_count{job="spring-boot-actuator", uri=~"/api/v1/.*", uri!~"/actuator.*|/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog", method="GET", status!~"5.."})
+      - sum by (instance) (http_server_requests_seconds_bucket{job="spring-boot-actuator", uri=~"/api/v1/.*", uri!~"/actuator.*|/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog", method="GET", status!~"5..", le="0.3"})
+  - record: slo:events:count
+    labels: { slo: latency-write }
+    expr: sum by (instance) (http_server_requests_seconds_count{job="spring-boot-actuator", uri=~"/api/v1/.*", uri!~"/actuator.*|/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog", method=~"POST|PUT|PATCH|DELETE", status!~"5.."})
+  - record: slo:bad_events:count
+    labels: { slo: latency-write }
+    expr: >-
+      sum by (instance) (http_server_requests_seconds_count{job="spring-boot-actuator", uri=~"/api/v1/.*", uri!~"/actuator.*|/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog", method=~"POST|PUT|PATCH|DELETE", status!~"5.."})
+      - sum by (instance) (http_server_requests_seconds_bucket{job="spring-boot-actuator", uri=~"/api/v1/.*", uri!~"/actuator.*|/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog", method=~"POST|PUT|PATCH|DELETE", status!~"5..", le="1.0"})
+
+  # --- indicators that watch a state: the share of the last minute spent in the bad one ---
+
+  - record: slo:bad_state:ratio1m
+    labels: { slo: availability }
+    expr: 1 - avg by (instance) (avg_over_time(probe_success{job="edge-availability"}[1m]))
+  - record: slo:bad_state:ratio1m
+    labels: { slo: freshness }
+    expr: max by (job) (unijourney_outbox_oldest_unsent_age_seconds{job="spring-boot-actuator"} > bool 60)
+
+  # --- the windows of the alerts; same group, so that they see the events counted just above ---
+
+  - record: slo:events:increase5m
+    expr: sum by (slo) (increase(slo:events:count[5m]))
+  # no event, no ratio: silence is not success
+  - record: slo:error_ratio:5m
+    expr: >-
+      sum by (slo) (increase(slo:bad_events:count[5m])) / (slo:events:increase5m > 0)
+      or avg by (slo) (avg_over_time(slo:bad_state:ratio1m[5m]))
+  # 1 = the budget lasts exactly 28 days; 14.4 = gone in two days
+  - record: slo:burn_rate:5m
+    expr: slo:error_ratio:5m / on (slo) (1 - slo:objective:ratio)
+  - record: slo:events:increase30m
+    expr: sum by (slo) (increase(slo:events:count[30m]))
+  - record: slo:error_ratio:30m
+    expr: >-
+      sum by (slo) (increase(slo:bad_events:count[30m])) / (slo:events:increase30m > 0)
+      or avg by (slo) (avg_over_time(slo:bad_state:ratio1m[30m]))
+  - record: slo:burn_rate:30m
+    expr: slo:error_ratio:30m / on (slo) (1 - slo:objective:ratio)
+  - record: slo:events:increase1h
+    expr: sum by (slo) (increase(slo:events:count[1h]))
+  - record: slo:error_ratio:1h
+    expr: >-
+      sum by (slo) (increase(slo:bad_events:count[1h])) / (slo:events:increase1h > 0)
+      or avg by (slo) (avg_over_time(slo:bad_state:ratio1m[1h]))
+  - record: slo:burn_rate:1h
+    expr: slo:error_ratio:1h / on (slo) (1 - slo:objective:ratio)
+  - record: slo:events:increase6h
+    expr: sum by (slo) (increase(slo:events:count[6h]))
+  - record: slo:error_ratio:6h
+    expr: >-
+      sum by (slo) (increase(slo:bad_events:count[6h])) / (slo:events:increase6h > 0)
+      or avg by (slo) (avg_over_time(slo:bad_state:ratio1m[6h]))
+  - record: slo:burn_rate:6h
+    expr: slo:error_ratio:6h / on (slo) (1 - slo:objective:ratio)
+
+# long windows: they move slowly and read a lot of history
+- name: slo-long-windows
+  interval: 5m
+  rules:
+  - record: slo:events:increase3d
+    expr: sum by (slo) (increase(slo:events:count[3d]))
+  - record: slo:error_ratio:3d
+    expr: >-
+      sum by (slo) (increase(slo:bad_events:count[3d])) / (slo:events:increase3d > 0)
+      or avg by (slo) (avg_over_time(slo:bad_state:ratio1m[3d]))
+  - record: slo:burn_rate:3d
+    expr: slo:error_ratio:3d / on (slo) (1 - slo:objective:ratio)
+  - record: slo:events:increase28d
+    expr: sum by (slo) (increase(slo:events:count[28d]))
+  - record: slo:error_ratio:28d
+    expr: >-
+      sum by (slo) (increase(slo:bad_events:count[28d])) / (slo:events:increase28d > 0)
+      or avg by (slo) (avg_over_time(slo:bad_state:ratio1m[28d]))
+  - record: slo:burn_rate:28d
+    expr: slo:error_ratio:28d / on (slo) (1 - slo:objective:ratio)
+  # 1 = untouched, 0 = spent, negative = objective missed
+  - record: slo:error_budget_remaining:ratio28d
+    expr: 1 - slo:burn_rate:28d
+  # Prometheus may hold less than 28 days (first weeks, size limit): how much history the figures cover
+  - record: slo:history:days
+    expr: clamp_max((time() - max(prometheus_tsdb_lowest_timestamp_seconds{job="prometheus"})) / 86400, 28)

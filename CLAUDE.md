@@ -354,6 +354,8 @@ degree courses on the Politecnico di Bari 2025/26 plans (one curriculum each).
   days) and, for availability as a user sees it, a public API page through nginx (job `edge-availability`).
   Latency objectives need a histogram bucket at each threshold:
   `management.metrics.distribution.slo.http.server.requests`. Prometheus keeps 35 days, at most 4 GB.
+  Service level objectives: `docker/observability/rules/slo.yml` (indicators, burn rate, error budget as recording
+  rules `slo:*`), tested by `slo_test.yml` with `promtool`; a new slow or non-user endpoint goes into its exclusion list.
   Alert e-mails: contact point and policy in `grafana-notifications.yml`, Grafana SMTP
   to Mailpit (`GRAFANA_SMTP_HOST`, `GRAFANA_ALERT_EMAIL`); `uj-disk-space` warns at 85% of a host disk. Production HTTPS (ACME, HSTS/preload, CAA, go-live checklist): `docs/https.md`.
   Backups (`docs/runbooks/backup-and-restore.md`): Postgres archives every WAL segment with

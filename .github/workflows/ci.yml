@@ -83,10 +83,12 @@ jobs:
           KAFKA_INTERNAL_BOOTSTRAP: kafka:9092,kafka-2:9092,kafka-3:9092
         run: docker compose -f docker/compose.yaml --profile observability --profile app --profile ha config --quiet
 
-      - name: Prometheus configuration
-        run: >
-          docker run --rm -v "$PWD/docker/observability:/cfg:ro" --entrypoint promtool
-          prom/prometheus:v3.17.0 check config /cfg/prometheus.yml
+      # mounted where the container has them: prometheus.yml names its rule files by absolute path
+      - name: Prometheus configuration and service level objectives
+        run: |
+          promtool() { docker run --rm -v "$PWD/docker/observability:/etc/prometheus:ro" --entrypoint promtool prom/prometheus:v3.17.0 "$@"; }
+          promtool check config /etc/prometheus/prometheus.yml
+          promtool test rules /etc/prometheus/rules/slo_test.yml
 
       - name: Alloy configuration
         run: >

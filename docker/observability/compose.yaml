@@ -142,6 +142,7 @@ services:
       - --enable-feature=exemplar-storage
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./rules:/etc/prometheus/rules:ro
       - prometheus_data:/prometheus
       # only the CA certificate, never the private keys next to it
       - ../tls/ca.crt:/etc/prometheus/tls/ca.crt:ro
