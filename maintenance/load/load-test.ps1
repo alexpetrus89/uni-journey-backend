@@ -154,7 +154,11 @@ try {
     function Get-Count([string]$Name) { if ($metrics.ContainsKey($Name)) { [int]$metrics[$Name].values.count } else { 0 } }
     $confirmed = Get-Count "bookings_confirmed"
     $saved = (Get-BookingCount) - $bookingsBefore
-    if ($saved -ne $confirmed) { $failed += "bookings: $confirmed confirmed to students, $saved saved" }
+    # Without a clear answer (5xx, timeout, k6 stopped while waiting) the booking may or may not have been saved.
+    # Beyond the capacity that happens, and only a booking that nobody asked for or a lost one is a defect.
+    $inDoubt = (Get-Count "booking_attempts") - $confirmed - (Get-Count "bookings_denied")
+    $allowed = if ($Scenario -eq "capacity") { $inDoubt } else { 0 }
+    if ($saved -lt $confirmed -or $saved -gt $confirmed + $allowed) { $failed += "bookings: $confirmed confirmed to students, $saved saved, $inDoubt without a clear answer" }
 
     $read = $metrics["http_req_duration{phase:measure,kind:read}"].values
     $write = $metrics["http_req_duration{phase:measure,kind:write}"].values
@@ -164,7 +168,7 @@ try {
         "| Server errors | {0:P2} |" -f $metrics["server_errors{phase:measure}"].values.rate
         "| Reads, median / p95 / p99 | {0:N0} / {1:N0} / {2:N0} ms |" -f $read.med, $read["p(95)"], $read["p(99)"]
         "| Writes, median / p95 / p99 | {0:N0} / {1:N0} / {2:N0} ms |" -f $write.med, $write["p(95)"], $write["p(99)"]
-        "| Bookings confirmed / saved | $confirmed / $saved |"
+        "| Bookings confirmed / saved / without a clear answer | $confirmed / $saved / $inDoubt |"
         "| Bookings refused for a concurrent one (409) | $(Get-Count 'booking_conflicts') |"
         "| Requests refused by nginx (429) / students who could not sign in | $(Get-Count 'too_many_requests') / $(Get-Count 'students_locked_out') |"
         "| Students with nothing to book | $(Get-Count 'nothing_to_book') |"

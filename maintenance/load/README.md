@@ -62,7 +62,7 @@ figures (`summary.json`, `k6.log`), the most expensive queries (`queries.txt`) a
 |---|---|
 | `http_req_duration{...} p(95)<...` | A latency objective is missed. Look for the resource that is full in the rows below |
 | `server_errors` | More than 0.5% of the requests ended in a 5xx, or without an answer |
-| `bookings: N confirmed, M saved` | Fewer saved: bookings were lost. More saved: students got an error for a booking that exists |
+| `bookings: N confirmed, M saved` | Fewer saved: bookings were lost. More saved: students got an error, or no answer, for a booking that exists. `capacity` goes past the limit on purpose, so there it fails only if the extra ones are more than the attempts without a clear answer |
 | `dropped_iterations` | k6 ran out of virtual users: the load was not sent and the figures are not valid |
 | `too_many_requests` | nginx refused legitimate students (429): its limits for each address are too low |
 | `refused_requests`, `checks` | The script asks for something the API does not accept (the lines `unexpected 4xx` say what): fix the script |

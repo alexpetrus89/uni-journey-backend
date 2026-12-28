@@ -40,6 +40,8 @@ const steps = scenario.steps || [];
 const serverErrors = new Rate('server_errors');         // 5xx or no answer
 const refused = new Counter('refused_requests');        // 4xx: this script's fault, except the two below
 const confirmed = new Counter('bookings_confirmed');    // the database must hold exactly these
+const attempts = new Counter('booking_attempts');       // sent, whatever came back
+const denied = new Counter('bookings_denied');         // a clear no: 4xx
 const conflicts = new Counter('booking_conflicts');     // 409: someone booked the same appeal at that moment
 const tooMany = new Counter('too_many_requests');       // 429: nginx's limit for each address
 const lockedOut = new Counter('students_locked_out');   // the 429 was on the sign-in
@@ -145,9 +147,12 @@ function book(appeals) {
   // the exams of the first open session, where everybody of the same year books
   const first = appeals.filter((appeal) => appeal.date === appeals[0].date);
   const appeal = first[Math.floor(Math.random() * first.length)];
+  // attempts - confirmed - denied = in doubt: a 5xx, no answer, or k6 stopped while waiting for one
+  attempts.add(1);
   const response = send('POST', `examination-appeal/${appeal.id}/booking`, { name: 'examination-appeal/{id}/booking' });
   if (response.status === 200) confirmed.add(1);
-  else if (response.status === 409 && response.json('code') === 'CONCURRENT_MODIFICATION') conflicts.add(1, stepNow());
+  else if (response.status >= 400 && response.status < 500) denied.add(1);
+  if (response.status === 409 && response.json('code') === 'CONCURRENT_MODIFICATION') conflicts.add(1, stepNow());
   else if (response.status >= 400 && response.status < 500 && response.status !== 429) refused.add(1);
 }
 
