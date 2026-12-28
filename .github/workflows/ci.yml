@@ -91,7 +91,7 @@ jobs:
       - name: Alloy configuration
         run: >
           docker run --rm -v "$PWD/docker/observability:/cfg:ro"
-          grafana/alloy:v1.22.1 fmt /cfg/alloy-config.alloy > /dev/null
+          grafana/alloy:v1.23.0 fmt /cfg/alloy-config.alloy > /dev/null
 
       # -verify-config parses the file and checks it against Loki's rules (e.g. retention without
       # the compactor's delete_request_store is refused), without starting Loki.
@@ -120,7 +120,7 @@ jobs:
               -v "$PWD/docker/nginx/templates:/etc/nginx/templates:ro" \
               -v "$PWD/docker/nginx/tls.conf:/etc/nginx/tls.conf:ro" \
               -v "$PWD/docker/tls:/etc/nginx/tls:ro" \
-              nginx:1.29-alpine nginx -t
+              nginx:1.31-alpine nginx -t
           done
 
   image:

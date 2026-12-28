@@ -1,0 +1,56 @@
+# Vulnerabilities of the stack's images that are accepted for a while, read by Trivy
+# (security-check.ps1 -Only images). Each one names where it applies, why it does no harm here, and
+# the day the acceptance ends: from then on the scan fails again and the reason must be checked anew.
+# Only fixable CRITICAL findings need an entry. Rules: README.md, "An image".
+vulnerabilities:
+  # --- hashicorp/vault:1.20: gone with the migration to 2.2 ---
+  - id: CVE-2025-68121
+    paths: ["bin/vault"]
+    statement: TLS session resumption with a configuration changed in between. Vault publishes no host port; it is reached only on the Docker network.
+    expired_at: 2027-01-31
+  - id: CVE-2026-33186
+    paths: ["bin/vault"]
+    statement: Bypass of gRPC rules that deny a path. Vault is a single node on the Docker network and no such rule is configured.
+    expired_at: 2027-01-31
+  - id: CVE-2026-33815
+    paths: ["bin/vault"]
+    statement: PostgreSQL client library. Vault connects only to this stack's own database.
+    expired_at: 2027-01-31
+  - id: CVE-2026-33816
+    paths: ["bin/vault"]
+    statement: PostgreSQL client library. Vault connects only to this stack's own database.
+    expired_at: 2027-01-31
+
+  # --- gcr.io/cadvisor/cadvisor:v0.55.1, the latest release (2026-12-28) ---
+  - id: CVE-2025-68121
+    paths: ["usr/bin/cadvisor"]
+    statement: TLS session resumption. cAdvisor serves plain HTTP, only to Prometheus on the Docker network.
+    expired_at: 2027-03-31
+  - id: CVE-2026-33186
+    paths: ["usr/bin/cadvisor"]
+    statement: Flaw of a gRPC server. cAdvisor is only a client of containerd.
+    expired_at: 2027-03-31
+
+  # --- several images ---
+  - id: CVE-2025-68121
+    paths: ["usr/local/bin/gosu"]
+    statement: postgres:18.7-alpine. gosu changes user and starts PostgreSQL; it opens no connection.
+    expired_at: 2027-03-31
+  - id: CVE-2026-31789
+    purls: ["pkg:apk/alpine/libcrypto3", "pkg:apk/alpine/libssl3"]
+    statement: OpenSSL overflow on 32-bit platforms only; every image here is 64-bit.
+    expired_at: 2027-03-31
+  - id: CVE-2026-111497
+    purls: ["pkg:apk/alpine/brotli-libs"]
+    statement: apache/kafka. The library comes with the font packages of the JRE; Kafka has no Brotli codec.
+    expired_at: 2027-03-31
+
+  # --- kafbat/kafka-ui:v1.5.1, the latest release (2026-12-28); administrators only, behind nginx ---
+  - id: CVE-2026-47890
+    purls: ["pkg:maven/org.springframework/spring-webflux"]
+    statement: Server-sent events made of view fragments. Kafka UI is a single-page application with a JSON API.
+    expired_at: 2027-03-31
+  - id: CVE-2026-47892
+    purls: ["pkg:maven/org.springframework/spring-webflux"]
+    statement: Functional endpoints on a servlet container. Kafka UI runs on Netty.
+    expired_at: 2027-03-31

@@ -77,7 +77,7 @@ import com.alex.unijourneybackend.testsupport.tls.TestPki;
 class KafkaClusterFailoverIntegrationTest {
 
     /** The image of docker/kafka/compose.yaml. */
-    private static final DockerImageName IMAGE = DockerImageName.parse("apache/kafka:4.3.1");
+    private static final DockerImageName IMAGE = DockerImageName.parse("apache/kafka:4.3.2");
     private static final int HOST_LISTENER = 29092;
     private static final String VOTERS = "1@kafka-1:9093,2@kafka-2:9093,3@kafka-3:9093";
     private static final String TOPIC = KafkaTopics.DOMAIN_EVENTS;

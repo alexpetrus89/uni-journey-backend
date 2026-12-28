@@ -1,0 +1,34 @@
+name: Image scan
+
+# Known vulnerabilities in the images of the local stack (docker/**/compose.yaml). An image does not
+# change, what is known about it does: hence the weekly run, which is what finds a new vulnerability.
+# The backend's own image is scanned by ci.yml.
+on:
+  schedule:
+    - cron: '23 5 * * 1'
+  pull_request:
+    paths:
+      - 'docker/**'
+      - 'maintenance/security/**'
+      - '.github/workflows/image-scan.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: image-scan-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  images:
+    name: Stack images
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          persist-credentials: false
+      - name: Trivy
+        shell: pwsh
+        run: ./maintenance/security/security-check.ps1 -Only images

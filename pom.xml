@@ -22,6 +22,7 @@
 
     <properties>
         <java.version>25</java.version>
+        <!-- same version as webauthn4j-core, which Spring Security brings -->
         <webauthn4j-test.version>0.31.11.RELEASE</webauthn4j-test.version>
         <native.maven.plugin.version>0.10.6</native.maven.plugin.version>
         <greenmail.version>2.1.18</greenmail.version>
@@ -34,7 +35,7 @@
         <!-- Latest GA. 2.2 targets Boot 4.2; we only use the structure model (api/core/docs), which
             doesn't depend on Boot's version-specific APIs. Move to 2.2.x once it is GA. -->
         <spring.modulith.version>2.2.0</spring.modulith.version>
-        <shedlock.version>7.12.0</shedlock.version>
+        <shedlock.version>7.13.0</shedlock.version>
         <jacoco.version>0.8.16</jacoco.version>
         <!-- Line coverage below which `verify` fails: a ratchet, raise it as tests grow. -->
         <jacoco.line.minimum>0.29</jacoco.line.minimum>
@@ -69,7 +70,7 @@
             <dependency>
                 <groupId>org.xerial.snappy</groupId>
                 <artifactId>snappy-java</artifactId>
-                <version>1.1.10.9</version>
+                <version>1.1.10.13</version>
             </dependency>
             <dependency>
                 <groupId>at.yawk.lz4</groupId>
