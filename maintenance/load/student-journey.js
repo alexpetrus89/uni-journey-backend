@@ -117,7 +117,7 @@ function stepNow() {
 
 const api = () => (scenario.classroom && exec.scenario.name === 'measure' ? THROUGH_NGINX : DIRECT);
 
-function send(method, path, { body = null, name = path, headers = {} } = {}) {
+function send(method, path, { body = null, name = path, headers = {}, expected = 200 } = {}) {
   const token = http.cookieJar().cookiesForURL(`${api()}/`)['XSRF-TOKEN'];
   const kind = method === 'GET' ? 'read' : 'write';
   const step = stepNow();
@@ -129,7 +129,7 @@ function send(method, path, { body = null, name = path, headers = {} } = {}) {
   serverErrors.add(response.status === 0 || response.status >= 500, step);
   if (response.status === 429) tooMany.add(1);
   // load-test.ps1 counts these lines by kind
-  if (![200, 409, 429].includes(response.status)) console.warn(`unexpected ${response.status} ${response.error_code || ''} ${method} ${name}`);
+  if (![200, 409, 429, expected].includes(response.status)) console.warn(`unexpected ${response.status} ${response.error_code || ''} ${method} ${name}`);
   return response;
 }
 
@@ -165,6 +165,12 @@ export default function () {
 
   read('degree-course/catalog');   // the public first page
   read('csrf');
+  // one student in three gets the password wrong the first time: their failures add up on one address
+  if (scenario.classroom && exec.scenario.name === 'measure' && turn % 3 === 0) {
+    const mistyped = send('POST', 'auth/login', { body: JSON.stringify({ username, password: 'Mistyped-1!' }), headers: JSON_BODY, expected: 401 });
+    check(mistyped, { 'wrong password refused': (r) => r.status === 401 });
+    pause();
+  }
   const login = send('POST', 'auth/login', { body: JSON.stringify({ username, password: PASSWORD }), headers: JSON_BODY });
   if (login.status === 429) lockedOut.add(1);
   if (!check(login, { 'signed in': (r) => r.status === 200 })) return;   // the rest would be a series of 401

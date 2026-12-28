@@ -307,7 +307,8 @@ degree courses on the Politecnico di Bari 2025/26 plans (one curriculum each).
   (`RedisAccountSessionRegistry`); `AccountSessionsPort.endAllSessions` ends them after commit when
   a profile is removed, the account is closed or the password is set/reset. Any new sign-in path
   must register its session there.
-  Per-IP login attempts are counted in Redis (`RedisLoginAttemptCounter`).
+  Per-IP login attempts are counted in Redis (`RedisLoginAttemptCounter`): 30 in 15 minutes, because an IP can be a
+  whole classroom; one account locks after 5 (`User.MAX_FAILED_LOGIN_ATTEMPTS`), whatever the IP.
 - Redis runs as a primary + two replicas + three Sentinels (`docker/redis/`); the backend reaches it
   through Sentinel with profile `redis-sentinel` (set by `start.ps1` and the `app` container),
   standalone otherwise (tests, e2e). ACL users from Vault (`secret/uni-journey/redis`, setup

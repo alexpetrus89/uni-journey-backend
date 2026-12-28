@@ -22,7 +22,7 @@ that stack, so the local stack cannot be hit by mistake.
 | `opening` | from 5 to 50 requests/s in 30 s, then 5 minutes | Do they hold when the bookings open? | CI, by hand |
 | `capacity` | steps of 2 minutes: 50, 100, 150 ... 600 requests/s | How much does it take, and what gives in first? | CI, by hand |
 | `endurance` | 10 requests/s for 60 minutes | Do memory and connections stay level? | CI, by hand |
-| `classroom` | 30 students behind one address, within 30 s, through nginx | How many are refused (429)? | CI, by hand |
+| `classroom` | 30 students behind one address, within 30 s, through nginx; 10 mistype the password once | How many are refused (429)? | CI, by hand |
 
 50 requests/s is an estimate: 1,000 of 5,000 students arrive in the first 5 minutes and send 15
 requests each. By hand: *Actions > Load test > Run workflow*.
