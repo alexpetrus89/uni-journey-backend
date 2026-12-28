@@ -33,7 +33,7 @@ services:
     mem_limit: 128m
 
   kafka:
-    image: apache/kafka:4.3.2
+    image: apache/kafka:4.4.0
     mem_limit: 768m
     environment:
       KAFKA_HEAP_OPTS: -Xms256m -Xmx384m
