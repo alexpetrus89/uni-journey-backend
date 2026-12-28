@@ -278,6 +278,9 @@ degree courses on the Politecnico di Bari 2025/26 plans (one curriculum each).
   (key + args + optional user-written details), `TemplateNotificationContentRenderer` turns it into
   the in-app text (`notification.<key>.text`), the subject (`.subject`, or the parent key's) and the
   e-mail (template `notification`), stored on the delivery (`html_body`, V19) for the retries.
+  An event for many people is published once and its handler finds the recipients (a new appeal: `AppealAudience`,
+  the students who could book it). A new event type needs its topic in `path/web-socket-topics.json` and in the
+  frontend's `api-websockets.ts`, or its live notification is lost.
   Tests: `MailComposerTest`, `TemplateNotificationContentRendererTest` (every key renders),
   `MailDeliveryGreenMailTest` (real SMTP, GreenMail).
 - Admins create professors and other admins without a password (`StaffAccountRequest`,

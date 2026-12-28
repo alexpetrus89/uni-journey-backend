@@ -2,6 +2,8 @@ package com.alex.unijourneybackend.modules.examination.infrastructure.persistenc
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -58,6 +60,12 @@ public class ExaminationPersistenceAdapter implements ExaminationRepositoryPort 
     @Override
     public boolean existsByRegisterAndCourseId(Register register, CourseId courseId) {
         return DataAccessGuard.call(FIND_ERROR, () -> repository.existsByRegisterAndCourseId(register.value(), courseId.id()));
+    }
+
+    @Override
+    public Set<Register> findRegistersByCourseId(CourseId courseId) {
+        return DataAccessGuard.call(FIND_ERROR, () -> repository.findRegistersByCourseId(courseId.id()).stream()
+            .map(Register::new).collect(Collectors.toSet()));
     }
 
     @Override

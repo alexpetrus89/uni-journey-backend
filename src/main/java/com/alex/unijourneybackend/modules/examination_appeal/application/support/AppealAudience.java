@@ -1,0 +1,77 @@
+package com.alex.unijourneybackend.modules.examination_appeal.application.support;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.alex.unijourneybackend.common.domain.time.AcademicYear;
+import com.alex.unijourneybackend.modules.examination.application.port.out.ExaminationRepositoryPort;
+import com.alex.unijourneybackend.modules.examination.application.port.out.ModuleResultRepositoryPort;
+import com.alex.unijourneybackend.modules.examination_appeal.application.port.out.ExaminationAppealRepositoryPort;
+import com.alex.unijourneybackend.modules.examination_appeal.domain.model.ExaminationAppeal;
+import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
+import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
+
+/**
+ * The students an appeal is for: those who could book it now. Same rules as the booking (active
+ * career, course in the study plan, not passed yet), asked for all the students at once.
+ */
+@Component
+public class AppealAudience {
+
+    private final ExaminationAppealRepositoryPort appeals;
+    private final StudentRepositoryPort students;
+    private final ExaminationRepositoryPort examinations;
+    private final ModuleResultRepositoryPort moduleResults;
+    private final Clock clock;
+
+    public AppealAudience(
+        ExaminationAppealRepositoryPort appeals,
+        StudentRepositoryPort students,
+        ExaminationRepositoryPort examinations,
+        ModuleResultRepositoryPort moduleResults,
+        Clock clock
+    ) {
+        this.appeals = appeals;
+        this.students = students;
+        this.examinations = examinations;
+        this.moduleResults = moduleResults;
+        this.clock = clock;
+    }
+
+    /** The accounts of those students; nobody when the appeal was deleted meanwhile or is closed. */
+    @Transactional(readOnly = true)
+    public List<UserId> whoCanBook(Long appealId) {
+        return appeals.findById(appealId)
+            .filter(appeal -> appeal.isBookable(LocalDate.now(clock)))
+            .map(this::whoCanBook)
+            .orElseGet(List::of);
+    }
+
+    private List<UserId> whoCanBook(ExaminationAppeal appeal) {
+        Set<Register> passed = examinations.findRegistersByCourseId(appeal.getCourseId());
+        Set<Register> modulePassed = appeal.isForModule() ? passedModule(appeal) : Set.of();
+        return students.findActiveByStudyPlanCourse(appeal.getCourseId()).entrySet().stream()
+            .filter(student -> !passed.contains(student.getKey()))
+            .filter(student -> !modulePassed.contains(student.getKey()))
+            .filter(student -> !appeal.isBookedBy(student.getKey()))
+            .map(Map.Entry::getValue)
+            .toList();
+    }
+
+    /** A module passed in the academic year of the appeal counts until 31 August: no retake. */
+    private Set<Register> passedModule(ExaminationAppeal appeal) {
+        AcademicYear year = AcademicYear.of(appeal.getDate());
+        return moduleResults.findByCourseId(appeal.getCourseId()).stream()
+            .filter(result -> result.getModuleId().equals(appeal.getModuleId()) && result.isValidIn(year))
+            .map(result -> result.getRegister())
+            .collect(Collectors.toSet());
+    }
+}

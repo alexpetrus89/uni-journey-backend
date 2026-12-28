@@ -34,6 +34,19 @@ public interface StudentJpaRepository
     @Query("select s.accountId from StudentJpaEntity s where s.current = true and s.status = :status and s.degreeCourseId = :degreeCourseId")
     List<UUID> findCurrentAccountIds(@Param("degreeCourseId") UUID degreeCourseId, @Param("status") CareerStatus status);
 
+    /** Register and account of the current careers in this state with the course in their study plan. */
+    @Query("""
+        select s.register.value as register, s.accountId as accountId
+        from StudentJpaEntity s join s.studyPlan p
+        where s.current = true and s.status = :status and :courseId member of p.courseIds
+        """)
+    List<CareerAccount> findCurrentByStudyPlanCourse(@Param("courseId") UUID courseId, @Param("status") CareerStatus status);
+
+    interface CareerAccount {
+        String getRegister();
+        UUID getAccountId();
+    }
+
     List<StudentJpaEntity> findByRegister_ValueIn(Collection<String> values);
 
     /** Registers stay unique among removed profiles too (they are referenced by the exam history). */

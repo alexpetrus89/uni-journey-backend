@@ -2,11 +2,13 @@ package com.alex.unijourneybackend.modules.student.application.port.out;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 
 import com.alex.unijourneybackend.common.domain.pagination.PageQuery;
 import com.alex.unijourneybackend.common.domain.pagination.PageResult;
+import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
 import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.DegreeCourseId;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
@@ -46,6 +48,13 @@ public interface StudentRepositoryPort {
      * @return The account ids, one per student.
      */
     List<UserId> findActiveAccountIdsByDegreeCourse(DegreeCourseId degreeCourseId);
+
+    /**
+     * The current, active careers with the course in their study plan.
+     * @param courseId The course.
+     * @return The account of each career, by register.
+     */
+    Map<Register, UserId> findActiveByStudyPlanCourse(CourseId courseId);
 
     /**
      * Retrieves all students with the given registers.

@@ -4,9 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Function;
 
 import org.junit.jupiter.api.Test;
@@ -14,6 +14,8 @@ import org.springframework.context.MessageSource;
 
 import com.alex.unijourneybackend.infrastructure.email.MailTestSupport;
 import com.alex.unijourneybackend.infrastructure.notification.email.TemplateNotificationContentRenderer;
+import com.alex.unijourneybackend.modules.course.domain.event.CourseProfessorChangedEvent;
+import com.alex.unijourneybackend.modules.course.domain.event.CourseProfessorChangedEvent.Role;
 import com.alex.unijourneybackend.modules.examination_appeal.domain.event.ExamAppealBookedEvent;
 import com.alex.unijourneybackend.modules.examination_appeal.domain.event.ExamAppealBookingCancelledEvent;
 import com.alex.unijourneybackend.modules.examination_appeal.domain.event.ExamAppealScheduledEvent;
@@ -64,13 +66,31 @@ class NotificationContentKeysTest {
             text(new ExamAppealBookingCancelledEventHandler(mapper, create, users)
                 .content(ExamAppealBookingCancelledEvent.create("s@example.com", "id", "Fisica"))),
             "Booking for \"Fisica\" cancelled.",
-            text(new ExamAppealEventHandler(mapper, create, users)
-                .content(ExamAppealScheduledEvent.create("s@example.com", "Fisica", LocalDateTime.of(2027, 1, 20, 9, 30)))),
-            "A new exam session for \"Fisica\" is scheduled on 2027-01-20 09:30.",
             text(new ExamOutcomeResolvedEventHandler(mapper, create, users)
                 .content(ExamOutcomeResolvedEvent.create("s@example.com", "id", "Fisica", null))),
             "Your result for \"Fisica\" has been closed.");
         texts.forEach((actual, expected) -> assertThat(actual).isEqualTo(expected));
+    }
+
+    @Test
+    void newAppeals() {
+        LocalDate day = LocalDate.of(2027, 1, 20);
+        assertThat(text(ExamAppealEventHandler.contentFor(ExamAppealScheduledEvent.create(7L, "Fisica", null, day))))
+            .isEqualTo("A new exam session for \"Fisica\" is scheduled on 2027-01-20.");
+        assertThat(text(ExamAppealEventHandler.contentFor(ExamAppealScheduledEvent.create(7L, "Tecnologia", "Materiali", day))))
+            .isEqualTo("A new exam session for the module \"Materiali\" of \"Tecnologia\" is scheduled on 2027-01-20.");
+    }
+
+    @Test
+    void everyChangeOfProfessorHasItsTextForWhoArrivesAndWhoLeaves() {
+        for (Role role : Role.values()) {
+            CourseProfessorChangedEvent event = CourseProfessorChangedEvent.create(
+                "Tecnologia", role == Role.MODULE ? "Materiali" : null, role, UUID.randomUUID(), UUID.randomUUID());
+            for (boolean assigned : new boolean[] {true, false})
+                assertThat(text(CourseProfessorChangedEventHandler.contentFor(event, assigned))).as("%s %s", role, assigned)
+                    .contains("\"Tecnologia\"").doesNotContain("{", "null")
+                    .matches(t -> role != Role.MODULE || t.contains("\"Materiali\""));
+        }
     }
 
     @Test

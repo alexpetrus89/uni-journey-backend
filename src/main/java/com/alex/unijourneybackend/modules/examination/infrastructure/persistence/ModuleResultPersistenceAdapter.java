@@ -40,6 +40,12 @@ public class ModuleResultPersistenceAdapter implements ModuleResultRepositoryPor
     }
 
     @Override
+    public List<ModuleResult> findByCourseId(CourseId courseId) {
+        return DataAccessGuard.call(FIND_ERROR, () -> repository
+            .findByCourseId(courseId.id()).stream().map(ModuleResultPersistenceAdapter::toDomain).toList());
+    }
+
+    @Override
     @Transactional
     public void saveAll(Collection<ModuleResult> results) {
         DataAccessGuard.run("Database error while saving module results.", () -> {
