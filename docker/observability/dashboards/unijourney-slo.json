@@ -1,0 +1,645 @@
+{
+  "title": "UniJourney - Service level objectives",
+  "uid": "unijourney-slo",
+  "schemaVersion": 39,
+  "version": 1,
+  "description": "How reliable the application is for its users, against the objectives of docker/observability/rules/slo.yml",
+  "tags": [
+    "unijourney",
+    "slo"
+  ],
+  "refresh": "1m",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "templating": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Error budget left, 28 days",
+      "description": "100% = untouched, 0% = spent, negative = objective missed. What to do at each level: docs/runbooks/error-budget.md",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "Prometheus"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 20,
+        "x": 0,
+        "y": 0
+      },
+      "targets": [
+        {
+          "expr": "slo:error_budget_remaining:ratio28d",
+          "legendFormat": "{{slo}}",
+          "refId": "A",
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0
+              },
+              {
+                "color": "green",
+                "value": 0.5
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Days of history",
+      "description": "Of the 28 the objectives look at: fewer in the first weeks, or when Prometheus reaches its size limit",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "Prometheus"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 20,
+        "y": 0
+      },
+      "targets": [
+        {
+          "expr": "slo:history:days",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "center"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "orange",
+                "value": null
+              },
+              {
+                "color": "blue",
+                "value": 27
+              }
+            ]
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "type": "table",
+      "title": "Objectives",
+      "description": "Achieved = good events / all events. No value = no request in the period",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "Prometheus"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 24,
+        "x": 0,
+        "y": 5
+      },
+      "targets": [
+        {
+          "expr": "slo:objective:ratio",
+          "legendFormat": "{{slo}}",
+          "refId": "A",
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "expr": "1 - slo:error_ratio:28d",
+          "legendFormat": "{{slo}}",
+          "refId": "B",
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "expr": "slo:error_budget_remaining:ratio28d",
+          "legendFormat": "{{slo}}",
+          "refId": "C",
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "expr": "slo:burn_rate:1h",
+          "legendFormat": "{{slo}}",
+          "refId": "D",
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "expr": "slo:events:increase28d",
+          "legendFormat": "{{slo}}",
+          "refId": "E",
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "options": {
+        "showHeader": true
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Target"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Achieved, 28 days"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Budget left"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "red",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 0
+                    },
+                    {
+                      "color": "green",
+                      "value": 0.5
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Burn rate, 1 h"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Requests, 28 days"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "slo",
+            "mode": "outer"
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "pattern": "^(slo|Value.*)$"
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "renameByName": {
+              "slo": "Objective",
+              "Value #A": "Target",
+              "Value #B": "Achieved, 28 days",
+              "Value #C": "Budget left",
+              "Value #D": "Burn rate, 1 h",
+              "Value #E": "Requests, 28 days"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Burn rate, last hour",
+      "description": "1 = the budget lasts exactly 28 days. The critical alert starts at 14.4 (or 6 over six hours)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "Prometheus"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 12
+      },
+      "targets": [
+        {
+          "expr": "slo:burn_rate:1h",
+          "legendFormat": "{{slo}}",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 6
+              },
+              {
+                "color": "red",
+                "value": 14.4
+              }
+            ]
+          },
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Error budget left over time",
+      "description": "A fall is an incident; a rise is an old incident leaving the 28 days. Below -100% the line leaves the chart",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "Prometheus"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 12
+      },
+      "targets": [
+        {
+          "expr": "slo:error_budget_remaining:ratio28d",
+          "legendFormat": "{{slo}}",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "transparent",
+                "value": 0
+              }
+            ]
+          },
+          "max": 1,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
+          },
+          "min": -1
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Reads answered within...",
+      "description": "Share of the GET requests of the API, over 5 minutes. The objective is 95% within 300 ms",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "Prometheus"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 21
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(http_server_requests_seconds_bucket{job=\"spring-boot-actuator\", uri=~\"/api/v1/.*\", uri!~\"/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog\", method=\"GET\", status!~\"5..\", le=\"0.1\"}[5m])) / (sum(rate(http_server_requests_seconds_count{job=\"spring-boot-actuator\", uri=~\"/api/v1/.*\", uri!~\"/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog\", method=\"GET\", status!~\"5..\"}[5m])) > 0)",
+          "legendFormat": "100 ms",
+          "refId": "A"
+        },
+        {
+          "expr": "sum(rate(http_server_requests_seconds_bucket{job=\"spring-boot-actuator\", uri=~\"/api/v1/.*\", uri!~\"/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog\", method=\"GET\", status!~\"5..\", le=\"0.3\"}[5m])) / (sum(rate(http_server_requests_seconds_count{job=\"spring-boot-actuator\", uri=~\"/api/v1/.*\", uri!~\"/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog\", method=\"GET\", status!~\"5..\"}[5m])) > 0)",
+          "legendFormat": "300 ms",
+          "refId": "B"
+        },
+        {
+          "expr": "sum(rate(http_server_requests_seconds_bucket{job=\"spring-boot-actuator\", uri=~\"/api/v1/.*\", uri!~\"/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog\", method=\"GET\", status!~\"5..\", le=\"1.0\"}[5m])) / (sum(rate(http_server_requests_seconds_count{job=\"spring-boot-actuator\", uri=~\"/api/v1/.*\", uri!~\"/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog\", method=\"GET\", status!~\"5..\"}[5m])) > 0)",
+          "legendFormat": "1 s",
+          "refId": "C"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "max": 1,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Slowest pages",
+      "description": "Average answer time of the slowest endpoints, over 5 minutes: where to look when a latency objective burns",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "Prometheus"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 21
+      },
+      "targets": [
+        {
+          "expr": "topk(5, sum by (method, uri) (rate(http_server_requests_seconds_sum{job=\"spring-boot-actuator\", uri=~\"/api/v1/.*\", uri!~\"/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog\"}[5m])) / (sum by (method, uri) (rate(http_server_requests_seconds_count{job=\"spring-boot-actuator\", uri=~\"/api/v1/.*\", uri!~\"/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog\"}[5m])) > 0))",
+          "legendFormat": "{{method}} {{uri}}",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Server errors",
+      "description": "5xx answers of the backend. UNKNOWN = failed before reaching a controller, e.g. Redis down",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "Prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 30
+      },
+      "targets": [
+        {
+          "expr": "sum by (method, uri, status) (increase(http_server_requests_seconds_count{job=\"spring-boot-actuator\", status=~\"5..\"}[$__rate_interval])) > 0",
+          "legendFormat": "{{status}} {{method}} {{uri}}",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Requests refused by nginx (429)",
+      "description": "Rate limit per IP address. Not an error of the backend, which never sees them, but real users behind one address may be among them",
+      "datasource": {
+        "type": "loki",
+        "uid": "Loki"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 30
+      },
+      "targets": [
+        {
+          "expr": "sum(count_over_time({container=\"unijourney-nginx\"} |~ `\" 429 ` [$__interval]))",
+          "legendFormat": "429",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60,
+            "lineWidth": 1
+          }
+        },
+        "overrides": []
+      }
+    }
+  ]
+}

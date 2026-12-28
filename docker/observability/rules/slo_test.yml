@@ -126,3 +126,45 @@ tests:
       value: 1
     - labels: '{slo="freshness"}'
       value: 0
+
+- name: a serious incident fires the fast alert, and its end stops it before the hour has passed
+  interval: 1m
+  input_series:
+  # 10 requests a minute, half of them failing from minute 60 to minute 80
+  - series: 'http_server_requests_seconds_count{job="spring-boot-actuator", instance="b", uri="/api/v1/study-plan", method="GET", status="200"}'
+    values: '0+10x59 595+5x20 705+10x60'
+  - series: 'http_server_requests_seconds_count{job="spring-boot-actuator", instance="b", uri="/api/v1/study-plan", method="GET", status="500"}'
+    values: '0x59 5+5x20 105x60'
+  promql_expr_test:
+  - { expr: 'slo:fast_burn:bool{slo="correctness"}', eval_time: 55m, exp_samples: [ { labels: 'slo:fast_burn:bool{slo="correctness"}', value: 0 } ] }
+  - { expr: 'slo:fast_burn:bool{slo="correctness"}', eval_time: 75m, exp_samples: [ { labels: 'slo:fast_burn:bool{slo="correctness"}', value: 1 } ] }
+  # over for half an hour: the last hour and the last six are still full of errors, the short windows are clean
+  - { expr: 'slo:burn_rate:1h{slo="correctness"} > bool 14.4', eval_time: 115m, exp_samples: [ { labels: '{slo="correctness"}', value: 1 } ] }
+  - { expr: 'slo:fast_burn:bool{slo="correctness"}', eval_time: 115m, exp_samples: [ { labels: 'slo:fast_burn:bool{slo="correctness"}', value: 0 } ] }
+
+- name: one error among few requests fires nothing
+  interval: 1m
+  input_series:
+  - series: 'http_server_requests_seconds_count{job="spring-boot-actuator", instance="b", uri="/api/v1/study-plan", method="GET", status="200"}'
+    values: '0x50 1+1x9'
+  - series: 'http_server_requests_seconds_count{job="spring-boot-actuator", instance="b", uri="/api/v1/study-plan", method="GET", status="500"}'
+    values: '0x57 1x3'
+  promql_expr_test:
+  - { expr: 'slo:burn_rate:1h{slo="correctness"} > bool 14.4', eval_time: 60m, exp_samples: [ { labels: '{slo="correctness"}', value: 1 } ] }
+  - { expr: 'slo:fast_burn:bool{slo="correctness"}', eval_time: 60m, exp_samples: [ { labels: 'slo:fast_burn:bool{slo="correctness"}', value: 0 } ] }
+
+- name: a small steady leak fires only the slow alert, once there are three days of history
+  interval: 10m
+  input_series:
+  # 1 error in 100 requests: twice what the 0.5 % budget allows
+  - series: 'http_server_requests_seconds_count{job="spring-boot-actuator", instance="b", uri="/api/v1/study-plan", method="GET", status="200"}'
+    values: '0+99x450'
+  - series: 'http_server_requests_seconds_count{job="spring-boot-actuator", instance="b", uri="/api/v1/study-plan", method="GET", status="500"}'
+    values: '0+1x450'
+  - series: 'prometheus_tsdb_lowest_timestamp_seconds{job="prometheus"}'
+    values: '0x450'
+  promql_expr_test:
+  - { expr: 'slo:burn_rate:3d{slo="correctness"} > bool 1', eval_time: 2d, exp_samples: [ { labels: '{slo="correctness"}', value: 1 } ] }
+  - { expr: 'slo:slow_burn:bool{slo="correctness"}', eval_time: 2d, exp_samples: [ { labels: 'slo:slow_burn:bool{slo="correctness"}', value: 0 } ] }
+  - { expr: 'max_over_time(slo:slow_burn:bool{slo="correctness"}[1h])', eval_time: 73h, exp_samples: [ { labels: '{slo="correctness"}', value: 1 } ] }
+  - { expr: 'max_over_time(slo:fast_burn:bool{slo="correctness"}[1h])', eval_time: 73h, exp_samples: [ { labels: '{slo="correctness"}', value: 0 } ] }

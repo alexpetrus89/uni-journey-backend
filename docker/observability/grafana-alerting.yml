@@ -1,6 +1,10 @@
 # Grafana alert rules (provisioned). Each links to its runbook in docs/runbooks/alerts.md.
 # Who gets notified, and how often: grafana-notifications.yml.
 apiVersion: 1
+# Grafana keeps a rule that disappears from this file: it must be deleted by name.
+deleteRules:
+- orgId: 1
+  uid: uj-http-5xx   # replaced by uj-slo-fast-burn, whose threshold follows the traffic
 groups:
 - orgId: 1
   name: unijourney
@@ -219,18 +223,19 @@ groups:
             type: lt
             params:
             - 21
-  - uid: uj-http-5xx
-    title: Server errors
+  - uid: uj-slo-fast-burn
+    title: Error budget burning fast
     condition: C
-    for: 5m
+    # no waiting: the two windows of slo.yml already tell a blip from an incident
+    for: 0s
     noDataState: OK
     execErrState: Error
     annotations:
-      summary: More than one server error every 10 seconds
-      runbook_url: docs/runbooks/alerts.md#server-errors
+      summary: 'The {{ $labels.slo }} objective is being missed so fast that its 28-day error budget lasts a few days at most'
+      runbook_url: docs/runbooks/error-budget.md#fast-burn
     labels:
       severity: critical
-      service: unijourney-backend
+      service: slo
     data:
     - refId: A
       relativeTimeRange:
@@ -239,7 +244,9 @@ groups:
       datasourceUid: Prometheus
       model:
         refId: A
-        expr: sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m]))
+        # availability is left to uj-backend-down: on a developer's machine the backend is stopped on
+        # purpose. In production drop the filter.
+        expr: slo:fast_burn:bool{slo!="availability"}
         instant: true
         intervalMs: 1000
         maxDataPoints: 43200
@@ -260,7 +267,51 @@ groups:
         - evaluator:
             type: gt
             params:
-            - 0.1
+            - 0
+  - uid: uj-slo-slow-burn
+    title: Error budget burning
+    condition: C
+    for: 0s
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: 'At the pace of the last 3 days the {{ $labels.slo }} objective will be missed'
+      runbook_url: docs/runbooks/error-budget.md#slow-burn
+    labels:
+      severity: warning
+      service: slo
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: Prometheus
+      model:
+        refId: A
+        # availability is left to uj-backend-down: on a developer's machine the backend is stopped on
+        # purpose. In production drop the filter.
+        expr: slo:slow_burn:bool{slo!="availability"}
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
   - uid: uj-outbox-lag
     title: Domain events not delivered
     condition: C

@@ -356,6 +356,8 @@ degree courses on the Politecnico di Bari 2025/26 plans (one curriculum each).
   `management.metrics.distribution.slo.http.server.requests`. Prometheus keeps 35 days, at most 4 GB.
   Service level objectives: `docker/observability/rules/slo.yml` (indicators, burn rate, error budget as recording
   rules `slo:*`), tested by `slo_test.yml` with `promtool`; a new slow or non-user endpoint goes into its exclusion list.
+  Alerts on the budget (`uj-slo-fast-burn`, `uj-slo-slow-burn`) only read its `slo:*_burn:bool`; dashboard `unijourney-slo`,
+  runbook and policy `docs/runbooks/error-budget.md`. A rule removed from `grafana-alerting.yml` must be listed in `deleteRules`.
   Alert e-mails: contact point and policy in `grafana-notifications.yml`, Grafana SMTP
   to Mailpit (`GRAFANA_SMTP_HOST`, `GRAFANA_ALERT_EMAIL`); `uj-disk-space` warns at 85% of a host disk. Production HTTPS (ACME, HSTS/preload, CAA, go-live checklist): `docs/https.md`.
   Backups (`docs/runbooks/backup-and-restore.md`): Postgres archives every WAL segment with

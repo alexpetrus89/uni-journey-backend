@@ -110,15 +110,9 @@ than 30 days left, so in development this alert means the script has not been ru
 In production the certificates come from an ACME CA (`docs/https.md`): the alert then means that
 the automatic renewal has failed for three weeks.
 
-## server-errors
+## Service level objectives
 
-**Rule:** more than 0.1 HTTP 5xx per second over 5 minutes (critical).
-
-1. Grafana > Explore > Loki, level `ERROR`, same time range: the stack trace names the cause.
-2. Follow the `traceId` of a failing request into Tempo to see which call failed (DB, Kafka,
-   Redis).
-3. Check whether a dependency alert fired at the same time ([redis-down](#redis-down),
-   [db-pool](#db-pool)).
+*Error budget burning (fast)*: [error-budget.md](error-budget.md).
 
 ## outbox-lag
 
