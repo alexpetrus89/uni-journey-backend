@@ -15,7 +15,7 @@ lost). They live in the password manager, and a copy in the encrypted offline co
 | Item | Needed for |
 |---|---|
 | Vault unseal keys (and how many are needed) | opening any Vault, including a restored snapshot |
-| Vault root token, or the way to make one (`vault operator generate-root`, needs the unseal keys) | restoring a snapshot, running the `setup-*.ps1` scripts |
+| Vault root token, or the way to make one ([Root token lost](#root-token-lost), needs the unseal keys) | restoring a snapshot, running the `setup-*.ps1` scripts |
 | `pgbackrest_cipher_pass` | reading repo2 (Garage) |
 | `rclone_crypt_password`, `rclone_crypt_salt` | reading the dumps and snapshots on Garage |
 | age private key | reading the offline copy |
@@ -76,6 +76,19 @@ Postgres keeps its data; only the secrets are gone, so the backend cannot start.
    `setup-rabbitmq.ps1`, `setup-vault-operations.ps1`, `docker/backup/setup-offsite.ps1`.
 5. `docker restart unijourney-vault-proxy`, then start the backend.
 
+## Root token lost
+
+Since Vault 2.0 the unseal keys alone no longer make a root token: `generate-root` (and `rekey`) also want
+a valid token, so that who merely reaches Vault cannot start or cancel the procedure. Without any token,
+allow it for a few minutes; whoever can change this file already controls the server:
+
+1. Add `enable_unauthenticated_access = ["generate-root"]` to `docker/vault/config/vault.hcl`,
+   `docker restart unijourney-vault`, unseal.
+2. `docker exec unijourney-vault vault operator generate-root -init` prints a nonce and a one-time password.
+3. `docker exec -it unijourney-vault vault operator generate-root`, once per unseal key (hidden input), until
+   it prints the encoded token; then `... generate-root -decode=<encoded token> -otp=<one-time password>`.
+4. Remove the line, restart, unseal. Store the new token in the password manager.
+
 ## Everything lost
 
 The laptop is gone; a new machine, the password manager and either Garage's disk or the offline
@@ -102,7 +115,7 @@ data, repo1, Garage, and Vault's secrets.
 2. Rebuild on a clean machine (a reinstalled one, never the infected system) as in
    [Everything lost](#everything-lost), from the offline copy only.
 3. Rotate every secret the attacker may have read: Vault root token and unseal keys
-   (`vault operator rekey`), the database, Redis, RabbitMQ, Garage and OAuth credentials, the age key
+   (`vault operator rekey`, with a root token), the database, Redis, RabbitMQ, Garage and OAuth credentials, the age key
    and the backup passphrases (new ones for every repository from now on, then a new full backup).
 4. Personal data involved: notify the supervisory authority within 72 hours if the incident is a
    breach under GDPR art. 33. A backup encrypted with an uncompromised key is usually not.

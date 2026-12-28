@@ -31,7 +31,7 @@
 [CmdletBinding()]
 param(
     [string] $Snapshot,
-    [string] $Image = 'hashicorp/vault:1.20'
+    [string] $Image = 'hashicorp/vault:2.2.3'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -98,7 +98,7 @@ try {
 
     # The config goes in as a command-line argument (VAULT_LOCAL_CONFIG), the snapshot by docker cp:
     # no bind mount, so the drill works the same from any folder.
-    docker run -d --name $name --network none --cap-add IPC_LOCK `
+    docker run -d --name $name --network none `
         -e "VAULT_LOCAL_CONFIG=$config" -v "${volume}:/vault/file" `
         $Image server | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "docker run failed" }
@@ -113,6 +113,8 @@ try {
 
     Write-Host '2/4 Restoring the snapshot...'
     docker cp $Snapshot "${name}:/tmp/drill.snap" | Out-Null
+    # docker cp keeps the owner of the file on the host, and Vault does not run as root
+    docker exec --user root $name chown vault:vault /tmp/drill.snap
     for ($i = 0; $i -lt 15; $i++) {    # the throwaway node needs a moment to become Raft leader
         $restore = docker exec -e VAULT_ADDR=http://127.0.0.1:8200 -e "VAULT_TOKEN=$($throwaway.root_token)" `
             $name vault operator raft snapshot restore -force /tmp/drill.snap 2>&1

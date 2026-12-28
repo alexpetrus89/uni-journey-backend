@@ -49,7 +49,7 @@ how exposed this system is, and most of these come from a Go or Alpine library t
 with the next release. Stopping on each would only teach people to ignore the check.
 
 Measured on 2026-12-28, 20 images: 18 CRITICAL with a fix before, 14 after moving Kafka to 4.3.2 (which fixes
-two denial-of-service flaws of the broker); 6 of the 14 belong to Vault 1.20 and end with its migration to 2.2.
+two denial-of-service flaws of the broker), 8 after moving Vault from 1.20 to 2.2.3.
 
 ## Why these tools, and their limits
 

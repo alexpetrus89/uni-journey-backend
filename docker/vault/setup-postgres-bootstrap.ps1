@@ -116,7 +116,7 @@ Assert-LastExitCode "vault write auth/approle/role/postgres-bootstrap"
 $env:PG_BOOTSTRAP_ROLE_ID = (Invoke-Vault @("read", "-field=role_id", "auth/approle/role/postgres-bootstrap/role-id"))
 Assert-LastExitCode "read role-id"
 
-$hasSecretId = docker run --rm -v "${approleVolume}:/approle" hashicorp/vault:1.20 sh -c "test -s /approle/secret-id && echo yes"
+$hasSecretId = docker run --rm --user root -v "${approleVolume}:/approle" hashicorp/vault:2.2.3 sh -c "test -s /approle/secret-id && echo yes"
 try {
     if ($hasSecretId -ne "yes") {
         $env:PG_BOOTSTRAP_SECRET_ID = (Invoke-Vault @("write", "-f", "-field=secret_id", "auth/approle/role/postgres-bootstrap/secret-id"))
@@ -126,7 +126,7 @@ try {
     Write-Host "🔐 Writing AppRole credentials into the $approleVolume volume..."
     docker volume create $approleVolume | Out-Null
     # The agent runs as the image's `vault` user (uid 100).
-    docker run --rm -e PG_BOOTSTRAP_ROLE_ID -e PG_BOOTSTRAP_SECRET_ID -v "${approleVolume}:/approle" hashicorp/vault:1.20 sh -c (
+    docker run --rm --user root -e PG_BOOTSTRAP_ROLE_ID -e PG_BOOTSTRAP_SECRET_ID -v "${approleVolume}:/approle" hashicorp/vault:2.2.3 sh -c (
         'umask 077; printf %s "$PG_BOOTSTRAP_ROLE_ID" > /approle/role-id; ' +
         'if [ -n "$PG_BOOTSTRAP_SECRET_ID" ]; then printf %s "$PG_BOOTSTRAP_SECRET_ID" > /approle/secret-id; fi; ' +
         'chown -R 100:1000 /approle'

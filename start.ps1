@@ -152,7 +152,7 @@ function Remove-LegacyContainers {
     Write-Host "   They will be removed and recreated in the '$projectName' project."
     Write-Host "   Volumes (Postgres, Vault, Kafka, Grafana, ...) are kept. Vault will start SEALED."
 
-    $answer = Read-Host "Remove them now? [y/N]"
+    [string] $answer = Read-Host "Remove them now? [y/N]"   # string: no input at all must mean no
     if ($answer -notmatch '^(y|yes|s|si)$') {
         Write-Host "🛑 Aborted. Nothing was changed."
         exit 1
@@ -187,6 +187,20 @@ Remove-LegacyContainers
 
 Write-Host ""
 Write-Host "🔐 Starting HashiCorp Vault..."
+
+# A newer Vault changes its data at the first start, with no way back: that goes through a script that
+# takes a copy first. (No container yet = first start, nothing to protect.)
+$vaultRunning = docker inspect -f '{{.Config.Image}}' unijourney-vault 2>$null
+$vaultWanted = docker compose -f $composeFile config --images vault
+if ($vaultRunning -and $vaultWanted -and $vaultRunning -ne $vaultWanted) {
+    Write-Host ""
+    Write-Host "⚠️ Vault changes version: $vaultRunning -> $vaultWanted. Run once, with Vault up and unsealed:"
+    Write-Host ""
+    Write-Host "   .\docker\vault\upgrade.ps1"
+    Write-Host ""
+    Write-Host "   (docs/runbooks/vault-upgrade.md. If Vault is not running: docker start unijourney-vault, then unseal it.)"
+    exit 1
+}
 
 # No --wait here: Vault's healthcheck only passes once unsealed, which is a manual step.
 Invoke-Compose @("up", "-d", "vault")

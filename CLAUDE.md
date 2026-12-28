@@ -338,8 +338,7 @@ degree courses on the Politecnico di Bari 2025/26 plans (one curriculum each).
   `postgres-backup` and the frontend e2e use the same major. Runbook: `docs/runbooks/postgres-major-upgrade.md`.
   Keep the `unijourney-*` `container_name`s: the Grafana dashboard selects containers by that prefix.
   Every service: `logging: *logging` (driver `local`, rotated), a `mem_limit`, and
-  `no-new-privileges` except the Vault server, proxy and one-shot agents (the image's entrypoint
-  uses setcap). Tool UIs are never published: they go behind nginx `auth_request`
+  `no-new-privileges`. Tool UIs are never published: they go behind nginx `auth_request`
   (`/observability/*`, Kafka UI included); Grafana trusts `X-WEBAUTH-USER` only from nginx's fixed
   address on the `edge` network (`grafana-edge`). Alloy reaches Docker only through
   `docker-socket-proxy` (GET containers/networks). nginx's `backend` upstream is rendered from
@@ -369,7 +368,10 @@ degree courses on the Politecnico di Bari 2025/26 plans (one curriculum each).
   offline copy (age, `docker/backup/age-recipients.txt` = public keys only): `docker/backup/offline-copy.ps1`.
   Vault runs on Raft storage (`vault_raft_data`; the old `vault_vault_data` file storage is moved once
   by `docker/vault/migrate-to-raft.ps1`), audit device on stdout and nightly snapshots by
-  `vault-backup` (`setup-vault-operations.ps1`). The backend image carries a JDK 25 AOT cache made
+  `vault-backup` (`setup-vault-operations.ps1`). Vault's image is pinned to a full version and changes only
+  through `docker/vault/upgrade.ps1` (copy of the volume first; `start.ps1` refuses otherwise), runbook
+  `docs/runbooks/vault-upgrade.md`. The 2.x image runs as `vault`, not root: a container that writes a
+  root-owned volume needs `user: root` / `--user root`. The backend image carries a JDK 25 AOT cache made
   by a training run in the Dockerfile: a new mandatory property without a default must get a
   placeholder value there too, or the image build fails.
 

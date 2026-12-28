@@ -15,7 +15,11 @@ x-logging: &logging
 
 services:
   redis-secrets:
-    image: hashicorp/vault:1.20
+    image: hashicorp/vault:2.2.3
+    # the image's own user is `vault`; root only for the chown below
+    user: root
+    security_opt:
+      - no-new-privileges:true
     container_name: unijourney-redis-secrets
     mem_limit: 64m
     logging: *logging

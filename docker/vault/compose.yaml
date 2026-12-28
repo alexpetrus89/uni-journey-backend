@@ -8,8 +8,13 @@ x-logging: &logging
 
 services:
   vault:
-    image: hashicorp/vault:1.20
+    # Full version, not "2.2": Vault changes its data when it starts on a newer version and cannot go
+    # back, so an update is a decision (docs/runbooks/vault-upgrade.md), never the side effect of a pull.
+    # The image runs as the unprivileged user `vault` (uid 100), hence no-new-privileges here too.
+    image: hashicorp/vault:2.2.3
     container_name: unijourney-vault
+    security_opt:
+      - no-new-privileges:true
     mem_limit: 256m
     logging: *logging
     command: vault server -config=/vault/config/vault.hcl
@@ -42,7 +47,9 @@ services:
   # Nightly Raft snapshot into ./backups/vault (host folder, git-ignored), 14 days kept. Logs in with
   # the vault-backup AppRole (setup-vault-operations.ps1), which may only take snapshots.
   vault-backup:
-    image: hashicorp/vault:1.20
+    image: hashicorp/vault:2.2.3
+    # root: it reads the AppRole files and writes into the host folder
+    user: root
     container_name: unijourney-vault-backup
     entrypoint: ["/bin/sh", "/usr/local/bin/vault-backup.sh"]
     environment:
@@ -72,15 +79,15 @@ services:
     restart: unless-stopped
 
   vault-proxy:
-    image: hashicorp/vault:1.20
+    image: hashicorp/vault:2.2.3
     container_name: unijourney-vault-proxy
+    security_opt:
+      - no-new-privileges:true
     mem_limit: 128m
     logging: *logging
     command: vault proxy -config=/vault/proxy/config/proxy.hcl
     ports:
       - "127.0.0.1:8100:8100"
-    cap_add:
-      - IPC_LOCK
     volumes:
       - ./proxy/config/proxy.hcl:/vault/proxy/config/proxy.hcl:ro
       - vault_proxy_approle:/vault/proxy/approle
