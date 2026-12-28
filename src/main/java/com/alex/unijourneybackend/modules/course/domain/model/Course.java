@@ -178,6 +178,14 @@ public final class Course {
     public void changeMandatoryCourse(boolean mandatoryCourse) { this.mandatoryCourse = mandatoryCourse; }
     public void assignProfessor(ProfessorCode professorCode) { this.professorCode = professorCode; }   // null = nessun docente
 
+    /** Assigns the professor of one module, null to leave it without; the coordinator does not change. */
+    public void assignModuleProfessor(CourseModuleId moduleId, ProfessorCode professorCode) {
+        CourseModule target = requireModule(moduleId);
+        this.modules = modules.stream()
+            .map(module -> module.equals(target) ? target.taughtBy(professorCode) : module)
+            .toList();
+    }
+
     private static String validateName(String name) {
         Guard.hasText(name, "name must not be blank");
         String trimmed = name.trim();
