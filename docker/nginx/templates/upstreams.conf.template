@@ -12,3 +12,8 @@ upstream backend {
     zone backend 64k;
     server ${BACKEND_UPSTREAM} ${BACKEND_UPSTREAM_OPTIONS};
 }
+
+# The single-page application: ng serve on the host unless FRONTEND_UPSTREAM says otherwise.
+upstream frontend {
+    server ${FRONTEND_UPSTREAM};
+}

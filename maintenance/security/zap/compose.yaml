@@ -1,0 +1,140 @@
+# Throwaway stack of the dynamic scan (../dynamic-scan.ps1): the real backend, frontend and nginx
+# configuration on an empty database with the dev seed. Its own Compose project, network and
+# anonymous volumes: it shares nothing with the local stack, and "down --volumes" leaves nothing.
+# The active scan sends attacks and writes data, so it must never point at anything else.
+#
+# No Vault, no TLS to Postgres, Redis and Kafka: ZAP looks at what a browser can reach. The TLS that
+# counts here, edge and edge -> backend, is on, with a one-day CA made at each run.
+name: unijourney-dast
+
+services:
+  certificates:
+    image: &zap zaproxy/zap-stable:2.17.1@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
+    user: root
+    network_mode: none
+    entrypoint: ["sh", "/certificates.sh"]
+    volumes:
+      - ./certificates.sh:/certificates.sh:ro
+      - tls:/tls
+
+  postgres:
+    image: postgres:18.7-alpine
+    mem_limit: 256m
+    environment:
+      POSTGRES_DB: uni_journey
+      POSTGRES_PASSWORD: throwaway
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "uni_journey"]
+      interval: 2s
+      retries: 30
+
+  redis:
+    image: redis:7.4-alpine
+    mem_limit: 128m
+
+  kafka:
+    image: apache/kafka:4.3.2
+    mem_limit: 768m
+    environment:
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx384m
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+
+  backend:
+    image: unijourney-dast-backend
+    build: ../../..
+    mem_limit: 1536m
+    environment:
+      SPRING_PROFILES_ACTIVE: dev,tls
+      SPRING_CLOUD_VAULT_ENABLED: "false"
+      SPRING_CONFIG_ONNOTFOUND: ignore
+      TLS_DIR: /run/tls
+      DB_URL: jdbc:postgresql://postgres:5432/uni_journey
+      DB_SSLMODE: disable
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: throwaway
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_SECURITY_PROTOCOL: PLAINTEXT
+      WEBSOCKET_BROKER: simple
+      # no mail server: e-mails fail fast and are retried
+      SPRING_MAIL_HOST: localhost
+      SPRING_MAIL_PORT: "2525"
+      MANAGEMENT_HEALTH_MAIL_ENABLED: "false"
+      MFA_ENCRYPTION_KEY: ${DAST_MFA_KEY:?set by dynamic-scan.ps1}
+      EMAIL_USERNAME: dast@unijourney.test
+      MAIL_USERNAME: dast
+      MAIL_PASSWORD: dast
+      GOOGLE_CLIENT_ID: dast
+      GOOGLE_CLIENT_SECRET: dast
+      GITHUB_CLIENT_ID: dast
+      GITHUB_CLIENT_SECRET: dast
+    volumes:
+      - tls:/run/tls:ro
+    ports:
+      # for the script only: it signs in and reads the API description
+      - "127.0.0.1:18081:8081"
+    healthcheck:
+      test: ["CMD", "wget", "--no-check-certificate", "-q", "-O", "/dev/null", "https://127.0.0.1:8082/actuator/health/readiness"]
+      interval: 3s
+      timeout: 5s
+      retries: 80
+    depends_on:
+      certificates:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      kafka:
+        condition: service_started
+
+  frontend:
+    image: unijourney-dast-frontend
+    build: ${DAST_FRONTEND:?set by dynamic-scan.ps1}
+    mem_limit: 64m
+
+  # the files of the real edge proxy, unchanged: they are what the scan checks
+  edge:
+    image: nginx:1.31-alpine
+    mem_limit: 64m
+    environment:
+      BACKEND_UPSTREAM: backend:8081
+      BACKEND_UPSTREAM_OPTIONS: ""
+      FRONTEND_UPSTREAM: frontend:8080
+      NGINX_HSTS: max-age=300
+    volumes:
+      - ../../../docker/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ../../../docker/nginx/security-headers.conf:/etc/nginx/security-headers.conf:ro
+      - ../../../docker/nginx/proxy-headers.conf:/etc/nginx/proxy-headers.conf:ro
+      - ../../../docker/nginx/tls.conf:/etc/nginx/tls.conf:ro
+      - ../../../docker/nginx/templates:/etc/nginx/templates:ro
+      - tls:/etc/nginx/tls:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/nginx-health"]
+      interval: 2s
+      retries: 15
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_started
+
+  # run once per plan by the script
+  zap:
+    image: *zap
+    profiles: [scan]
+    mem_limit: 2g
+    volumes:
+      - ${DAST_WORK:-./work}:/zap/wrk
+
+volumes:
+  tls:

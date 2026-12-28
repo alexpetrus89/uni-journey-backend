@@ -13,6 +13,8 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
+import org.springframework.security.web.firewall.HttpFirewall;
+import org.springframework.security.web.firewall.StrictHttpFirewall;
 
 import com.alex.unijourneybackend.modules.auth.infrastructure.security.authorization.AdminAreaAuthorizationManager;
 import com.alex.unijourneybackend.modules.auth.infrastructure.security.handler.UniJourneyAccessDeniedHandler;
@@ -78,8 +80,22 @@ public class UniJourneyWebSecurityConfig {
 		// HttpOnly=false is intentional: Angular reads XSRF-TOKEN to send it as X-XSRF-TOKEN.
 		CookieCsrfTokenRepository repository =  CookieCsrfTokenRepository.withHttpOnlyFalse();
 		// Secure always, not only when the request looks secure: the cookie never travels over plain HTTP
-		repository.setCookieCustomizer(cookie -> cookie.secure(true));
+		// SameSite=Lax like the session cookie: other sites' requests do not carry it
+		repository.setCookieCustomizer(cookie -> cookie.secure(true).sameSite("Lax"));
 		return repository;
+	}
+
+
+	/**
+	 * Spring Security's request firewall, which by default checks parameter names but not values.
+	 * U+0000 has no meaning in any parameter and PostgreSQL refuses it in text: stopped here it is a
+	 * bad request, further on a database error. JSON bodies: {@code NullCharacterRejectingDeserializer}.
+	 */
+	@Bean
+	HttpFirewall httpFirewall() {
+		StrictHttpFirewall firewall = new StrictHttpFirewall();
+		firewall.setAllowedParameterValues(value -> value.indexOf('\0') < 0);
+		return firewall;
 	}
 
 

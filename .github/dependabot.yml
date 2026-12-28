@@ -38,7 +38,7 @@ updates:
         update-types: ["version-update:semver-major"]
 
   - package-ecosystem: docker-compose
-    directories: ["/docker/**"]
+    directories: ["/docker/**", "/maintenance/security/zap"]
     target-branch: uni-journey-backend-v2
     schedule:
       interval: weekly

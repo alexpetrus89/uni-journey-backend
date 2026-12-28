@@ -160,6 +160,23 @@ class FlywaySchemaIntegrationTest {
         assertThat(em.createNativeQuery("delete from audit.audit_event").executeUpdate()).isEqualTo(1);
     }
 
+    /** What the caller typed must not decide whether the attempt leaves a trace. */
+    @Test
+    void auditRecordsAreKeptWhateverTheCallerTyped() {
+        JdbcAuditEventRepository repository =
+            new JdbcAuditEventRepository(new NamedParameterJdbcTemplate(dataSource), new ObjectMapper());
+
+        repository.append(new AuditRecord(Instant.now(), null, null, "SIGN_IN", new AuditTarget("ACCOUNT", "x".repeat(400)),
+            AuditOutcome.FAILURE, "BAD_CREDENTIALS", null, Map.of("method", "pass\0word")));
+        repository.append(new AuditRecord(Instant.now().minusSeconds(1), null, null, "SIGN_IN", new AuditTarget("ACCOUNT", "a\0b"),
+            AuditOutcome.FAILURE, "BAD_CREDENTIALS", null, null));
+
+        List<AuditEntryView> entries = repository.search(AuditSearch.none(), new PageQuery(0, 10)).content();
+        assertThat(entries).extracting(entry -> entry.targetId()) // NOSONAR java:S1612
+            .containsExactly("x".repeat(254) + "…", "a\uFFFDb");
+        assertThat(entries.getFirst().details()).containsEntry("method", "pass\uFFFDword");
+    }
+
     @Test
     void auditSearchAppliesOnlyTheGivenFilters() {
         JdbcAuditEventRepository repository =

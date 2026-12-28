@@ -1,0 +1,97 @@
+# ZAP plan 2: attacks on the API as a signed-in user, once per role. dynamic-scan.ps1 fills in the
+# @...@ marks and writes the API description with real values (@ROLE@-api.json). Straight to the
+# backend: through nginx the rate limit would answer instead (429).
+env:
+  contexts:
+    - name: api
+      urls: ["https://backend:8081"]
+      includePaths: ["https://backend:8081/api/.*"]
+  parameters:
+    failOnError: true
+    progressToStdout: true
+
+jobs:
+  - type: replacer
+    parameters:
+      deleteAllRules: true
+    rules:
+      - {description: session, matchType: req_header, matchString: Cookie, replacementString: "JSESSIONID=@SESSION@; XSRF-TOKEN=@CSRF@"}
+      - {description: csrf, matchType: req_header, matchString: X-XSRF-TOKEN, replacementString: "@CSRF@"}
+
+  - type: passiveScan-config
+    parameters:
+      maxAlertsPerRule: 0
+    rules:
+      # any 10-digit number, such as the random "entropy" of SockJS, may look like a date to it
+      - {id: 10096, name: Timestamp Disclosure, threshold: "off"}
+
+  - type: alertFilter
+    alertFilters:
+      # nginx sends it, on every answer (plan 1 checks it)
+      - ruleId: 10035-1
+        ruleName: Strict-Transport-Security Header Not Set
+        newRisk: Info
+      # a stored text that looks like HTML comes back in JSON as it was typed. The answer is
+      # application/json with nosniff, and Angular escapes what it shows: escaping belongs to the output
+      - ruleId: 40014-2
+        ruleName: Cross Site Scripting Weakness (Persistent in JSON Response)
+        newRisk: Info
+
+      # the export of one's own data lists one's own sign-ins, with the address they came from (GDPR, art. 15)
+      - ruleId: 2
+        ruleName: Private IP Disclosure
+        url: "https://backend:8081/api/v1/me/data-export"
+        newRisk: Info
+
+  # signed in? Without a valid session every attack would stop at 401 and the scan would find nothing
+  - type: requestor
+    requests:
+      - {url: "https://backend:8081/api/v1/me/account", responseCode: 200}
+
+  # sends every operation once, with the values of the description
+  - type: openapi
+    parameters:
+      apiFile: /zap/wrk/@ROLE@-api.json
+      targetUrl: "https://backend:8081"
+      context: api
+
+  - type: export
+    parameters:
+      type: har
+      source: history
+      fileName: /zap/wrk/@ROLE@.har
+
+  - type: activeScan
+    parameters:
+      context: api
+      maxScanDurationInMins: 15
+      threadPerHost: 8
+    policyDefinition:
+      defaultStrength: medium
+      defaultThreshold: medium
+      # databases this project does not use, and the rule that needs a browser
+      rules:
+        - {id: 40019, name: SQL Injection - MySQL, threshold: "off"}
+        - {id: 40020, name: SQL Injection - Hypersonic SQL, threshold: "off"}
+        - {id: 40021, name: SQL Injection - Oracle, threshold: "off"}
+        - {id: 40027, name: SQL Injection - MsSQL, threshold: "off"}
+        - {id: 40026, name: Cross Site Scripting (DOM Based), threshold: "off"}
+
+  # still signed in at the end
+  - type: requestor
+    requests:
+      - {url: "https://backend:8081/api/v1/me/account", responseCode: 200}
+
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 5
+
+  - type: report
+    parameters:
+      template: traditional-json
+      reportDir: /zap/wrk
+      reportFile: "@ROLE@.json"
+
+  - type: exitStatus
+    parameters:
+      errorLevel: Low
