@@ -211,3 +211,20 @@ jobs:
           persist-credentials: false
       # pipx is preinstalled on the GitHub Ubuntu runners
       - run: pipx run zizmor==1.33.1 --offline --min-severity medium .github/
+
+  # maintenance/security/security-check.ps1, the script developers run. A pull request fails only for
+  # what it adds (HEAD^1 is its base); main is scanned whole.
+  security:
+    name: Secrets and code
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0  # gitleaks reads every commit
+      - name: gitleaks and Semgrep
+        shell: pwsh
+        env:
+          BASELINE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
+        run: ./maintenance/security/security-check.ps1 -Baseline $env:BASELINE

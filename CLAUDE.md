@@ -28,6 +28,10 @@ Use the Maven wrapper, not a system `mvn`, on Windows: `.\mvnw.cmd` (bash: `./mv
   `-Fast` to skip `mvn clean` when `target/` is Maven's own: an IDE compiling into it without the
   MapStruct processor leaves no `*MapperImpl`,
   `-HA` for the high-availability topology: Kafka as a 3-node cluster)
+- Security checks (Docker only): `.\maintenance\security\security-check.ps1` (gitleaks on the Git history, Semgrep
+  on the code; `-Only secrets|code`, `-InstallHook` for the pre-commit hook). CI runs the same script. What each
+  tool finds and misses, and how to treat a finding: `maintenance/security/README.md`. GitHub Actions are
+  referenced by commit SHA only (checked by zizmor)
 - Containers only: `docker compose -f docker/compose.yaml [--profile observability] [--profile app] up -d --wait`
   (`app` = backend built from the root `Dockerfile`)
 - Native image build (GraalVM, `native` Maven profile): `.\mvnw.cmd -Pnative native:compile`

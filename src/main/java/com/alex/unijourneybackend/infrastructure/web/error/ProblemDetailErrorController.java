@@ -31,6 +31,9 @@ public class ProblemDetailErrorController implements ErrorController {
         this.errorLogger = errorLogger;
     }
 
+    // Every method on purpose: the container forwards the failed request with its own method, and the
+    // handler only describes the error, it changes nothing.
+    // nosemgrep: java.spring.security.unrestricted-request-mapping.unrestricted-request-mapping
     @RequestMapping("${server.error.path:${error.path:/error}}")
     public ResponseEntity<ProblemDetail> error(HttpServletRequest request) {
 
