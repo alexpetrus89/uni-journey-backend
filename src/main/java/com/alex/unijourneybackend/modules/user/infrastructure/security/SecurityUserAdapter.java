@@ -47,11 +47,14 @@ public class SecurityUserAdapter implements UserDetails, CredentialsContainer {
     private final String username;
     private String password;
     /** Role names (RoleType#name) of the account, sorted ADMIN, PROFESSOR, STUDENT. */
-    // List.copyOf(...) of String at runtime, Serializable
+    // An immutable JDK list of String at runtime: Serializable, though List does not say so. The declared
+    // type stays List: a narrower one could not read the sessions already in Redis.
+    @SuppressWarnings("serial")
     private final List<String> roles;
     /** RoleType#name of the active role, null if none is selected. */
     private final String activeRole;
-    // List.copyOf(...) of SimpleGrantedAuthority at runtime, both Serializable
+    // An immutable JDK list of SimpleGrantedAuthority at runtime, both Serializable: as above
+    @SuppressWarnings("serial")
     private final List<GrantedAuthority> authorities;
     private final boolean accountNonLocked;
     private final boolean enabled;

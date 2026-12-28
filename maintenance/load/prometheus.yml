@@ -1,0 +1,12 @@
+# Load tests: how busy the backend was, every 5 seconds (connection pool, CPU, heap, garbage collector)
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+- job_name: backend
+  metrics_path: /actuator/prometheus
+  scheme: https
+  tls_config:
+    ca_file: /etc/prometheus/tls/ca.crt
+  static_configs:
+  - targets: [ 'backend:8082' ]

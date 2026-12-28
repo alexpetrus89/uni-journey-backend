@@ -1,0 +1,54 @@
+name: Load test
+
+# k6 against the real backend on a throwaway stack with 5,000 students (maintenance/load/load-test.ps1).
+# "smoke" when a change touches the kit, "expected" every week, any scenario by hand. The figures of a
+# shared runner compare versions with each other: they promise nothing about production.
+on:
+  schedule:
+    - cron: '23 4 * * 3'
+  pull_request:
+    paths:
+      - 'maintenance/load/**'
+      # the stack is built on this one
+      - 'maintenance/security/zap/compose.yaml'
+      - 'maintenance/security/zap/certificates.sh'
+      # students.sql writes into these tables
+      - 'src/main/resources/db/migration/**'
+      - '.github/workflows/load-test.yml'
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: What to run (maintenance/load/README.md)
+        type: choice
+        options: [smoke, expected, opening]
+        default: expected
+
+permissions:
+  contents: read
+
+concurrency:
+  group: load-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  k6:
+    name: k6
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          persist-credentials: false
+      - name: k6
+        shell: pwsh
+        env:
+          SCENARIO: ${{ inputs.scenario || (github.event_name == 'schedule' && 'expected') || 'smoke' }}
+        run: ./maintenance/load/load-test.ps1 -Scenario $env:SCENARIO
+      - name: Results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: load-test
+          path: target/load
+          if-no-files-found: ignore
+          retention-days: 90
