@@ -9,6 +9,9 @@ public interface ProfessorInvitationRepositoryPort {
 
     void save(ProfessorInvitation invitation);
 
+    /** Read only, no lock: for checks that do not consume the invitation. */
+    Optional<ProfessorInvitation> findByCodeHash(String codeHash);
+
     /**
      * Cerca l'invito e blocca la riga fino alla fine della transazione corrente, cosi' due
      * registrazioni simultanee con lo stesso codice non possono consumarlo entrambe.

@@ -4,9 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.Clock;
@@ -25,6 +28,8 @@ import com.alex.unijourneybackend.common.application.bus.command.CommandBus;
 import com.alex.unijourneybackend.common.application.port.out.EmailMessage;
 import com.alex.unijourneybackend.common.application.port.out.EmailSenderPort;
 import com.alex.unijourneybackend.common.application.token.OneTimeTokens;
+import com.alex.unijourneybackend.common.domain.exception.InvalidInvitationException;
+import com.alex.unijourneybackend.modules.professor.application.api.ProfessorInvitations;
 import com.alex.unijourneybackend.modules.registration.application.InvalidActivationLinkException;
 import com.alex.unijourneybackend.modules.registration.application.command.activate.ActivateRegistrationCommand;
 import com.alex.unijourneybackend.modules.registration.application.command.activate.ActivateRegistrationHandler;
@@ -47,8 +52,9 @@ class RegistrationHandlersTest {
 
     private final PendingRegistrationRepositoryPort port = mock(PendingRegistrationRepositoryPort.class);
     private final AccountDirectory accounts = mock(AccountDirectory.class);
+    private final ProfessorInvitations invitations = mock(ProfessorInvitations.class);
     private final EmailSenderPort email = mock(EmailSenderPort.class);
-    private final RequestRegistrationHandler request = new RequestRegistrationHandler(port, accounts, email, CLOCK, BASE_URL, "/activate-account");
+    private final RequestRegistrationHandler request = new RequestRegistrationHandler(port, accounts, invitations, email, CLOCK, BASE_URL, "/activate-account");
 
     private static final RegistrationData DATA = new RegistrationData("mario.rossi@example.com", "Mario", "Rossi",
         LocalDate.of(1980, 5, 15), "RSSMRA80E15H501Z", "Via Roma 1", "Milano", "IT", "20121", "+39021234567",
@@ -102,6 +108,29 @@ class RegistrationHandlersTest {
     }
 
     @Test
+    void aWrongInvitationCodeIsRefusedBeforeLookingAtTheAccounts() {
+        doThrow(new InvalidInvitationException()).when(invitations).requireRedeemable("ABCD-EFGH-JKMN", "mario.rossi@example.com");
+        RequestRegistrationCommand command = new RequestRegistrationCommand(professor());
+
+        assertThatThrownBy(() -> request.handle(command)).isInstanceOf(InvalidInvitationException.class);
+
+        verifyNoInteractions(accounts, email, port);
+    }
+
+    @Test
+    void anInvitedProfessorGetsTheActivationLinkAndAStudentNeedsNoInvitation() {
+        when(accounts.findByUsername(anyString())).thenReturn(Optional.empty());
+        when(accounts.findByTaxCode(anyString())).thenReturn(Optional.empty());
+
+        request.handle(new RequestRegistrationCommand(DATA));
+        verifyNoInteractions(invitations);
+        request.handle(new RequestRegistrationCommand(professor()));
+
+        verify(invitations).requireRedeemable("ABCD-EFGH-JKMN", "mario.rossi@example.com");
+        verify(port, times(2)).save(any());
+    }
+
+    @Test
     void aValidLinkCreatesTheAccountAndForgetsTheRequest() {
         CommandBus bus = mock(CommandBus.class);
         Command<RegistrationResult> registration = new Command<>() {};
@@ -136,6 +165,11 @@ class RegistrationHandlersTest {
         ObjectProvider<CommandBus> provider = mock(ObjectProvider.class);
         when(provider.getObject()).thenReturn(bus);
         return new ActivateRegistrationHandler(port, provider, CLOCK);
+    }
+
+    private static RegistrationData professor() {
+        return new RegistrationData(DATA.username(), DATA.firstName(), DATA.lastName(), DATA.dob(), DATA.taxCode(), DATA.street(),
+            DATA.city(), DATA.country(), DATA.zip(), DATA.phone(), RoleType.PROFESSOR, null, null, "ABCD-EFGH-JKMN");
     }
 
     private static PendingRegistration pending(Instant expiresAt) {

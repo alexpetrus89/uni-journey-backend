@@ -45,6 +45,22 @@ class MailComposerTest {
         assertThat(email.text()).startsWith("Hello Mario,").contains("your tax code").contains("university's secretariat");
     }
 
+    @ParameterizedTest
+    @CsvSource({ "false,Create your account", "true,You already have an account" })
+    void professorInvitation(boolean hasAccount, String sentence) {
+        RenderedEmail email = composer.compose("professor-invitation", Map.of("code", "ABCD-EFGH-JKMN",
+            "link", "https://uni.example/registration?invitation=ABCD-EFGH-JKMN", "hasAccount", hasAccount,
+            "expiry", "4 January 2027, 14:05 UTC"));
+
+        assertThat(email.subject()).isEqualTo("You are invited to UniJourney as a professor");
+        assertComplete(email);
+        assertThat(email.text()).contains("Your invitation code: ABCD-EFGH-JKMN").contains(sentence)
+            .contains("https://uni.example/registration?invitation=ABCD-EFGH-JKMN").contains("expires on 4 January 2027, 14:05 UTC");
+        assertThat(email.html()).contains("<strong>ABCD-EFGH-JKMN</strong>").contains(sentence)
+            .contains("href=\"https://uni.example/registration?invitation=ABCD-EFGH-JKMN\"");
+        assertThat(email.text().contains("Create your account")).isNotEqualTo(hasAccount);
+    }
+
     @Test
     void passwordReset() {
         RenderedEmail email = composer.compose("password-reset", Map.of("link", "https://uni.example/reset-password?token=t", "minutes", 30));

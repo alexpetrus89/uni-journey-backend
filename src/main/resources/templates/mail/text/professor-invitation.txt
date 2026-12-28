@@ -1,0 +1,14 @@
+[(#{mail.greeting.anonymous})]
+
+[(#{mail.professor-invitation.intro})]
+
+[# th:if="${hasAccount}"][(#{mail.professor-invitation.existing-account})][/][# th:unless="${hasAccount}"][(#{mail.professor-invitation.new-account})][/]
+
+[(#{mail.professor-invitation.code})] [(${code})]
+
+[(${link})]
+
+[(#{mail.professor-invitation.expiry(${expiry})})]
+
+--
+[(#{mail.footer})]

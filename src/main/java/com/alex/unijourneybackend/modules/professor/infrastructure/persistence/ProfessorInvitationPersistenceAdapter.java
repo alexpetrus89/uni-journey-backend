@@ -22,6 +22,12 @@ public class ProfessorInvitationPersistenceAdapter implements ProfessorInvitatio
         this.repository = repository;
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<ProfessorInvitation> findByCodeHash(String codeHash) {
+        return DataAccessGuard.call(FIND_ERROR, () -> repository.findByCodeHash(codeHash).map(this::toDomain));
+    }
+
     /** MANDATORY: il lock ha senso solo dentro la transazione che poi consuma l'invito. */
     @Override
     @Transactional(propagation = Propagation.MANDATORY)

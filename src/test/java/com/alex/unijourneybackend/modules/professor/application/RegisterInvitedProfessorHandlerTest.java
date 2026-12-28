@@ -39,6 +39,7 @@ class RegisterInvitedProfessorHandlerTest {
     static class InMemoryInvitations implements ProfessorInvitationRepositoryPort {
         final Map<String, ProfessorInvitation> byHash = new HashMap<>();
         @Override public void save(ProfessorInvitation invitation) { byHash.put(invitation.codeHash(), invitation); }
+        @Override public Optional<ProfessorInvitation> findByCodeHash(String codeHash) { return Optional.ofNullable(byHash.get(codeHash)); }
         @Override public Optional<ProfessorInvitation> findByCodeHashForUpdate(String codeHash) { return Optional.ofNullable(byHash.get(codeHash)); }
     }
 
