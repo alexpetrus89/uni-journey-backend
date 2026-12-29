@@ -53,6 +53,9 @@ Use the Maven wrapper, not a system `mvn`, on Windows: `.\mvnw.cmd` (bash: `./mv
   release of each per namespace = environment, fixed names. `deploy/chart/check.sh` (CI `chart.yml`, both repos) installs them all,
   signs in, renews every certificate, restarts the cluster. Pods meet the `restricted` Pod Security Standard with a read-only disk:
   something new to write on disk needs a volume in the chart. `deploy/data/files` holds copies of files of `docker/`: CI compares them
+- Network in the cluster: everything refused unless listed (`templates/network.yaml` of each chart): a new connection between pods needs a line on
+  both sides, a new port of the backend too. The backend reaches the internet only through `egress` (our nginx, `CONNECT`, names in
+  `egress.allowed`), by the JVM's `https.proxyHost`. `deploy/chart/check.sh` tests open and closed doors. Runbook: "The network"
 - Staging (GitOps): after a merge into the working branch `staging.yml` (both repos) tests, publishes, signs and writes `deploy/` +
   `images.yaml` (digests) on the branch `staging`, which Flux follows (`deploy/gitops/cluster`, `platform`, `staging`). Never edit that
   branch by hand. `.\deploy\gitops\gitops.ps1 up|status|trust <name>`; `deploy/gitops/check.sh` (CI) tests it with its own Git server.

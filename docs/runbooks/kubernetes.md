@@ -54,7 +54,7 @@ different values, so what was tried is what gets released. Each repository has t
 |---|---|
 | `deploy/platform` | Vault, one for the whole cluster |
 | `deploy/data` | PostgreSQL, Redis, Kafka, RabbitMQ with their disks, the environment's certificates |
-| `deploy/chart` (this repository) | `backend`, `edge` (our nginx), the Gateway and its routes |
+| `deploy/chart` (this repository) | `backend`, `edge` (our nginx), `egress` (the way out to the internet), the Gateway and its routes |
 | `deploy/chart` (frontend) | `frontend` |
 
 A request goes browser, Traefik, our nginx, then frontend or backend. Every step but nginx to frontend (static, public
@@ -80,9 +80,49 @@ stuck. Only the last one restarts, and it does not look at the database: a resta
 certificates and restarts the cluster. CI runs it for a change to the charts, the images or the configuration
 (`chart.yml`).
 
-Not there yet: the administrators' tools behind nginx (K5: `/observability` and
+Not there yet: the administrators' tools, each with a name of its own (K6, with the tools themselves: `/observability` and
 `/vault` answer an error in the cluster), backups of the cluster's data (K6). Until then nothing in the cluster is worth
 keeping: the real data is in the Compose stack, with its backups.
+
+## The network
+
+In a cluster every pod reaches every other one, and the internet. It is a flat network, where one program broken into
+is enough to try all the others. Here the default is the opposite, in both directions, for each environment and for Vault:
+**what is not written is refused** (`templates/network.yaml` of each chart). This is *least privilege* applied to connections, and
+what NIST SP 800-207 calls microsegmentation: being inside gives no right.
+
+| Who | May call | May be called by |
+|---|---|---|
+| `edge` | `backend`, `frontend` | Traefik |
+| `frontend` | nobody | `edge` |
+| `backend` | the four databases and brokers, Vault, Mailpit, `egress` | `edge` |
+| `postgres` | Vault, once at the start | `backend`, Vault |
+| `redis`, `rabbitmq` | Vault, once at the start | `backend` |
+| `kafka` | itself | `backend`, `kafka-acls` |
+| `egress` | public addresses, on the ports in its list | `backend` |
+| Vault | Kubernetes' API, the environments' PostgreSQL | who has an identity in it |
+| all of them | the cluster's DNS | |
+
+This adds to TLS and passwords and replaces neither: rules stop who may not knock, certificates say who has opened. The metrics port of the
+backend (8082) is closed to everybody until something in the cluster reads it.
+
+**The internet.** A rule knows addresses, not names, and Google's change all the time. So the backend may not go out: it asks `egress`, a
+small proxy that knows the names, for a tunnel (`CONNECT`). A name outside the list gets a 403. In the tunnel goes the TLS between
+the backend and Google, which the proxy cannot read. Whoever broke into the backend could not send the data to a server of theirs,
+nor download tools, unless through Google or GitHub themselves: the list makes the way out narrow, it does not close it.
+
+A new outside system: a line in `egress.allowed` (`deploy/chart/values.yaml`) and one in [decisions.md](../security/decisions.md). A new connection inside:
+a line in the rule of who calls and one in the rule of who answers.
+
+| Choice | Why | Not chosen |
+|---|---|---|
+| Kubernetes' own rules | k3s applies them already, nothing to install | Cilium: filters by name too, but replaces the cluster's whole network |
+| A proxy the backend asks | The program knows it, and a refusal is an answer it can log | One that intercepts: it guesses the name from the first bytes of TLS, which the caller writes |
+| nginx, in the image we already build | One program less to update and scan; `CONNECT` is in it since 1.31 | Squid: made for this and more, with a long history of vulnerabilities |
+| The list by name and port | 22 on `github.com` is another way out | By name only |
+
+`deploy/chart/check.sh` knocks at the doors from inside the pods, those that must open and those that must not, and
+begins a sign-in with Google to see it go through the proxy. Its limit: the rules of `kube-system` and `cert-manager` are those of their makers.
 
 ## Staging
 
@@ -242,4 +282,6 @@ Windows gets half of the PC's memory unless `%USERPROFILE%\.wslconfig` says othe
 | Pods at `Init:0/1` | Vault is sealed: `vault.ps1 status`, then `unseal`. Otherwise `kubectl logs <pod> -c secrets` |
 | Pods at `ContainerCreating`, "configmap vault-ca not found" | A new environment: `vault.ps1 environment <name>` |
 | A certificate is not renewed | `kubectl describe certificate <name>`, then `kubectl -n cert-manager logs deployment/cert-manager` |
+| "Connection refused" or a timeout between two pods, at once and always | A rule is missing: "The network" above. In the first second of a new pod it is normal, and it passes |
+| Sign-in with Google or GitHub fails | `kubectl -n staging logs deployment/egress`: 403 = the name is not in the list, 502 = the internet does not answer |
 | `kubectl` answers for another cluster | `kubectl config use-context k3d-unijourney` |

@@ -31,6 +31,8 @@ backend:
     SPRING_DATA_REDIS_HOST: redis
     KAFKA_BOOTSTRAP_SERVERS: kafka:9092
     RABBITMQ_HOST: rabbitmq
+  # the pods it may call, and on which port (templates/network.yaml). Vault: deploy/data. mailpit is not in every environment
+  calls: { postgres: 5432, redis: 6379, kafka: 9092, rabbitmq: 61614, mailpit: 1025, egress: 3128 }
   # names of the Secrets cert-manager writes (templates/certificates.yaml). Server certificate for "backend"
   tlsSecret: backend-tls
   # client certificate towards Kafka
@@ -54,6 +56,21 @@ edge:
   resources:
     requests: { cpu: 20m, memory: 64Mi }
     limits: { memory: 128Mi }
+
+# The way out to the internet (templates/egress.yaml): every name the backend may call. The list and the reasons are
+# in docs/security/decisions.md (13.1)
+egress:
+  allowed:
+    # sign-in with Google
+    - oauth2.googleapis.com:443
+    - openidconnect.googleapis.com:443
+    - www.googleapis.com:443
+    # sign-in with GitHub
+    - api.github.com:443
+    - github.com:443
+  resources:
+    requests: { cpu: 5m, memory: 32Mi }
+    limits: { memory: 32Mi }
 
 gateway:
   className: traefik
