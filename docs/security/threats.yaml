@@ -1,0 +1,621 @@
+# The threat register: what can go wrong in each flow of docs/security/threat-model.md, by STRIDE
+# category, and what we do about it. ThreatModelTest checks it at every build: every category of every
+# flow is answered, every proof exists, no accepted risk is past its date.
+#
+# stride    S spoofing, T tampering, R repudiation, I information disclosure, D denial of service,
+#           E elevation of privilege
+# risk      likelihood x impact, 1 (low) to 3 (high) each: [without the controls, with them]. Estimates:
+#           they order the work, they measure nothing
+# response  mitigate = controls, with a proof; accept = a reason and the day the choice is made again;
+#           none = the category does not apply here, with the reason
+# proof     a test (Class or Class.method) or, for what no test covers, a file of the repository
+# asvs      requirements of OWASP ASVS 5.0.0 the controls answer to
+threats:
+  # ---------------------------------------------------------------- sign-in and session
+  - id: SIGNIN-S1
+    flow: sign-in
+    stride: S
+    threat: Somebody guesses a password, on one account or trying a stolen list on many
+    response: mitigate
+    risk: [9, 3]
+    controls: >-
+      Pauses that double from the fifth failure on an account, a limit for each address, no answer that
+      tells whether the account exists
+    proof: [SignInPauseTest, LoginAttemptServiceTest, AuthControllerLoginFailureTest]
+    asvs: [6.3.1, 6.3.8]
+  - id: SIGNIN-S2
+    flow: sign-in
+    stride: S
+    threat: A professor's password is stolen and used to record grades
+    response: accept
+    risk: [6, 4]
+    reason: >-
+      Professors sign in with one factor. A second one is ready in the code (module mfa) but asks every
+      professor for a device and the secretariat for the lost ones. What limits the damage: grades only
+      from the day of the appeal, only to who booked, the student is told and accepts, everything is audited
+    expires: 2027-06-30
+    asvs: [6.3.3]
+  - id: SIGNIN-S3
+    flow: sign-in
+    stride: S
+    threat: The session cookie is stolen and used from another computer
+    response: mitigate
+    risk: [6, 2]
+    controls: >-
+      Cookie not readable by scripts, sessions that end after 30 idle minutes and 12 hours at most, all of
+      them ended when the password changes, a content security policy without foreign scripts
+    proof: [SessionLifetimeFilterTest, RedisAccountSessionRegistryTest, docker/nginx/security-headers.conf]
+    asvs: [3.3.4, 7.3.1, 7.3.2, 7.4.3]
+  - id: SIGNIN-S4
+    flow: sign-in
+    stride: S
+    threat: An account of Google or GitHub opened with somebody else's address enters their account here
+    response: mitigate
+    risk: [6, 2]
+    controls: Only an address verified by the provider is linked to a local account
+    proof: [src/main/java/com/alex/unijourneybackend/modules/auth/infrastructure/security/oauth2/service/FederatedUserServiceImpl.java]
+    asvs: [6.8.1]
+  - id: SIGNIN-T1
+    flow: sign-in
+    stride: T
+    threat: Another site makes the browser of who is signed in send a request that changes something
+    response: mitigate
+    risk: [6, 1]
+    controls: CSRF token on every method that writes, allowed origins only
+    proof: [AuthorizationRulesTest.everyChangeWithoutTheCsrfTokenIsRefused]
+    asvs: [3.5.1]
+  - id: SIGNIN-R1
+    flow: sign-in
+    stride: R
+    threat: Who used an account denies it, or the holder cannot know that somebody else did
+    response: mitigate
+    risk: [4, 2]
+    controls: Every sign-in, good or failed, is audited with address and time; the holder is told of the first pause
+    proof: [AuditingCommandBusTest, LoginAttemptServiceTest.theHolderIsToldWhenTheFirstPauseStarts]
+    asvs: [16.3.1]
+  - id: SIGNIN-I1
+    flow: sign-in
+    stride: I
+    threat: Registration, password recovery or sign-in reveal who has an account
+    response: mitigate
+    risk: [6, 2]
+    controls: Same answer in every case; who already has an account learns it by e-mail
+    proof: [RegistrationHandlersTest, SendPasswordResetHandlerTest.anUnknownAddressGetsNothing, AuthControllerLoginFailureTest]
+    asvs: [6.3.8]
+  - id: SIGNIN-I2
+    flow: sign-in
+    stride: I
+    threat: The one-time code of an e-mail link ends up in a log, in the history of a proxy or in another site
+    response: mitigate
+    risk: [6, 1]
+    controls: Code in the fragment, which browsers do not send; stored only as a hash; logs without query strings
+    proof: [SendPasswordResetHandlerTest.theTokenTravelsOnlyInTheFragmentOfTheLink, OneTimeTokensTest, EdgeAccessLogIntegrationTest]
+    asvs: [14.2.1]
+  - id: SIGNIN-D1
+    flow: sign-in
+    stride: D
+    threat: Somebody fails on purpose on another person's account, to keep them out on the day of the bookings
+    response: mitigate
+    risk: [6, 2]
+    controls: The pause does not apply to a device the account already used, nor to Google and GitHub
+    proof: [LoginAttemptServiceTest.thePauseStopsUnknownDevicesNotTheHolders, RedisKnownDevicesIntegrationTest]
+    asvs: [6.1.1]
+  - id: SIGNIN-D2
+    flow: sign-in
+    stride: D
+    threat: A crowd of sign-ins, slow on purpose, takes the CPU from who is already inside
+    response: mitigate
+    risk: [6, 2]
+    controls: A limit of their own on the sign-ins in progress; the excess is refused at once
+    proof: [OverloadFilterTest.aCrowdAtTheDoorDoesNotStopWhoIsInside]
+    asvs: [2.4.1]
+  - id: SIGNIN-E1
+    flow: sign-in
+    stride: E
+    threat: Who has several profiles, or lost one, acts with a role they should not have now
+    response: mitigate
+    risk: [6, 1]
+    controls: One active role for each session, checked against the account; every area accepts only its own role
+    proof: [AuthControllerActiveRoleTest, AuthorizationRulesTest]
+    asvs: [8.2.1, 8.3.1]
+  - id: SIGNIN-E2
+    flow: sign-in
+    stride: E
+    threat: A public registration, or an invitation meant for somebody else, makes a professor
+    response: mitigate
+    risk: [6, 1]
+    controls: Invitation for one address, one use, with an expiry; stored as a hash; checked twice
+    proof: [ProfessorInvitationTest, RegisterInvitedProfessorHandlerTest]
+    asvs: [2.3.1, 8.2.1]
+
+  # ---------------------------------------------------------------- exams: bookings and grades
+  - id: EXAMS-S1
+    flow: exams
+    stride: S
+    threat: A student books or accepts a grade in the name of another
+    response: mitigate
+    risk: [6, 1]
+    controls: The register comes from the session, never from the request
+    proof: [src/main/java/com/alex/unijourneybackend/modules/examination_appeal/web/controller/ExaminationAppealController.java, AuthorizationRulesTest]
+    asvs: [8.2.2]
+  - id: EXAMS-T1
+    flow: exams
+    stride: T
+    threat: A grade is changed after it was accepted, or is not a possible grade
+    response: mitigate
+    risk: [6, 1]
+    controls: A closed outcome accepts no action; the rules are in the domain and again as database constraints
+    proof: [ExaminationOutcomeTest.resolvedOutcomeIsClosedForEveryone, FlywaySchemaIntegrationTest.bookletGradesStayOnTheThirtyScale]
+    asvs: [2.2.1, 2.3.2]
+  - id: EXAMS-T2
+    flow: exams
+    stride: T
+    threat: Two requests at the same moment leave a booking or a grade half done
+    response: mitigate
+    risk: [6, 1]
+    controls: Optimistic locking and transactions; the load tests compare the bookings confirmed with those saved
+    proof: [DataAccessGuardTest, maintenance/load/load-test.ps1]
+    asvs: [2.3.3, 15.4.2]
+  - id: EXAMS-R1
+    flow: exams
+    stride: R
+    threat: A professor denies having given a grade, a student denies having booked or refused
+    response: mitigate
+    risk: [6, 2]
+    controls: Every command on appeals and outcomes is audited, refused ones too; the other party is notified
+    proof: [AuditingCommandBusTest, MultiRecipientHandlersTest]
+    asvs: [16.3.3]
+  - id: EXAMS-I1
+    flow: exams
+    stride: I
+    threat: A student reads the career, the documents or the outcomes of another
+    response: mitigate
+    risk: [6, 1]
+    controls: Only the careers of the signed-in account are looked up
+    proof: [GetCareerDocumentHandlerTest.refusesARegisterThatIsNotACareerOfTheAccount]
+    asvs: [8.2.2]
+  - id: EXAMS-D1
+    flow: exams
+    stride: D
+    threat: The bookings open and the crowd stops the system for everybody
+    response: mitigate
+    risk: [9, 3]
+    controls: A limit on the requests in progress; capacity measured, four times the expected peak
+    proof: [OverloadFilterTest, maintenance/load/student-journey.js]
+    asvs: [2.4.1, 13.1.2]
+  - id: EXAMS-E1
+    flow: exams
+    stride: E
+    threat: A professor grades an appeal of a colleague, or grades themselves as a student
+    response: mitigate
+    risk: [6, 1]
+    controls: Only the professor of the appeal; conflicts of interest refused at booking, grading, study plan and assignment
+    proof:
+      - ExaminationAppealTest.onlyTheOwningProfessorManagesTheAppeal
+      - RecordOutcomeConflictOfInterestTest
+      - ExaminationAppealConflictOfInterestTest
+      - StudyPlanConflictOfInterestTest
+      - CourseProfessorAssignmentTest.aProfessorCannotTeachACourseOfTheirOwnStudyPlanNorAModuleOfIt
+    asvs: [8.2.2]
+
+  # ---------------------------------------------------------------- administration
+  - id: ADMIN-S1
+    flow: administration
+    stride: S
+    threat: An administrator's password is stolen and used
+    response: mitigate
+    risk: [9, 2]
+    controls: Second factor (passkey, app or recovery code) for every administrator, at most 12 hours old, 5 minutes for critical actions
+    proof: [AuthControllerActiveRoleTest.theAdminRoleIsRefusedWithoutTheSecondFactor, AdminAreaAuthorizationManagerTest, SecondFactorTest]
+    asvs: [6.3.3, 7.5.3]
+  - id: ADMIN-S2
+    flow: administration
+    stride: S
+    threat: A false copy of the site asks an administrator for the code and uses it at once
+    response: mitigate
+    risk: [6, 3]
+    controls: Passkeys answer only to our address. Who uses the app instead of a passkey is still exposed
+    proof: [WebAuthnPasskeyCeremonyTest.anAnswerGivenToAnotherSiteIsRefused]
+    asvs: [6.3.3]
+  - id: ADMIN-T1
+    flow: administration
+    stride: T
+    threat: An administrator sets somebody's password, or changes their own account to cover something
+    response: mitigate
+    risk: [6, 2]
+    controls: Passwords are chosen by the holder only, through a link; nobody acts on their own account
+    proof: [AccountSecurityHandlersTest, AccountProfilesTest.anAdminCannotChangeTheirOwnAccount, UnknownPasswordTest]
+    asvs: [6.4.6]
+  - id: ADMIN-R1
+    flow: administration
+    stride: R
+    threat: An administrator denies an action, or deletes its trace
+    response: mitigate
+    risk: [6, 2]
+    controls: Commands audited; the backend cannot change or delete a recent record, whoever asks
+    proof: [AuditingCommandBusTest, AuditOwnershipIntegrationTest]
+    asvs: [16.3.3, 16.4.2]
+  - id: ADMIN-I1
+    flow: administration
+    stride: I
+    threat: Kafka UI, Grafana, the queues or Vault are reached by who is not an administrator
+    response: mitigate
+    risk: [6, 1]
+    controls: No published port; nginx asks the backend at every request; Vault for the super admin only, with its own sign-in
+    proof: [docker/nginx/nginx.conf, AuthorizationRulesTest]
+    asvs: [13.4.5, 8.4.2]
+  - id: ADMIN-D1
+    flow: administration
+    stride: D
+    threat: Who stole an administrator's session switches the server off
+    response: mitigate
+    risk: [6, 1]
+    controls: A PIN kept in Vault, with five attempts, on top of a recent second factor
+    proof: [SystemControlPinTest]
+    asvs: [2.3.2]
+  - id: ADMIN-E1
+    flow: administration
+    stride: E
+    threat: An administrator gives themselves other panels, or touches the super admin
+    response: mitigate
+    risk: [6, 1]
+    controls: Permissions read from the database at every request, a rule for every address, no rule means no
+    proof: [AdminAreaAuthorizationManagerTest, EndpointAccessMappingTest, AdminTest]
+    asvs: [8.2.1, 8.3.1, 8.3.2]
+  - id: ADMIN-E2
+    flow: administration
+    stride: E
+    threat: One administrator alone does serious damage (closes accounts, awards a degree, assigns courses)
+    response: accept
+    risk: [4, 3]
+    reason: >-
+      No action needs a second person. In a small secretariat it would stop the work when one is away. What
+      remains: panels granted one by one, second factor again for the critical actions, audit, notifications
+      to who is concerned
+    expires: 2027-12-31
+    asvs: [2.3.5]
+
+  # ---------------------------------------------------------------- secrets
+  - id: SECRETS-S1
+    flow: secrets
+    stride: S
+    threat: A program inside the network passes for the backend, or for one of the servers it talks to
+    response: mitigate
+    risk: [6, 1]
+    controls: TLS 1.3 on every connection with chain and name checked; client certificates for Vault Proxy and Kafka
+    proof:
+      - KafkaClusterFailoverIntegrationTest.aClientWithoutACertificateIsRefused
+      - KafkaClusterFailoverIntegrationTest.aServerCertificateIsNotAClientIdentity
+      - StompRelayMultiInstanceIntegrationTest.aCertificateForAnotherNameIsRefused
+      - RedisAclIntegrationTest.aServerOutsideTheTrustedCaIsRefused
+    asvs: [12.3.1, 12.3.2, 12.3.5]
+  - id: SECRETS-T1
+    flow: secrets
+    stride: T
+    threat: The encrypted secret of a second factor is altered, or copied to another account, in the database
+    response: mitigate
+    risk: [4, 1]
+    controls: Authenticated encryption bound to the account
+    proof: [AesGcmSecretCipherTest.refusesAnotherAccountAnotherKeyAndAnAlteredValue]
+    asvs: [11.3.2]
+  - id: SECRETS-R1
+    flow: secrets
+    stride: R
+    threat: Nobody can tell who read a secret
+    response: mitigate
+    risk: [4, 2]
+    controls: Vault's audit device, collected with the logs of the containers
+    proof: [docker/vault/setup-vault-operations.ps1]
+    asvs: [16.3.3]
+  - id: SECRETS-I1
+    flow: secrets
+    stride: I
+    threat: A password or a key ends up in the repository, in an image or in a log
+    response: mitigate
+    risk: [9, 2]
+    controls: Secrets in Vault only; the Git history scanned before each commit and at each change; personal data masked in the logs
+    proof: [maintenance/security/security-check.ps1, MaskingMessageConverterTest]
+    asvs: [13.3.1, 14.2.4]
+  - id: SECRETS-I2
+    flow: secrets
+    stride: I
+    threat: Stolen database credentials work for months
+    response: mitigate
+    risk: [6, 2]
+    controls: Users made by Vault for the backend, valid 10 minutes unless renewed and 24 hours at most
+    proof: [docker/vault/database/uni-journey-backend-role.json]
+    asvs: [13.3.4]
+  - id: SECRETS-D1
+    flow: secrets
+    stride: D
+    threat: Vault is lost, and with it every secret
+    response: mitigate
+    risk: [6, 2]
+    controls: A snapshot every night, copied elsewhere; the restore is rehearsed
+    proof: [docker/vault/drill.ps1, docs/runbooks/disaster-recovery.md]
+    asvs: [13.3.1]
+  - id: SECRETS-E1
+    flow: secrets
+    stride: E
+    threat: Who controls the machine where everything runs (Docker, the Postgres superuser, Vault's keys) controls everything
+    response: accept
+    risk: [6, 6]
+    reason: >-
+      One machine carries the whole system, a choice of this teaching project: no control inside it resists who owns
+      it. In production the pieces go on separate machines with separate administrators, and the audit
+      records are copied to a system that these cannot write
+    expires: 2027-12-31
+    asvs: [16.4.3]
+
+  # ---------------------------------------------------------------- events and notifications
+  - id: EVENTS-S1
+    flow: events
+    stride: S
+    threat: A program other than the backend writes a false domain event
+    response: mitigate
+    risk: [6, 1]
+    controls: Only the backend's certificate may write to the topics; Kafka UI only reads
+    proof:
+      - KafkaClusterFailoverIntegrationTest.kafkaUiReadsTheDomainEventsButCannotWriteThem
+      - KafkaClusterFailoverIntegrationTest.anIdentityWithoutRulesCannotWrite
+    asvs: [13.2.1, 13.2.2]
+  - id: EVENTS-T1
+    flow: events
+    stride: T
+    threat: An event is lost, or handled twice
+    response: mitigate
+    risk: [6, 1]
+    controls: Outbox in the same transaction, acks from every replica, inbox that handles each event once, dead letters with an alert
+    proof: [KafkaClusterFailoverIntegrationTest.writesSurviveTheLossOfThePartitionLeader, KafkaDeadLetterListenerTest]
+    asvs: [2.3.3]
+  - id: EVENTS-T2
+    flow: events
+    stride: T
+    threat: A text written by a user becomes markup, or a false line, in an e-mail or in a log
+    response: mitigate
+    risk: [6, 1]
+    controls: Templates that escape; line breaks and control characters neutralised in the logs
+    proof: [MailComposerTest, MaskingMessageConverterTest.aLineBreakCannotStartAForgedEntry, ClientErrorControllerTest]
+    asvs: [1.2.1, 16.4.1]
+  - id: EVENTS-R1
+    flow: events
+    stride: R
+    threat: The recipient says a notification never arrived
+    response: mitigate
+    risk: [2, 1]
+    controls: The state of each delivery is stored, attempts and errors included
+    proof: [NotificationDeliveryLifecycleTest, NotificationDeliveryPersistenceIntegrationTest]
+    asvs: []
+  - id: EVENTS-I1
+    flow: events
+    stride: I
+    threat: A browser receives the live notifications of another person
+    response: mitigate
+    risk: [6, 1]
+    controls: Only one's own destinations can be subscribed; browsers cannot send to the broker
+    proof: [UniJourneyWebSocketConfigTest]
+    asvs: [8.2.2, 4.4.3]
+  - id: EVENTS-I2
+    flow: events
+    stride: I
+    threat: The live connection goes on after the session it belongs to has ended
+    response: mitigate
+    risk: [4, 1]
+    controls: Every 30 seconds each connection is compared with its session, and closed if that is gone
+    proof: [LiveConnectionGuardTest]
+    asvs: [7.4.1, 4.4.4]
+  - id: EVENTS-D1
+    flow: events
+    stride: D
+    threat: Kafka, the queue or the mail server stop, and the application with them
+    response: mitigate
+    risk: [6, 2]
+    controls: Events wait in the outbox, deliveries are retried, an alert says that the queue grows
+    proof: [NotificationDeliveryLifecycleTest.aFailingTransportIsRetriedThenFails, docs/runbooks/alerts.md]
+    asvs: [16.5.2]
+  - id: EVENTS-E1
+    flow: events
+    stride: E
+    threat: The backend's identity on Kafka is used to administer the cluster
+    response: mitigate
+    risk: [4, 1]
+    controls: Its two topics and two groups, and nothing else
+    proof: [KafkaClusterFailoverIntegrationTest.theBackendHasOnlyTheRightsItNeeds]
+    asvs: [13.2.2]
+
+  # ---------------------------------------------------------------- evidence: audit, logs, backups
+  - id: EVIDENCE-S1
+    flow: evidence
+    stride: S
+    threat: The address in a record is one the attacker chose
+    response: mitigate
+    risk: [6, 1]
+    controls: The forwarded address is believed only from our own proxies
+    proof: [ForwardedClientIpTest]
+    asvs: [4.1.3]
+  - id: EVIDENCE-T1
+    flow: evidence
+    stride: T
+    threat: Who takes control of the backend changes or empties the audit trail
+    response: mitigate
+    risk: [6, 2]
+    controls: The trail belongs to another role; the backend adds and reads. Who controls the machine is SECRETS-E1
+    proof: [AuditOwnershipIntegrationTest]
+    asvs: [16.4.2]
+  - id: EVIDENCE-R1
+    flow: evidence
+    stride: R
+    threat: An action leaves no record because the write failed, and nobody knows
+    response: mitigate
+    risk: [6, 2]
+    controls: Every lost record is counted and raises a critical alert
+    proof: [MeteredAuditTrailTest, FlywaySchemaIntegrationTest.auditRecordsAreKeptWhateverTheCallerTyped]
+    asvs: [16.3.4]
+  - id: EVIDENCE-I1
+    flow: evidence
+    stride: I
+    threat: A copy of the backups is stolen, with everybody's data
+    response: mitigate
+    risk: [6, 2]
+    controls: The copies that leave the machine are encrypted before leaving, with keys kept elsewhere
+    proof: [docker/backup/offline-copy.ps1, docs/runbooks/backup-and-restore.md]
+    asvs: [14.2.4]
+  - id: EVIDENCE-I2
+    flow: evidence
+    stride: I
+    threat: nginx's error log holds a whole request line, with the code of a sign-in through Google or GitHub, when the backend does not answer
+    response: accept
+    risk: [2, 2]
+    reason: >-
+      nginx does not let the format of that log be changed. The code is useless without the client's secret
+      and expires in minutes; the log is read by administrators only
+    expires: 2027-12-31
+    asvs: [14.2.1]
+  - id: EVIDENCE-D1
+    flow: evidence
+    stride: D
+    threat: The database is lost, by a fault or by ransomware
+    response: mitigate
+    risk: [6, 2]
+    controls: Continuous archive (5 minutes at most lost), a copy elsewhere, one offline; restores rehearsed in CI
+    proof: [docker/postgres/pgbackrest/pitr-test.sh, docs/runbooks/restore-drills.md]
+    asvs: []
+  - id: EVIDENCE-E1
+    flow: evidence
+    stride: E
+    threat: The error report of the browser, open to everybody, is used to write into the logs what one wants
+    response: mitigate
+    risk: [4, 1]
+    controls: Few fields, short, without control characters, limited by address
+    proof: [ClientErrorControllerTest]
+    asvs: [16.4.1]
+
+  # ---------------------------------------------------------------- the edge
+  - id: EDGE-S1
+    flow: edge
+    stride: S
+    threat: A false site passes for ours on a hostile network
+    response: mitigate
+    risk: [6, 2]
+    controls: TLS at the edge, plain HTTP only redirects, HSTS
+    proof: [docker/nginx/tls.conf, docs/https.md]
+    asvs: [12.2.1, 3.4.1]
+  - id: EDGE-T1
+    flow: edge
+    stride: T
+    threat: A request carries SQL, markup or characters that a component reads in another way
+    response: mitigate
+    risk: [9, 1]
+    controls: Parameters always bound, input validated by the command bus, null characters refused, code and running application scanned
+    proof: [ValidatingCommandBusTest, NullCharacterRejectingDeserializerTest, maintenance/security/dynamic-scan.ps1]
+    asvs: [1.2.4, 2.2.1, 2.2.2]
+  - id: EDGE-R1
+    flow: edge
+    stride: R
+    threat: An error or an attack cannot be traced back to its request
+    response: mitigate
+    risk: [4, 1]
+    controls: One id for each request, in the answer, in every log line and in the trace
+    proof: [CorrelationIdFilterTest]
+    asvs: [16.2.1]
+  - id: EDGE-I1
+    flow: edge
+    stride: I
+    threat: An error message describes the inside of the system
+    response: mitigate
+    risk: [6, 1]
+    controls: Errors carry a code and a reference; the details stay in the log
+    proof: [GlobalExceptionHandlerTest.unexpectedExceptionIsGeneric500, GlobalExceptionHandlerTest.plainIllegalArgumentDoesNotLeakMessage]
+    asvs: [16.5.1]
+  - id: EDGE-D1
+    flow: edge
+    stride: D
+    threat: One address floods the application
+    response: mitigate
+    risk: [6, 2]
+    controls: Limits for each address in nginx, stricter on sign-in; a cap on the requests in progress behind it
+    proof: [docker/nginx/nginx.conf, OverloadFilterTest]
+    asvs: [2.4.1]
+  - id: EDGE-D2
+    flow: edge
+    stride: D
+    threat: Thousands of addresses together fill the network connection
+    response: accept
+    risk: [3, 3]
+    reason: >-
+      Nothing inside our machine can stop what fills the cable before it. In production it is the job of
+      the provider, or of a network in front of the site
+    expires: 2027-12-31
+    asvs: []
+  - id: EDGE-E1
+    flow: edge
+    stride: E
+    threat: A new page is published without anybody deciding who may open it
+    response: mitigate
+    risk: [6, 1]
+    controls: What is not listed is denied, and the build fails for an address that is missing
+    proof: [EndpointAccessMappingTest, AuthorizationRulesTest]
+    asvs: [8.2.1]
+
+  # ---------------------------------------------------------------- from the code to the image
+  - id: RELEASE-S1
+    flow: release
+    stride: S
+    threat: An image that is not ours is started as if it were
+    response: mitigate
+    risk: [6, 1]
+    controls: Images signed by the release workflow; the script starts by digest and only after checking the signature
+    proof: [maintenance/release/verify-image.ps1, .github/workflows/release.yml]
+    asvs: []
+  - id: RELEASE-T1
+    flow: release
+    stride: T
+    threat: A dependency, an image or an action used by the build is replaced with a hostile one
+    response: mitigate
+    risk: [6, 3]
+    controls: Actions and the base images of the backend fixed by hash, the other images by version; known vulnerabilities searched at each change and every week
+    proof: [.github/workflows/image-scan.yml, .github/dependabot.yml]
+    asvs: [15.1.1, 15.2.1]
+  - id: RELEASE-R1
+    flow: release
+    stride: R
+    threat: Nobody can tell which code an image comes from
+    response: mitigate
+    risk: [4, 1]
+    controls: The signature names repository, commit and workflow, and is in a public register
+    proof: [.github/workflows/release.yml, docs/RELEASING.md]
+    asvs: [15.1.2]
+  - id: RELEASE-I1
+    flow: release
+    stride: I
+    threat: A workflow reveals its credentials to who opens a pull request
+    response: mitigate
+    risk: [6, 1]
+    controls: Read-only permissions unless needed, no code of a pull request next to a secret, workflows analysed
+    proof: [.github/workflows/ci.yml]
+    asvs: []
+  - id: RELEASE-D1
+    flow: release
+    stride: D
+    response: none
+    reason: A build that does not run delays a release and stops nothing that is running
+  - id: RELEASE-E1
+    flow: release
+    stride: E
+    threat: A program that escapes from the application takes the container, then the machine
+    response: mitigate
+    risk: [6, 2]
+    controls: The backend runs as an ordinary user, cannot gain privileges, and has no access to Docker
+    proof: [Dockerfile, docker/backend/compose.yaml]
+    asvs: [13.2.2]
+  - id: RELEASE-E2
+    flow: release
+    stride: E
+    threat: cAdvisor, which measures the containers, is taken over and with it the machine
+    response: accept
+    risk: [3, 3]
+    reason: >-
+      It needs to be privileged to read the figures of every container. It publishes no port, only Prometheus
+      talks to it, and it can be left out (start.ps1 -SkipObservability). On Kubernetes the kubelet does its job
+    expires: 2027-12-31
+    asvs: [13.2.2]

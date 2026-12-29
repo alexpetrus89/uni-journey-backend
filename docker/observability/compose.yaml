@@ -94,6 +94,8 @@ services:
     container_name: unijourney-tempo-init
     profiles: [observability]
     command: ["chown", "-R", "10001:10001", "/var/tempo"]
+    security_opt:
+      - no-new-privileges:true
     volumes:
       - tempo_data:/var/tempo
     network_mode: none

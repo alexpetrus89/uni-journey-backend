@@ -248,6 +248,16 @@ class AuthorizationRulesTest {
     }
 
 
+    /** What another site could make the browser send: the cookies are there, the token is not. */
+    @Test
+    void everyChangeWithoutTheCsrfTokenIsRefused() throws Exception {
+        for (Endpoint endpoint : ENDPOINTS)
+            if (!HttpMethod.GET.equals(endpoint.method()))
+                mvc.perform(request(endpoint.method(), endpoint.path()).with(user("someone").roles("STUDENT", "PROFESSOR", "ADMIN")))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.properties.code").value("CSRF_TOKEN_INVALID"));
+    }
+
     @Test
     void theAnswerSaysThatTheSecondFactorIsMissing() throws Exception {
         mvc.perform(request(HttpMethod.GET, "/api/v1/students").with(user("someone").roles("ADMIN")))
