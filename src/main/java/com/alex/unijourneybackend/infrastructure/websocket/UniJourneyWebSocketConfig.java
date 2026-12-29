@@ -26,6 +26,7 @@ import org.springframework.messaging.tcp.reactor.ReactorNettyTcpClient;
 import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
+import org.springframework.web.socket.server.support.HttpSessionHandshakeInterceptor;
 
 import io.netty.handler.ssl.SslContext;
 import io.netty.handler.ssl.SslContextBuilder;
@@ -163,6 +164,8 @@ public class UniJourneyWebSocketConfig implements WebSocketMessageBrokerConfigur
         registry
             .addEndpoint(ENDPOINT)
             .setAllowedOriginPatterns(Objects.requireNonNull(allowedOrigins))
+            // the id of the HTTP session (and no attribute of it): LiveConnectionGuard closes what outlives it
+            .addInterceptors(new HttpSessionHandshakeInterceptor(List.of()))
             .withSockJS();
     }
 
