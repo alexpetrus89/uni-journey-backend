@@ -97,6 +97,10 @@ released() { # everything Flux installs is in place and ready
         | (.status.observedGeneration == .metadata.generation) and any(.status.conditions[]?; .type == "Ready" and .status == "True")] | all)' > /dev/null
 }
 eventually 600 released || fail "not everything is ready after 10 minutes"
+state=$(pwsh -NoProfile -File "$work/uni-journey-backend/deploy/gitops/gitops.ps1" status -Context "$context") || fail "gitops.ps1 status"
+for word in gitrepository.source kustomization.kustomize backend vault-0; do
+    grep -q "$word" <<< "$state" || fail "gitops.ps1 status does not show $word"
+done
 
 k -n staging get secret gateway-tls -o jsonpath='{.data.ca\.crt}' | base64 -d > "$work/ca.crt"
 browse() { curl -sS --max-time 10 --noproxy '*' --cacert "$work/ca.crt" --resolve "$host:443:127.0.0.1" -b "$work/cookies" -c "$work/cookies" "$@"; }
