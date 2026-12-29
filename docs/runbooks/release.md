@@ -27,7 +27,7 @@ the live message is only a faster copy of what is already in the database.
 A subtler case is between nginx and the backend. An open connection that nginx keeps for the next request belongs to one pod, and
 the cluster's "send it elsewhere" is valid for new connections only. If the pod closes it while a request is leaving, the request is lost, and
 nginx does not repeat a write because it cannot know whether it was done. So nginx opens a connection for each request (`keepalive 0`):
-about 3 ms more, and the case cannot happen. It was found by the check below, once in 3,239 requests, not by reasoning.
+about 3 ms more, with 300 requests a second too, and the case cannot happen. It was found by the check below, once in 3,239 requests, not by reasoning.
 
 Measured on the development cluster, with about 18 requests a second:
 
@@ -38,7 +38,7 @@ Measured on the development cluster, with about 18 requests a second:
 | Backend updated once, before | 3 of 1,281 |
 | Backend updated twice, now | 0 of 1,435 |
 | Update, new frontend pods, way back to the previous version (the check below) | 0 of 2,704, 178 notifications of 178 |
-| Each of them updated twice, under 300 small writes a second, now | 0 of about 15,000 each |
+| Each of them updated twice, under 300 small writes a second, now | 0 of 12,929 and 0 of 14,655 |
 
 ## Changing the database
 

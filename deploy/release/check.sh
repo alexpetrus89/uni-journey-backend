@@ -34,6 +34,8 @@ cleanup() {
 trap cleanup EXIT
 fail() {
     echo "FAILED: $1"
+    echo "--- refused or lost until now, by kind"
+    docker logs unijourney-release-load 2>&1 | sed -n 's/.*level=error msg="[^ ]* \(.*\)" source=console/\1/p' | cut -c1-120 | sort | uniq -c | sort -rn | head || true
     k get pods
     k get events --field-selector type=Warning | tail -10
     for pod in $(k get pods -l app.kubernetes.io/name=backend -o name); do
