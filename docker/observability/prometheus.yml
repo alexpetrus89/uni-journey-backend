@@ -10,6 +10,14 @@ scrape_configs:
 - job_name: cadvisor
   static_configs:
   - targets: [ 'cadvisor:8080' ]
+  # Only what the dashboard and the alerts read: four metrics of the stack's containers, plus the
+  # size of the host's disks (id="/", alert uj-disk-space). The rest was most of the series, and it grows
+  # with whatever else runs in Docker (each pod of the k3d cluster is a cgroup too). A new panel on
+  # another container_* metric needs it here, and its kind in cAdvisor's --enable_metrics (compose.yaml).
+  metric_relabel_configs:
+  - source_labels: [ __name__, id, name ]
+    regex: container_fs_(usage|limit)_bytes;/;.*|container_(cpu_usage_seconds_total|memory_usage_bytes|network_(receive|transmit)_bytes_total);.*;unijourney-.+
+    action: keep
 
 # One exporter, three Redis nodes: Prometheus asks redis-exporter:9121/scrape?target=<node>.
 # The ACL user is part of the target: the exporter looks its password up by this exact URI.
