@@ -41,7 +41,7 @@ One node teaches the method, not high availability: when the PC stops, everythin
 - `deploy/cluster/traefik.yaml`: Traefik serves the Gateway API. `cluster.ps1 up` applies it every time.
 
 The images' versions are in the charts' `values.yaml`, by digest, and follow those of Compose by hand. cert-manager's is in
-`deploy/chart/check.sh`.
+`deploy/cluster/cluster.ps1`, which installs it at `up` and checks its SHA-256. Flux's: `deploy/gitops/update-flux.sh`.
 
 A new k3s minor version: one minor at a time, and only if the node's data matters. Otherwise delete and create.
 
@@ -80,9 +80,73 @@ stuck. Only the last one restarts, and it does not look at the database: a resta
 certificates and restarts the cluster. CI runs it for a change to the charts, the images or the configuration
 (`chart.yml`).
 
-Not there yet: installation by Flux and staging (K3), the administrators' tools behind nginx (K5: `/observability` and
+Not there yet: the administrators' tools behind nginx (K5: `/observability` and
 `/vault` answer an error in the cluster), backups of the cluster's data (K6). Until then nothing in the cluster is worth
 keeping: the real data is in the Compose stack, with its backups.
+
+## Staging
+
+`https://staging.unijourney.localhost`: the last merge of both repositories, with the demonstration data, on this PC.
+
+The first time:
+
+```powershell
+.\deploy\cluster\cluster.ps1 up
+.\deploy\gitops\gitops.ps1 up                      # installs Flux, which brings everything else
+.\deploy\platform\vault.ps1 init                   # shows two keys, once: into the password manager
+.\deploy\platform\vault.ps1 environment staging    # asks for the root token
+.\deploy\gitops\gitops.ps1 trust staging           # Windows asks whether to trust the page's authority
+```
+
+Then only `cluster.ps1 up` and `vault.ps1 unseal`. What was merged while the cluster was off arrives when it is on.
+
+```powershell
+.\deploy\gitops\gitops.ps1 status                                  # commit in use, what is ready
+kubectl -n staging port-forward service/mailpit 8025                # the e-mails: http://localhost:8025
+kubectl -n staging logs deployment/backend -f
+```
+
+### From a merge to the page
+
+1. The workflow `staging.yml` runs the tests on the merged code, builds the images, scans, publishes and signs them.
+2. It adds a commit to the branch `staging`: the folder `deploy/` of the merge and `images.yaml`, with the images' digests.
+3. Flux looks at that branch every minute and installs what it finds. New pods start, and the old ones stop when the
+   new ones are ready.
+
+**GitOps** is the control loop of Kubernetes extended to Git. Four rules ([OpenGitOps](https://opengitops.dev/)): the
+desired state is declared, versioned, pulled, and reconciled forever. Pulled is the one that changes security: if the
+CI installed, GitHub would hold the keys of the cluster and would have to reach it. Here nothing on GitHub knows that
+the cluster exists, and a PC behind a home router works. The price is that nobody tells the author of a merge that it
+does not start: `status` does.
+
+| Choice | Why | Not chosen |
+|---|---|---|
+| Flux | Three programs, no web page and no API to protect | Argo CD: a good interface, more parts and more to defend |
+| A branch written by the CI | Chart and image from the same commit, always; its history says what ran and when | Following the working branch: the chart would arrive before its image. Flux writing the digest itself: it would need a credential for GitHub |
+| Digest, not tag | A tag can be moved to other bytes, a digest is their hash | `:latest` |
+| No rollback, try again | A version that is not ready gets no traffic, the old pods stay: nothing to undo. The next commit repairs | Going back by itself: Git would say one thing, the cluster would run another |
+| No order among the charts | Each pod waits for what it needs, so any order works, after a restart too | `dependsOn`: one piece not ready would stop everything |
+| Public repositories and images | Flux and the cluster need no credential at all | A token in the cluster, to protect and to renew |
+
+A change made by hand with `kubectl` lasts ten minutes at most, then Flux puts the declared state back. To try something:
+`kubectl -n staging patch helmrelease backend --type=merge -p '{\"spec\":{\"suspend\":true}}'`, and `false` at the end.
+
+To take staging back to an earlier version, revert the merge on the working branch. That is a new commit too, so the
+history stays true. Flyway does not go back: see "Rollback" in [RELEASING](../RELEASING.md).
+
+`deploy/gitops/check.sh` does all this in CI with a Git server of its own: installs from nothing, publishes a version while
+somebody uses the page, publishes one that does not start, repairs it, changes something by hand.
+
+### The certificate of the page
+
+A public authority certifies only public names, so the environment has one of its own for the browser, apart from the
+one its services use. Trusting an authority means believing everything it signs, the bank's name included. So this
+one carries a **name constraint** (RFC 5280, 4.2.1.10): it is good for `staging.unijourney.localhost` and nothing else, and
+browsers refuse the rest even if its key is stolen. `trust` adds it for the current Windows user, who needs no
+administrator rights, and removes those of clusters deleted since.
+
+Browsers send every name that ends in `.localhost` to this computer. Other programs may need
+`127.0.0.1 staging.unijourney.localhost` in the `hosts` file.
 
 ## Secrets
 
@@ -139,7 +203,7 @@ job, because a program reads it at its start:
 Each environment has its own authority, born in the cluster. The names are the same everywhere (`postgres`,
 `kafka-backend`), so with a shared one staging's certificate would open production's Kafka. The key of the development CA is
 not used: it is limited to signing servers' certificates (`pathlen:0`), and copying it here would put at risk every machine that
-trusts it. Until K3, a browser does not know the environment's authority and warns.
+trusts it. The browser's authority is another one: "The certificate of the page".
 
 An authority lasts ten years. To replace one sooner: delete the Secret `internal-ca`, then those of the certificates
 it signed (`kubectl get certificate`), and run `vault.ps1 environment` again.
@@ -154,6 +218,7 @@ Measured on 2026-12-29 on a 4-CPU Linux machine, at rest, one run each:
 | Backend | 454 MB |
 | Kafka | 360 MB |
 | RabbitMQ | 100 MB |
+| Flux, three programs | 98 MB |
 | cert-manager, three programs | 73 MB |
 | PostgreSQL | 54 MB |
 | Vault | 40 MB |
@@ -171,6 +236,9 @@ Windows gets half of the PC's memory unless `%USERPROFILE%\.wslconfig` says othe
 | "Docker uses cgroup v1" | Kubernetes refuses it since 1.35. `wsl --update`, then restart Docker Desktop |
 | Port 80 or 443 already in use | Another program has it: `Get-NetTCPConnection -LocalPort 80,443 -State Listen` |
 | "is not ready after 5 minutes" | The script lists pods and warnings. The first start downloads about 400 MB: on a slow line, run `up` again |
+| Pods at `ImagePullBackOff` in staging | The package is private: on GitHub, *Package settings > Change visibility* (once for each of the three) |
+| A merge does not arrive | `gitops.ps1 status`. If the commit there is old, look at the workflow `Staging` on GitHub; if it is the right one, `kubectl -n staging describe helmrelease backend` |
+| Google or GitHub refuse to sign in from staging | Their consoles must know the address `https://staging.unijourney.localhost/login/oauth2/code/google` (or `github`). Google accepts public names and `localhost` only |
 | Pods at `Init:0/1` | Vault is sealed: `vault.ps1 status`, then `unseal`. Otherwise `kubectl logs <pod> -c secrets` |
 | Pods at `ContainerCreating`, "configmap vault-ca not found" | A new environment: `vault.ps1 environment <name>` |
 | A certificate is not renewed | `kubectl describe certificate <name>`, then `kubectl -n cert-manager logs deployment/cert-manager` |

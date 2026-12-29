@@ -9,6 +9,9 @@ Versions follow [Semantic Versioning](https://semver.org): `MAJOR.MINOR.PATCH`.
 Backend and frontend are released separately, each from its own repository, with the same
 procedure. When a change needs both, release the backend first.
 
+Every merge into the working branch also goes to staging by itself ([kubernetes](runbooks/kubernetes.md#staging)): its images
+are signed by `staging.yml`, not by `release.yml`, so `verify-image.ps1` never takes one for a release.
+
 ## Steps
 
 1. Align `main` to the working branch (`uni-journey-backend-v2`; CI, CodeQL and the end-to-end tests must

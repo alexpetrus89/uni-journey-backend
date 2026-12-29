@@ -19,7 +19,7 @@ spec:
       port: {{ .Values.gateway.httpsPort }}
       hostname: {{ .Values.host | quote }}
       tls:
-        certificateRefs: [{ name: {{ .Values.edge.tlsSecret }} }]
+        certificateRefs: [{ name: {{ .Values.gateway.tlsSecret }} }]
 ---
 # plain HTTP reaches nginx too: it sends people to HTTPS and refuses the API
 apiVersion: gateway.networking.k8s.io/v1

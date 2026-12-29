@@ -43,3 +43,30 @@ spec:
   usages: {{ prepend $usages "digital signature" | toJson }}
   issuerRef: { name: internal }
 {{- end }}
+
+{{- with .Values.browserAuthority.domain }}
+---
+# Apart from "internal": a browser that trusts an authority believes everything it signs. Should this key be stolen, it
+# is good for {{ . }} only: the limit is in the certificate itself, and browsers check it. No address and
+# no other name.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: { name: browser-ca }
+spec:
+  secretName: browser-ca
+  isCA: true
+  commonName: UniJourney {{ $.Release.Namespace }} browser CA
+  duration: 87600h
+  privateKey: { algorithm: ECDSA, size: 256, rotationPolicy: Never }
+  usages: [cert sign, crl sign]
+  nameConstraints:
+    critical: true
+    permitted: { dnsDomains: [{{ . | quote }}] }
+    excluded: { ipRanges: [0.0.0.0/0, "::/0"] }
+  issuerRef: { name: self-signed }
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata: { name: browser }
+spec: { ca: { secretName: browser-ca } }
+{{- end }}

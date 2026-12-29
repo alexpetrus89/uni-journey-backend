@@ -23,3 +23,6 @@ deploy/data/files/** text eol=lf
 *.png         binary
 *.jpg         binary
 *.ico         binary
+
+# made by deploy/gitops/update-flux.sh: not for reading in a diff
+deploy/gitops/cluster/flux.yaml linguist-generated=true

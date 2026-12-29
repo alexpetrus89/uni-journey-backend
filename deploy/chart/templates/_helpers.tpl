@@ -18,5 +18,4 @@ seccompProfile: { type: RuntimeDefault }
 app.kubernetes.io/name: {{ .name }}
 app.kubernetes.io/part-of: unijourney
 app.kubernetes.io/managed-by: {{ .root.Release.Service }}
-helm.sh/chart: {{ .root.Chart.Name }}-{{ .root.Chart.Version }}
 {{- end }}
