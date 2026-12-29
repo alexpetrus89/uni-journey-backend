@@ -45,6 +45,9 @@ Use the Maven wrapper, not a system `mvn`, on Windows: `.\mvnw.cmd` (bash: `./mv
   the signer's identity: update the script. Theory: `docs/RELEASING.md`
 - Containers only: `docker compose -f docker/compose.yaml [--profile observability] [--profile app] up -d --wait`
   (`app` = backend built from the root `Dockerfile`)
+- Local Kubernetes cluster (k3s in Docker through k3d, instead of the Compose stack, never together):
+  `.\deploy\cluster\cluster.ps1 up|status|stop|delete`; k3s version and digest in `deploy/cluster/k3d.yaml`, checked in
+  CI by `deploy/cluster/check.sh`. Runbook: `docs/runbooks/kubernetes.md`
 - Native image build (GraalVM, `native` Maven profile): `.\mvnw.cmd -Pnative native:compile`
 
 Tests (`src/test/java`):
