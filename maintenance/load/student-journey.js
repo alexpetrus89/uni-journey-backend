@@ -25,6 +25,7 @@ const SCENARIOS = {
   opening: { slo: true, warmUp: 5, start: 5, vus: 800, stages: [{ target: 50, duration: '30s' }, { target: 50, duration: '5m' }] },
   endurance: { slo: true, warmUp: 10, start: 10, vus: 200, stages: [{ target: 10, duration: '60m' }] },
   capacity: { steps: [50, 100, 150, 200, 250, 300, 350, 400, 500, 600], warmUp: 50, vus: 3000 },
+  overload: { steps: [150, 200, 300, 600], warmUp: 50, vus: 3000 },
   classroom: { classroom: 30, warmUp: 5 },
 };
 // Capacity: the load goes up a step every two minutes. The first 45 seconds of a step belong to no
@@ -70,10 +71,10 @@ function thresholds() {
     bookings_confirmed: ['count>0'],
     refused_requests: ['count==0'],
   };
-  // one row of figures for each step; load-test.ps1 decides where the objectives stop holding
+  // one row of figures for each step (times of the good answers only: a refusal is quick); load-test.ps1 decides where the objectives stop holding
   for (const step of steps) {
-    always[`http_req_duration{step:${step},kind:read}`] = ['p(95)<60000'];
-    always[`http_req_duration{step:${step},kind:write}`] = ['p(95)<60000'];
+    always[`http_req_duration{step:${step},kind:read,expected_response:true}`] = ['p(95)<60000'];
+    always[`http_req_duration{step:${step},kind:write,expected_response:true}`] = ['p(95)<60000'];
     always[`server_errors{step:${step}}`] = ['rate<=1'];
     always[`http_reqs{step:${step}}`] = ['count>0'];
     always[`booking_conflicts{step:${step}}`] = ['count>=0'];

@@ -45,6 +45,9 @@ services:
     environment:
       SPRING_MAIL_HOST: mailpit
       SPRING_MAIL_PORT: "1025"
+      # to try other limits: the defaults are those of application.properties
+      MAX_CONCURRENT_REQUESTS: ${MAX_CONCURRENT_REQUESTS:-40}
+      MAX_CONCURRENT_SIGN_INS: ${MAX_CONCURRENT_SIGN_INS:-8}
     depends_on:
       mailpit:
         condition: service_started

@@ -10,7 +10,7 @@ load, and is every booking confirmed to a student really in the database.
 
 One command builds the backend, starts a throwaway stack (`compose.yaml`), adds 5,000 students
 (`students.sql`), runs k6 (`student-journey.js`) and removes everything, results excepted. It needs
-Docker and about 4 GB of memory (`capacity` up to 7). The address under test is written in the k6 script and exists only in
+Docker and about 4 GB of memory (`capacity` and `overload` up to 7). The address under test is written in the k6 script and exists only in
 that stack, so the local stack cannot be hit by mistake.
 
 ## Scenarios
@@ -21,6 +21,7 @@ that stack, so the local stack cannot be hit by mistake.
 | `expected` | 10 requests/s for 10 minutes | Do the objectives hold on a normal day? | CI, every week |
 | `opening` | from 5 to 50 requests/s in 30 s, then 5 minutes | Do they hold when the bookings open? | CI, by hand |
 | `capacity` | steps of 2 minutes: 50, 100, 150 ... 600 requests/s | How much does it take, and what gives in first? | CI, by hand |
+| `overload` | steps of 2 minutes: 150, 200, 300, 600 requests/s | Past the capacity, does it refuse the excess and go on serving? | CI, by hand |
 | `endurance` | 10 requests/s for 60 minutes | Do memory and connections stay level? | CI, by hand |
 | `classroom` | 30 students behind one address, within 30 s, through nginx; 10 mistype the password once | How many are refused (429)? | CI, by hand |
 
@@ -61,8 +62,32 @@ were requests is one query per row, and belongs in a single one.
 The runners differ in speed: in the run that stopped at 200 every request cost 40% more CPU, in Postgres too.
 Compare the CPU at 50 and 100 requests/s before blaming the code.
 
-Beyond the capacity the throughput falls instead of levelling off: at 600 requests/s about 180 are answered
-and a third of them with a 503, after waiting 5 seconds for a database connection.
+## Overload
+
+A system without a limit collapses past its capacity: every request that enters takes a share of the CPU and
+a place in the queue for a database connection, all of them get slower, and the work ends in answers that
+arrive too late or are errors. Queueing theory says why: near full use the waiting time grows without bound,
+and by Little's law (requests in progress = arrivals per second x time inside) so does the crowd inside. The
+remedy is to close the door in time (*load shedding*): `OverloadFilter` lets in 40 requests at once, 8 of
+them sign-ins, and refuses the others immediately with a 503 and `Retry-After`.
+
+One run each on the same machine, December 2026, at 600 requests/s, more than twice the capacity:
+
+| Limit: requests / sign-ins | Served per second | Reads served, p95 | Writes served, p95 | Refused or failed |
+|---|---|---|---|---|
+| none | 141 | 5,796 ms | 16,414 ms | 35% |
+| **40 / 8** | 285 | 263 ms | 414 ms | 22% |
+| 20 / 4 | 263 | 150 ms | 222 ms | 26% |
+
+40 and 8 serve the most, still well within the objectives. The lower limits are quicker but turn away more
+people than needed, already at 300 requests/s (2.3% against 1.4%). One run each: differences of a few percent mean nothing,
+the one with "none" does.
+
+- *Served* leaves the 5xx out. The times are those of the good answers: a refusal is quick and would flatter them.
+- *Asked* is higher than *sent*, because a student who cannot sign in goes away, and so do their other 12 requests.
+- The scenario fails when the last step serves less than 80% of the best one, or its reads take more than 1 s.
+- Other values: set `MAX_CONCURRENT_REQUESTS` and `MAX_CONCURRENT_SIGN_INS` before the script. On a machine with
+  more CPUs both may grow with them.
 
 ## Reading the result
 
@@ -73,7 +98,7 @@ figures (`summary.json`, `k6.log`), the most expensive queries (`queries.txt`) a
 |---|---|
 | `http_req_duration{...} p(95)<...` | A latency objective is missed. Look for the resource that is full in the rows below |
 | `server_errors` | More than 0.5% of the requests ended in a 5xx, or without an answer |
-| `bookings: N confirmed, M saved` | Fewer saved: bookings were lost. More saved: students got an error, or no answer, for a booking that exists. `capacity` goes past the limit on purpose, so there it fails only if the extra ones are more than the attempts without a clear answer |
+| `bookings: N confirmed, M saved` | Fewer saved: bookings were lost. More saved: students got an error, or no answer, for a booking that exists. `capacity` and `overload` go past the limit on purpose, so there it fails only if the extra ones are more than the attempts without a clear answer |
 | `dropped_iterations` | k6 ran out of virtual users: the load was not sent and the figures are not valid |
 | `too_many_requests` | nginx refused legitimate students (429): its limits for each address are too low |
 | `refused_requests`, `checks` | The script asks for something the API does not accept (the lines `unexpected 4xx` say what): fix the script |

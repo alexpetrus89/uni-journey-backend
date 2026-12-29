@@ -20,7 +20,7 @@ on:
       scenario:
         description: What to run (maintenance/load/README.md)
         type: choice
-        options: [smoke, expected, opening, capacity, endurance, classroom]
+        options: [smoke, expected, opening, capacity, overload, endurance, classroom]
         default: expected
 
 permissions:
