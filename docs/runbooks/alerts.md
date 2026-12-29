@@ -313,6 +313,6 @@ archive grows), Loki and Prometheus drop data, and Docker cannot pull or build.
 3. Free space safely: `.\maintenance\docker\docker-disk-report.ps1` (read-only) first, then
    `docker-cleanup.ps1`. Never delete a backup volume to make room.
 
-On Docker Desktop the device is the virtual disk of its VM: its limit is the "Disk usage limit" in
-Docker Desktop's settings, not the free space on `C:`. Set that limit below the free space on `C:`,
-or the virtual disk can fill `C:` while this alert still sees room.
+On Docker Desktop the device is the virtual disk of its VM, not `C:`. With the WSL 2 backend it is
+1 TB and has no limit to set, so it can fill `C:` while this alert still sees room: `start.ps1` warns when
+the file passes 50 GB (`maintenance/docker/README.md`).

@@ -236,9 +236,10 @@ function Remove-Strays {
     Write-Host "    $($containers.Count) containers and $($networks.Count) networks removed."
 }
 
-# Tells the virtual disk which blocks ext4 has freed (FITRIM): without it the compaction can only
-# drop blocks that were never written, and "succeeds" with the file almost unchanged. The
-# throwaway volume is just a way in: trimming any mount point trims its whole file system.
+# Tells the virtual disk which blocks ext4 has freed (FITRIM): the compaction cannot see inside ext4 and
+# drops only those. The data disk is mounted without "discard", so what was pruned a moment ago may
+# not have been trimmed yet. The throwaway volume is just a way in: trimming any mount point trims
+# its whole file system.
 function Invoke-Trim {
     docker run --rm --privileged -v /trim alpine:3.25 fstrim -v /trim
     if ($LASTEXITCODE -ne 0) { Write-Warn 'Trim failed: the compaction may give back much less.' }
