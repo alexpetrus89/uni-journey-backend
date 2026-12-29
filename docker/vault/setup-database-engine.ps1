@@ -8,8 +8,9 @@
 # Requires the stack to be up and Vault unsealed (.\start.ps1 -InfraOnly).
 #
 # What it does:
-#   1. applies docker/postgres/init/01-vault-database-roles.sql (roles uni_journey_owner,
-#      vault_admin; ownership of the existing objects moved to uni_journey_owner)
+#   1. applies docker/postgres/init/*.sql (roles uni_journey_owner, vault_admin, uni_journey_audit;
+#      ownership of the existing objects moved to uni_journey_owner, of the audit trail to
+#      uni_journey_audit)
 #   2. gives vault_admin a random password, configures database/config/uni-journey with it,
 #      then lets Vault rotate it (rotate-root): afterwards only Vault knows it
 #   3. writes the role database/roles/uni-journey-backend (docker/vault/database/*.json)
@@ -22,7 +23,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 $scriptDir = $PSScriptRoot
-$rolesSql = Join-Path $scriptDir "..\postgres\init\01-vault-database-roles.sql"
+$rolesSql = @("01-vault-database-roles.sql", "02-audit-owner.sql") | ForEach-Object { Join-Path $scriptDir "..\postgres\init\$_" }
 $roleJson = Join-Path $scriptDir "database\uni-journey-backend-role.json"
 $policyFile = Join-Path $scriptDir "uni-journey-backend-policy.hcl"
 
@@ -62,9 +63,11 @@ if ($LASTEXITCODE -ne 0) {
 # 1. PostgreSQL roles and ownership
 # ------------------------------------------------------------
 Write-Host "🐘 Applying PostgreSQL roles..."
-Get-Content -Raw $rolesSql |
-    docker exec -i unijourney-postgres sh -c "psql -q -v ON_ERROR_STOP=1 -U `"`$(cat /run/secrets/postgres/username)`" -d $DatabaseName"
-Assert-LastExitCode "PostgreSQL roles script"
+foreach ($file in $rolesSql) {
+    Get-Content -Raw $file |
+        docker exec -i unijourney-postgres sh -c "psql -q -v ON_ERROR_STOP=1 -U `"`$(cat /run/secrets/postgres/username)`" -d $DatabaseName"
+    Assert-LastExitCode "PostgreSQL roles script $file"
+}
 
 # ------------------------------------------------------------
 # 2. Database secrets engine + connection

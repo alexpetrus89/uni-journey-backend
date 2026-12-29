@@ -31,6 +31,8 @@ GRANT uni_journey_owner TO vault_admin WITH ADMIN OPTION;
 ALTER ROLE vault_admin SET createrole_self_grant = 'set, inherit';
 
 -- Hand the existing objects (created so far by the bootstrap superuser) over to uni_journey_owner.
+-- Not what 02-audit-owner.sql gave to uni_journey_audit: giving the audit trail back to the role that
+-- writes it would undo its protection.
 DO $$
 DECLARE
     obj record;
@@ -42,8 +44,8 @@ BEGIN
         SELECT nspname
         FROM pg_namespace
         WHERE nspname NOT LIKE 'pg\_%'
-          AND nspname NOT IN ('information_schema', 'public')
-          AND nspowner <> 'uni_journey_owner'::regrole
+          AND nspname NOT IN ('information_schema', 'public', 'db_admin')
+          AND pg_get_userbyid(nspowner) NOT IN ('uni_journey_owner', 'uni_journey_audit')
     LOOP
         EXECUTE format('ALTER SCHEMA %I OWNER TO uni_journey_owner', obj.nspname);
     END LOOP;
@@ -61,9 +63,9 @@ BEGIN
         FROM pg_class c
         JOIN pg_namespace n ON n.oid = c.relnamespace
         WHERE n.nspname NOT LIKE 'pg\_%'
-          AND n.nspname <> 'information_schema'
+          AND n.nspname NOT IN ('information_schema', 'db_admin')
           AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
-          AND c.relowner <> 'uni_journey_owner'::regrole
+          AND pg_get_userbyid(c.relowner) NOT IN ('uni_journey_owner', 'uni_journey_audit')
           AND NOT EXISTS (SELECT 1 FROM pg_depend d
                           WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid AND d.deptype = 'e')
     LOOP
@@ -76,9 +78,9 @@ BEGIN
         FROM pg_class c
         JOIN pg_namespace n ON n.oid = c.relnamespace
         WHERE n.nspname NOT LIKE 'pg\_%'
-          AND n.nspname <> 'information_schema'
+          AND n.nspname NOT IN ('information_schema', 'db_admin')
           AND c.relkind = 'S'
-          AND c.relowner <> 'uni_journey_owner'::regrole
+          AND pg_get_userbyid(c.relowner) NOT IN ('uni_journey_owner', 'uni_journey_audit')
           AND NOT EXISTS (SELECT 1 FROM pg_depend d
                           WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid AND d.deptype IN ('a', 'i', 'e'))
     LOOP
@@ -91,9 +93,9 @@ BEGIN
         FROM pg_proc p
         JOIN pg_namespace n ON n.oid = p.pronamespace
         WHERE n.nspname NOT LIKE 'pg\_%'
-          AND n.nspname <> 'information_schema'
+          AND n.nspname NOT IN ('information_schema', 'db_admin')
           AND p.prokind IN ('f', 'p')
-          AND p.proowner <> 'uni_journey_owner'::regrole
+          AND pg_get_userbyid(p.proowner) NOT IN ('uni_journey_owner', 'uni_journey_audit')
           AND NOT EXISTS (SELECT 1 FROM pg_depend d
                           WHERE d.classid = 'pg_proc'::regclass AND d.objid = p.oid AND d.deptype = 'e')
     LOOP

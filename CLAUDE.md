@@ -62,7 +62,7 @@ Tests (`src/test/java`):
   two Spring instances share one broker over TLS, started by the real `tls-entrypoint.sh` and
   `rabbitmq.conf.ctmpl`; plain client, foreign CA and wrong host name are refused), Kafka (`KafkaClusterFailoverIntegrationTest`: a 3-node
   KRaft cluster over TLS started by the real `tls-entrypoint.sh` loses a partition leader, acks=all
-  writes go on; the clients are built from `application.properties` + `application-tls.properties`).
+  writes go on, a client without a certificate or without a rule is refused; the clients are built from `application.properties` + `application-tls.properties`).
 - `architecture/EndpointAccessMappingTest` fails when a controller endpoint is missing from
   `paths-by-role-mappings.json` (security denies unlisted paths).
 - `UniJourneyBackendApplicationTests` loads the full context and needs the whole local stack.
@@ -334,7 +334,9 @@ degree courses on the Politecnico di Bari 2025/26 plans (one curriculum each).
   `min-insync-replicas`: 1/1 or 3/2, applied when a topic is created). Producer `acks=all` + idempotence.
   TLS 1.3 on every listener (`INTERNAL` 9092, `HOST` 29092+, `CONTROLLER` 9093; not named `SSL`, the
   image's script would want JKS), one certificate `kafka` for all nodes, PEM key store built on a
-  tmpfs by `docker/kafka/tls-entrypoint.sh` (root, then appuser); the backend uses the SSL bundle
+  tmpfs by `docker/kafka/tls-entrypoint.sh` (root, then appuser). Mutual TLS: clients need a certificate
+  (`kafka-backend`, `kafka-ui`), and what each may do is in `docker/kafka/acls.sh`, everything else is refused:
+  a new topic or consumer group needs its line there. Kafka UI is read-only. The backend uses the SSL bundle
   `kafka` in `application-tls.properties` (`KAFKA_SECURITY_PROTOCOL=PLAINTEXT` only without TLS, e.g.
   the frontend e2e job). CLI tools in the containers need `--command-config /etc/kafka/client-ssl.properties`.
   Runbook: `docs/runbooks/kafka-ha.md`.
@@ -349,6 +351,11 @@ degree courses on the Politecnico di Bari 2025/26 plans (one curriculum each).
   swaps the Hikari credentials when the lease can't be renewed any more. Setup (idempotent, needs a
   Vault root/admin token): `docker/vault/setup-database-engine.ps1`; Postgres roles in
   `docker/postgres/init/01-vault-database-roles.sql`. Never create objects owned by a `v-...` user.
+- The audit trail is append-only for the backend too: `audit.*` belongs to `uni_journey_audit` (NOLOGIN, no members), the backend
+  has SELECT and INSERT, and deletes old records only through `audit.purge_audit_event` (never younger than a year).
+  `docker/postgres/init/02-audit-owner.sql`, applied by `start.ps1` at every start, and V28 do the handover
+  (`AuditOwnershipIntegrationTest`). A migration cannot alter `audit.*` any more: such a change goes through that script.
+  A record that cannot be written is counted (`MeteredAuditTrail`) and raises the alert `uj-audit-write-failed`.
 - The Postgres bootstrap superuser credentials live only in Vault (`secret/uni-journey/postgres-admin`,
   readable only by AppRole `postgres-bootstrap`, not by the backend). The one-shot `postgres-secrets`
   Vault Agent renders them into a Docker volume before Postgres starts — never write them to host files.

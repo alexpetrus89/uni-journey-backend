@@ -438,6 +438,48 @@ groups:
             type: gt
             params:
             - 0
+  - uid: uj-audit-write-failed
+    title: Audit records lost
+    condition: C
+    for: 0s
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: An action or a sign-in left no audit record because the write failed
+      runbook_url: docs/runbooks/alerts.md#audit-write-failures
+    labels:
+      severity: critical
+      service: unijourney-backend
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 900
+        to: 0
+      datasourceUid: Prometheus
+      model:
+        refId: A
+        expr: sum(increase(unijourney_audit_write_failures_total[15m]))
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
   - uid: uj-notification-failed
     title: Notifications not delivered
     condition: C
