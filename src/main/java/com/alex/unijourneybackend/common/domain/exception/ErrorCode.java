@@ -25,6 +25,8 @@ public enum ErrorCode {
     PASSWORD_EXPIRED(ErrorCategory.UNAUTHENTICATED, "Password expired"),
     ACCOUNT_LOCKED(ErrorCategory.FORBIDDEN, "Account locked"),
     ACCESS_DENIED(ErrorCategory.FORBIDDEN, "Access denied"),
+    /** Changing the password: the current one, asked again, is not right. */
+    CURRENT_PASSWORD_INVALID(ErrorCategory.FORBIDDEN, "Wrong current password"),
     CSRF_TOKEN_INVALID(ErrorCategory.FORBIDDEN, "Invalid or missing CSRF token"),
     SELF_REGISTRATION_NOT_ALLOWED(ErrorCategory.FORBIDDEN, "Public registration is not allowed for this role"),
     ROLE_NOT_GRANTED(ErrorCategory.FORBIDDEN, "This account does not have the requested role"),

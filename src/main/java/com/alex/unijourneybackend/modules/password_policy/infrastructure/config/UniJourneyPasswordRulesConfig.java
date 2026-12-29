@@ -2,6 +2,7 @@ package com.alex.unijourneybackend.modules.password_policy.infrastructure.config
 
 import java.util.List;
 
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -11,9 +12,10 @@ import com.alex.unijourneybackend.modules.password_policy.domain.policy.Password
 import com.alex.unijourneybackend.modules.password_policy.domain.rule.BlacklistPasswordRule;
 import com.alex.unijourneybackend.modules.password_policy.domain.policy.PasswordPolicy;
 import com.alex.unijourneybackend.modules.password_policy.domain.rule.LengthPasswordRule;
-import com.alex.unijourneybackend.modules.password_policy.domain.rule.RegexPasswordRule;
+import com.alex.unijourneybackend.modules.password_policy.domain.rule.ContextWordsPasswordRule;
 
 @Configuration
+@EnableConfigurationProperties(PasswordProperties.class)
 public class UniJourneyPasswordRulesConfig {
 
     /** The domain stays free of Spring annotations: rules and engine are wired here. */
@@ -24,7 +26,7 @@ public class UniJourneyPasswordRulesConfig {
 
     @Bean
     PasswordPolicy passwordPolicy(PasswordProperties p) {
-        return new PasswordPolicy(p.getMinLength(), p.getMaxLength(), p.getSpecialCharacters());
+        return new PasswordPolicy(p.minLength(), p.maxLength());
     }
 
     @Bean
@@ -33,29 +35,13 @@ public class UniJourneyPasswordRulesConfig {
     }
 
     @Bean
-    PasswordRule uppercaseRule(PasswordProperties p) {
-        return new RegexPasswordRule(p.getPattern().get("uppercase"), "Password must contain at least one uppercase letter", 10);
-    }
-
-    @Bean
-    PasswordRule lowercaseRule(PasswordProperties p) {
-        return new RegexPasswordRule(p.getPattern().get("lowercase"), "Password must contain at least one lowercase letter", 11);
-    }
-
-    @Bean
-    PasswordRule digitRule(PasswordProperties p) {
-        return new RegexPasswordRule(p.getPattern().get("digit"), "Password must contain at least one digit", 12);
-    }
-
-    @Bean
-    PasswordRule specialRule(PasswordPolicy policy) {
-        return new RegexPasswordRule(policy.specialCharacterRegex(),
-            "Password must contain at least one special character (" + policy.specialCharacters() + ")", 13);
-    }
-
-    @Bean
     PasswordRule blacklistRule(PasswordBlacklist blacklist) {
         return new BlacklistPasswordRule(blacklist);
+    }
+
+    @Bean
+    PasswordRule contextWordsRule(PasswordProperties p) {
+        return new ContextWordsPasswordRule(p.contextWords());
     }
 
 

@@ -40,11 +40,11 @@ function Connect-Account([string]$Username) {
     $web = New-Object Microsoft.PowerShell.Commands.WebRequestSession
     $common = @{ WebSession = $web; SkipCertificateCheck = $true }
     Invoke-RestMethod "$api/api/v1/csrf" @common | Out-Null
-    $csrf = $web.Cookies.GetCookies($api)["XSRF-TOKEN"].Value
+    $csrf = $web.Cookies.GetCookies($api)["__Host-XSRF-TOKEN"].Value
     Invoke-RestMethod "$api/api/v1/auth/login" @common -Method Post -ContentType "application/json" `
         -Headers @{ "X-XSRF-TOKEN" = $csrf } -Body (@{ username = $Username; password = $password } | ConvertTo-Json) | Out-Null
     $cookies = $web.Cookies.GetCookies($api)
-    return @{ Web = $web; Session = $cookies["JSESSIONID"].Value; Csrf = $cookies["XSRF-TOKEN"].Value }
+    return @{ Web = $web; Session = $cookies["__Host-SESSION"].Value; Csrf = $cookies["__Host-XSRF-TOKEN"].Value }
 }
 
 function Get-Id($Account, [string]$Path, [string]$Relation, [int]$Index = 0) {

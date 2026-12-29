@@ -25,8 +25,8 @@ public class PasswordPolicyController {
     public ResponseEntity<PasswordPolicyResponse> policy() {
         return ResponseEntity.ok()
             .cacheControl(CacheControl.maxAge(Duration.ofHours(1)).cachePublic())
-            .body(new PasswordPolicyResponse(policy.minLength(), policy.maxLength(), policy.specialCharacters()));
+            .body(new PasswordPolicyResponse(policy.minLength(), policy.maxLength()));
     }
 
-    public record PasswordPolicyResponse(int minLength, int maxLength, String specialCharacters) {}
+    public record PasswordPolicyResponse(int minLength, int maxLength) {}
 }

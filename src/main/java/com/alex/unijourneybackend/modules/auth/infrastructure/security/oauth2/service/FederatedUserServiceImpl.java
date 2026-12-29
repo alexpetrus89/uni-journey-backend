@@ -39,8 +39,10 @@ public class FederatedUserServiceImpl implements FederatedUserService {
     // instance variable
     private final HttpClient httpClient;
     private final ObjectMapper objectMapper;
+    private final FederatedIdentities identities;
 
-    public FederatedUserServiceImpl(HttpClient httpClient, ObjectMapper objectMapper) {
+    public FederatedUserServiceImpl(HttpClient httpClient, ObjectMapper objectMapper, FederatedIdentities identities) {
+        this.identities = identities;
         this.httpClient = httpClient;
         this.objectMapper = objectMapper;
     }
@@ -51,7 +53,7 @@ public class FederatedUserServiceImpl implements FederatedUserService {
         if (!Boolean.TRUE.equals(oidcUser.getEmailVerified()) || !StringUtils.hasText(oidcUser.getEmail()))
             throw new OAuth2AuthenticationException(new OAuth2Error("email_not_verified"));
 
-        UserDetails userDetails = uds.loadUserByUsername(oidcUser.getEmail());
+        UserDetails userDetails = account("google", oidcUser.getSubject(), oidcUser.getEmail(), uds);
         return new CustomOidcUser(userDetails, oidcUser.getIdToken(), oidcUser.getUserInfo());
     }
 
@@ -59,8 +61,15 @@ public class FederatedUserServiceImpl implements FederatedUserService {
     @Override
     public FederatedUser mapGitHubUser(OAuth2User oauth2User, OAuth2UserRequest userRequest, UserDetailsService uds) {
         String email = fetchVerifiedPrimaryEmail(userRequest.getAccessToken().getTokenValue());
-        UserDetails userDetails = uds.loadUserByUsername(email);
+        UserDetails userDetails = account("github", oauth2User.getName(), email, uds);
         return new CustomOAuth2User(userDetails, oauth2User);
+    }
+
+
+    private UserDetails account(String provider, String subject, String email, UserDetailsService uds) {
+        String username = identities.usernameOf(provider, subject, email)
+            .orElseThrow(() -> new OAuth2AuthenticationException(new OAuth2Error("no_account_for_identity")));
+        return uds.loadUserByUsername(username);
     }
 
 

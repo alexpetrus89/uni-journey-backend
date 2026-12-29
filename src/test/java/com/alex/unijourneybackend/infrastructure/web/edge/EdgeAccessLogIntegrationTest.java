@@ -37,6 +37,7 @@ class EdgeAccessLogIntegrationTest {
         TestPki.Issued edge = PKI.issue("localhost", List.of("DNS:localhost"));
         nginx = new GenericContainer<>("nginx:1.31-alpine");
         nginx.addExposedPort(443);
+        nginx.addExposedPort(80);
         // both upstreams are nginx's own plain HTTP server, which answers every path with a redirect
         nginx.addEnv("BACKEND_UPSTREAM", "127.0.0.1:80");
         nginx.addEnv("BACKEND_UPSTREAM_OPTIONS", "");
@@ -75,5 +76,19 @@ class EdgeAccessLogIntegrationTest {
             .contains("\"GET /reset-password HTTP/2.0\" 301 ", "\"GET /activate-account HTTP/2.0\" 301 ",
                 "\"" + origin + "/from-page\"")
             .doesNotContain("secret-");
+    }
+
+    /** A person is sent to HTTPS, a program that spoke in the clear is told (ASVS 4.1.2). */
+    @Test
+    void overHttpPagesAreRedirectedAndTheApiIsRefused() throws Exception {
+        String origin = "http://localhost:" + nginx.getMappedPort(80);
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            assertThat(statusOf(client, origin + "/login")).isEqualTo(301);
+            assertThat(statusOf(client, origin + "/api/v1/auth/login")).isEqualTo(403);
+        }
+    }
+
+    private static int statusOf(HttpClient client, String url) throws Exception {
+        return client.send(HttpRequest.newBuilder(URI.create(url)).build(), HttpResponse.BodyHandlers.discarding()).statusCode();
     }
 }

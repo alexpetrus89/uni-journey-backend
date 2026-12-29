@@ -1,0 +1,122 @@
+# Security decisions
+
+What OWASP ASVS 5.0.0 asks an application to have written down, in one place. Requirement by requirement:
+[asvs.yaml](asvs.yaml). What could go wrong: [threat-model.md](threat-model.md).
+
+## Validation (2.1)
+
+A request is a record with only the fields its action allows. Its command carries the limits (Bean Validation), checked by
+`ValidatingCommandBus` before the handler; rules that need more than one field, or the state, are in the aggregates; the
+stable ones are repeated by the database ([why](../decisions/db-integrity-constraints.md)). OpenAPI (`/swagger-ui.html`, dev
+profile) publishes the limits of every field.
+
+| Limit | Value |
+|---|---|
+| Grade; final grade | 18 to 30, honours only with 30; up to 110 |
+| Booking | until the day before the appeal, once, only for a course of the study plan not passed yet |
+| Grade recorded | from the day of the appeal, only for who booked, only by its professor |
+| Page of a list | 100 rows |
+| Requests in progress; sign-ins | 40; 8 ([error budget](../runbooks/error-budget.md#overload)) |
+| Requests from one address | 20 a second; 60 sign-ins and 10 registrations or resets a minute (`docker/nginx/nginx.conf`) |
+| Wrong passwords, codes, PINs | [sign-in](../runbooks/sign-in.md), [second factor](../runbooks/second-factor.md) |
+
+## Ways to sign in (6.1.3)
+
+| Way | Factors | Administrator area |
+|---|---|---|
+| E-mail and password | one | after the second factor |
+| Google (OpenID Connect) | one: what Google asks is not our business | after the second factor |
+| GitHub (OAuth 2.0 and its API) | one | after the second factor |
+
+All three end in `AccountSessionService`, which starts the session and decides the role: there is no other way in. The second
+factor is a passkey, a code of an authenticator app, or a recovery code. No secret questions, no codes by SMS.
+
+Spring Security does the protocol: `state` and `nonce` tied to the session that started, ID token signed by Google (RS256),
+for us (`aud`), not expired. The providers' tokens stay in the backend, are used once to read who the person is, and are given
+to nobody. The provider's identifier opens the account; the verified address only links it the first time.
+
+## Sessions (7.1)
+
+- 30 minutes idle and 12 hours in all. NIST SP 800-63B-4 allows 24 hours with one factor: 12 is one working day.
+- **As many sessions as one wants.** Phone, computer and classroom together are normal, and a limit would let whoever has the
+  password throw the holder out. The sessions of an account end all together when the password changes.
+- Our session and Google's are separate. Signing out here leaves Google signed in: on a shared computer both are needed.
+
+## Who sees and changes what (8.1)
+
+Which role opens which address: `src/main/resources/path/paths-by-role-mappings.json`, and for the administrators
+`AdminAreaAuthorizationManager`. Within an address:
+
+| Data | Student | Professor | Administrator |
+|---|---|---|---|
+| Own address and phone | reads, changes | reads, changes | reads, changes |
+| Own name, birth date, tax code, e-mail | reads | reads | reads |
+| Others' personal data | nothing | name and register of who booked their appeals | with the panel for it |
+| Grades | own: reads, accepts or refuses | own appeals: records | reads |
+| Study plan | own: reads, swaps free courses | nothing | reads |
+| Passwords and codes | changes, never reads | changes, never reads | starts a reset, never reads nor chooses |
+| Audit trail | own actions, in the data export | own actions, in the data export | reads, with the panel for it |
+
+## Data by level (14.1)
+
+| Level | Which | What it needs |
+|---|---|---|
+| **Secret** | passwords, keys, codes, sessions, second factors | hashed, or encrypted with a key kept elsewhere; never in a log, in an address or in an answer |
+| **Personal** | name, tax code, address, phone, birth date, career, grades | TLS everywhere; masked in the logs; `no-store` in the browser; copies that leave the machine encrypted; two years after the account is closed they are removed (exam records stay, by law) |
+| **Public** | degree courses, courses, password rules | integrity only: may be cached |
+
+## Keys and algorithms (11.1)
+
+| Key | Algorithm | Lives in | Replaced |
+|---|---|---|---|
+| Certificates of the services | ECDSA P-256, SHA-256, TLS 1.3 | `docker/tls`, one for each service | every 180 days, `new-dev-certs.ps1` |
+| Our CA | as above, with a passphrase | off the services | by hand; with it every certificate |
+| Public certificate | as the authority gives it | nginx | by ACME ([https.md](../https.md)) |
+| Authenticator apps' secrets | AES-256-GCM, bound to the account | Vault (`MFA_ENCRYPTION_KEY`) | **never**: it would need new enrolments |
+| Authenticator app codes | HMAC-SHA-1, 160 bits (RFC 6238) | encrypted, in the database | by the holder |
+| Passkeys | public key only, chosen by the device | database | by the holder |
+| Passwords | bcrypt, cost 10 | database | by the holder |
+| Links by e-mail | 256 random bits, stored as SHA-256 | database | used once |
+| Sessions, CSRF, known device | 256 random bits | Redis, or the browser | at every sign-in; the device after 90 days |
+| Off-site backups | AES-256 (pgBackRest), XSalsa20-Poly1305 (rclone) | Vault | [backup runbook](../runbooks/backup-and-restore.md) |
+| Offline backup | age, X25519 with ML-KEM-768 | off the machine, public key in the repository | by hand |
+| Vault itself | AES-256-GCM | Raft storage; unseal keys off the machine | `vault operator rekey` |
+
+A key has one use and one owner. If one is known to somebody else: [security finding](../runbooks/security-finding.md).
+Only libraries of the JDK, OpenSSL, Spring Security and of the tools above: no cryptography of our own. For the day
+quantum computers break elliptic curves, what matters first is what somebody could copy today and read then: the offline backup is ready,
+the connections depend on the versions of TLS libraries.
+
+## Who the application talks to (13.1)
+
+Inside: the diagram in [threat-model.md](threat-model.md). Outside, only:
+
+| Whom | Why | If it does not answer |
+|---|---|---|
+| `accounts.google.com`, `oauth2.googleapis.com`, `www.googleapis.com`, `openidconnect.googleapis.com` | sign-in with Google | that way in is closed, the password works |
+| `github.com`, `api.github.com` | sign-in with GitHub | the same |
+| The mail server of the configuration | e-mails | they wait and are tried again |
+
+Nobody using the application can make it call an address of their choice.
+
+## What costs a lot (15.1.3)
+
+| What | Why | Protection |
+|---|---|---|
+| Checking a password | bcrypt is slow on purpose | 8 at once; limits for each address |
+| Making a PDF | layout and fonts | only one's own, counted among the 40 requests in progress |
+| Lists and searches | the database | pages of 100 rows, indexes |
+| Sending e-mails to many | the mail server | in the background, from the outbox |
+
+## What is written down, and where (16.1)
+
+| Record | What | Kept | Who reads |
+|---|---|---|---|
+| Audit trail (`audit.audit_event`) | sign-ins, every command, refused ones too: who, what, when, from where | 5 years, never less than one | administrators with the panel; each person their own |
+| Backend log (files, then Loki) | errors, 401 and 403, with the request's id; addresses and tax codes masked | files 30 days, Loki 3 days | administrators, Grafana |
+| nginx access log | method, path without query, status, address | Loki 3 days | administrators, Grafana |
+| Vault audit | every request, secrets as HMAC | Loki 3 days | administrators, Grafana |
+| Metrics (Prometheus) | numbers, no personal data | 35 days, 4 GB at most | administrators, Grafana |
+| Traces (Tempo) | path and times of a request | 7 days | administrators, Grafana |
+
+Times carry their offset from UTC. The clocks are the host's: Docker's containers share it.

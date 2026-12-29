@@ -69,6 +69,9 @@ Tests (`src/test/java`):
   `docs/security/threat-model.md`): every flow answers the six STRIDE categories, every proof (test or file) exists, no
   accepted risk is past its date. Renaming a test named there, or adding a flow, means updating the register. A weakness
   is fixed first and written there afterwards: the repository is public.
+- `architecture/AsvsTest` checks `docs/security/asvs.yaml`, the answer to each of the 253 requirements of OWASP ASVS 5.0.0
+  levels 1 and 2 (met with a proof, none, accept with a date). What the standard asks to have written down (sessions, keys, data levels,
+  logs, outside systems) is in `docs/security/decisions.md`: a new key, log or outside system goes there.
 - `UniJourneyBackendApplicationTests` loads the full context and needs the whole local stack.
 
 ## Architecture
@@ -320,9 +323,15 @@ degree courses on the Politecnico di Bari 2025/26 plans (one curriculum each).
   Per-IP login attempts are counted in Redis (`RedisLoginAttemptCounter`): 30 in 15 minutes, because an IP can be a
   whole classroom. One account, whatever the IP: from 5 failures in a row (`SignInPause`, V27: `auth.credentials.locked_until`;
   the old `locked` column is unused) password sign-ins pause for 1 minute, doubling up to 1 hour; at 100 until a reset. The pause
-  never applies to a device the account already used (`KnownDevices`: cookie `UJ-DEVICE`, Redis `unijourney:known-device:*`, own
+  never applies to a device the account already used (`KnownDevices`: cookie `__Host-UJ-DEVICE`, Redis `unijourney:known-device:*`, own
   count of 5) nor to Google/GitHub, so nobody can shut the holder out by failing on purpose: keep it so. Whoever proves to be the
   holder in a new way must call `DeviceRecognition.remember`. Runbook: `docs/runbooks/sign-in.md`.
+- Passwords: 12 to 64 characters (72 bytes at most), no required kinds of characters, refused if common (`password-blacklist.txt`, hashes
+  made by `maintenance/security/passwords/make-blacklist.py`) or with the application's name (`password-policy.yml`). The holder
+  changes it with `PUT /api/v1/me/password` (current one asked, wrong ones counted on their own, every session ends).
+- Cookies are `__Host-SESSION`, `__Host-XSRF-TOKEN`, `__Host-UJ-DEVICE`: always Secure, `Path=/`, no Domain, also when deleted, or the browser drops
+  them. Session ids and CSRF tokens have 256 random bits (`RandomSessionIds`, `SpaCsrfTokenRepository`), not UUIDs.
+- Google/GitHub: the provider's identifier opens the account (`auth.federated_identities`, V29); the verified address only links it the first time.
 - No administrator ever chooses or sees somebody's password: `POST /accounts/{id}/password-reset` voids it, ends the sessions and
   e-mails the holder a 24-hour link (`PasswordResetRequiredEvent`, handled by the password module).
 - Redis runs as a primary + two replicas + three Sentinels (`docker/redis/`); the backend reaches it

@@ -18,15 +18,15 @@ import jakarta.servlet.http.HttpServletResponse;
 
 /**
  * The cookie by which a device is recognised at the next sign-in ({@link KnownDevices}): a random
- * token, with no data of the account, sent to the sign-in endpoints only.
+ * token, with no data of the account, read by the sign-in endpoints only.
  */
 @Component
 public class DeviceCookie implements DeviceRecognition {
 
-    public static final String NAME = "UJ-DEVICE";
+    public static final String NAME = "__Host-UJ-DEVICE";
 
-    /** Where the browser sends it back. */
-    static final String PATH = "/api/v1/auth";
+    /** The whole site: the {@code __Host-} prefix, which keeps other hosts from planting one, asks for it. */
+    static final String PATH = "/";
 
     /** The shape of {@link OneTimeTokens#newToken()}. */
     private static final Pattern TOKEN = Pattern.compile("[\\w-]{43}");
@@ -46,8 +46,7 @@ public class DeviceCookie implements DeviceRecognition {
     }
 
     /**
-     * The device keeps its token, with a new expiry: it may be known for other accounts too. Where the
-     * browser does not send the cookie (outside {@link #PATH}) it gets a new one.
+     * The device keeps its token, with a new expiry: it may be known for other accounts too.
      */
     @Override
     public void remember(String username, HttpServletRequest request, HttpServletResponse response) {

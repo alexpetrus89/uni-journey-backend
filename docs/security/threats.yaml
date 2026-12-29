@@ -20,9 +20,9 @@ threats:
     risk: [9, 3]
     controls: >-
       Pauses that double from the fifth failure on an account, a limit for each address, no answer that
-      tells whether the account exists
-    proof: [SignInPauseTest, LoginAttemptServiceTest, AuthControllerLoginFailureTest]
-    asvs: [6.3.1, 6.3.8]
+      tells whether the account exists, 43,940 common passwords refused
+    proof: [SignInPauseTest, LoginAttemptServiceTest, AuthControllerLoginFailureTest, HashedPasswordBlacklistTest]
+    asvs: [6.3.1, 6.3.8, 6.2.4]
   - id: SIGNIN-S2
     flow: sign-in
     stride: S
@@ -52,9 +52,9 @@ threats:
     threat: An account of Google or GitHub opened with somebody else's address enters their account here
     response: mitigate
     risk: [6, 2]
-    controls: Only an address verified by the provider is linked to a local account
-    proof: [src/main/java/com/alex/unijourneybackend/modules/auth/infrastructure/security/oauth2/service/FederatedUserServiceImpl.java]
-    asvs: [6.8.1]
+    controls: The provider's identifier opens the account; only a verified address links it, the first time
+    proof: [FederatedIdentitiesIntegrationTest]
+    asvs: [6.8.1, 10.5.2]
   - id: SIGNIN-T1
     flow: sign-in
     stride: T

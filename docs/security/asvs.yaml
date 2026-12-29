@@ -1,0 +1,297 @@
+# UniJourney against OWASP ASVS 5.0.0, levels 1 and 2: 253 requirements. The numbers are the standard's, the words
+# are ours (the text: https://github.com/OWASP/ASVS/tree/v5.0.0). AsvsTest checks it at every build.
+#
+# met     how we meet it; proof = a test (Class or Class.method) or a file of either repository
+#         ("frontend: ..." = a file of that repository, which this build does not see)
+# none    it does not apply: why
+# accept  not met, or not in full: why, and the day the choice is made again (expires)
+# level   1 or 2
+#
+# A self-assessment by who wrote the code, not a certification.
+
+"1 Encoding and sanitization":
+  1.1.1: {level: 2, met: "Tomcat decodes an address once, and Spring's firewall refuses the ambiguous ones", proof: [NullCharacterRejectingDeserializerTest]}
+  1.1.2: {level: 2, met: "Escaping is done by who writes: Angular, Thymeleaf, Jackson, the database driver", proof: [MailComposerTest]}
+  1.2.1: {level: 1, met: "Angular and Thymeleaf escape by context", proof: [MailComposerTest]}
+  1.2.2: {level: 1, met: "Links are built by Spring HATEOAS and by the Angular router; return addresses are only paths of ours", proof: ["frontend: src/app/core/routing/safe-return-url.ts"]}
+  1.2.3: {level: 1, met: "JSON written by Jackson only; no JavaScript is built", proof: [pom.xml]}
+  1.2.4: {level: 1, met: "JPA and named parameters; Semgrep and ZAP look for the exceptions", proof: [maintenance/security/security-check.ps1, maintenance/security/dynamic-scan.ps1]}
+  1.2.5: {level: 1, none: "The application starts no process"}
+  1.2.6: {level: 2, none: "No LDAP"}
+  1.2.7: {level: 2, none: "No XPath"}
+  1.2.8: {level: 2, none: "No LaTeX"}
+  1.2.9: {level: 2, met: "Every regular expression is a constant", proof: [maintenance/security/security-check.ps1]}
+  1.3.1: {level: 1, none: "No field accepts HTML"}
+  1.3.2: {level: 1, met: "No eval and no expression built from input; a lint rule forbids it in the frontend", proof: ["frontend: eslint.config.js"]}
+  1.3.3: {level: 2, met: "Lengths and characters are limited before a value reaches logs, e-mails or PDFs", proof: [ClientErrorControllerTest, ValidatingCommandBusTest]}
+  1.3.4: {level: 2, none: "No SVG from users"}
+  1.3.5: {level: 2, none: "No Markdown, CSS or templates from users"}
+  1.3.6: {level: 2, met: "The addresses the backend calls are constants or configuration, never input", proof: [docs/security/decisions.md]}
+  1.3.7: {level: 2, met: "Templates are files of the application; input is only a variable in them", proof: [MailComposerTest]}
+  1.3.8: {level: 2, none: "No JNDI look-up"}
+  1.3.9: {level: 2, none: "No memcache; Redis keys are arguments of the client, not text"}
+  1.3.10: {level: 2, met: "Format strings are constants or come from messages.properties", proof: [src/main/resources/mail/messages.properties]}
+  1.3.11: {level: 2, met: "Addresses are validated and headers written by Jakarta Mail", proof: [MailDeliveryGreenMailTest]}
+  1.4.1: {level: 2, met: "Java and TypeScript manage memory", proof: [pom.xml]}
+  1.4.2: {level: 2, met: "Numbers have limits checked in the domain and in the database", proof: [FlywaySchemaIntegrationTest]}
+  1.4.3: {level: 2, met: "Resources are closed by try-with-resources; the load tests found no leak", proof: [maintenance/load/README.md]}
+  1.5.1: {level: 1, met: "No XML from outside; the PDF library reads only our own templates", proof: [docs/security/decisions.md]}
+  1.5.2: {level: 2, met: "JSON only, bound to records of known types; Java serialization only for our own sessions in Redis, which only the backend writes", proof: [RedisAclIntegrationTest]}
+
+"2 Validation and business logic":
+  2.1.1: {level: 1, met: "The rules are on the commands and in the domain; OpenAPI publishes them", proof: [docs/security/decisions.md]}
+  2.1.2: {level: 2, met: "Same place; for example a module belongs to its course", proof: [docs/security/decisions.md, docs/decisions/db-integrity-constraints.md]}
+  2.1.3: {level: 2, met: "Limits listed in one table", proof: [docs/security/decisions.md]}
+  2.2.1: {level: 1, met: "Every command is validated before its handler runs", proof: [ValidatingCommandBusTest]}
+  2.2.2: {level: 1, met: "In the backend; the frontend repeats it only to help", proof: [ValidatingCommandBusTest]}
+  2.2.3: {level: 2, met: "Invariants between fields are in the aggregates and in the database", proof: [FlywaySchemaIntegrationTest]}
+  2.3.1: {level: 1, met: "Booking, grade, acceptance, booklet: each state allows only its next steps", proof: [ExaminationOutcomeTest, ExaminationAppealTest]}
+  2.3.2: {level: 2, met: "The limits of the table are in the domain", proof: [ExaminationAppealTest, docs/security/decisions.md]}
+  2.3.3: {level: 2, met: "One transaction for each command, events included (outbox)", proof: [FlywaySchemaIntegrationTest, DataAccessGuardTest]}
+  2.3.4: {level: 2, met: "Optimistic locking and unique constraints; load tests count the bookings", proof: [DataAccessGuardTest, maintenance/load/load-test.ps1]}
+  2.4.1: {level: 2, met: "Limits for each address, for each account and on the whole", proof: [OverloadFilterTest, LoginAttemptServiceTest, docker/nginx/nginx.conf]}
+
+"3 Web frontend":
+  3.2.1: {level: 1, met: "nosniff, a content security policy on every answer, and downloads named as such", proof: [docker/nginx/security-headers.conf]}
+  3.2.2: {level: 1, met: "Angular's text binding; innerHTML is forbidden by a lint rule", proof: ["frontend: eslint.config.js"]}
+  3.3.1: {level: 1, met: "Secure and __Host- on every cookie", proof: [AuthorizationRulesTest.theSignOutDeletesTheCookiesAsTheBrowserWants, SpaCsrfTokenRepositoryTest, DeviceCookieTest]}
+  3.3.2: {level: 2, met: "SameSite=Lax: Strict would lose the session on the way back from Google", proof: [DeviceCookieTest, src/main/resources/application.properties]}
+  3.3.3: {level: 2, met: "__Host- on every cookie", proof: [SpaCsrfTokenRepositoryTest, DeviceCookieTest]}
+  3.3.4: {level: 2, met: "HttpOnly on session and device; the CSRF token is no credential and the page must read it", proof: [DeviceCookieTest, src/main/resources/application.properties]}
+  3.4.1: {level: 1, met: "Two years with the subdomains in production; five minutes on a developer's computer, on purpose", proof: [docker/nginx/templates/hsts.conf.template, docs/https.md]}
+  3.4.2: {level: 1, met: "No CORS header at all: one origin", proof: [docker/nginx/nginx.conf]}
+  3.4.3: {level: 2, met: "Scripts only from our origin, no objects, base fixed. Inline styles stay, because Angular writes them", proof: [docker/nginx/security-headers.conf]}
+  3.4.4: {level: 2, met: "On every answer", proof: [docker/nginx/security-headers.conf]}
+  3.4.5: {level: 2, met: "Other sites see only the origin", proof: [docker/nginx/security-headers.conf]}
+  3.4.6: {level: 2, met: "frame-ancestors 'none'", proof: [docker/nginx/security-headers.conf]}
+  3.5.1: {level: 1, met: "A token on every request that writes", proof: [AuthorizationRulesTest.everyChangeWithoutTheCsrfTokenIsRefused]}
+  3.5.2: {level: 1, met: "Does not rely on the preflight: the token is checked in any case", proof: [AuthorizationRulesTest.everyChangeWithoutTheCsrfTokenIsRefused]}
+  3.5.3: {level: 1, met: "A GET never changes anything", proof: [AuthorizationRulesTest]}
+  3.5.4: {level: 2, accept: "Grafana, Kafka UI, RabbitMQ's and Vault's pages share the application's host name, each under its path. They are for administrators, who pass our check first. On Kubernetes each one gets its name", expires: 2027-12-31}
+  3.5.5: {level: 2, met: "No postMessage between windows; the channel between tabs is of one origin and carries no data", proof: ["frontend: src/app/core/session/session-channel.service.ts"]}
+  3.7.1: {level: 2, met: "Standard browser technologies only", proof: ["frontend: package.json"]}
+  3.7.2: {level: 2, met: "Redirects lead to our own paths, or to Google and GitHub by configuration", proof: ["frontend: src/app/core/routing/safe-return-url.ts"]}
+
+"4 API and web service":
+  4.1.1: {level: 1, met: "Every answer has its type; text is UTF-8", proof: ["frontend: docker/nginx.conf"]}
+  4.1.2: {level: 2, met: "Over HTTP pages are redirected and the API is refused", proof: [EdgeAccessLogIntegrationTest.overHttpPagesAreRedirectedAndTheApiIsRefused]}
+  4.1.3: {level: 2, met: "nginx rewrites the forwarding headers, and the backend believes only nginx", proof: [ForwardedClientIpTest, docker/nginx/proxy-headers.conf]}
+  4.2.1: {level: 2, met: "nginx and Tomcat both follow RFC 9112 and refuse contradictory lengths; nginx writes each request again", proof: [docker/nginx/nginx.conf]}
+  4.3.1: {level: 2, none: "No GraphQL; lists are paged with a maximum size"}
+  4.3.2: {level: 2, none: "No GraphQL"}
+  4.4.1: {level: 1, met: "Only WSS: the content security policy upgrades and port 80 does not serve it", proof: [docker/nginx/nginx.conf]}
+  4.4.2: {level: 2, met: "Only the frontend's origins", proof: [src/main/java/com/alex/unijourneybackend/infrastructure/websocket/UniJourneyWebSocketConfig.java]}
+  4.4.3: {level: 2, none: "The WebSocket uses the application's own session"}
+  4.4.4: {level: 2, met: "It opens with the HTTPS session and ends with it", proof: [LiveConnectionGuardTest]}
+
+"5 Files":
+  5.1.1: {level: 2, none: "Users upload no file"}
+  5.2.1: {level: 1, met: "No upload; nginx refuses a body over 1 MB", proof: [docker/nginx/nginx.conf]}
+  5.2.2: {level: 1, none: "Users upload no file"}
+  5.2.3: {level: 2, none: "Users upload no file"}
+  5.3.1: {level: 1, none: "Users upload no file"}
+  5.3.2: {level: 1, met: "No path is built from input; PDFs are made in memory", proof: [src/main/java/com/alex/unijourneybackend/modules/document/web/controller/CareerDocumentController.java]}
+  5.4.1: {level: 2, met: "The name of a download is ours, in Content-Disposition", proof: [src/main/java/com/alex/unijourneybackend/modules/document/web/controller/CareerDocumentController.java]}
+  5.4.2: {level: 2, met: "Encoded by Spring's ContentDisposition (RFC 6266)", proof: [src/main/java/com/alex/unijourneybackend/modules/document/web/controller/CareerDocumentController.java]}
+  5.4.3: {level: 2, none: "No file from outside is served"}
+
+"6 Authentication":
+  6.1.1: {level: 1, met: "Limits, and why nobody can use them to shut somebody out", proof: [docs/runbooks/sign-in.md]}
+  6.1.2: {level: 2, met: "The words are in the password policy", proof: [src/main/resources/password-policy.yml]}
+  6.1.3: {level: 2, met: "Ways to sign in, compared", proof: [docs/security/decisions.md]}
+  6.2.1: {level: 1, met: "At least 12 characters", proof: [PasswordPolicyTest]}
+  6.2.2: {level: 1, met: "From the account's page", proof: [ChangePasswordHandlerTest]}
+  6.2.3: {level: 1, met: "The current password is asked and its failures counted", proof: [ChangePasswordHandlerTest.aWrongCurrentPasswordChangesNothingAndIsCounted]}
+  6.2.4: {level: 1, met: "43,940 common passwords of 12 characters or more", proof: [HashedPasswordBlacklistTest]}
+  6.2.5: {level: 1, met: "No required kinds of characters", proof: [PasswordRuleEngineTest.validPasswordPassesEveryRule]}
+  6.2.6: {level: 1, met: "type=password everywhere", proof: ["frontend: src/app/features/account/components/password-panel.component.ts"]}
+  6.2.7: {level: 1, met: "Paste is free, and the fields say which password they want", proof: ["frontend: src/app/features/account/components/password-panel.component.ts"]}
+  6.2.8: {level: 1, met: "Used as typed; what bcrypt would cut is refused", proof: [PasswordPolicyTest.whatBcryptWouldCutIsRefused]}
+  6.2.9: {level: 2, met: "Up to 64 characters", proof: [PasswordPolicyTest]}
+  6.2.10: {level: 2, met: "No periodic expiry", proof: [src/main/resources/db/migration/V24__second_factor.sql]}
+  6.2.11: {level: 2, met: "Refused when they contain one of the words", proof: [PasswordRuleEngineTest.theNameOfTheApplicationIsRefused]}
+  6.2.12: {level: 2, met: "The list comes from passwords found in breaches. It is fixed: it does not know the breaches to come", proof: [HashedPasswordBlacklistTest]}
+  6.3.1: {level: 1, met: "As in the documentation", proof: [SignInPauseTest, LoginAttemptServiceTest]}
+  6.3.2: {level: 1, met: "No default account outside the dev profile", proof: [src/main/resources/application-prod.properties]}
+  6.3.3: {level: 2, accept: "Administrators have two factors. Professors and students have one: see SIGNIN-S2 in threats.yaml", expires: 2027-06-30}
+  6.3.4: {level: 2, met: "Three ways in, all through the same session code and the same second factor", proof: [docs/security/decisions.md, AuthControllerActiveRoleTest]}
+  6.4.1: {level: 1, met: "Random, used once, 24 or 72 hours; the password is chosen by the holder", proof: [OneTimeTokensTest, PasswordSetupRequestedHandlerTest]}
+  6.4.2: {level: 1, met: "None", proof: [docs/security/decisions.md]}
+  6.4.3: {level: 2, met: "By e-mail, and the second factor is asked all the same", proof: [SendPasswordResetHandlerTest, docs/runbooks/second-factor.md]}
+  6.4.4: {level: 2, met: "Only the super admin resets a factor, after having recognised the person", proof: [docs/runbooks/second-factor.md]}
+  6.5.1: {level: 2, met: "Every code works once", proof: [SecondFactorServiceIntegrationTest, SecondFactorTest]}
+  6.5.2: {level: 2, met: "Salted hashes; 80 random bits make a slow one useless", proof: [SecondFactorTest]}
+  6.5.3: {level: 2, met: "SecureRandom", proof: [src/main/java/com/alex/unijourneybackend/modules/mfa/domain/model/RecoveryCode.java]}
+  6.5.4: {level: 2, met: "80 bits", proof: [src/main/java/com/alex/unijourneybackend/modules/mfa/domain/model/RecoveryCode.java]}
+  6.5.5: {level: 2, accept: "The previous and the next 30-second code are accepted too, as RFC 6238 suggests for clocks that differ. Each works once and the attempts are counted", expires: 2027-12-31}
+  6.6.1: {level: 2, none: "No codes by phone or SMS"}
+  6.6.2: {level: 2, none: "No codes sent by another channel to sign in"}
+  6.6.3: {level: 2, none: "No codes sent by another channel to sign in"}
+  6.8.1: {level: 2, met: "Provider and identifier together; the verified address only the first time", proof: [FederatedIdentitiesIntegrationTest]}
+  6.8.2: {level: 2, met: "Spring Security checks the ID token's signature", proof: [src/main/java/com/alex/unijourneybackend/modules/auth/infrastructure/security/oauth2/provider/OAuth2UserServiceProviderImpl.java]}
+  6.8.3: {level: 2, none: "No SAML"}
+  6.8.4: {level: 2, met: "The provider counts as one factor: administrators prove the second here", proof: [AuthControllerActiveRoleTest]}
+
+"7 Session management":
+  7.1.1: {level: 2, met: "30 minutes idle, 12 hours in all", proof: [docs/runbooks/sign-in.md]}
+  7.1.2: {level: 2, met: "No limit on the sessions of an account, and why", proof: [docs/security/decisions.md]}
+  7.1.3: {level: 2, met: "Google's and GitHub's sessions are theirs, ours is ours", proof: [docs/security/decisions.md]}
+  7.2.1: {level: 1, met: "In the backend, against Redis", proof: [AuthorizationRulesTest]}
+  7.2.2: {level: 1, met: "A new reference for each session", proof: [src/main/java/com/alex/unijourneybackend/modules/auth/infrastructure/security/session/RandomSessionIds.java]}
+  7.2.3: {level: 1, met: "256 random bits", proof: [SpaCsrfTokenRepositoryTest.sessionIdsAreAsLong]}
+  7.2.4: {level: 1, met: "The id changes at every sign-in", proof: [src/main/java/com/alex/unijourneybackend/modules/auth/infrastructure/security/session/AccountSessionService.java]}
+  7.3.1: {level: 2, met: "30 minutes", proof: [src/main/resources/application.properties]}
+  7.3.2: {level: 2, met: "12 hours", proof: [SessionLifetimeFilterTest]}
+  7.4.1: {level: 1, met: "Deleted from Redis, live connections included", proof: [RedisAccountSessionRegistryTest, LiveConnectionGuardTest]}
+  7.4.2: {level: 1, met: "All of them, after the commit", proof: [RedisAccountSessionRegistryTest]}
+  7.4.3: {level: 2, met: "A new password ends every session, always", proof: [ChangePasswordHandlerTest.theNewPasswordIsSavedAndEverySessionEnds]}
+  7.4.4: {level: 2, met: "In the top bar of every page", proof: ["frontend: e2e/sign-in.spec.ts"]}
+  7.4.5: {level: 2, met: "By sending a reset link, or by closing the account", proof: [docs/runbooks/sign-in.md]}
+  7.5.1: {level: 2, met: "Password: the current one. Second factor: a recent proof. The address cannot be changed by the holder", proof: [ChangePasswordHandlerTest, SecondFactorServiceIntegrationTest]}
+  7.5.2: {level: 2, accept: "The holder ends all sessions by changing the password, but cannot see them nor end only one", expires: 2027-12-31}
+  7.6.1: {level: 2, met: "As documented: signing out here does not sign out of Google", proof: [docs/security/decisions.md]}
+  7.6.2: {level: 2, met: "A session starts only from the sign-in page", proof: ["frontend: e2e/sign-in.spec.ts"]}
+
+"8 Authorization":
+  8.1.1: {level: 1, met: "One list of addresses by role, one of rules for the administrators", proof: [src/main/resources/path/paths-by-role-mappings.json, docs/security/decisions.md]}
+  8.1.2: {level: 2, met: "Who sees and changes which fields", proof: [docs/security/decisions.md]}
+  8.2.1: {level: 1, met: "Every endpoint tried with every role", proof: [AuthorizationRulesTest, AdminAreaAuthorizationManagerTest]}
+  8.2.2: {level: 1, met: "The owner comes from the session, never from the request", proof: [GetCareerDocumentHandlerTest, ExaminationAppealTest.onlyTheOwningProfessorManagesTheAppeal]}
+  8.2.3: {level: 2, met: "Each role has its own read models and commands", proof: [UserContactDetailsTest, HexagonalArchitectureTest]}
+  8.3.1: {level: 1, met: "In the backend", proof: [AuthorizationRulesTest]}
+  8.4.1: {level: 2, none: "One university"}
+
+"9 Self-contained tokens":
+  9.1.1: {level: 1, met: "Only Google's ID token, checked by Spring Security; our sessions are references", proof: [docs/security/decisions.md]}
+  9.1.2: {level: 1, met: "RS256 only, Spring Security's default for ID tokens", proof: [docs/security/decisions.md]}
+  9.1.3: {level: 1, met: "Google's published keys, at an address in the configuration", proof: [src/main/resources/application.properties]}
+  9.2.1: {level: 1, met: "Checked by Spring Security (exp, iat)", proof: [docs/security/decisions.md]}
+  9.2.2: {level: 2, met: "The ID token is read only at the end of the sign-in", proof: [docs/security/decisions.md]}
+  9.2.3: {level: 2, met: "aud must be our client", proof: [docs/security/decisions.md]}
+  9.2.4: {level: 2, none: "We issue no token"}
+
+"10 OAuth and OIDC":
+  10.1.1: {level: 2, met: "Provider tokens stay in the backend", proof: [docs/security/decisions.md]}
+  10.1.2: {level: 2, met: "state and nonce are in the session that started the sign-in", proof: [docs/security/decisions.md]}
+  10.2.1: {level: 2, met: "state, checked by Spring Security", proof: [docs/security/decisions.md]}
+  10.2.2: {level: 2, met: "Each provider answers at its own address", proof: [src/main/resources/application.properties]}
+  10.3.1: {level: 2, none: "We are not a resource server"}
+  10.3.2: {level: 2, none: "We are not a resource server"}
+  10.3.3: {level: 2, none: "We are not a resource server"}
+  10.3.4: {level: 2, none: "We are not a resource server"}
+  10.4.1: {level: 1, none: "We are not an authorization server"}
+  10.4.2: {level: 1, none: "We are not an authorization server"}
+  10.4.3: {level: 1, none: "We are not an authorization server"}
+  10.4.4: {level: 1, none: "We are not an authorization server"}
+  10.4.5: {level: 1, none: "We are not an authorization server"}
+  10.4.6: {level: 2, none: "We are not an authorization server"}
+  10.4.7: {level: 2, none: "We are not an authorization server"}
+  10.4.8: {level: 2, none: "We are not an authorization server"}
+  10.4.9: {level: 2, none: "We are not an authorization server"}
+  10.4.10: {level: 2, none: "We are not an authorization server"}
+  10.4.11: {level: 2, none: "We are not an authorization server"}
+  10.5.1: {level: 2, met: "nonce, checked by Spring Security", proof: [docs/security/decisions.md]}
+  10.5.2: {level: 2, met: "sub decides, not the address", proof: [FederatedIdentitiesIntegrationTest]}
+  10.5.3: {level: 2, met: "The provider's addresses are in the configuration, not discovered", proof: [src/main/resources/application.properties]}
+  10.5.4: {level: 2, met: "aud must be our client", proof: [docs/security/decisions.md]}
+  10.5.5: {level: 2, none: "No back-channel logout"}
+  10.6.1: {level: 2, none: "We are not an OpenID provider"}
+  10.6.2: {level: 2, none: "We are not an OpenID provider"}
+  10.7.1: {level: 2, none: "We are not an authorization server"}
+  10.7.2: {level: 2, none: "We are not an authorization server"}
+  10.7.3: {level: 2, none: "We are not an authorization server"}
+
+"11 Cryptography":
+  11.1.1: {level: 2, met: "Where each key is born, lives, is replaced and dies", proof: [docs/security/decisions.md]}
+  11.1.2: {level: 2, met: "Inventory of keys and algorithms", proof: [docs/security/decisions.md]}
+  11.2.1: {level: 2, met: "The JDK's, OpenSSL's and Spring Security's", proof: [docs/security/decisions.md]}
+  11.2.2: {level: 2, accept: "Certificates, TLS and the cost of bcrypt change by configuration. The key that encrypts the authenticator apps' secrets cannot be replaced without enrolling the administrators again", expires: 2027-12-31}
+  11.2.3: {level: 2, met: "P-256, AES-256, SHA-256, HMAC with 160 bits", proof: [docs/security/decisions.md]}
+  11.3.1: {level: 1, met: "GCM only", proof: [AesGcmSecretCipherTest]}
+  11.3.2: {level: 1, met: "AES-256-GCM", proof: [AesGcmSecretCipherTest]}
+  11.3.3: {level: 2, met: "Authenticated, and bound to the account", proof: [AesGcmSecretCipherTest.refusesAnotherAccountAnotherKeyAndAnAlteredValue]}
+  11.4.1: {level: 1, met: "SHA-256; SHA-1 only inside HMAC, where RFC 6238 asks for it and its collisions do not matter", proof: [TotpTest]}
+  11.4.2: {level: 2, met: "bcrypt with cost 10, the minimum OWASP recommends; a higher one would cut the sign-ins the server can take", proof: [src/main/java/com/alex/unijourneybackend/modules/auth/infrastructure/security/config/UniJourneyPasswordEncoderConfig.java]}
+  11.4.3: {level: 2, met: "SHA-256 or longer", proof: [OneTimeTokensTest]}
+  11.4.4: {level: 2, none: "No key is derived from a password"}
+  11.5.1: {level: 2, met: "Sessions, CSRF tokens and links: 256 bits from SecureRandom. Codes that people type are shorter and limited", proof: [SpaCsrfTokenRepositoryTest, OneTimeTokensTest]}
+  11.6.1: {level: 2, met: "ECDSA P-256 made by OpenSSL", proof: [docker/tls/new-dev-certs.ps1]}
+
+"12 Secure communication":
+  12.1.1: {level: 1, met: "TLS 1.3, and 1.2 at the edge for older browsers", proof: [docker/nginx/tls.conf]}
+  12.1.2: {level: 2, met: "Mozilla's intermediate list, all with forward secrecy", proof: [docker/nginx/tls.conf]}
+  12.1.3: {level: 2, met: "Our CA and the right use of the certificate, before the name counts", proof: [KafkaClusterFailoverIntegrationTest.aServerCertificateIsNotAClientIdentity]}
+  12.2.1: {level: 1, met: "HTTP only redirects pages", proof: [EdgeAccessLogIntegrationTest.overHttpPagesAreRedirectedAndTheApiIsRefused]}
+  12.2.2: {level: 1, met: "In production a public certificate by ACME; on a developer's computer its own CA", proof: [docs/https.md]}
+  12.3.1: {level: 2, accept: "Everything that carries the application's data uses TLS. Inside the monitoring stack (Alloy to Loki, Grafana to its sources, traces to Tempo) it is HTTP, on Docker's network of one machine", expires: 2027-12-31}
+  12.3.2: {level: 2, met: "Chain and name", proof: [StompRelayMultiInstanceIntegrationTest.aCertificateForAnotherNameIsRefused]}
+  12.3.3: {level: 2, accept: "As 12.3.1: the monitoring stack", expires: 2027-12-31}
+  12.3.4: {level: 2, met: "Each client trusts our CA only", proof: [RedisAclIntegrationTest.aServerOutsideTheTrustedCaIsRefused]}
+
+"13 Configuration":
+  13.1.1: {level: 2, met: "Who talks to whom", proof: [docs/security/threat-model.md, docs/security/decisions.md]}
+  13.2.1: {level: 2, met: "Its own identity for each: certificate, Vault role, ACL user", proof: [KafkaClusterFailoverIntegrationTest.aClientWithoutACertificateIsRefused, RedisAclIntegrationTest]}
+  13.2.2: {level: 2, met: "Only what each needs", proof: [KafkaClusterFailoverIntegrationTest.theBackendHasOnlyTheRightsItNeeds, RedisAclIntegrationTest, AuditOwnershipIntegrationTest]}
+  13.2.3: {level: 2, met: "Made by Vault or by the setup scripts", proof: [docker/vault/setup-redis.ps1, docker/vault/setup-rabbitmq.ps1]}
+  13.2.4: {level: 2, accept: "The list of the outside systems is in decisions.md and in the code, but the network does not enforce it. On Kubernetes a NetworkPolicy will", expires: 2027-12-31}
+  13.2.5: {level: 2, accept: "As 13.2.4", expires: 2027-12-31}
+  13.3.1: {level: 2, met: "Vault", proof: [docs/security/decisions.md, maintenance/security/security-check.ps1]}
+  13.3.2: {level: 2, met: "A Vault policy for each reader", proof: [docker/vault/setup-postgres-bootstrap.ps1]}
+  13.4.1: {level: 1, met: ".git never enters an image", proof: [.dockerignore]}
+  13.4.2: {level: 2, met: "The prod profile switches off documentation and details", proof: [src/main/resources/application-prod.properties]}
+  13.4.3: {level: 2, met: "nginx's default, never changed", proof: [docker/nginx/nginx.conf]}
+  13.4.4: {level: 2, met: "nginx refuses it with 405", proof: [docker/nginx/nginx.conf]}
+  13.4.5: {level: 2, met: "Actuator on a port nginx does not serve; tools behind the administrators' check", proof: [docker/nginx/nginx.conf, src/main/resources/application-prod.properties]}
+
+"14 Data protection":
+  14.1.1: {level: 2, met: "Three levels", proof: [docs/security/decisions.md]}
+  14.1.2: {level: 2, met: "What each level asks for", proof: [docs/security/decisions.md]}
+  14.2.1: {level: 1, met: "Codes in the fragment, the rest in the body", proof: [SendPasswordResetHandlerTest.theTokenTravelsOnlyInTheFragmentOfTheLink]}
+  14.2.2: {level: 2, met: "Redis caches only the public catalogue; nginx caches nothing", proof: [src/main/java/com/alex/unijourneybackend/modules/degree_course/application/query/catalog/GetDegreeCourseCatalogHandler.java, docker/nginx/nginx.conf]}
+  14.2.3: {level: 2, met: "No tracker and no script of others; the policy would stop them", proof: [docker/nginx/security-headers.conf]}
+  14.2.4: {level: 2, met: "As documented: masking, retention, encrypted copies", proof: [MaskingMessageConverterTest, docs/runbooks/backup-and-restore.md]}
+  14.3.1: {level: 1, met: "Signing out empties the user's state and leaves the page", proof: ["frontend: src/app/core/session/session.store.ts"]}
+  14.3.2: {level: 2, met: "no-store, Spring Security's default on every answer of the API", proof: [src/main/java/com/alex/unijourneybackend/modules/privacy/web/controller/PersonalDataController.java]}
+  14.3.3: {level: 2, met: "Only the theme and the list of countries", proof: ["frontend: src/app/core/services/theme/theme.service.ts"]}
+
+"15 Secure coding and architecture":
+  15.1.1: {level: 1, met: "How soon, by exposure", proof: [docs/runbooks/security-finding.md]}
+  15.1.2: {level: 2, met: "SBOM of the image at each change", proof: [.github/workflows/ci.yml]}
+  15.1.3: {level: 2, met: "Password hashing, PDFs and lists", proof: [docs/security/decisions.md, docs/runbooks/error-budget.md]}
+  15.2.1: {level: 1, met: "Trivy and Dependabot, weekly", proof: [.github/workflows/image-scan.yml, .github/dependabot.yml]}
+  15.2.2: {level: 2, met: "Caps, timeouts and pages of limited size", proof: [OverloadFilterTest]}
+  15.2.3: {level: 2, met: "No test data and no documentation in prod; the image has only the application", proof: [src/main/resources/application-prod.properties, Dockerfile]}
+  15.3.1: {level: 1, met: "Read models made for each page, never entities", proof: [HexagonalArchitectureTest]}
+  15.3.2: {level: 2, met: "The HTTP client does not follow redirects, Java's default", proof: [src/main/java/com/alex/unijourneybackend/common/web/config/UniJourneyHttpClientConfig.java]}
+  15.3.3: {level: 2, met: "Requests are records with only the fields allowed", proof: [HexagonalArchitectureTest]}
+  15.3.4: {level: 2, met: "From our proxies only", proof: [ForwardedClientIpTest]}
+  15.3.5: {level: 2, met: "Java and strict TypeScript", proof: ["frontend: tsconfig.json"]}
+  15.3.6: {level: 2, met: "No object is built with keys from outside; strict types and Map", proof: ["frontend: eslint.config.js"]}
+  15.3.7: {level: 2, met: "Spring says for each value where it comes from", proof: [AuthorizationRulesTest]}
+
+"16 Logging and errors":
+  16.1.1: {level: 2, met: "What is written, where, for how long, who reads it", proof: [docs/security/decisions.md]}
+  16.2.1: {level: 2, met: "When, where, who, what and the request's id", proof: [CorrelationIdFilterTest, AuditingCommandBusTest]}
+  16.2.2: {level: 2, met: "The offset from UTC is in every line; the audit uses timestamps with time zone", proof: [src/main/resources/logback-spring.xml]}
+  16.2.3: {level: 2, met: "Alloy to Loki, and the files of the inventory", proof: [docker/observability/alloy-config.alloy]}
+  16.2.4: {level: 2, met: "One format, read by Alloy", proof: [docker/observability/alloy-config.alloy]}
+  16.2.5: {level: 2, met: "Addresses and tax codes masked, never a password or a code", proof: [MaskingMessageConverterTest]}
+  16.3.1: {level: 2, met: "With the way used", proof: [src/main/java/com/alex/unijourneybackend/modules/auth/application/service/AuthenticationAudit.java]}
+  16.3.2: {level: 2, met: "Every 401 and 403", proof: [src/main/java/com/alex/unijourneybackend/infrastructure/web/error/ErrorLogger.java]}
+  16.3.3: {level: 2, met: "Refused commands are audited like the others", proof: [AuditingCommandBusTest]}
+  16.3.4: {level: 2, met: "Errors with their trace, lost audit records counted", proof: [MeteredAuditTrailTest, GlobalExceptionHandlerTest]}
+  16.4.1: {level: 2, met: "Line breaks and control characters neutralised", proof: [MaskingMessageConverterTest.aLineBreakCannotStartAForgedEntry]}
+  16.4.2: {level: 2, met: "The audit trail cannot be changed by the backend; the logs are for administrators", proof: [AuditOwnershipIntegrationTest]}
+  16.4.3: {level: 2, accept: "Logs leave the application for Loki, but on the same machine: see SECRETS-E1 in threats.yaml", expires: 2027-12-31}
+  16.5.1: {level: 2, met: "A code and a reference", proof: [GlobalExceptionHandlerTest]}
+  16.5.2: {level: 2, met: "Outbox, retries, timeouts", proof: [NotificationDeliveryLifecycleTest, RedisLoginAttemptCounterOutageTest]}
+  16.5.3: {level: 2, met: "No session, no permission: an error never opens. One exception, documented: without Redis the limit for each address is skipped, and nobody can sign in anyway", proof: [AuthorizationRulesTest, docs/runbooks/sign-in.md]}
+
+"17 WebRTC":
+  17.1.1: {level: 2, none: "No WebRTC"}
+  17.2.1: {level: 2, none: "No WebRTC"}
+  17.2.2: {level: 2, none: "No WebRTC"}
+  17.2.3: {level: 2, none: "No WebRTC"}
+  17.2.4: {level: 2, none: "No WebRTC"}
+  17.3.1: {level: 2, none: "No WebRTC"}
+  17.3.2: {level: 2, none: "No WebRTC"}

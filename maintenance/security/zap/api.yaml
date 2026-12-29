@@ -15,7 +15,7 @@ jobs:
     parameters:
       deleteAllRules: true
     rules:
-      - {description: session, matchType: req_header, matchString: Cookie, replacementString: "JSESSIONID=@SESSION@; XSRF-TOKEN=@CSRF@"}
+      - {description: session, matchType: req_header, matchString: Cookie, replacementString: "__Host-SESSION=@SESSION@; __Host-XSRF-TOKEN=@CSRF@"}
       - {description: csrf, matchType: req_header, matchString: X-XSRF-TOKEN, replacementString: "@CSRF@"}
 
   - type: passiveScan-config

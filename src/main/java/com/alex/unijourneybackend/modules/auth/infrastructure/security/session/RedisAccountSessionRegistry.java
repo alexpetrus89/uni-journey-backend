@@ -13,8 +13,12 @@ import org.springframework.session.SessionRepository;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import com.alex.unijourneybackend.common.application.port.out.AccountSessionsPort;
+
+import jakarta.servlet.http.HttpSession;
 
 /**
  * Which HTTP sessions (Spring Session, Redis) belong to which account, so that they can be ended
@@ -78,12 +82,26 @@ public class RedisAccountSessionRegistry implements AccountSessionsPort {
         String key = key(username);
         try {
             Set<String> ids = redis.opsForSet().members(key);
-            if (ids != null) ids.forEach(sessions::deleteById);
+            if (ids != null) {
+                ids.forEach(sessions::deleteById);
+                endCurrentRequestSession(ids);
+            }
             redis.delete(key);
             log.info("Ended {} session(s) of {}", ids == null ? 0 : ids.size(), username);
         } catch (DataAccessException e) {
             log.error("Could not end the sessions of {}: they stay valid until they expire", username, e);
         }
+    }
+
+    /**
+     * The request being served may belong to one of the sessions just deleted (the holder changes their own
+     * password). Spring Session would write it back at the end, find it gone and answer 500 for something
+     * that was done: invalidated here, it is not written.
+     */
+    private static void endCurrentRequestSession(Set<String> ended) {
+        if (!(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes)) return;
+        HttpSession session = attributes.getRequest().getSession(false);
+        if (session != null && ended.contains(session.getId())) session.invalidate();
     }
 
     private static String key(String username) {
