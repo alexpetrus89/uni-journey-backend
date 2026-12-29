@@ -67,3 +67,6 @@ docker/tls/*
 *.pfx
 *.jks
 *.csr
+
+# k3d, downloaded by deploy/cluster/cluster.ps1
+deploy/cluster/bin/

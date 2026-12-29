@@ -1,0 +1,39 @@
+name: Local cluster
+
+# The local Kubernetes cluster (deploy/cluster, docs/runbooks/kubernetes.md) starts, enforces its network
+# rules and keeps its data across a stop. Same script and same k3s image as on a PC.
+on:
+  pull_request:
+    paths:
+      - 'deploy/cluster/**'
+      - '.github/workflows/cluster.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cluster-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  k3d:
+    name: k3d
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          persist-credentials: false
+      - name: Create
+        shell: pwsh
+        run: ./deploy/cluster/cluster.ps1 up
+      - name: Check
+        run: ./deploy/cluster/check.sh
+      - name: Stop and start again
+        shell: pwsh
+        run: |
+          ./deploy/cluster/cluster.ps1 stop
+          ./deploy/cluster/cluster.ps1 up
+      - name: Check again
+        run: ./deploy/cluster/check.sh

@@ -1,0 +1,144 @@
+#Requires -Version 7
+<#
+.SYNOPSIS
+    The local Kubernetes cluster: creates or starts it, stops it, deletes it, reports its memory.
+
+.DESCRIPTION
+    up      creates the cluster, or starts it again if it exists; waits until it is ready
+    stop    frees the memory, keeps everything
+    delete  removes the cluster with ALL its data (the Compose stack's volumes are never touched)
+    status  memory of the PC, of Docker, of the cluster and of each pod
+
+    The cluster and the Compose stack use the same ports and more memory together than a laptop has:
+    "up" refuses to start while the Compose stack runs.
+
+    Needs Docker and PowerShell 7. k3d itself is downloaded once into deploy/cluster/bin, at a fixed
+    version, and used only if its SHA-256 is the one written here.
+
+.EXAMPLE
+    .\deploy\cluster\cluster.ps1 up
+#>
+param(
+    [Parameter(Mandatory, Position = 0)][ValidateSet("up", "stop", "delete", "status")][string]$Action,
+    # more arguments for "k3d cluster create", for machines that need them
+    [string[]]$K3dArgs = @()
+)
+
+$ErrorActionPreference = "Stop"
+$PSNativeCommandUseErrorActionPreference = $false
+
+$cluster = "unijourney"
+$node = "k3d-$cluster-server-0"
+$k3dVersion = "v5.9.0"
+$k3dSha256 = @{
+    "windows-amd64.exe" = "49d0b9c796f5b8ba6f58a1dd5469e8b7b34bf9b6ce9078633eedb2789680a034"
+    "linux-amd64"       = "06d8f25bc3a971c4eb29e0ff08429b180402db0f4dec838c9eac427e296800a0"
+}
+
+function Stop-WithMessage([string]$Message) {
+    Write-Host "❌ $Message"
+    exit 1
+}
+
+function Get-K3d {
+    $platform = $IsWindows ? "windows-amd64.exe" : "linux-amd64"
+    $path = Join-Path $PSScriptRoot "bin" "k3d-$k3dVersion-$platform"
+    if (-not (Test-Path $path)) {
+        Write-Host "⬇️ k3d $k3dVersion"
+        New-Item -ItemType Directory -Force (Split-Path $path) | Out-Null
+        $ProgressPreference = "SilentlyContinue"
+        Invoke-WebRequest "https://github.com/k3d-io/k3d/releases/download/$k3dVersion/k3d-$platform" -OutFile "$path.part"
+        Move-Item "$path.part" $path
+    }
+    # at every run, not only after the download: the file stays on the disk
+    if ((Get-FileHash $path -Algorithm SHA256).Hash -ne $k3dSha256[$platform]) {
+        Remove-Item $path
+        Stop-WithMessage "k3d is not the file its authors published: deleted. Run the script again."
+    }
+    if (-not $IsWindows) { chmod +x $path }
+    return $path
+}
+
+function Get-DockerInfo {
+    $json = docker info --format '{{json .}}' 2>$null
+    if ($LASTEXITCODE -ne 0 -or -not $json) { Stop-WithMessage "Docker does not answer. Start Docker Desktop and try again." }
+    return $json | ConvertFrom-Json
+}
+
+# "" = no such cluster, otherwise the state of its container (running, exited ...)
+function Get-NodeState { return [string](docker ps -a --filter "name=^/$node$" --format '{{.State}}') }
+
+function Invoke-Kubectl { docker exec $node kubectl @args }
+
+function Wait-Cluster {
+    # Traefik arrives last: k3s installs it with a job, after the node is ready
+    $deadline = (Get-Date).AddMinutes(5)
+    foreach ($deployment in "coredns", "metrics-server", "traefik") {
+        while ($true) {
+            Invoke-Kubectl -n kube-system rollout status "deployment/$deployment" --timeout=10s *> $null
+            if ($LASTEXITCODE -eq 0) { break }
+            if ((Get-Date) -gt $deadline) {
+                Invoke-Kubectl get pods -A
+                Invoke-Kubectl get events -A --field-selector type=Warning
+                Stop-WithMessage "$deployment is not ready after 5 minutes."
+            }
+            Start-Sleep -Seconds 2
+        }
+    }
+}
+
+function Show-Status {
+    $docker = Get-DockerInfo
+    if ($IsWindows) {
+        $computer = Get-CimInstance Win32_OperatingSystem
+        "PC      {0:N1} GB, {1:N1} free" -f ($computer.TotalVisibleMemorySize / 1MB), ($computer.FreePhysicalMemory / 1MB)
+    }
+    "Docker  {0:N1} GB, {1} CPUs, cgroup v{2}" -f ($docker.MemTotal / 1GB), $docker.NCPU, $docker.CgroupVersion
+    $state = Get-NodeState
+    if ($state -ne "running") {
+        "Cluster " + ($state ? "stopped" : "not created")
+        return
+    }
+    $meminfo = @{}
+    foreach ($line in docker exec $node cat /proc/meminfo) { if ($line -match '^(\w+):\s+(\d+)') { $meminfo[$Matches[1]] = [double]$Matches[2] } }
+    "Cluster {0}" -f (docker stats --no-stream --format '{{.MemUsage}}' $node)
+    "Left    {0:N1} GB available in Docker" -f ($meminfo["MemAvailable"] / 1MB)
+    ""
+    # the first figures come about a minute after the start
+    Invoke-Kubectl top pods -A --sort-by=memory
+}
+
+switch ($Action) {
+    "up" {
+        $docker = Get-DockerInfo
+        if ($docker.CgroupVersion -ne "2" -and -not $K3dArgs) {
+            Stop-WithMessage "Docker uses cgroup v1, which Kubernetes has refused since 1.35. Update WSL (wsl --update), then restart Docker Desktop."
+        }
+        if (docker ps -q --filter "label=com.docker.compose.project=unijourney") {
+            Stop-WithMessage "The Compose stack is running: stop it first (its data stays).`n   docker compose -f docker/compose.yaml --profile '*' stop"
+        }
+        if ($docker.MemTotal -lt 5GB) {
+            Write-Host ("⚠️ Docker has {0:N1} GB: the empty cluster fits, the application may not (docs/runbooks/kubernetes.md)." -f ($docker.MemTotal / 1GB))
+        }
+        $k3d = Get-K3d
+        if (Get-NodeState) { & $k3d cluster start $cluster --wait --timeout 180s }
+        else { & $k3d cluster create --config "$PSScriptRoot/k3d.yaml" @K3dArgs }
+        if ($LASTEXITCODE -ne 0) { Stop-WithMessage "k3d failed (exit code $LASTEXITCODE)." }
+        Wait-Cluster
+        Write-Host "✅ The cluster is ready."
+        Show-Status
+    }
+    "stop" {
+        if (-not (Get-NodeState)) { Write-Host "No cluster."; return }
+        & (Get-K3d) cluster stop $cluster
+        if ($LASTEXITCODE -ne 0) { Stop-WithMessage "k3d failed (exit code $LASTEXITCODE)." }
+    }
+    "delete" {
+        if (-not (Get-NodeState)) { Write-Host "No cluster."; return }
+        [string]$answer = Read-Host "This deletes the cluster and all the data in it. Type DELETE to continue"
+        if ($answer -cne "DELETE") { Write-Host "Cancelled."; return }
+        & (Get-K3d) cluster delete $cluster
+        if ($LASTEXITCODE -ne 0) { Stop-WithMessage "k3d failed (exit code $LASTEXITCODE)." }
+    }
+    "status" { Show-Status }
+}
