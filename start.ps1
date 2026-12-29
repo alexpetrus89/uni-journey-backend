@@ -288,6 +288,26 @@ Write-Host "✅ Vault Proxy can access application secrets."
 
 
 
+# Kafka asks every client who it is (docker/kafka/acls.sh). Docker would mount a missing certificate as
+# an empty folder, and nodes with a certificate for servers only would refuse each other.
+$kafkaReady = $true
+foreach ($file in "kafka.crt", "kafka-backend.crt", "kafka-ui.pem") {
+    if (-not (Test-Path (Join-Path $scriptDir "docker\tls\$file") -PathType Leaf)) { $kafkaReady = $false }
+}
+if ($kafkaReady) {
+    $kafkaCrt = [System.Security.Cryptography.X509Certificates.X509Certificate2]::CreateFromPem(
+        (Get-Content (Join-Path $scriptDir "docker\tls\kafka.crt") -Raw))
+    $usages = $kafkaCrt.Extensions | Where-Object { $_.Oid.Value -eq "2.5.29.37" } | ForEach-Object { $_.EnhancedKeyUsages.Value }
+    $kafkaReady = $usages -contains "1.3.6.1.5.5.7.3.2"   # clientAuth
+}
+if (-not $kafkaReady) {
+    Write-Host ""
+    Write-Host "🛑 Kafka's client certificates are missing. Issue them once (it asks for the dev CA's passphrase):"
+    Write-Host ""
+    Write-Host "   .\docker\tls\new-dev-certs.ps1"
+    exit 1
+}
+
 # ============================================================
 # EVERYTHING ELSE
 # ============================================================
@@ -298,6 +318,16 @@ Write-Host "🚀 Starting the rest of the stack and waiting until it's healthy..
 # --remove-orphans: containers of services that no longer exist (e.g. the former single "redis",
 # now redis-1..3 + sentinels) would otherwise keep running and hold their ports.
 Invoke-Compose @("up", "-d", "--wait", "--wait-timeout", "$waitTimeoutSeconds", "--remove-orphans")
+
+# The audit trail belongs to a role the backend is not a member of. Postgres runs the init scripts on an
+# empty volume only: applied here as well (idempotent), an existing database gets the role before the
+# backend's migrations look for it.
+Get-Content -Raw (Join-Path $scriptDir "docker\postgres\init\02-audit-owner.sql") |
+    docker exec -i unijourney-postgres sh -c 'psql -q -v ON_ERROR_STOP=1 -U "$(cat /run/secrets/postgres/username)" -d "$POSTGRES_DB"'
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "❌ docker\postgres\init\02-audit-owner.sql failed (exit code $LASTEXITCODE)."
+    exit 1
+}
 
 Write-Host ""
 Write-Host "✅ All containers are healthy:"

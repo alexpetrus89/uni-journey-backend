@@ -16,12 +16,14 @@ into the repository. Each container mounts only the files it needs.
 | `postgres.crt`, `.key`  | server, `postgres`, `unijourney-postgres`, `localhost`, `127.0.0.1`        | Postgres (copied with mode 0600 by `docker/postgres/tls-entrypoint.sh`) |
 | `redis.crt`, `.key`     | server, `redis-1..3`, `unijourney-redis-1..3`, `localhost`, `127.0.0.1`, `172.29.83.11..13` | the three Redis nodes (one identity: Sentinel may promote any) |
 | `redis-sentinel.crt`, `.key` | server, `sentinel-1..3`, `unijourney-sentinel-1..3`, `localhost`, `127.0.0.1`, `172.29.83.21..23` | the three Sentinels |
-| `kafka.crt`, `.key`     | server, `kafka`, `kafka-2`, `kafka-3`, `unijourney-kafka(-2,-3)`, `localhost`, `127.0.0.1` | every Kafka node (key store built on a tmpfs by `docker/kafka/tls-entrypoint.sh`) |
+| `kafka.crt`, `.key`     | server and client (the nodes talk to each other), `kafka`, `kafka-2`, `kafka-3`, `unijourney-kafka(-2,-3)`, `localhost`, `127.0.0.1` | every Kafka node (key store built on a tmpfs by `docker/kafka/tls-entrypoint.sh`) |
+| `kafka-backend.crt`, `.key` | client, the backend's identity towards Kafka (mutual TLS)               | Spring Boot (profile `tls`) |
+| `kafka-ui.crt`, `.key`, `.pem` | client, Kafka UI's identity towards Kafka; `.pem` holds key and certificate together | Kafka UI |
 | `rabbitmq.crt`, `.key`  | server, `rabbitmq`, `unijourney-rabbitmq`, `localhost`, `127.0.0.1`        | RabbitMQ: STOMP 61614, management 15671, metrics 15691 (key copied with mode 0600 by `docker/rabbitmq/tls-entrypoint.sh`) |
 | `s3.crt`, `.key`        | server, `s3.unijourney.internal`, `s3-tls`, `unijourney-s3-tls`, `localhost`, `127.0.0.1` | `s3-tls` (nginx in front of Garage, port 3443): pgBackRest repo2 and rclone, off-site backup copy |
 
-Server certificates carry the extended key usage `serverAuth`, the client one `clientAuth`: a
-server certificate is not accepted where a client one is required. The private keys are not
+Server certificates carry the extended key usage `serverAuth`, the client ones `clientAuth`: a
+server certificate is not accepted where a client one is required. Only `kafka` has both. The private keys are not
 encrypted (the services read them at start): what protects them is who can read this folder. The
 same goes for the password of `vault-client.p12`, needed only because Java loads no private key
 from a password-less PKCS#12 file.

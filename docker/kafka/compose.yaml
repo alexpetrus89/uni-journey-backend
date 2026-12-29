@@ -12,7 +12,8 @@
 # TLS on every listener (TLS 1.3, HTTPS phase C4): clients, replication between brokers and the KRaft
 # quorum. One certificate for every node ("kafka", docker/tls/new-dev-certs.ps1), whose SAN holds all
 # the nodes' names, localhost and 127.0.0.1: the nodes are interchangeable, like the Redis ones.
-# No client certificates yet: TLS here hides and protects the traffic and proves the broker's identity.
+# Mutual TLS: a client without a certificate of the dev CA for client use is refused at the handshake.
+# What each client may do is in acls.sh; without a rule everything is refused.
 
 # Logs: "local" driver, rotated (Docker's default json-file never is). Repeated in every compose
 # file: YAML anchors do not cross files.
@@ -77,6 +78,12 @@ x-kafka-env: &kafka-env
   KAFKA_SSL_KEYSTORE_LOCATION: /run/kafka-tls/keystore.pem
   KAFKA_SSL_TRUSTSTORE_TYPE: PEM
   KAFKA_SSL_TRUSTSTORE_LOCATION: /tls/ca.crt
+  # Mutual TLS on every listener: who connects proves who it is, brokers included (their certificate
+  # is for both uses). The subject is the name the rules of acls.sh speak of.
+  KAFKA_SSL_CLIENT_AUTH: required
+  KAFKA_AUTHORIZER_CLASS_NAME: org.apache.kafka.metadata.authorizer.StandardAuthorizer
+  KAFKA_SUPER_USERS: User:CN=kafka
+  KAFKA_ALLOW_EVERYONE_IF_NO_ACL_FOUND: "false"
   KAFKA_SSL_PROTOCOL: TLSv1.3
   KAFKA_SSL_ENABLED_PROTOCOLS: TLSv1.3
   # internal topics (consumer offsets, transactions) and topics created without explicit settings
@@ -144,6 +151,29 @@ services:
       - *kafka-tls-entrypoint
       - *kafka-tls-client
 
+  # One-shot: writes the rules of acls.sh into the cluster, then exits.
+  kafka-acls:
+    <<: *kafka-node
+    container_name: unijourney-kafka-acls
+    mem_limit: 256m
+    environment:
+      KAFKA_RUN: exec sh /scripts/acls.sh
+      KAFKA_BOOTSTRAP: kafka:9092
+      KAFKA_HEAP_OPTS: -Xmx128m
+    volumes:
+      - *kafka-tls-crt
+      - *kafka-tls-key
+      - *kafka-tls-ca
+      - *kafka-tls-entrypoint
+      - *kafka-tls-client
+      - ./acls.sh:/scripts/acls.sh:ro
+    depends_on:
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+    restart: "no"
+
   kafka-ui:
     # provectuslabs/kafka-ui is no longer maintained; kafbat/kafka-ui is its maintained fork.
     image: kafbat/kafka-ui:v1.5.1
@@ -156,11 +186,16 @@ services:
       KAFKA_CLUSTERS_0_PROPERTIES_SSL_TRUSTSTORE_TYPE: PEM
       KAFKA_CLUSTERS_0_PROPERTIES_SSL_TRUSTSTORE_LOCATION: /tls/ca.crt
       KAFKA_CLUSTERS_0_PROPERTIES_SSL_ENABLED_PROTOCOLS: TLSv1.3
+      # its own identity (CN=kafka-ui), which acls.sh lets read and nothing else
+      KAFKA_CLUSTERS_0_PROPERTIES_SSL_KEYSTORE_TYPE: PEM
+      KAFKA_CLUSTERS_0_PROPERTIES_SSL_KEYSTORE_LOCATION: /tls/kafka-ui.pem
+      # no write buttons either: the brokers would refuse them anyway
+      KAFKA_CLUSTERS_0_READONLY: "true"
       # Served under the prefix nginx proxies unchanged (http://localhost/observability/kafka/).
       SERVER_SERVLET_CONTEXT_PATH: /observability/kafka
       # the JVM sizes its heap from the container limit below
       JAVA_OPTS: -XX:MaxRAMPercentage=70.0
-    # No host port: it reads and writes the topics of the domain events and has no login of its own,
+    # No host port: it shows the domain events (personal data) and has no login of its own,
     # so it is reached only through nginx at /observability/kafka/, administrators only.
     security_opt:
       - no-new-privileges:true
@@ -168,9 +203,12 @@ services:
     logging: *logging
     volumes:
       - *kafka-tls-ca
+      - ../tls/kafka-ui.pem:/tls/kafka-ui.pem:ro
     depends_on:
       kafka:
         condition: service_healthy
+      kafka-acls:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/observability/kafka/actuator/health"]
       interval: 10s

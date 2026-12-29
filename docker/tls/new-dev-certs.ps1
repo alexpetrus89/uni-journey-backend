@@ -37,8 +37,12 @@ $Certificates = [ordered]@{
     postgres            = @{ San = 'DNS:postgres, DNS:unijourney-postgres, DNS:localhost, IP:127.0.0.1'; Usage = 'serverAuth' }
     redis               = @{ San = 'DNS:redis-1, DNS:redis-2, DNS:redis-3, DNS:unijourney-redis-1, DNS:unijourney-redis-2, DNS:unijourney-redis-3, DNS:localhost, IP:127.0.0.1, IP:172.29.83.11, IP:172.29.83.12, IP:172.29.83.13'; Usage = 'serverAuth' }
     'redis-sentinel'    = @{ San = 'DNS:sentinel-1, DNS:sentinel-2, DNS:sentinel-3, DNS:unijourney-sentinel-1, DNS:unijourney-sentinel-2, DNS:unijourney-sentinel-3, DNS:localhost, IP:127.0.0.1, IP:172.29.83.21, IP:172.29.83.22, IP:172.29.83.23'; Usage = 'serverAuth' }
-    # Every Kafka node, single or cluster (start.ps1 -HA): the nodes check each other's names too.
-    kafka               = @{ San = 'DNS:kafka, DNS:kafka-2, DNS:kafka-3, DNS:unijourney-kafka, DNS:unijourney-kafka-2, DNS:unijourney-kafka-3, DNS:localhost, IP:127.0.0.1'; Usage = 'serverAuth' }
+    # Every Kafka node, single or cluster (start.ps1 -HA): the nodes check each other's names too,
+    # and are each other's clients (replication, quorum): hence both uses.
+    kafka               = @{ San = 'DNS:kafka, DNS:kafka-2, DNS:kafka-3, DNS:unijourney-kafka, DNS:unijourney-kafka-2, DNS:unijourney-kafka-3, DNS:localhost, IP:127.0.0.1'; Usage = 'serverAuth, clientAuth' }
+    # Who connects to Kafka (mutual TLS): the subject, CN=<name>, is what docker/kafka/acls.sh grants rights to.
+    'kafka-backend'     = @{ San = 'DNS:uni-journey-backend'; Usage = 'clientAuth' }
+    'kafka-ui'          = @{ San = 'DNS:kafka-ui'; Usage = 'clientAuth'; Pem = $true }
     # STOMP (broker relay), management UI and metrics of RabbitMQ (HTTPS phase C5).
     rabbitmq            = @{ San = 'DNS:rabbitmq, DNS:unijourney-rabbitmq, DNS:localhost, IP:127.0.0.1'; Usage = 'serverAuth' }
     # The S3 endpoint of the off-site backup copy (Garage behind nginx, docker/backup).
@@ -60,11 +64,15 @@ function Invoke-OpenSsl {
     if ($LASTEXITCODE -ne 0) { throw "openssl $($args[0]) failed (exit code $LASTEXITCODE)." }
 }
  
-function Test-CertificateValid([string] $Crt) {
-    # True when the certificate exists, chains to the dev CA and is valid for at least $RenewDays more days.
+function Test-CertificateValid([string] $Crt, [string] $Usage) {
+    # True when the certificate exists, chains to the dev CA, is meant for $Usage and is valid for at
+    # least $RenewDays more days.
     if (-not (Test-Path $Crt)) { return $false }
     & openssl verify -CAfile $CaCrt $Crt *> $null
     if ($LASTEXITCODE -ne 0) { return $false }
+    $names = @{ serverAuth = 'TLS Web Server Authentication'; clientAuth = 'TLS Web Client Authentication' }
+    $wanted = ($Usage -split ', ' | ForEach-Object { $names[$_] }) -join ', '
+    if ((& openssl x509 -in $Crt -noout -ext extendedKeyUsage | Select-Object -Last 1).Trim() -ne $wanted) { return $false }
     & openssl x509 -in $Crt -noout -checkend ($RenewDays * 86400) *> $null
     return $LASTEXITCODE -eq 0
 }
@@ -88,9 +96,10 @@ try {
         $spec = $Certificates[$name]
         $p12 = Join-Path $TlsDir "$name.p12"
         $envFile = Join-Path $TlsDir "$name.env"
-        $bundleReady = -not $spec.Pkcs12 -or ((Test-Path $p12) -and (Test-Path $envFile))
+        $pem = Join-Path $TlsDir "$name.pem"
+        $bundleReady = (-not $spec.Pkcs12 -or ((Test-Path $p12) -and (Test-Path $envFile))) -and (-not $spec.Pem -or (Test-Path $pem))
  
-        if (-not $Force -and $bundleReady -and (Test-CertificateValid $crt)) {
+        if (-not $Force -and $bundleReady -and (Test-CertificateValid $crt $spec.Usage)) {
             $notAfter = (& openssl x509 -in $crt -noout -enddate) -replace '^notAfter=', ''
             Write-Host "$name.crt is valid until ${notAfter}: nothing to do."
             continue
@@ -110,12 +119,17 @@ try {
  
         # A fresh key at every renewal: a leaked old key is useless once its certificate expires.
         Invoke-OpenSsl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out $key
-        $cn = if ($spec.Usage -eq 'clientAuth') { $name } else { 'localhost' }
+        $cn = if ($spec.Usage -match 'clientAuth') { $name } else { 'localhost' }
         Invoke-OpenSsl req -new -key $key -subj "/CN=$cn" -out $csr
         Invoke-OpenSsl x509 -req -in $csr -CA $CaCrt -CAkey $CaKey -CAcreateserial `
             -CAserial (Join-Path $PkiDir 'ca.srl') -days $Days -sha256 -extfile $ext -out $crt
         Invoke-OpenSsl verify -CAfile $CaCrt $crt
  
+        if ($spec.Pem) {
+            # Kafka's clients want key and certificate chain in one file
+            Get-Content $key, $crt | Set-Content -Path $pem -Encoding ascii
+        }
+
         if ($spec.Pkcs12) {
             # Java's KeyStore loads no private key from a password-less PKCS#12 file. The password
             # is random and written next to the file: like the PEM keys here, what protects the
