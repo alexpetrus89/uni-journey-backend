@@ -9,7 +9,7 @@
     {
       "name": "app.frontend.activation-path",
       "type": "java.lang.String",
-      "description": "Path of the frontend page that activates an account, appended to app.frontend.base-url in the registration e-mail; the token is added as ?token=.",
+      "description": "Path of the frontend page that activates an account, appended to app.frontend.base-url in the registration e-mail; the token is added as #token=.",
       "defaultValue": "/activate-account"
     },
     {

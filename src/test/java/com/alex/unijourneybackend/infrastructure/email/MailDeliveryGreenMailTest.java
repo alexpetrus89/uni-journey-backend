@@ -33,7 +33,7 @@ class MailDeliveryGreenMailTest {
     @Test
     void aTemplatedEmailArrivesAsTextPlusHtml() throws Exception {
         RenderedEmail email = MailTestSupport.composer(MailTestSupport.messages()).compose("password-reset",
-            Map.of("link", "https://uni.example/reset-password?token=t", "minutes", 30));
+            Map.of("link", "https://uni.example/reset-password#token=t", "minutes", 30));
 
         delivery().deliver("mario.rossi@example.com", email);
 
@@ -47,8 +47,8 @@ class MailDeliveryGreenMailTest {
         Map<String, String> parts = new LinkedHashMap<>();
         collect(message, parts);
         assertThat(parts.keySet()).containsExactly("text/plain", "text/html");   // multipart/alternative: text first
-        assertThat(parts.get("text/plain")).contains("https://uni.example/reset-password?token=t").doesNotContain("<");
-        assertThat(parts.get("text/html")).contains("href=\"https://uni.example/reset-password?token=t\"");
+        assertThat(parts.get("text/plain")).contains("https://uni.example/reset-password#token=t").doesNotContain("<");
+        assertThat(parts.get("text/html")).contains("href=\"https://uni.example/reset-password#token=t\"");
     }
 
     @Test

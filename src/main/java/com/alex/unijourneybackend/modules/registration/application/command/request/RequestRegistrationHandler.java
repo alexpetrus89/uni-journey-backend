@@ -99,7 +99,7 @@ public class RequestRegistrationHandler implements CommandHandler<RequestRegistr
         port.save(PendingRegistration.create(OneTimeTokens.hash(token), data, clock.instant()));
         email.send(EmailMessage.of(data.username(), ACTIVATION_TEMPLATE, Map.of(
             "firstName", data.firstName(),
-            "link", frontendBaseUrl + activationPath + "?token=" + token,
+            "link", frontendBaseUrl + activationPath + "#token=" + token,
             "hours", PendingRegistration.VALIDITY.toHours())));
         log.info("Registration request waiting for confirmation: role={}", data.role());
         return null;

@@ -264,7 +264,7 @@ degree courses on the Politecnico di Bari 2025/26 plans (one curriculum each).
   /api/v1/registration/activation` (token + password) runs the student/professor use case. A professor's
   invitation code is checked already at the request (`ProfessorInvitations.requireRedeemable`, before any
   account look-up: 400 `INVALID_INVITATION`) and again, under a lock, at the activation that consumes it.
-  Issuing an invitation e-mails the code to the professor with a link that fills it in (`?invitation=`).
+  Issuing an invitation e-mails the code to the professor with a link that fills it in (`#invitation=`).
 - E-mails: Thymeleaf templates, never text in Java. `templates/mail/html/<name>.html` (shared
   `html/layout.html`: layout + button fragment, inline styles) and `templates/mail/text/<name>.txt`,
   sent together as multipart/alternative; every sentence and subject is in `mail/messages.properties`
@@ -274,6 +274,9 @@ degree courses on the Politecnico di Bari 2025/26 plans (one curriculum each).
   never to a real mailbox; the SMTP account from Vault is used by the other profiles only.
   Seeded accounts use the reserved `.test` domain: never seed a real address.
   Direct e-mails (one-time links) go through `EmailSenderPort.send(EmailMessage.of(to, template, model))`.
+  A one-time code goes in the fragment of its link (`/reset-password#token=`), never in the query: browsers do not send
+  the fragment, so no server or log sees it. The frontend reads it with `oneTimeCode`. nginx's access log
+  (`no_query` format, `EdgeAccessLogIntegrationTest`) drops query strings as a second barrier.
   Notifications: events and handlers carry data only; a handler returns a `NotificationContent`
   (key + args + optional user-written details), `TemplateNotificationContentRenderer` turns it into
   the in-app text (`notification.<key>.text`), the subject (`.subject`, or the parent key's) and the
@@ -286,7 +289,7 @@ degree courses on the Politecnico di Bari 2025/26 plans (one curriculum each).
 - Admins create professors and other admins without a password (`StaffAccountRequest`,
   `POST /api/v1/professors`, `POST /api/v1/admins`): the account gets a random secret nobody knows
   and `UserRegisteredEvent.passwordSetupRequired`; the password module (`PasswordSetupRequestedHandler`)
-  e-mails a one-time link (template `account-setup`, 72h) to `/reset-password?setup=1&token=`, consumed
+  e-mails a one-time link (template `account-setup`, 72h) to `/reset-password?setup=1#token=`, consumed
   by the reset flow. Expired link: "Forgot password" works the same.
 - Server restart/shutdown (`POST /api/v1/system/restart|shutdown`, ADMIN) also need the 6-digit
   system PIN in the body (`{"pin": "..."}`), checked by `SystemControlPin` against `SYSTEM_CONTROL_PIN`

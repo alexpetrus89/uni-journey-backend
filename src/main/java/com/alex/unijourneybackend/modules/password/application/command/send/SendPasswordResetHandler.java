@@ -21,7 +21,7 @@ public class SendPasswordResetHandler
     private static final int TOKEN_EXPIRY_MINUTES = 30;
     /** E-mail template (templates/mail/{html,text}/password-reset); wording in mail/messages.properties. */
     static final String TEMPLATE = "password-reset";
-    private static final String RESET_PASSWORD_URL = "/reset-password?token=";
+    private static final String RESET_PASSWORD_URL = "/reset-password#token=";
 
     private final EmailSenderPort emailSender;
     private final UserRepositoryPort userPort;

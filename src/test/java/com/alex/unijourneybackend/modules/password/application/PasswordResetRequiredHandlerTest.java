@@ -50,7 +50,7 @@ class PasswordResetRequiredHandlerTest {
         assertThat(sent.getValue().to()).isEqualTo("anna@unijourney.test");
         assertThat(sent.getValue().template()).isEqualTo("administrator-reset");
         String link = sent.getValue().model().get("link").toString();
-        assertThat(link).startsWith("https://uni.example/reset-password?token=");
+        assertThat(link).startsWith("https://uni.example/reset-password#token=");
         String token = link.substring(link.indexOf('=') + 1);
         verify(tokens).save(eq(id), eq(OneTimeTokens.hash(token)), eq(24 * 60));
         assertThat(json.writeValueAsString(event)).doesNotContain(token);
