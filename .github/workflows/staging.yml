@@ -1,0 +1,198 @@
+name: Staging
+
+# After every merge into the working branch: tests, images, signature, and the digests written on the branch
+# "staging". The cluster looks at that branch once a minute and takes what it finds (deploy/gitops). Nothing here
+# reaches the cluster, and no credential of the cluster is on GitHub.
+#
+# The branch holds deploy/ as it is in the merged commit, plus images.yaml: chart and images always from the same
+# commit. Its history is the list of what ran in staging and when.
+#
+# One job per privilege, as in release.yml, and like there no job reads a build cache.
+on:
+  push:
+    branches: [uni-journey-backend-v2]
+    # nothing of these reaches the cluster
+    paths-ignore: ['docs/**', '**.md', 'maintenance/**']
+  workflow_dispatch:
+
+permissions: {}
+
+# The newest wins: it contains what the older one was about to bring
+concurrency:
+  group: staging
+  cancel-in-progress: true
+
+jobs:
+  # The pull request's checks saw the branch as it was then: this is the merged code
+  verify:
+    name: Build and test
+    if: github.ref == 'refs/heads/uni-journey-backend-v2'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Maven verify
+        run: ./mvnw -B -ntp verify
+
+  # While the tests run: an image that no commit of "staging" names is started by nobody
+  publish:
+    name: Scan and publish the images
+    if: github.ref == 'refs/heads/uni-journey-backend-v2'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      backend: ${{ steps.names.outputs.backend }}
+      backend-digest: ${{ steps.backend.outputs.digest }}
+      nginx: ${{ steps.names.outputs.nginx }}
+      nginx-digest: ${{ steps.nginx.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4.4.1
+
+      - name: Build the backend (local, for the scan)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7
+        with:
+          context: .
+          load: true
+          tags: uj-backend:staging
+
+      - name: Build nginx (local, for the scan)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7
+        with:
+          context: docker/nginx
+          load: true
+          tags: uj-nginx:staging
+
+      - name: Trivy scan (gate)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        with:
+          image-ref: uj-backend:staging
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+
+      - name: Trivy scan, nginx (gate)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        with:
+          image-ref: uj-nginx:staging
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+
+      - name: Names
+        id: names
+        run: |
+          # registry names are lower case
+          owner="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
+          {
+            echo "backend=$owner/uni-journey-backend"
+            echo "nginx=$owner/uni-journey-nginx"
+            echo "labels<<EOF"
+            echo "org.opencontainers.image.revision=$GITHUB_SHA"
+            echo "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Sign in to the registry
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+
+      # The builder still holds every layer: these push what was scanned
+      - name: Push the backend
+        id: backend
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.names.outputs.backend }}:sha-${{ github.sha }}
+          labels: ${{ steps.names.outputs.labels }}
+          sbom: true
+          provenance: mode=max
+
+      - name: Push nginx
+        id: nginx
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7
+        with:
+          context: docker/nginx
+          push: true
+          tags: ${{ steps.names.outputs.nginx }}:sha-${{ github.sha }}
+          labels: ${{ steps.names.outputs.labels }}
+          sbom: true
+          provenance: mode=max
+
+  # Who signs is this workflow on this branch, not release.yml on a tag: a staging image can never pass for a release
+  # (maintenance/release/verify-image.ps1)
+  sign:
+    name: Sign
+    needs: [verify, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      attestations: write
+      id-token: write
+      packages: write
+    steps:
+      - name: Sign in to the registry
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+
+      - name: Signed provenance, backend
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6  # v4.2.2
+        with:
+          subject-name: ${{ needs.publish.outputs.backend }}
+          subject-digest: ${{ needs.publish.outputs.backend-digest }}
+          push-to-registry: true
+          create-storage-record: false
+
+      - name: Signed provenance, nginx
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6  # v4.2.2
+        with:
+          subject-name: ${{ needs.publish.outputs.nginx }}
+          subject-digest: ${{ needs.publish.outputs.nginx-digest }}
+          push-to-registry: true
+          create-storage-record: false
+
+  deploy:
+    name: Write the branch "staging"
+    needs: [publish, sign]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          persist-credentials: false
+
+      - name: Commit chart and digests together
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BACKEND: ${{ needs.publish.outputs.backend }}@${{ needs.publish.outputs.backend-digest }}
+          NGINX: ${{ needs.publish.outputs.nginx }}@${{ needs.publish.outputs.nginx-digest }}
+        run: |
+          cat > "$RUNNER_TEMP/images.yaml" <<EOF
+          # Written by .github/workflows/staging.yml from $GITHUB_SHA
+          backend:
+            image: $BACKEND
+          edge:
+            image: $NGINX
+          EOF
+          deploy/gitops/write-branch.sh staging "$RUNNER_TEMP/images.yaml"

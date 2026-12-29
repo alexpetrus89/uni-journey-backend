@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Installs a whole environment in the local cluster (../cluster), as it will be in staging: cert-manager, Vault
-# (../platform), the databases (../data), the charts of the backend and of the frontend. Then checks that
+# Installs a whole environment in the local cluster (../cluster), with Helm alone and without Flux: Vault (../platform),
+# the databases (../data), the charts of the backend and of the frontend. Then checks that
 #   - the application answers a browser: Gateway -> nginx -> frontend and backend -> database;
 #   - no password is in the cluster outside Vault;
 #   - a renewed certificate comes into use by itself;
@@ -9,7 +9,7 @@
 #   BACKEND_IMAGE=... EDGE_IMAGE=... FRONTEND_IMAGE=... deploy/chart/check.sh <folder of uni-journey-frontend>
 #
 # The images are local ones, already imported in the cluster. Everything lives in two namespaces of its own,
-# removed at the end (KEEP=1 leaves them); cert-manager stays. Needs kubectl, helm, pwsh. CI: chart.yml.
+# removed at the end (KEEP=1 leaves them). Needs kubectl, helm, pwsh. CI: chart.yml.
 set -euo pipefail
 frontend=$(cd "${1:?folder of uni-journey-frontend}" && pwd)
 cd "$(dirname "$0")"
@@ -45,17 +45,6 @@ eventually() { # seconds, command
     until "$@"; do [ "$SECONDS" -lt "$deadline" ] || return 1; sleep 2; done
 }
 
-echo "== cert-manager"
-version=v1.22.0
-sha256=31988d40b809e2a07393c3fbcb954601bc262fb50e2c6bfb394f8acf57a348fd
-if ! k get namespace cert-manager > /dev/null 2>&1; then
-    curl -fsSL --retry 3 -o "$work/cert-manager.yaml" \
-        "https://github.com/cert-manager/cert-manager/releases/download/$version/cert-manager.yaml"
-    echo "$sha256  $work/cert-manager.yaml" | sha256sum --check --quiet || fail "cert-manager is not the file its authors published"
-    k apply -f "$work/cert-manager.yaml" > /dev/null
-fi
-k -n cert-manager wait deployment --all --for=condition=Available --timeout=180s > /dev/null || fail "cert-manager does not start"
-
 echo "== Vault, databases, application"
 for namespace in "$platform" "$app"; do
     k create namespace "$namespace" > /dev/null
@@ -64,7 +53,8 @@ for namespace in "$platform" "$app"; do
 done
 # the webhook that checks cert-manager's objects takes a moment to be reachable
 eventually 60 h -n "$platform" upgrade --install platform ../platform > "$work/helm.log" 2>&1 || { cat "$work/helm.log"; fail "the platform's chart"; }
-h -n "$app" upgrade --install data ../data --set "vault.address=https://vault.$platform:8200" > /dev/null || fail "the data chart"
+h -n "$app" upgrade --install data ../data --set "vault.address=https://vault.$platform:8200" \
+    --set "browserAuthority.domain=$host" > /dev/null || fail "the data chart"
 h -n "$app" upgrade --install frontend "$frontend/deploy/chart" \
     --set image="${FRONTEND_IMAGE:?}" --set imagePullPolicy=Never > /dev/null || fail "the frontend's chart"
 h -n "$app" upgrade --install backend . -f ci/values.yaml \
@@ -91,7 +81,7 @@ browse() { curl -sS --noproxy '*' --cacert "$work/ca.crt" --resolve "$host:80:12
     -b "$work/cookies" -c "$work/cookies" "$@"; }
 status() { browse -o /dev/null -w '%{http_code}' "$@" 2> /dev/null || true; }
 page_answers() { [ "$(status "https://$host/")" = 200 ]; }
-k -n "$app" get secret edge-tls -o jsonpath='{.data.ca\.crt}' | base64 -d > "$work/ca.crt"
+k -n "$app" get secret gateway-tls -o jsonpath='{.data.ca\.crt}' | base64 -d > "$work/ca.crt"
 # the Gateway learns a new route within seconds
 eventually 30 page_answers || fail "the page answers $(status "https://$host/")"
 
@@ -154,7 +144,7 @@ renew() { k -n "$1" patch certificate "$2" --subresource=status --type=merge -p 
 renewed() { [ "$(in_secret "$1" "$2")" != "$3" ]; }
 vault_before=$(k -n "$platform" get pod vault-0 -o jsonpath='{.status.containerStatuses[*].restartCount}')
 declare -A before
-for name in postgres redis kafka rabbitmq edge-tls backend-tls; do
+for name in postgres redis kafka rabbitmq edge-tls backend-tls gateway-tls; do
     before[$name]=$(in_secret "$app" "${name%-tls}-tls")
     renew "$app" "$name"
 done
@@ -166,7 +156,7 @@ for name in "${!before[@]}"; do
 done
 # in use, not only written: asked to the service itself
 in_use() { [ "$(k -n "$app" exec rabbitmq-0 -c rabbitmq -- sh -c "echo | openssl s_client $3 -connect $1 -servername ${1%%[.:]*} 2> /dev/null | openssl x509 -noout -serial" 2> /dev/null)" = "$(in_secret "$2" "${1%%[.:]*}-tls")" ]; }
-at_the_gateway() { [ "$(edge_serial)" = "$(in_secret "$app" edge-tls)" ]; }
+at_the_gateway() { [ "$(edge_serial)" = "$(in_secret "$app" gateway-tls)" ]; }
 eventually 180 in_use postgres:5432 "$app" "-starttls postgres" || fail "PostgreSQL still shows the old certificate"
 for service in redis:6379 kafka:9092 rabbitmq:61614 backend:8081 edge:443; do
     eventually 180 in_use "$service" "$app" "" || fail "$service still shows the old certificate"
@@ -176,7 +166,7 @@ eventually 60 at_the_gateway || fail "the Gateway still shows the old certificat
 [ "$(k -n "$platform" get pod vault-0 -o jsonpath='{.status.containerStatuses[*].restartCount}')" = "$vault_before" ] || fail "Vault was restarted: it would be sealed"
 eventually 240 ready || fail "not everything came back after the renewal"
 eventually 60 signed_in || fail "the session did not outlive the renewal"
-echo "OK: seven certificates renewed and in use, Vault never closed, the user still signed in"
+echo "OK: eight certificates renewed and in use, Vault never closed, the user still signed in"
 
 [ -n "${RESTART:-}" ] || exit 0
 echo "== restart of the whole cluster"

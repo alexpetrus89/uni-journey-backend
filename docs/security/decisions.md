@@ -73,6 +73,7 @@ Which role opens which address: `src/main/resources/path/paths-by-role-mappings.
 | Our CA | as above, with a passphrase | off the services | by hand; with it every certificate |
 | Certificates in the cluster | ECDSA P-256, TLS 1.3 | Kubernetes Secrets, encrypted in the cluster's database | cert-manager, by itself: they last 90 days, renewed after 60 |
 | Authority of each environment in the cluster | ECDSA P-256 | a Secret of that environment, never outside; what it signs is worth nothing in the others | after 10 years, by hand |
+| Authority of an environment's page, on this PC only | ECDSA P-256, limited to that page's name | a Secret of that environment | after 10 years, by hand |
 | Public certificate | as the authority gives it | nginx | by ACME ([https.md](../https.md)) |
 | Authenticator apps' secrets | AES-256-GCM, bound to the account | Vault (`MFA_ENCRYPTION_KEY`) | **never**: it would need new enrolments |
 | Authenticator app codes | HMAC-SHA-1, 160 bits (RFC 6238) | encrypted, in the database | by the holder |

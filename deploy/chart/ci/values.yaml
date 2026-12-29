@@ -10,3 +10,5 @@ backend:
     MANAGEMENT_HEALTH_MAIL_ENABLED: "false"
 edge:
   imagePullPolicy: Never
+gateway:
+  issuer: browser

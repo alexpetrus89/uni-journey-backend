@@ -1,0 +1,76 @@
+# The staging environment: three charts in one namespace, always at the last commit of the branch "staging".
+#
+# No order among them: each pod waits for what it needs, and starts when it is there. An order would add nothing and
+# could stop everything on one piece.
+#
+# RetryOnFailure, no rollback: a new version that does not become ready never gets traffic, because the old pods stay
+# until it does. What is wrong stays visible, and the next commit repairs it.
+#
+# driftDetection: a change made by hand in the cluster is put back within "interval".
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: staging
+  labels: { pod-security.kubernetes.io/enforce: restricted }
+  # deleting it would delete the databases' disks
+  annotations: { kustomize.toolkit.fluxcd.io/prune: disabled }
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata: { name: data, namespace: staging }
+spec:
+  releaseName: data
+  interval: 10m
+  chart:
+    spec:
+      chart: ./deploy/data
+      sourceRef: { kind: GitRepository, name: uni-journey-backend, namespace: flux-system }
+      reconcileStrategy: Revision
+      valuesFiles: [./deploy/data/values.yaml]
+  values:
+    browserAuthority: { domain: staging.unijourney.localhost }
+    mailpit: { enabled: true }
+  install: { strategy: { name: RetryOnFailure, retryInterval: 1m } }
+  upgrade: { strategy: { name: RetryOnFailure, retryInterval: 1m } }
+  driftDetection: { mode: enabled }
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata: { name: backend, namespace: staging }
+spec:
+  releaseName: backend
+  interval: 10m
+  chart:
+    spec:
+      chart: ./deploy/chart
+      sourceRef: { kind: GitRepository, name: uni-journey-backend, namespace: flux-system }
+      reconcileStrategy: Revision
+      # images.yaml: the digests, written by staging.yml
+      valuesFiles: [./deploy/chart/values.yaml, ./images.yaml]
+  values:
+    # browsers take every *.localhost for this computer, without a line in "hosts"
+    host: staging.unijourney.localhost
+    gateway: { issuer: browser }
+    backend:
+      # dev: the demonstration data. Every e-mail goes to Mailpit, never to a real address
+      profiles: dev,tls,kubernetes
+      env: { MAIL_HOST: mailpit }
+  install: { strategy: { name: RetryOnFailure, retryInterval: 1m } }
+  upgrade: { strategy: { name: RetryOnFailure, retryInterval: 1m } }
+  driftDetection: { mode: enabled }
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata: { name: frontend, namespace: staging }
+spec:
+  releaseName: frontend
+  interval: 10m
+  chart:
+    spec:
+      chart: ./deploy/chart
+      sourceRef: { kind: GitRepository, name: uni-journey-frontend, namespace: flux-system }
+      reconcileStrategy: Revision
+      valuesFiles: [./deploy/chart/values.yaml, ./images.yaml]
+  install: { strategy: { name: RetryOnFailure, retryInterval: 1m } }
+  upgrade: { strategy: { name: RetryOnFailure, retryInterval: 1m } }
+  driftDetection: { mode: enabled }

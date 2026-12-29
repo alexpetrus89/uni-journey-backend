@@ -35,6 +35,10 @@ $k3dSha256 = @{
     "linux-amd64"       = "06d8f25bc3a971c4eb29e0ff08429b180402db0f4dec838c9eac427e296800a0"
 }
 
+# the images inside it are scanned by maintenance/security/security-check.ps1
+$certManagerVersion = "v1.22.0"
+$certManagerSha256 = "31988d40b809e2a07393c3fbcb954601bc262fb50e2c6bfb394f8acf57a348fd"
+
 function Stop-WithMessage([string]$Message) {
     Write-Host "❌ $Message"
     exit 1
@@ -108,6 +112,29 @@ function Set-Edge {
     Stop-WithMessage "Traefik does not serve the Gateway API after 2 minutes: kubectl logs -n kube-system deployment/traefik"
 }
 
+# cert-manager makes and renews every certificate in the cluster. At every "up", but it is downloaded only when missing
+# or of another version
+function Set-CertManager {
+    $installed = Invoke-Kubectl -n cert-manager get deployment cert-manager-webhook -o "jsonpath={.metadata.labels.app\.kubernetes\.io/version}" 2>$null
+    if ($installed -ne $certManagerVersion) {
+        Write-Host "⬇️ cert-manager $certManagerVersion"
+        $file = New-TemporaryFile
+        try {
+            $ProgressPreference = "SilentlyContinue"
+            Invoke-WebRequest "https://github.com/cert-manager/cert-manager/releases/download/$certManagerVersion/cert-manager.yaml" -OutFile $file
+            if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $certManagerSha256) {
+                Stop-WithMessage "cert-manager is not the file its authors published: nothing was installed."
+            }
+            # copied, not piped: PowerShell would re-encode a megabyte of text
+            docker cp --quiet $file "${node}:/tmp/cert-manager.yaml"
+            Invoke-Kubectl apply -f /tmp/cert-manager.yaml | Out-Null
+            if ($LASTEXITCODE -ne 0) { Stop-WithMessage "The cluster refused cert-manager." }
+        } finally { Remove-Item $file }
+    }
+    Invoke-Kubectl -n cert-manager wait deployment --all --for=condition=Available --timeout=300s | Out-Null
+    if ($LASTEXITCODE -ne 0) { Stop-WithMessage "cert-manager does not start: kubectl -n cert-manager get pods" }
+}
+
 function Show-Status {
     $docker = Get-DockerInfo
     if ($IsWindows) {
@@ -148,6 +175,7 @@ switch ($Action) {
         Write-Host "⏳ Waiting for the services of the cluster (up to 5 minutes the first time, they are downloaded) ..."
         Wait-Cluster
         Set-Edge
+        Set-CertManager
         Write-Host "✅ The cluster is ready."
         Show-Status
     }

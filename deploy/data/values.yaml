@@ -9,6 +9,11 @@ certificates:
   # renewed by cert-manager when a third of the time is left; Reloader then restarts who uses it
   duration: 2160h
 
+# The authority behind the page, for an environment opened from this computer only: people make their browser trust it, once
+# (deploy/gitops/gitops.ps1 trust). It can sign names under this domain and no others. Empty = none
+browserAuthority:
+  domain: ""
+
 postgres:
   image: postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
   database: uni_journey
@@ -40,6 +45,14 @@ rabbitmq:
 
 reloader:
   image: stakater/reloader:v1.4.25@sha256:20e9b9442b571d9656067a888726ccf39809bb13b86b16468a5ac73615ecbf71
+  resources:
+    requests: { cpu: 5m, memory: 64Mi }
+    limits: { memory: 64Mi }
+
+# catches every e-mail, delivers none. Off where people are real
+mailpit:
+  enabled: false
+  image: axllent/mailpit:v1.35@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
   resources:
     requests: { cpu: 5m, memory: 64Mi }
     limits: { memory: 64Mi }

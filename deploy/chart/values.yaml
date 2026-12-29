@@ -49,7 +49,7 @@ edge:
   frontend: frontend:8080
   # Strict-Transport-Security (docker/nginx/templates/hsts.conf.template)
   hsts: max-age=300
-  # server certificate for "edge" and for the host above
+  # server certificate for "edge", the name Traefik checks
   tlsSecret: edge-tls
   resources:
     requests: { cpu: 20m, memory: 64Mi }
@@ -57,6 +57,10 @@ edge:
 
 gateway:
   className: traefik
+  # Who signs the certificate the browser sees: an Issuer of the namespace. "browser" where deploy/data has a
+  # browserAuthority; "internal" is known to nobody outside
+  issuer: internal
+  tlsSecret: gateway-tls
   # Traefik's own ports, not the public ones: 80 and 443 lead there
   httpPort: 8000
   httpsPort: 8443

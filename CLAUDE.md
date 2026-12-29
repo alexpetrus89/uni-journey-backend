@@ -53,6 +53,11 @@ Use the Maven wrapper, not a system `mvn`, on Windows: `.\mvnw.cmd` (bash: `./mv
   release of each per namespace = environment, fixed names. `deploy/chart/check.sh` (CI `chart.yml`, both repos) installs them all,
   signs in, renews every certificate, restarts the cluster. Pods meet the `restricted` Pod Security Standard with a read-only disk:
   something new to write on disk needs a volume in the chart. `deploy/data/files` holds copies of files of `docker/`: CI compares them
+- Staging (GitOps): after a merge into the working branch `staging.yml` (both repos) tests, publishes, signs and writes `deploy/` +
+  `images.yaml` (digests) on the branch `staging`, which Flux follows (`deploy/gitops/cluster`, `platform`, `staging`). Never edit that
+  branch by hand. `.\deploy\gitops\gitops.ps1 up|status|trust <name>`; `deploy/gitops/check.sh` (CI) tests it with its own Git server.
+  Flux's manifest is generated: `deploy/gitops/update-flux.sh <version>`. `write-branch.sh` is the same file in both repos.
+  No `helm.sh/chart` label in the charts: Flux adds the commit to the version, and every merge would restart everything
 - Vault in the cluster: `.\deploy\platform\vault.ps1 init|unseal|environment <name>|set <name> <KEY>|status`. A pod signs in with its service account (role
   `<environment>-<service>`), secrets are in `kv-<environment>/uni-journey/*`, database users in `database-<environment>`, policies
   are those of `docker/vault/*.hcl` with the paths replaced. No password in a Kubernetes Secret, value or manifest. The backend's Vault settings are
