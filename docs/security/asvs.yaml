@@ -67,7 +67,7 @@
   3.5.1: {level: 1, met: "A token on every request that writes", proof: [AuthorizationRulesTest.everyChangeWithoutTheCsrfTokenIsRefused]}
   3.5.2: {level: 1, met: "Does not rely on the preflight: the token is checked in any case", proof: [AuthorizationRulesTest.everyChangeWithoutTheCsrfTokenIsRefused]}
   3.5.3: {level: 1, met: "A GET never changes anything", proof: [AuthorizationRulesTest]}
-  3.5.4: {level: 2, accept: "Grafana, Kafka UI, RabbitMQ's and Vault's pages share the application's host name, each under its path. They are for administrators, who pass our check first. On Kubernetes each one gets its name", expires: 2027-12-31}
+  3.5.4: {level: 2, accept: "Grafana, Kafka UI, RabbitMQ's and Vault's pages share the application's host name, each under its path. They are for administrators, who pass our check first. On Kubernetes, where they are not yet, each one gets its name", expires: 2027-12-31}
   3.5.5: {level: 2, met: "No postMessage between windows; the channel between tabs is of one origin and carries no data", proof: ["frontend: src/app/core/session/session-channel.service.ts"]}
   3.7.1: {level: 2, met: "Standard browser technologies only", proof: ["frontend: package.json"]}
   3.7.2: {level: 2, met: "Redirects lead to our own paths, or to Google and GitHub by configuration", proof: ["frontend: src/app/core/routing/safe-return-url.ts"]}
@@ -233,8 +233,8 @@
   13.2.1: {level: 2, met: "Its own identity for each: certificate, Vault role, ACL user", proof: [KafkaClusterFailoverIntegrationTest.aClientWithoutACertificateIsRefused, RedisAclIntegrationTest]}
   13.2.2: {level: 2, met: "Only what each needs", proof: [KafkaClusterFailoverIntegrationTest.theBackendHasOnlyTheRightsItNeeds, RedisAclIntegrationTest, AuditOwnershipIntegrationTest]}
   13.2.3: {level: 2, met: "Made by Vault or by the setup scripts", proof: [docker/vault/setup-redis.ps1, docker/vault/setup-rabbitmq.ps1]}
-  13.2.4: {level: 2, accept: "The list of the outside systems is in decisions.md and in the code, but the network does not enforce it. On Kubernetes a NetworkPolicy will", expires: 2027-12-31}
-  13.2.5: {level: 2, accept: "As 13.2.4", expires: 2027-12-31}
+  13.2.4: {level: 2, met: "In the cluster only the names listed in decisions.md can be reached, through a proxy. Compose, for development on one PC, does not enforce it", proof: [deploy/chart/templates/network.yaml, deploy/chart/templates/egress.yaml, deploy/chart/check.sh]}
+  13.2.5: {level: 2, met: "The list is in the chart, by name and port; everything else is refused by the network and by the proxy", proof: [deploy/chart/templates/network.yaml, deploy/chart/templates/egress.yaml, deploy/chart/check.sh]}
   13.3.1: {level: 2, met: "Vault", proof: [docs/security/decisions.md, maintenance/security/security-check.ps1]}
   13.3.2: {level: 2, met: "A Vault policy for each reader", proof: [docker/vault/setup-postgres-bootstrap.ps1]}
   13.4.1: {level: 1, met: ".git never enters an image", proof: [.dockerignore]}

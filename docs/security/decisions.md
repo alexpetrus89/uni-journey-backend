@@ -100,6 +100,9 @@ Inside: the diagram in [threat-model.md](threat-model.md). Outside, only:
 | `github.com`, `api.github.com` | sign-in with GitHub | the same |
 | The mail server of the configuration | e-mails | they wait and are tried again |
 
+In the cluster the network enforces this list: `egress.allowed` in `deploy/chart/values.yaml`, theory in
+[kubernetes.md](../runbooks/kubernetes.md#the-network). `accounts.google.com` is not in it because only the browser goes there.
+
 Nobody using the application can make it call an address of their choice.
 
 ## What costs a lot (15.1.3)

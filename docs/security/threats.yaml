@@ -608,6 +608,15 @@ threats:
     controls: The backend runs as an ordinary user, cannot gain privileges, and has no access to Docker
     proof: [Dockerfile, docker/backend/compose.yaml]
     asvs: [13.2.2]
+  - id: RELEASE-E3
+    flow: release
+    stride: E
+    threat: Who has broken into one container moves on to the others, or sends the data out
+    response: mitigate
+    risk: [6, 2]
+    controls: In the cluster every connection that is not listed is refused, and the internet is reached only through a proxy with a list of names
+    proof: [deploy/data/templates/network.yaml, deploy/chart/templates/network.yaml, deploy/chart/check.sh]
+    asvs: [13.2.4, 13.2.5]
   - id: RELEASE-E2
     flow: release
     stride: E
