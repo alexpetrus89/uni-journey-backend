@@ -7,8 +7,8 @@
 # The images are local ones, already imported in the cluster. Everything lives in two namespaces of its own,
 # removed at the end (KEEP=1 leaves them). CI: chart.yml.
 set -euo pipefail
-cd "$(dirname "$0")"
 frontend=$(cd "${1:?folder of uni-journey-frontend}" && pwd)
+cd "$(dirname "$0")"
 
 context=k3d-unijourney
 app=chart-check

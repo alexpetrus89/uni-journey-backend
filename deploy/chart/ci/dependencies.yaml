@@ -16,6 +16,7 @@ spec:
       containers:
         - name: postgres
           image: postgres:18.7-alpine
+          securityContext: { allowPrivilegeEscalation: false }
           env:
             - { name: POSTGRES_DB, value: uni_journey }
             - { name: POSTGRES_PASSWORD, value: throwaway }
@@ -38,6 +39,7 @@ spec:
       containers:
         - name: redis
           image: redis:7.4-alpine
+          securityContext: { allowPrivilegeEscalation: false }
           readinessProbe: { tcpSocket: { port: 6379 }, periodSeconds: 2 }
           resources: { limits: { memory: 128Mi } }
 ---
@@ -59,6 +61,7 @@ spec:
       containers:
         - name: kafka
           image: apache/kafka:4.3.2
+          securityContext: { allowPrivilegeEscalation: false }
           env:
             - { name: KAFKA_HEAP_OPTS, value: -Xms256m -Xmx384m }
             - { name: KAFKA_NODE_ID, value: "1" }
