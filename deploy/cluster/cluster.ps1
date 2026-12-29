@@ -124,6 +124,7 @@ switch ($Action) {
         if (Get-NodeState) { & $k3d cluster start $cluster --wait --timeout 180s }
         else { & $k3d cluster create --config "$PSScriptRoot/k3d.yaml" @K3dArgs }
         if ($LASTEXITCODE -ne 0) { Stop-WithMessage "k3d failed (exit code $LASTEXITCODE)." }
+        Write-Host "⏳ Waiting for the services of the cluster (up to 5 minutes the first time, they are downloaded) ..."
         Wait-Cluster
         Write-Host "✅ The cluster is ready."
         Show-Status
