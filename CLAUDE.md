@@ -460,6 +460,8 @@ degree courses on the Politecnico di Bari 2025/26 plans (one curriculum each).
 ## Conventions
 
 - Respond to the user in Italian; keep code, identifiers, comments and commit messages in English.
+- Documentation changes with the code: a pull request that makes a page of `docs/`, a diagram of `docs/architecture.md` or the
+  README untrue corrects it too.
 - Keep the domain layer (`domain/` in every module, plus `common/domain`) free of Spring/JPA/web
   dependencies.
 - Controllers call only `CommandBus`/`QueryBus`.

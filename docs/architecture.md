@@ -1,0 +1,248 @@
+# Architecture
+
+UniJourney from the outside in. First two levels of the [C4 model](https://c4model.com): the *context* (who uses it, what it
+talks to) and the *containers* (the programs and stores it is made of; a C4 container is anything that runs on its own, in
+Docker or not). Then three views of what is hardest to read from the code: the main [data](#data), [the life of an
+exam](#the-life-of-an-exam) and [the journey of an event](#the-journey-of-an-event).
+
+The other views are where they are used:
+
+- the modules inside the backend and their layers: [`CLAUDE.md`](../CLAUDE.md), checked by `ModularityTests` and `HexagonalArchitectureTest`;
+- the flows and their trust boundaries: [threat model](security/threat-model.md);
+- where everything runs: [the local Kubernetes cluster](runbooks/kubernetes.md), [more than one instance](runbooks/multiple-instances.md).
+
+**When to change this page**: a new kind of user, an outside system, a program or a store added or removed; a key or a relation
+between the tables shown; a rule on bookings, grades or events. Not for a version, a port or a class.
+
+## Context
+
+```mermaid
+flowchart TB
+  student(["<b>Student</b><br/>plans studies,<br/>books exams,<br/>accepts grades"])
+  professor(["<b>Professor</b><br/>opens exam dates,<br/>records grades"])
+  admin(["<b>Administrator</b><br/>manages accounts,<br/>awards degrees,<br/>runs the system"])
+  uj["<b>UniJourney</b><br/>careers, exams,<br/>certificates,<br/>notifications"]
+  identity["<b>Google, GitHub</b><br/>sign-in with an<br/>existing account"]
+  mail["<b>Mail server</b><br/>delivers messages<br/>to people"]
+  student -->|HTTPS| uj
+  professor -->|HTTPS| uj
+  admin -->|HTTPS| uj
+  uj -->|"asks who is signing in<br/>(OpenID Connect, OAuth 2.0)"| identity
+  uj -->|"links, notifications, alerts<br/>(SMTP)"| mail
+  classDef person fill:#0a474e,stroke:#062e33,color:#fff
+  classDef system fill:#2a7347,stroke:#1b4d2f,color:#fff
+  classDef outside fill:#6b7a80,stroke:#4b5b62,color:#fff
+  class student,professor,admin person
+  class uj system
+  class identity,mail outside
+```
+
+Both outside systems are optional for whoever is inside: without Google and GitHub people use their password, without the
+mail server notifications wait and are tried again ([decisions](security/decisions.md)). With the `dev` profile
+the mail server is Mailpit, which delivers nothing.
+
+## Containers
+
+```mermaid
+flowchart TB
+  person(["<b>Student, professor, administrator</b>"])
+  subgraph uj [UniJourney]
+    spa["<b>Web application</b><br/>Angular, in the<br/>browser"]
+    nginx["<b>Edge</b><br/>nginx<br/>TLS, limits, security headers"]
+    backend["<b>Backend</b><br/>Java, Spring Boot<br/>all the rules,<br/>HAL API"]
+    postgres[("<b>PostgreSQL</b><br/>all lasting data,<br/>outbox and inbox")]
+    redis[("<b>Redis</b><br/>sessions, cache,<br/>sign-in limits")]
+    kafka[["<b>Kafka</b><br/>domain events"]]
+    rabbit[["<b>RabbitMQ</b><br/>live notifications<br/>among instances"]]
+    vault[("<b>Vault</b><br/>secrets, short-lived<br/>database users")]
+    watch["<b>Observation</b><br/>Prometheus, Loki,<br/>Tempo, Grafana"]
+  end
+  identity["<b>Google, GitHub</b>"]
+  mail["<b>Mail server</b>"]
+  person -->|uses| spa
+  spa -->|"HTTPS (JSON), WSS (STOMP)"| nginx
+  nginx -->|HTTPS| backend
+  backend -->|SQL| postgres
+  backend -->|reads and writes| redis
+  backend <-->|publishes and consumes| kafka
+  backend <-->|STOMP| rabbit
+  backend -->|asks for secrets| vault
+  vault -->|creates users| postgres
+  backend -.->|metrics, logs, traces| watch
+  backend -->|HTTPS| identity
+  backend -->|SMTP| mail
+  watch -->|alerts| mail
+  classDef person fill:#0a474e,stroke:#062e33,color:#fff
+  classDef program fill:#2a7347,stroke:#1b4d2f,color:#fff
+  classDef store fill:#335c8f,stroke:#223f63,color:#fff
+  classDef outside fill:#6b7a80,stroke:#4b5b62,color:#fff
+  classDef boundary fill:none,stroke:#2a7347,stroke-dasharray: 5 5
+  class person person
+  class spa,nginx,backend,watch program
+  class postgres,redis,kafka,rabbit,vault store
+  class identity,mail outside
+  class uj boundary
+```
+
+| Choice | Why |
+|---|---|
+| One backend, not a service per module | One team and one database: the modules are kept apart by tests, without a network in between |
+| Two brokers | Kafka keeps the events and lets a consumer read them again; RabbitMQ carries to the right browser what is worth something only now |
+| Nothing that lasts in Redis | Losing it costs a new sign-in, not data |
+| Only nginx faces people | One place for TLS, limits and headers |
+
+An arrow goes from who asks to who answers; with two heads, messages travel both ways. The dashed one shows where data
+ends up: Prometheus collects the metrics by itself. The picture leaves out the nginx that
+serves the web application's files (behind the edge), the backups and the replicas of Redis and Kafka.
+
+## Data
+
+The main tables of careers and exams. Accounts' credentials, notifications, events and the audit trail are left out,
+as are most columns: the migrations in `src/main/resources/db/migration` are the source.
+
+```mermaid
+erDiagram
+  users ||--o{ students : "has careers"
+  users ||--o| professors : "may teach"
+  degree_courses |o--o{ students : "enrols"
+  students ||--|| study_plans : "follows"
+  study_plans }o--o{ courses : "lists"
+  degree_courses ||--o{ courses : "offers"
+  professors |o--o{ courses : "teaches"
+  courses ||--o{ course_modules : "may be split into"
+  courses ||--o{ examination_appeals : "examined in"
+  course_modules |o--o{ examination_appeals : "examined in"
+  examination_appeals ||--o{ examination_appeal_registers : "collects"
+  students ||--o{ examination_appeal_registers : "books"
+  examination_appeal_registers ||--o| examination_outcomes : "gets"
+  students ||..o{ examinations : "has in the booklet"
+  courses |o--o{ examinations : "recorded as"
+  course_modules ||--o{ module_results : "passed as"
+  examinations |o--o{ module_results : "made of"
+  users {
+    uuid id PK
+  }
+  students {
+    uuid id PK "the career"
+    uuid account_id FK
+    varchar register UK
+    varchar status "ACTIVE, GRADUATED"
+  }
+  professors {
+    uuid id PK, FK
+    varchar professor_code UK
+  }
+  courses {
+    uuid id PK
+    integer cfu
+    varchar professor_code FK
+  }
+  examination_appeals {
+    bigint examination_appeal_id PK
+    uuid course_id FK
+    uuid module_id FK "integrated courses only"
+    date date
+  }
+  examination_appeal_registers {
+    bigint examination_appeal_id PK, FK
+    varchar register PK, FK
+  }
+  examination_outcomes {
+    bigint outcome_id PK
+    integer grade "0-30"
+    boolean graded
+    boolean accepted "closed by the student"
+  }
+  examinations {
+    uuid id PK
+    varchar register "no foreign key"
+    integer grade "18-30"
+    varchar course_name_snapshot
+  }
+  module_results {
+    uuid id PK
+    varchar register "no foreign key"
+    integer grade "18-30"
+    integer academic_year
+  }
+```
+
+- A row of `students` is a **career**: one person may have several, each with its own register number and study plan.
+- An outcome refers to a **booking** (appeal and register together), so nobody is graded without one.
+- The booklet (`examinations`) copies names and grade, and holds the register without a foreign key (the dotted line): it is
+  a historical record, and must not change when a course does.
+
+## The life of an exam
+
+One student and one appeal. The rules are in `ExaminationAppeal`, `ExaminationOutcome` and `IntegratedExamProgress`.
+
+```mermaid
+stateDiagram-v2
+  state "Open for booking" as Open
+  state "Booked" as Booked
+  state "Graded, waiting for the student" as Graded
+  state "Module passed, others missing" as Module
+  state "In the booklet" as Booklet
+  state "Closed without a record" as Closed
+  [*] --> Open : the professor schedules the appeal
+  Open --> Booked : the student books, before the day
+  Booked --> Open : the student cancels, before the day
+  Booked --> Graded : the professor records the result, from the day on
+  Graded --> Graded : the professor corrects it
+  Graded --> Booklet : the student accepts (18 or more)
+  Graded --> Module : the student accepts the grade of a module
+  Graded --> Closed : the student refuses it, or takes note of a fail or an absence
+  Module --> Booklet : last module accepted, same academic year
+  Module --> Closed : 31 August passes
+  Booklet --> [*]
+  Closed --> [*]
+```
+
+The states are not a column: they follow from the date, the booking and two flags of the outcome (`graded`, and `accepted`,
+which means closed by the student, whichever way). Being derived, they cannot contradict the data.
+
+## The journey of an event
+
+From a booking to its notification. The four backend columns are parts of the same program.
+
+```mermaid
+sequenceDiagram
+  actor S as Student
+  participant B as Backend: booking
+  participant P as PostgreSQL
+  participant R as Backend: relay
+  participant K as Kafka
+  participant N as Backend: notifications
+  participant D as Backend: delivery
+  S->>B: books an appeal
+  rect rgb(232, 243, 236)
+    Note over B,P: one transaction
+    B->>P: booking
+    B->>P: event in the outbox
+  end
+  B-->>S: booked
+  loop every 5 seconds
+    R->>P: takes the waiting events (SKIP LOCKED)
+    R->>K: publishes the event
+    K-->>R: written on the replicas (acks=all)
+    R->>P: marks it sent
+  end
+  K->>N: hands over the event, at least once
+  rect rgb(232, 243, 236)
+    Note over P,N: one transaction
+    N->>P: event id in the inbox: a duplicate stops here
+    N->>P: notification, one delivery per channel
+  end
+  N-->>K: confirms the reading
+  loop every 5 seconds
+    D->>P: takes the waiting deliveries
+    D->>S: live, if connected (RabbitMQ, WebSocket)
+    D->>S: e-mail (SMTP)
+    D->>P: outcome, or a new attempt in a minute
+  end
+```
+
+- Booking and event are saved together, so there is never one without the other (transactional outbox).
+- Kafka may hand over an event twice: the inbox makes the second time harmless.
+- An event that keeps failing goes to the dead letter topic after five retries and raises an alert.
+- E-mail is delivered at least once: a crash between sending and noting it down may send it again.

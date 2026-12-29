@@ -12,11 +12,13 @@ The frontend (Angular) lives in `uni-journey-frontend`.
 - **Events:** transactional outbox, then Kafka, then an idempotent inbox, then e-mail and
   WebSocket notifications. WebSocket goes through RabbitMQ (STOMP relay), so it works with more
   than one instance.
-- **Security:** session auth with Google/GitHub sign-in, data-driven role authorization
+- **Security:** session auth with Google/GitHub sign-in, a second factor for administrators,
+  TLS inside the stack too, data-driven role authorization
   ([`paths-by-role-mappings.json`](src/main/resources/path/paths-by-role-mappings.json), deny by
   default), audit trail, secrets and dynamic DB credentials from HashiCorp Vault.
 - **Operations:** Prometheus metrics, Loki logs (via Alloy), Tempo traces, Grafana dashboards and
-  alerts, nightly Postgres backups.
+  alerts, Postgres backups restorable to any point in time (pgBackRest), load tests, a local Kubernetes cluster
+  updated from Git.
 
 ## Requirements
 
@@ -28,13 +30,15 @@ The frontend (Angular) lives in `uni-journey-frontend`.
 
 The secrets never live in files: Vault holds them. Do these steps once:
 
-1. Start and initialise Vault, then store the unseal keys and root token in a password manager:
+1. Issue the development certificates, which Vault, the databases and the brokers need to start:
+   `.\docker\tls\new-dev-certs.ps1` ([how it works](docker/tls/README.md)).
+2. Start and initialise Vault, then store the unseal keys and root token in a password manager:
    ```powershell
    docker compose -f docker/compose.yaml up -d vault
    docker exec -it unijourney-vault vault operator init
    docker exec -it unijourney-vault vault operator unseal   # 3 times, 3 different keys
    ```
-2. Provision the application secrets and AppRoles. Each script asks for the Vault token without
+3. Provision the application secrets and AppRoles. Each script asks for the Vault token without
    echoing it:
    - by hand: `secret/uni-journey/backend` (mail, OAuth2... with `vault kv put`) and the
      `vault_proxy_approle` volume (role-id / secret-id of the `uni-journey-backend` AppRole) for
@@ -44,6 +48,7 @@ The secrets never live in files: Vault holds them. Do these steps once:
    - `.\docker\vault\setup-database-engine.ps1`: dynamic Postgres users for the backend;
    - `.\docker\vault\setup-redis.ps1`: Redis users (ACL) and Sentinel passwords;
    - `.\docker\vault\setup-rabbitmq.ps1`: the RabbitMQ user;
+   - `.\docker\vault\setup-mfa.ps1`: the key that encrypts the administrators' second factors;
    - `.\docker\vault\setup-vault-operations.ps1`: Vault's audit log and the AppRole of the nightly
      Raft snapshots (`./backups/vault`).
 
@@ -62,20 +67,34 @@ After every restart of the Vault container, unseal it again (`start.ps1` tells y
 
 | What | Where |
 |---|---|
-| Application (through nginx) | http://localhost |
-| API | http://localhost/api/v1/... (Swagger UI only with the `dev` profile: http://localhost:8081/swagger-ui.html) |
+| Application (through nginx) | https://localhost |
+| API | https://localhost/api/v1/... (Swagger UI only with the `dev` profile: https://localhost:8081/swagger-ui.html) |
 | Monitoring: Grafana, Prometheus, Alloy, Kafka UI, RabbitMQ console | Signed in as admin: *System → Monitoring* / *Message broker* in the app |
-| Kafka UI | http://localhost/observability/kafka/ (admins only) |
+| Kafka UI | https://localhost/observability/kafka/ (admins only) |
 | Mailpit (every e-mail sent in dev) | http://localhost:8025 (optional login: `MAILPIT_UI_AUTH=user:password` in `.env`) |
-| Vault UI | http://localhost/vault/ (super admin only, then the Vault login) |
+| Vault UI | https://localhost/vault/ (super admin only, then the Vault login) |
 
 ## Documentation
 
-- [Releasing](docs/RELEASING.md): tag `vX.Y.Z`, then the pipeline builds, scans and publishes the image
-- [Alerts runbook](docs/runbooks/alerts.md): what each Grafana alert means and what to check
-- [A security check reports something](docs/runbooks/security-finding.md): leaked secret, defect, vulnerability, bad image
-- [Backup and restore](docs/runbooks/backup-and-restore.md) (Postgres and Vault)
+**Understand it**
+- [Architecture](docs/architecture.md): who uses UniJourney, what it is made of, its data, the life of an exam, the journey of an event
+- [Threat model](docs/security/threat-model.md) and [written security decisions](docs/security/decisions.md)
+- [Why the database repeats some rules](docs/decisions/db-integrity-constraints.md)
+
+**Run it**
+- [HTTPS, from the local stack to production](docs/https.md)
 - [The local Kubernetes cluster](docs/runbooks/kubernetes.md)
 - [Running more than one instance](docs/runbooks/multiple-instances.md)
+- [Redis: ACL and Sentinel](docs/runbooks/redis-sentinel.md) and [Kafka: one node or three](docs/runbooks/kafka-ha.md)
+- [Sign-in: limits, pauses and sessions](docs/runbooks/sign-in.md)
 - [Second factor of the administrators](docs/runbooks/second-factor.md): setup, lost phone, lost key
-- [Redis: ACL and Sentinel](docs/runbooks/redis-sentinel.md)
+
+**When something goes wrong**
+- [Alerts](docs/runbooks/alerts.md): what each Grafana alert means and what to check
+- [Error budget](docs/runbooks/error-budget.md): the service level objectives and what to do when they are missed
+- [Backup and restore](docs/runbooks/backup-and-restore.md), [disaster recovery](docs/runbooks/disaster-recovery.md), [restore drills](docs/runbooks/restore-drills.md)
+- [A security check reports something](docs/runbooks/security-finding.md): leaked secret, defect, vulnerability, bad image
+
+**Change it**
+- [Releasing](docs/RELEASING.md): tag `vX.Y.Z`, then the pipeline builds, scans and publishes the image
+- [PostgreSQL major upgrade](docs/runbooks/postgres-major-upgrade.md) and [Vault upgrade](docs/runbooks/vault-upgrade.md)
