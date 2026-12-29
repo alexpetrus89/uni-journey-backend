@@ -145,9 +145,31 @@ Its handlers did not run, so e.g. a notification was never created.
 
 1. Backend logs: `Domain event dead-lettered` gives event type, id, original offset and exception.
 2. Kafka UI, topic `unijourney.domain-events.dlt`: the record with its `kafka_dlt-*` headers.
-3. Fix the cause and deploy, then replay: in Kafka UI produce the same key, value and `eventType`
-   header to `unijourney.domain-events`. Replaying is safe: the inbox runs each handler once per
+3. Fix the cause and deploy, then replay with the broker's own identity (Kafka UI is read-only, and no
+   other identity may write but the backend's, [kafka-ha](kafka-ha.md#who-may-do-what)). One line on
+   standard input, `eventType:<type>`, a tab, the event id, a tab, the value as shown by Kafka UI:
+
+   ```powershell
+   docker exec -it unijourney-kafka /opt/kafka/bin/kafka-console-producer.sh --bootstrap-server localhost:9092 --command-config /etc/kafka/client-ssl.properties --topic unijourney.domain-events --reader-property parse.headers=true --reader-property parse.key=true
+   ```
+
+   Replaying is safe: the inbox runs each handler once per
    event id, so handlers that had already succeeded are skipped.
+
+## audit-write-failures
+
+**Rule:** at least one audit record could not be written in the last 15 minutes (critical), from
+`unijourney_audit_write_failures_total` (`MeteredAuditTrail`).
+
+The action itself went through (or was refused) as usual: the application prefers to go on without
+the record. What is missing is the trace of who did it.
+
+1. Backend logs: `Audit record not written for ...` names the action, with the exception.
+2. Postgres down or full: see [disk-space](#disk-space) and the health of `unijourney-postgres`.
+3. `permission denied for table audit_event`: the rights of the audit trail were changed by hand.
+   `start.ps1` puts them back (`docker/postgres/init/02-audit-owner.sql`).
+4. Note the gap (from, to, actions in the log): the log lines are the only trace of those actions, and
+   Loki keeps them for less time than the audit trail.
 
 ## notification-failed
 

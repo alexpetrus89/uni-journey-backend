@@ -179,7 +179,8 @@ try {
 pg_dumpall --globals-only -f /upgrade/globals.sql
 sed -n "s/^ALTER ROLE vault_admin WITH .* PASSWORD '\(SCRAM-SHA-256\$[^']*\)'.*/ALTER ROLE vault_admin WITH LOGIN PASSWORD '\1';/p" /upgrade/globals.sql > /upgrade/vault_admin.sql
 rm /upgrade/globals.sql
-pg_dump -Fc -f /upgrade/database.dump
+# db_admin comes from the init scripts, which have already run on the new server
+pg_dump -Fc --exclude-schema=db_admin -f /upgrade/database.dump
 # settings of the database itself (ALTER DATABASE ... SET): pg_dump writes them only with --create
 psql -X -A -t -v ON_ERROR_STOP=1 > /upgrade/settings.sql <<'SQL'
 select format('ALTER DATABASE %I SET %I = %L;', current_database(), split_part(c, '=', 1), substr(c, strpos(c, '=') + 1))

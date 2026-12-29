@@ -142,9 +142,12 @@ public class JdbcAuditEventRepository implements AuditEventRepositoryPort {
 
     @Override
     public int deleteOlderThan(Instant cutoff) {
-        return DataAccessGuard.call("Failed to purge audit records", () -> jdbc.update(
-            "DELETE FROM audit.audit_event WHERE occurred_at < :cutoff",
-            new MapSqlParameterSource("cutoff", Timestamp.from(cutoff))));
+        return DataAccessGuard.call("Failed to purge audit records", () -> {
+            // the backend may not delete from the table (V28): the function may, and only old records
+            Integer deleted = jdbc.queryForObject("SELECT audit.purge_audit_event(:cutoff)",
+                new MapSqlParameterSource("cutoff", Timestamp.from(cutoff)), Integer.class);
+            return deleted == null ? 0 : deleted;
+        });
     }
 
     private AuditEntryView toView(ResultSet rs) throws SQLException {

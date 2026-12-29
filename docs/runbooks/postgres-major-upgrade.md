@@ -41,7 +41,7 @@ still running and the backend is stopped:
 3. **Switch.**
    - It stops `postgres`, `pgbackrest` and `postgres-backup`.
    - It starts the new `postgres` from the current compose file.
-   - On the new volume, initdb runs with data checksums on, then `init/01-vault-database-roles.sql`.
+   - On the new volume, initdb runs with data checksums on, then the scripts in `docker/postgres/init/`.
 4. **Restore.**
    - The settings.
    - `ALTER ROLE vault_admin LOGIN PASSWORD '<verifier>'`.

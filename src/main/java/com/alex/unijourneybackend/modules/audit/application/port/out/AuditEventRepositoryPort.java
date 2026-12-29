@@ -22,6 +22,6 @@ public interface AuditEventRepositoryPort {
     /** The distinct actions recorded so far, for the search form. */
     List<String> actions();
 
-    /** Deletes the records older than {@code cutoff}; returns how many. */
+    /** Deletes the records older than {@code cutoff}, never one younger than a year; returns how many. */
     int deleteOlderThan(Instant cutoff);
 }

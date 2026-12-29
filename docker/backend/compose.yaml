@@ -59,6 +59,9 @@ services:
       - ../tls/backend.crt:/run/tls/backend.crt:ro
       - ../tls/backend.key:/run/tls/backend.key:ro
       - ../tls/ca.crt:/run/tls/ca.crt:ro
+      # its identity towards Kafka (mutual TLS)
+      - ../tls/kafka-backend.crt:/run/tls/kafka-backend.crt:ro
+      - ../tls/kafka-backend.key:/run/tls/kafka-backend.key:ro
       - ../tls/vault-client.p12:/run/tls/vault-client.p12:ro
     healthcheck:
       # the actuator is HTTPS with profile tls. busybox wget cannot take our CA, and a loopback
@@ -84,8 +87,8 @@ services:
         condition: service_healthy
       sentinel-3:
         condition: service_healthy
-      kafka:
-        condition: service_healthy
+      kafka-acls:
+        condition: service_completed_successfully
       rabbitmq:
         condition: service_healthy
     restart: unless-stopped

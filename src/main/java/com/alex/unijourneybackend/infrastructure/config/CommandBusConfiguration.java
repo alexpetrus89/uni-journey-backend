@@ -3,8 +3,10 @@ package com.alex.unijourneybackend.infrastructure.config;
 import java.time.Clock;
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
 
 import com.alex.unijourneybackend.common.application.audit.AuditTrail;
 import com.alex.unijourneybackend.common.application.bus.command.CommandBus;
@@ -12,6 +14,7 @@ import com.alex.unijourneybackend.common.application.bus.command.CommandHandler;
 import com.alex.unijourneybackend.common.application.bus.command.CustomCommandBus;
 import com.alex.unijourneybackend.common.application.bus.command.ValidatingCommandBus;
 import com.alex.unijourneybackend.infrastructure.audit.AuditingCommandBus;
+import com.alex.unijourneybackend.infrastructure.audit.MeteredAuditTrail;
 import com.alex.unijourneybackend.infrastructure.metrics.MeteredCommandBus;
 
 import jakarta.validation.Validator;
@@ -47,5 +50,10 @@ public class CommandBusConfiguration {
         return new MeteredCommandBus(audited, meterRegistry);
     }
 
-
+    /** What everybody who injects {@link AuditTrail} gets: the audit module's one, with failed writes counted. */
+    @Bean
+    @Primary
+    AuditTrail meteredAuditTrail(@Qualifier("auditTrailService") AuditTrail auditTrail, MeterRegistry meterRegistry) {
+        return new MeteredAuditTrail(auditTrail, meterRegistry);
+    }
 }

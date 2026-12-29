@@ -20,6 +20,7 @@ import java.util.stream.Stream;
 import org.apache.kafka.clients.CommonClientConfigs;
 import org.apache.kafka.clients.admin.Admin;
 import org.apache.kafka.clients.admin.AdminClientConfig;
+import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.clients.admin.TopicDescription;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -28,10 +29,14 @@ import org.apache.kafka.clients.producer.KafkaProducer;
 import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.common.TopicPartition;
+import org.apache.kafka.common.acl.AclBindingFilter;
 import org.apache.kafka.common.config.SslConfigs;
+import org.apache.kafka.common.errors.ClusterAuthorizationException;
 import org.apache.kafka.common.errors.SslAuthenticationException;
+import org.apache.kafka.common.errors.TopicAuthorizationException;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.apache.kafka.common.serialization.StringSerializer;
+import org.bouncycastle.asn1.x509.KeyPurposeId;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -70,6 +75,9 @@ import com.alex.unijourneybackend.testsupport.tls.TestPki;
  * application.properties and application-tls.properties as they are (SSL bundle, TLS 1.3, broker
  * name checked against the certificate): only the addresses and the folder of ca.crt differ.
  * <p>
+ * The TLS is mutual: the clients have certificates too, and may do only what the real
+ * docker/kafka/acls.sh grants to the name in them.
+ * <p>
  * The test runs on the host like start.ps1's backend: each node advertises its published port,
  * known only once the container exists, so the nodes wait for it in /tmp/advertised before starting
  * Kafka. Requires Docker; about a minute.
@@ -92,7 +100,8 @@ class KafkaClusterFailoverIntegrationTest {
     @BeforeAll
     static void startCluster() throws Exception {
         network = Network.newNetwork();
-        TestPki.Issued certificate = PKI.issue("localhost", subjectAltNames());
+        TestPki.Issued certificate = PKI.issue("kafka", subjectAltNames(),
+            KeyPurposeId.id_kp_serverAuth, KeyPurposeId.id_kp_clientAuth);
         for (int id = 1; id <= 3; id++) {
             GenericContainer<?> node = node(id, certificate);
             node.start();
@@ -106,6 +115,7 @@ class KafkaClusterFailoverIntegrationTest {
             node.copyFileToContainer(Transferable.of(advertised), "/tmp/advertised");
         }
 
+        grantRights();
         backend = backendContext();
         admin = Admin.create(backend.getBean(KafkaAdmin.class).getConfigurationProperties());
         await().atMost(Duration.ofSeconds(90)).pollInterval(Duration.ofSeconds(1)).ignoreExceptions()
@@ -124,6 +134,12 @@ class KafkaClusterFailoverIntegrationTest {
         producer = new KafkaProducer<>(props, new StringSerializer(), new StringSerializer());
     }
 
+    /** The real docker/kafka/acls.sh, as the one-shot service kafka-acls runs it, once the cluster answers. */
+    private static void grantRights() {
+        await().atMost(Duration.ofSeconds(120)).pollInterval(Duration.ofSeconds(2)).ignoreExceptions()
+            .until(() -> nodes.getFirst().execInContainer("sh", "/scripts/acls.sh").getExitCode() == 0);
+    }
+
     /**
      * The backend's own Kafka clients: Spring Boot's auto-configuration fed with
      * application.properties (producer: acks=all, idempotence) and application-tls.properties (TLS
@@ -137,6 +153,9 @@ class KafkaClusterFailoverIntegrationTest {
         TestPki.Issued server = PKI.issue("localhost", List.of("DNS:localhost"));
         Files.writeString(tlsDir.resolve("backend.crt"), server.certificatePem());
         Files.writeString(tlsDir.resolve("backend.key"), server.privateKeyPem());
+        TestPki.Issued identity = PKI.issue("kafka-backend", List.of("DNS:uni-journey-backend"), KeyPurposeId.id_kp_clientAuth);
+        Files.writeString(tlsDir.resolve("kafka-backend.crt"), identity.certificatePem());
+        Files.writeString(tlsDir.resolve("kafka-backend.key"), identity.privateKeyPem());
 
         AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext();
         MutablePropertySources sources = context.getEnvironment().getPropertySources();
@@ -195,6 +214,109 @@ class KafkaClusterFailoverIntegrationTest {
     }
 
     @Test
+    void aClientWithoutACertificateIsRefused() {
+        try (Admin nobody = Admin.create(shortLived(trustOnly()))) {
+            assertThatThrownBy(() -> nobody.describeCluster().nodes().get(30, TimeUnit.SECONDS))
+                .hasCauseInstanceOf(SslAuthenticationException.class);
+        }
+    }
+
+    /** What proves a server's identity must not double as a client's. */
+    @Test
+    void aServerCertificateIsNotAClientIdentity() {
+        TestPki.Issued server = PKI.issue("kafka-backend", List.of("DNS:localhost"));
+        try (Admin impostor = Admin.create(shortLived(identity(server)))) {
+            assertThatThrownBy(() -> impostor.describeCluster().nodes().get(30, TimeUnit.SECONDS))
+                .hasCauseInstanceOf(SslAuthenticationException.class);
+        }
+    }
+
+    @Test
+    void kafkaUiReadsTheDomainEventsButCannotWriteThem() throws Exception {
+        producer.send(new ProducerRecord<>(TOPIC, 1, "event-ui", "seen by Kafka UI")).get(30, TimeUnit.SECONDS);
+        Map<String, Object> ui = shortLived(identity(client("kafka-ui")));
+
+        try (KafkaConsumer<String, String> consumer = new KafkaConsumer<>(ui, new StringDeserializer(), new StringDeserializer())) {
+            TopicPartition partition = new TopicPartition(TOPIC, 1);
+            consumer.assign(List.of(partition));
+            consumer.seekToBeginning(List.of(partition));
+            List<String> values = new ArrayList<>();
+            await().atMost(Duration.ofSeconds(30)).until(() -> {
+                for (ConsumerRecord<String, String> rec : consumer.poll(Duration.ofSeconds(1))) values.add(rec.value());
+                return values.contains("seen by Kafka UI");
+            });
+        }
+        assertCannotWrite(ui);
+        try (Admin uiAdmin = Admin.create(ui)) {
+            assertThat(uiAdmin.listTopics().names().get(30, TimeUnit.SECONDS)).contains(TOPIC);
+            assertThatThrownBy(() -> uiAdmin.deleteTopics(List.of(TOPIC)).all().get(30, TimeUnit.SECONDS))
+                .hasCauseInstanceOf(TopicAuthorizationException.class);
+        }
+    }
+
+    /** A valid certificate of our CA is not enough: without a rule in acls.sh nothing is allowed. */
+    @Test
+    void anIdentityWithoutRulesCannotWrite() {
+        assertCannotWrite(shortLived(identity(client("vault-client"))));
+    }
+
+    /** The backend may use its topics and groups, not administer the cluster. */
+    @Test
+    void theBackendHasOnlyTheRightsItNeeds() {
+        assertThatThrownBy(() -> admin.deleteTopics(List.of(TOPIC)).all().get(30, TimeUnit.SECONDS))
+            .hasCauseInstanceOf(TopicAuthorizationException.class);
+        assertThatThrownBy(() -> admin.createTopics(List.of(new NewTopic("something-else", 1, (short) 1))).all().get(30, TimeUnit.SECONDS))
+            .hasCauseInstanceOf(TopicAuthorizationException.class);
+        assertThatThrownBy(() -> admin.describeAcls(AclBindingFilter.ANY).values().get(30, TimeUnit.SECONDS))
+            .hasCauseInstanceOf(ClusterAuthorizationException.class);
+    }
+
+    /** Group membership is a right of its own: the listeners join the group of application.properties. */
+    @Test
+    void theBackendConsumesWithItsOwnGroup() throws Exception {
+        producer.send(new ProducerRecord<>(TOPIC, 2, "event-group", "for the listener")).get(30, TimeUnit.SECONDS);
+        Map<String, Object> props = new HashMap<>(backend.getBean(ConsumerFactory.class).getConfigurationProperties());
+        List<String> values = new ArrayList<>();
+        try (KafkaConsumer<String, String> consumer = new KafkaConsumer<>(props, new StringDeserializer(), new StringDeserializer())) {
+            consumer.subscribe(List.of(TOPIC));
+            await().atMost(Duration.ofSeconds(60)).until(() -> {
+                for (ConsumerRecord<String, String> rec : consumer.poll(Duration.ofSeconds(1))) values.add(rec.value());
+                return values.contains("for the listener");
+            });
+            consumer.commitSync();
+        }
+    }
+
+    private static void assertCannotWrite(Map<String, Object> client) {
+        Map<String, Object> config = new HashMap<>(client);
+        // an idempotent producer is refused earlier, when it asks for its id: this checks the topic's own rule
+        config.put(ProducerConfig.ENABLE_IDEMPOTENCE_CONFIG, false);
+        try (KafkaProducer<String, String> writer = new KafkaProducer<>(config, new StringSerializer(), new StringSerializer())) {
+            assertThatThrownBy(() -> writer.send(new ProducerRecord<>(TOPIC, "forged", "forged")).get(30, TimeUnit.SECONDS))
+                .hasStackTraceContaining(TopicAuthorizationException.class.getName());
+        }
+    }
+
+    private static TestPki.Issued client(String commonName) {
+        return PKI.issue(commonName, List.of("DNS:" + commonName), KeyPurposeId.id_kp_clientAuth);
+    }
+
+    private static Map<String, Object> trustOnly() {
+        return Map.of(
+            CommonClientConfigs.SECURITY_PROTOCOL_CONFIG, "SSL",
+            SslConfigs.SSL_TRUSTSTORE_TYPE_CONFIG, "PEM",
+            SslConfigs.SSL_TRUSTSTORE_CERTIFICATES_CONFIG, PKI.caCertificatePem());
+    }
+
+    private static Map<String, Object> identity(TestPki.Issued certificate) {
+        Map<String, Object> config = new HashMap<>(trustOnly());
+        config.put(SslConfigs.SSL_KEYSTORE_TYPE_CONFIG, "PEM");
+        config.put(SslConfigs.SSL_KEYSTORE_CERTIFICATE_CHAIN_CONFIG, certificate.certificatePem());
+        config.put(SslConfigs.SSL_KEYSTORE_KEY_CONFIG, certificate.privateKeyPem());
+        return config;
+    }
+
+    @Test
     void writesSurviveTheLossOfThePartitionLeader() throws Exception {
         TopicPartition partition = new TopicPartition(TOPIC, 0);
         producer.send(new ProducerRecord<>(TOPIC, 0, "event-1", "written before the failover")).get(30, TimeUnit.SECONDS);
@@ -232,6 +354,8 @@ class KafkaClusterFailoverIntegrationTest {
             .withCopyToContainer(Transferable.of(certificate.privateKeyPem().getBytes(StandardCharsets.US_ASCII), 0600), "/tls/tls.key")
             .withCopyToContainer(Transferable.of(PKI.caCertificatePem()), "/tls/ca.crt")
             .withCopyToContainer(MountableFile.forHostPath("docker/kafka/tls-entrypoint.sh"), "/scripts/tls-entrypoint.sh")
+            .withCopyToContainer(MountableFile.forHostPath("docker/kafka/acls.sh"), "/scripts/acls.sh")
+            .withCopyToContainer(MountableFile.forHostPath("docker/kafka/client-ssl.properties"), "/etc/kafka/client-ssl.properties")
             .withEnv(Map.ofEntries(
                 Map.entry("CLUSTER_ID", "5L6g3nShT-eMCtK--X86sw"),
                 Map.entry("KAFKA_NODE_ID", String.valueOf(id)),
@@ -245,6 +369,10 @@ class KafkaClusterFailoverIntegrationTest {
                 Map.entry("KAFKA_SSL_KEYSTORE_LOCATION", "/run/kafka-tls/keystore.pem"),
                 Map.entry("KAFKA_SSL_TRUSTSTORE_TYPE", "PEM"),
                 Map.entry("KAFKA_SSL_TRUSTSTORE_LOCATION", "/tls/ca.crt"),
+                Map.entry("KAFKA_SSL_CLIENT_AUTH", "required"),
+                Map.entry("KAFKA_AUTHORIZER_CLASS_NAME", "org.apache.kafka.metadata.authorizer.StandardAuthorizer"),
+                Map.entry("KAFKA_SUPER_USERS", "User:CN=kafka"),
+                Map.entry("KAFKA_ALLOW_EVERYONE_IF_NO_ACL_FOUND", "false"),
                 Map.entry("KAFKA_SSL_PROTOCOL", "TLSv1.3"),
                 Map.entry("KAFKA_SSL_ENABLED_PROTOCOLS", "TLSv1.3"),
                 Map.entry("KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR", "3"),

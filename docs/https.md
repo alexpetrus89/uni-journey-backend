@@ -14,7 +14,7 @@ production deployment, then gives the checklist to run before going live.
 | Vault Proxy / agents -> Vault | 8200 | TLS 1.3 | `vault` | the clients |
 | Backend -> Postgres | 5432 | TLS 1.3, `verify-full` | `postgres` | JDBC driver |
 | Backend -> Redis / Sentinel | 6379 / 26379 | TLS 1.3 | `redis`, `redis-sentinel` | Lettuce |
-| Backend -> Kafka, broker <-> broker | 9092, 29092+, 9093 | TLS 1.3 | `kafka` | Kafka clients |
+| Backend -> Kafka, broker <-> broker | 9092, 29092+, 9093 | TLS 1.3, mutual | `kafka`, client `kafka-backend` (Kafka UI: `kafka-ui`) | both sides |
 | Backend -> RabbitMQ (STOMP relay) | 61614 | TLS 1.3 | `rabbitmq` | Reactor Netty |
 | nginx -> RabbitMQ UI, Prometheus -> metrics | 15671, 15691 | TLS 1.3 | `rabbitmq` | nginx, Prometheus |
 

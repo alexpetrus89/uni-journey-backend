@@ -20,4 +20,5 @@ chown appuser:appuser /run/kafka-tls/keystore.pem
 # The image's own entrypoint and start script, as appuser: they turn the KAFKA_* variables into
 # server.properties and start the node.
 # BusyBox su run by root asks for no password; -p keeps the environment (the KAFKA_* variables).
-exec su -p -s /bin/sh appuser -c 'exec /__cacert_entrypoint.sh /etc/kafka/docker/run'
+# KAFKA_RUN: another program instead of the node (the one-shot kafka-acls), with the same identity.
+exec su -p -s /bin/sh appuser -c "${KAFKA_RUN:-exec /__cacert_entrypoint.sh /etc/kafka/docker/run}"

@@ -68,6 +68,11 @@ public final class TestPki {
 
     /** A server certificate for these names: {@code DNS:...} or {@code IP:...}. */
     public Issued issue(String commonName, List<String> subjectAltNames) {
+        return issue(commonName, subjectAltNames, KeyPurposeId.id_kp_serverAuth);
+    }
+
+    /** A leaf for the given uses: a client's identity (clientAuth), or a server that is also a client. */
+    public Issued issue(String commonName, List<String> subjectAltNames, KeyPurposeId... usages) {
         try {
             KeyPair keys = newKeyPair();
             GeneralName[] names = subjectAltNames.stream().map(TestPki::generalName).toArray(GeneralName[]::new);
@@ -75,7 +80,7 @@ public final class TestPki {
                     new X500Name("CN=UniJourney test CA"), new X500Name("CN=" + commonName), keys)
                 .addExtension(Extension.basicConstraints, true, new BasicConstraints(false))
                 .addExtension(Extension.keyUsage, true, new KeyUsage(KeyUsage.digitalSignature))
-                .addExtension(Extension.extendedKeyUsage, false, new ExtendedKeyUsage(KeyPurposeId.id_kp_serverAuth))
+                .addExtension(Extension.extendedKeyUsage, false, new ExtendedKeyUsage(usages))
                 .addExtension(Extension.subjectAlternativeName, false, new GeneralNames(names));
             return new Issued(pem(sign(builder)), pkcs8Pem(keys.getPrivate()));
         } catch (GeneralSecurityException | IOException | OperatorCreationException e) {

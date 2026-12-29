@@ -11,6 +11,7 @@
 -- WARNING: deletes every row of the application. Local development only.
 
 DROP SCHEMA IF EXISTS academic      CASCADE;
+DROP SCHEMA IF EXISTS audit         CASCADE;
 DROP SCHEMA IF EXISTS auth          CASCADE;
 DROP SCHEMA IF EXISTS communication CASCADE;
 DROP SCHEMA IF EXISTS events        CASCADE;
