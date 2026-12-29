@@ -51,4 +51,5 @@ spec:
   targetRefs: [{ group: "", kind: Service, name: edge, sectionName: https }]
   validation:
     hostname: edge
-    caCertificateRefs: [{ group: "", kind: ConfigMap, name: {{ .Values.edge.caConfigMap }} }]
+    # its key ca.crt. A Secret is accepted here by Traefik; the standard asks for a ConfigMap only
+    caCertificateRefs: [{ group: "", kind: Secret, name: {{ .Values.edge.tlsSecret }} }]

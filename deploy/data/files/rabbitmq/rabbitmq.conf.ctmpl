@@ -1,0 +1,46 @@
+# Rendered by the Vault Agent that runs before RabbitMQ (docker/rabbitmq/rabbitmq.conf.ctmpl, with other paths).
+# The user, vhost and permissions are created on the FIRST start only (empty data volume);
+# later changes go through the management UI or rabbitmqctl.
+
+# Everything UniJourney uses lives in its own virtual host.
+default_vhost = unijourney
+{{ with secret (printf "%s/data/uni-journey/rabbitmq" (env "VAULT_KV")) }}
+default_user = {{ .Data.data.RABBITMQ_STOMP_USERNAME }}
+default_pass = {{ .Data.data.RABBITMQ_STOMP_PASSWORD }}
+{{ end }}
+default_permissions.configure = .*
+default_permissions.read = .*
+default_permissions.write = .*
+default_user_tags.administrator = true
+
+# TLS 1.3 only, no plain-text listener. The clients authenticate with user and password.
+ssl_options.cacertfile = /tls/ca.crt
+ssl_options.certfile = /tls/tls.crt
+ssl_options.keyfile = /tls/tls.key
+ssl_options.versions.1 = tlsv1.3
+ssl_options.verify = verify_none
+ssl_options.fail_if_no_peer_cert = false
+
+# AMQP is not used by UniJourney (the backend speaks STOMP only): no listener at all.
+listeners.tcp = none
+# STOMP for the backend's broker relay: 61614 over TLS (the plugin's conventional TLS port).
+stomp.listeners.tcp = none
+stomp.listeners.ssl.1 = 61614
+
+# Management UI and HTTP API over TLS on 15671 (nginx verifies it, name "rabbitmq").
+# The UI is reached through nginx at https://localhost/observability/rabbitmq/ (admins only)
+management.ssl.port = 15671
+management.ssl.cacertfile = /tls/ca.crt
+management.ssl.certfile = /tls/tls.crt
+management.ssl.keyfile = /tls/tls.key
+management.ssl.versions.1 = tlsv1.3
+management.path_prefix = /observability/rabbitmq
+
+# Prometheus metrics over TLS on 15691 (Prometheus verifies it with the dev CA).
+prometheus.ssl.port = 15691
+prometheus.ssl.cacertfile = /tls/ca.crt
+prometheus.ssl.certfile = /tls/tls.crt
+prometheus.ssl.keyfile = /tls/tls.key
+prometheus.ssl.versions.1 = tlsv1.3
+# One metric series per queue/connection would explode with one queue per browser session.
+prometheus.return_per_object_metrics = false

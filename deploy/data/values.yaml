@@ -1,0 +1,45 @@
+# One release per namespace, one namespace per environment, plain names: "postgres" is the name in the
+# certificate and in the backend's settings. Versions are those of the Compose stack, by digest.
+
+vault:
+  address: https://vault.platform:8200
+  image: hashicorp/vault:2.2.3@sha256:df86384e9c87a4b5fdabfd7440a2f00ca5689cbc78742278d53900dec781bf0f
+
+certificates:
+  # renewed by cert-manager when a third of the time is left; Reloader then restarts who uses it
+  duration: 2160h
+
+postgres:
+  image: postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+  database: uni_journey
+  storage: 5Gi
+  resources:
+    requests: { cpu: 100m, memory: 512Mi }
+    limits: { memory: 512Mi }
+
+redis:
+  image: redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+  storage: 1Gi
+  resources:
+    requests: { cpu: 20m, memory: 128Mi }
+    limits: { memory: 128Mi }
+
+kafka:
+  image: apache/kafka:4.3.2@sha256:852a0d49fc4e656b022e7f23785411802c9a088c78a7c5e39f33969de9c227a7
+  storage: 2Gi
+  resources:
+    requests: { cpu: 100m, memory: 768Mi }
+    limits: { memory: 768Mi }
+
+rabbitmq:
+  image: rabbitmq:4.4-management-alpine@sha256:83234e1db7e689cc6cdc0bc1f2d05ca73262f172d5755964d02231332a996794
+  storage: 1Gi
+  resources:
+    requests: { cpu: 50m, memory: 384Mi }
+    limits: { memory: 384Mi }
+
+reloader:
+  image: stakater/reloader:v1.4.25@sha256:20e9b9442b571d9656067a888726ccf39809bb13b86b16468a5ac73615ecbf71
+  resources:
+    requests: { cpu: 5m, memory: 64Mi }
+    limits: { memory: 64Mi }

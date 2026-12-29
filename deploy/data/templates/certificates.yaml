@@ -1,0 +1,45 @@
+# This environment's own authority. Its key is born in the cluster and never leaves it. One per environment,
+# because the names are the same in all of them: with a shared one, staging's "kafka-backend" would open
+# production's Kafka.
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata: { name: self-signed }
+spec: { selfSigned: {} }
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: { name: internal-ca }
+spec:
+  secretName: internal-ca
+  isCA: true
+  commonName: UniJourney {{ .Release.Namespace }} CA
+  duration: 87600h
+  privateKey: { algorithm: ECDSA, size: 256, rotationPolicy: Never }
+  usages: [cert sign, crl sign]
+  issuerRef: { name: self-signed }
+---
+# signs the certificates below and those of deploy/chart
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata: { name: internal }
+spec: { ca: { secretName: internal-ca } }
+{{- range $name, $usages := dict
+    "postgres" (list "server auth")
+    "redis" (list "server auth")
+    "rabbitmq" (list "server auth")
+    "kafka" (list "server auth" "client auth") }}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: { name: {{ $name }} }
+spec:
+  secretName: {{ $name }}-tls
+  commonName: {{ $name }}
+  # localhost: probes and maintenance commands inside the pod
+  dnsNames: [{{ $name }}, {{ $name }}.{{ $.Release.Namespace }}, localhost]
+  duration: {{ $.Values.certificates.duration }}
+  # a fresh key at every renewal. PKCS#8 is the only form Kafka reads
+  privateKey: { algorithm: ECDSA, size: 256, encoding: PKCS8, rotationPolicy: Always }
+  usages: {{ prepend $usages "digital signature" | toJson }}
+  issuerRef: { name: internal }
+{{- end }}

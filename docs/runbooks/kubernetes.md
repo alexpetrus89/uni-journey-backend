@@ -40,6 +40,9 @@ One node teaches the method, not high availability: when the PC stops, everythin
 
 - `deploy/cluster/traefik.yaml`: Traefik serves the Gateway API. `cluster.ps1 up` applies it every time.
 
+The images' versions are in the charts' `values.yaml`, by digest, and follow those of Compose by hand. cert-manager's is in
+`deploy/chart/check.sh`.
+
 A new k3s minor version: one minor at a time, and only if the node's data matters. Otherwise delete and create.
 
 ## The charts
@@ -49,6 +52,8 @@ different values, so what was tried is what gets released. Each repository has t
 
 | Chart | Objects |
 |---|---|
+| `deploy/platform` | Vault, one for the whole cluster |
+| `deploy/data` | PostgreSQL, Redis, Kafka, RabbitMQ with their disks, the environment's certificates |
 | `deploy/chart` (this repository) | `backend`, `edge` (our nginx), the Gateway and its routes |
 | `deploy/chart` (frontend) | `frontend` |
 
@@ -71,11 +76,73 @@ holds inside its pod only.
 Three probes, three questions: has it started (up to 4 minutes, migrations included), can it take traffic, is it
 stuck. Only the last one restarts, and it does not look at the database: a restart would not repair it.
 
-`deploy/chart/check.sh` installs both charts with throwaway services and certificates, opens the page, signs in and
-reads the session back. CI runs it for a change to the charts, the images or the configuration (`chart.yml`).
+`deploy/chart/check.sh` installs cert-manager and all the charts, opens the page, signs in, renews the
+certificates and restarts the cluster. CI runs it for a change to the charts, the images or the configuration
+(`chart.yml`).
 
-Not there yet: databases with a disk, Vault and renewed certificates (phase K2), the administrators' tools behind
-nginx (K5: `/observability` and `/vault` answer an error in the cluster).
+Not there yet: installation by Flux and staging (K3), the administrators' tools behind nginx (K5: `/observability` and
+`/vault` answer an error in the cluster), backups of the cluster's data (K6). Until then nothing in the cluster is worth
+keeping: the real data is in the Compose stack, with its backups.
+
+## Secrets
+
+Every password is in Vault, and Vault gives it to a pod that proves who it is. The proof is a token Kubernetes signs for
+the pod's service account: good for Vault only, for ten minutes, renewed by Kubernetes. Vault asks Kubernetes
+whether it is genuine, then looks at which account and which environment it belongs to. So there is no first password to
+hand out, the problem the AppRole files of the Compose stack solve with a volume.
+
+```powershell
+.\deploy\platform\vault.ps1 init                  # once: shows the unseal key and the root token, once
+.\deploy\platform\vault.ps1 environment staging   # generates what staging needs. Never replaces a value
+.\deploy\platform\vault.ps1 unseal                # after every restart of the cluster
+```
+
+The evening and the morning: `cluster.ps1 stop`; then `cluster.ps1 up` and `vault.ps1 unseal`. The same two after the PC was
+switched off with the cluster on.
+
+A restarted Vault is sealed: its data is encrypted and the key is not on the machine. Meanwhile the databases and the
+backend wait, in an init container that tries again every few seconds, and start by themselves within a minute of `unseal`.
+Kafka does not wait: its clients show certificates, it has no password.
+
+| Choice | Why | Not chosen |
+|---|---|---|
+| Vault Agent before each service, the backend asks by itself | Secrets reach a volume in memory and nothing else | Vault Secrets Operator, External Secrets: they copy them into Kubernetes Secrets, a second place to protect |
+| One unseal key | Shares protect from one dishonest person among several; here one person would hold them all | Five shares, three needed: right for a team |
+| Unsealing by hand | The key stays off the machine | Automatic unsealing: it needs a cloud key service, or the key next to what it opens |
+| A store for each environment in one Vault | Staging's identities open only staging's store | Two Vaults: two to unseal, more memory |
+| One instance of each service, plain manifests | One node: replicas would fail together | Operators (CloudNativePG, Strimzi): right for real replicas, too much memory here |
+
+Sign-in with Google and GitHub is off in a new environment. To turn it on:
+
+```powershell
+.\deploy\platform\vault.ps1 set staging GOOGLE_CLIENT_ID       # asks for the value, never on the command line
+.\deploy\platform\vault.ps1 set staging GOOGLE_CLIENT_SECRET
+kubectl -n staging rollout restart deployment/backend
+```
+
+Who can use `kubectl` on this cluster can enter a pod and read its secrets: the cluster's administrator is not somebody
+Vault protects from.
+
+## Certificates
+
+cert-manager is the same control loop applied to certificates: the desired state is "a certificate for `postgres`, valid",
+and when two thirds of its 90 days are gone it makes a new key and a new certificate. Writing the file is half of the
+job, because a program reads it at its start:
+
+| Who | How the new one comes into use |
+|---|---|
+| PostgreSQL, Redis, Kafka, RabbitMQ | Reloader restarts them: a few seconds of interruption, every two months |
+| Backend, nginx | Reloader starts a new pod, then stops the old one: no interruption |
+| Vault | a signal: a restart would seal it |
+| Gateway | Traefik follows the Secret |
+
+Each environment has its own authority, born in the cluster. The names are the same everywhere (`postgres`,
+`kafka-backend`), so with a shared one staging's certificate would open production's Kafka. The key of the development CA is
+not used: it is limited to signing servers' certificates (`pathlen:0`), and copying it here would put at risk every machine that
+trusts it. Until K3, a browser does not know the environment's authority and warns.
+
+An authority lasts ten years. To replace one sooner: delete the Secret `internal-ca`, then those of the certificates
+it signed (`kubectl get certificate`), and run `vault.ps1 environment` again.
 
 ## Memory
 
@@ -84,7 +151,15 @@ Measured on 2026-12-29 on a 4-CPU Linux machine, at rest, one run each:
 | | Memory |
 |---|---|
 | Empty cluster, just created | about 0.9 GB |
-| With Flux and one environment (backend, PostgreSQL, Redis, Kafka, RabbitMQ), no Vault, no TLS | about 2 GB |
+| Backend | 454 MB |
+| Kafka | 360 MB |
+| RabbitMQ | 100 MB |
+| cert-manager, three programs | 73 MB |
+| PostgreSQL | 54 MB |
+| Vault | 40 MB |
+| Reloader, nginx, frontend, Redis | 19 MB together |
+
+So one environment is about 1 GB on top of the cluster, at rest.
 
 Under load the backend alone may reach its limit, 1.5 GB, and during a release two of them run. Docker on
 Windows gets half of the PC's memory unless `%USERPROFILE%\.wslconfig` says otherwise.
@@ -96,4 +171,7 @@ Windows gets half of the PC's memory unless `%USERPROFILE%\.wslconfig` says othe
 | "Docker uses cgroup v1" | Kubernetes refuses it since 1.35. `wsl --update`, then restart Docker Desktop |
 | Port 80 or 443 already in use | Another program has it: `Get-NetTCPConnection -LocalPort 80,443 -State Listen` |
 | "is not ready after 5 minutes" | The script lists pods and warnings. The first start downloads about 400 MB: on a slow line, run `up` again |
+| Pods at `Init:0/1` | Vault is sealed: `vault.ps1 status`, then `unseal`. Otherwise `kubectl logs <pod> -c secrets` |
+| Pods at `ContainerCreating`, "configmap vault-ca not found" | A new environment: `vault.ps1 environment <name>` |
+| A certificate is not renewed | `kubectl describe certificate <name>`, then `kubectl -n cert-manager logs deployment/cert-manager` |
 | `kubectl` answers for another cluster | `kubectl config use-context k3d-unijourney` |

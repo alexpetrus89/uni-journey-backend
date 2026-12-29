@@ -79,6 +79,11 @@ if ($Only -eq "images") {
     $images = docker compose -f "$repository/docker/compose.yaml" --profile "*" config --images |
         Where-Object { $_ -notmatch "^unijourney[-/]" } | Sort-Object -Unique
     if ($LASTEXITCODE -ne 0 -or -not $images) { throw "docker compose could not list the images: nothing was checked." }
+    # and what only the cluster runs (deploy/): cert-manager and Reloader. The others are the same as above
+    $certManager = [regex]::Match((Get-Content "$repository/deploy/chart/check.sh" -Raw), '(?m)^version=(\S+)').Groups[1].Value
+    $reloader = [regex]::Match((Get-Content "$repository/deploy/data/values.yaml" -Raw), 'image: (stakater/\S+)').Groups[1].Value
+    if (-not $certManager -or -not $reloader) { throw "The versions of cert-manager and Reloader were not found: nothing was checked." }
+    $images = @($images) + $reloader + ("controller", "webhook", "cainjector" | ForEach-Object { "quay.io/jetstack/cert-manager-${_}:$certManager" })
 
     $reports = Join-Path ([System.IO.Path]::GetTempPath()) "uj-trivy-$([guid]::NewGuid())"
     New-Item -ItemType Directory $reports | Out-Null

@@ -1,0 +1,5 @@
+{{- /* The backend's line is the one of docker/redis/users.acl.ctmpl. No replicas, no Sentinel, no exporter here. */}}
+{{- with secret (printf "%s/data/uni-journey/redis" (env "VAULT_KV")) }}
+user {{ .Data.data.REDIS_USERNAME }} on >{{ .Data.data.REDIS_PASSWORD }} resetchannels ~unijourney:* +@all -@dangerous +info
+{{- end }}
+user default off resetpass resetkeys resetchannels -@all
