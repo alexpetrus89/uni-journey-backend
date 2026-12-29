@@ -63,6 +63,9 @@ spec:
             - { name: BACKEND_UPSTREAM_OPTIONS, value: "" }
             - { name: FRONTEND_UPSTREAM, value: {{ .Values.edge.frontend | quote }} }
             - { name: NGINX_HSTS, value: {{ .Values.edge.hsts | quote }} }
+          # as for the backend: the cluster takes a moment to stop sending requests here. Then nginx ends those in
+          # progress and closes the live connections (worker_shutdown_timeout in nginx.conf)
+          lifecycle: { preStop: { sleep: { seconds: 5 } } }
           resources: {{- toYaml .Values.edge.resources | nindent 12 }}
           readinessProbe:
             httpGet: { path: /nginx-health, port: http }
