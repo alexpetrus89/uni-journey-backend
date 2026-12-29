@@ -71,6 +71,8 @@ Which role opens which address: `src/main/resources/path/paths-by-role-mappings.
 |---|---|---|---|
 | Certificates of the services | ECDSA P-256, SHA-256, TLS 1.3 | `docker/tls`, one for each service | every 180 days, `new-dev-certs.ps1` |
 | Our CA | as above, with a passphrase | off the services | by hand; with it every certificate |
+| Certificates in the cluster | ECDSA P-256, TLS 1.3 | Kubernetes Secrets, encrypted in the cluster's database | cert-manager, by itself: they last 90 days, renewed after 60 |
+| Authority of each environment in the cluster | ECDSA P-256 | a Secret of that environment, never outside; what it signs is worth nothing in the others | after 10 years, by hand |
 | Public certificate | as the authority gives it | nginx | by ACME ([https.md](../https.md)) |
 | Authenticator apps' secrets | AES-256-GCM, bound to the account | Vault (`MFA_ENCRYPTION_KEY`) | **never**: it would need new enrolments |
 | Authenticator app codes | HMAC-SHA-1, 160 bits (RFC 6238) | encrypted, in the database | by the holder |
@@ -80,7 +82,7 @@ Which role opens which address: `src/main/resources/path/paths-by-role-mappings.
 | Sessions, CSRF, known device | 256 random bits | Redis, or the browser | at every sign-in; the device after 90 days |
 | Off-site backups | AES-256 (pgBackRest), XSalsa20-Poly1305 (rclone) | Vault | [backup runbook](../runbooks/backup-and-restore.md) |
 | Offline backup | age, X25519 with ML-KEM-768 | off the machine, public key in the repository | by hand |
-| Vault itself | AES-256-GCM | Raft storage; unseal keys off the machine | `vault operator rekey` |
+| Vault itself, one for Compose and one for the cluster | AES-256-GCM | Raft storage; unseal keys off the machine | `vault operator rekey` |
 
 A key has one use and one owner. If one is known to somebody else: [security finding](../runbooks/security-finding.md).
 Only libraries of the JDK, OpenSSL, Spring Security and of the tools above: no cryptography of our own. For the day

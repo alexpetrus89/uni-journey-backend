@@ -26,6 +26,9 @@ kind: Deployment
 metadata:
   name: edge
   labels: {{- include "uj.labels" $labels | nindent 4 }}
+  # nginx reads a certificate at its start: a renewed one = new pods, one at a time
+  annotations:
+    secret.reloader.stakater.com/reload: {{ .Values.edge.tlsSecret }}
 spec:
   replicas: {{ .Values.edge.replicas }}
   revisionHistoryLimit: 3

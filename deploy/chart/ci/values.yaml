@@ -1,18 +1,11 @@
-# check.sh only: the dev seed, the throwaway services of dependencies.yaml, no Vault
+# check.sh only: the dev seed, local images
 host: unijourney.localhost
+vault:
+  address: https://vault.chart-check-platform:8200
 backend:
   profiles: dev,tls,kubernetes
   imagePullPolicy: Never
-  envFromSecrets: [backend-env]
   env:
-    SPRING_CLOUD_VAULT_ENABLED: "false"
-    SPRING_CONFIG_ONNOTFOUND: ignore
-    DB_URL: jdbc:postgresql://postgres.chart-check-data:5432/uni_journey
-    DB_SSLMODE: disable
-    SPRING_DATA_REDIS_HOST: redis.chart-check-data
-    KAFKA_BOOTSTRAP_SERVERS: kafka.chart-check-data:9092
-    KAFKA_SECURITY_PROTOCOL: PLAINTEXT
-    WEBSOCKET_BROKER: simple
     # no mail server: e-mails fail fast and are retried
     MANAGEMENT_HEALTH_MAIL_ENABLED: "false"
 edge:

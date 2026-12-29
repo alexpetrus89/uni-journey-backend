@@ -1,13 +1,17 @@
 name: Charts
 
 # The Helm charts of both repositories, installed in a throwaway cluster, bring up an application that
-# answers: page, sign-in, database (uni-journey-backend, deploy/chart/check.sh). Images built here, as they are
+# answers, keeps its passwords in Vault, renews its certificates and survives a restart (deploy/chart/check.sh). Images built here, as they are
 # in this change.
 on:
   pull_request:
     paths:
       - 'deploy/**'
       - 'docker/nginx/**'
+      - 'docker/vault/**'
+      - 'docker/postgres/**'
+      - 'docker/kafka/**'
+      - 'docker/rabbitmq/**'
       - 'Dockerfile'
       - 'src/main/resources/application*.properties'
       - 'src/main/resources/logback-spring.xml'
@@ -31,6 +35,15 @@ jobs:
         with:
           persist-credentials: false
           path: backend
+
+      # A chart cannot read files outside its folder
+      - name: The charts' copies are those of the Compose stack
+        working-directory: backend
+        run: |
+          for file in postgres/init/01-vault-database-roles.sql postgres/init/02-audit-owner.sql postgres/pg_hba.conf \
+              kafka/acls.sh kafka/client-ssl.properties rabbitmq/enabled_plugins; do
+            diff "docker/$file" "deploy/data/files/${file/init\//}" || { echo "copy docker/$file"; exit 1; }
+          done
 
       # the branch with the same name, for a change that spans both repositories, or the working branch
       - name: Get the frontend
@@ -67,4 +80,5 @@ jobs:
           helm version --short
           helm lint --strict frontend/deploy/chart --set image=x
           helm lint --strict backend/deploy/chart -f backend/deploy/chart/ci/values.yaml --set backend.image=x,edge.image=x
-          backend/deploy/chart/check.sh frontend
+          helm lint --strict backend/deploy/platform backend/deploy/data
+          RESTART=1 backend/deploy/chart/check.sh frontend

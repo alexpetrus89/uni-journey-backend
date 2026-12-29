@@ -48,10 +48,16 @@ Use the Maven wrapper, not a system `mvn`, on Windows: `.\mvnw.cmd` (bash: `./mv
 - Local Kubernetes cluster (k3s in Docker through k3d, instead of the Compose stack, never together):
   `.\deploy\cluster\cluster.ps1 up|status|stop|delete`; k3s version and digest in `deploy/cluster/k3d.yaml`, checked in
   CI by `deploy/cluster/check.sh`. Runbook: `docs/runbooks/kubernetes.md`
-- Helm charts: `deploy/chart` here (backend + our nginx, image from `docker/nginx/Dockerfile`, + Gateway) and `deploy/chart`
-  in the frontend repo; one release per namespace, fixed names `backend`, `edge`, `frontend`. `deploy/chart/check.sh` (CI
-  `chart.yml`, both repos) installs them and signs in. Pods meet the `restricted` Pod Security Standard with a read-only
-  disk: something new to write on disk needs a volume in the chart. Spring profile `kubernetes` = logs on the console only
+- Helm charts: `deploy/platform` (Vault, one per cluster), `deploy/data` (PostgreSQL, Redis, Kafka, RabbitMQ, certificates, Reloader),
+  `deploy/chart` (backend + our nginx, image from `docker/nginx/Dockerfile`, + Gateway) and `deploy/chart` in the frontend repo; one
+  release of each per namespace = environment, fixed names. `deploy/chart/check.sh` (CI `chart.yml`, both repos) installs them all,
+  signs in, renews every certificate, restarts the cluster. Pods meet the `restricted` Pod Security Standard with a read-only disk:
+  something new to write on disk needs a volume in the chart. `deploy/data/files` holds copies of files of `docker/`: CI compares them
+- Vault in the cluster: `.\deploy\platform\vault.ps1 init|unseal|environment <name>|set <name> <KEY>|status`. A pod signs in with its service account (role
+  `<environment>-<service>`), secrets are in `kv-<environment>/uni-journey/*`, database users in `database-<environment>`, policies
+  are those of `docker/vault/*.hcl` with the paths replaced. No password in a Kubernetes Secret, value or manifest. The backend's Vault settings are
+  environment variables in the chart: a profile's file is read too late. Certificates: cert-manager, one authority per environment, Reloader
+  restarts who uses a renewed one (annotation `secret.reloader.stakater.com/reload`), except Vault, which gets a signal
 - Native image build (GraalVM, `native` Maven profile): `.\mvnw.cmd -Pnative native:compile`
 
 Tests (`src/test/java`):

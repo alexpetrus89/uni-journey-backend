@@ -70,6 +70,14 @@ function Get-NodeState { return [string](docker ps -a --filter "name=^/$node$" -
 
 function Invoke-Kubectl { docker exec $node kubectl @args }
 
+# k3s, starting again, sometimes loses the node's name in the cluster's DNS, which does not start without it, until the
+# node next changes: up to 5 minutes. This changes it
+function Repair-Dns {
+    if (-not (Invoke-Kubectl -n kube-system get configmap coredns -o "jsonpath={.data.NodeHosts}" 2>$null)) {
+        Invoke-Kubectl annotate node $node "unijourney/started=$(Get-Date -Format yyyyMMddHHmmss)" --overwrite *> $null
+    }
+}
+
 function Wait-Cluster {
     # Traefik arrives last: k3s installs it with a job, after the node is ready
     $deadline = (Get-Date).AddMinutes(5)
@@ -82,6 +90,7 @@ function Wait-Cluster {
                 Invoke-Kubectl get events -A --field-selector type=Warning
                 Stop-WithMessage "$deployment is not ready after 5 minutes."
             }
+            if ($deployment -eq "coredns") { Repair-Dns }
             Start-Sleep -Seconds 2
         }
     }

@@ -1,0 +1,92 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: postgres }
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: postgres }
+data: {{- (.Files.Glob "files/postgres/*").AsConfig | nindent 2 }}
+---
+apiVersion: v1
+kind: Service
+metadata: { name: postgres, labels: { app.kubernetes.io/name: postgres } }
+spec:
+  selector: { app.kubernetes.io/name: postgres }
+  ports: [{ name: postgres, port: 5432, targetPort: postgres }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  labels: { app.kubernetes.io/name: postgres }
+  annotations: {{- include "data.reload" "postgres-tls" | nindent 4 }}
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector: { matchLabels: { app.kubernetes.io/name: postgres } }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: postgres }
+      annotations: { checksum/config: {{ (.Files.Glob "files/postgres/pg_hba.conf").AsConfig | sha256sum }} }
+    spec:
+      serviceAccountName: postgres
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 60
+      securityContext: {{- include "data.podSecurity" (dict "user" 70 "group" 70) | nindent 8 }}
+      initContainers: {{- include "data.vaultAgent" (dict "name" "postgres" "root" .) | nindent 8 }}
+      containers:
+        - name: postgres
+          image: {{ .Values.postgres.image }}
+          args:
+            - -c
+            - ssl=on
+            - -c
+            - ssl_cert_file=/tls/tls.crt
+            - -c
+            - ssl_key_file=/tls/tls.key
+            - -c
+            - ssl_min_protocol_version=TLSv1.3
+            - -c
+            - hba_file=/etc/postgresql/pg_hba.conf
+          env:
+            - { name: POSTGRES_DB, value: {{ .Values.postgres.database }} }
+            - { name: POSTGRES_USER_FILE, value: /run/secrets/postgres/username }
+            - { name: POSTGRES_PASSWORD_FILE, value: /run/secrets/postgres/password }
+          ports: [{ name: postgres, containerPort: 5432 }]
+          # "fast shutdown": open transactions are cancelled. SIGTERM would wait for every client to leave
+          lifecycle: { stopSignal: SIGINT }
+          securityContext: {{- include "data.containerSecurity" . | nindent 12 }}
+          startupProbe:
+            exec: { command: [pg_isready, -h, localhost, -q] }
+            periodSeconds: 3
+            failureThreshold: 60
+          readinessProbe: { exec: { command: [pg_isready, -h, localhost, -q] }, periodSeconds: 5, timeoutSeconds: 3 }
+          resources: {{- toYaml .Values.postgres.resources | nindent 12 }}
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql }
+            - { name: secrets, mountPath: /run/secrets/postgres, readOnly: true }
+            - { name: tls, mountPath: /tls, readOnly: true }
+            - { name: config, mountPath: /etc/postgresql/pg_hba.conf, subPath: pg_hba.conf }
+            - { name: init, mountPath: /docker-entrypoint-initdb.d }
+            - { name: run, mountPath: /var/run/postgresql }
+            - { name: tmp, mountPath: /tmp }
+            - { name: shm, mountPath: /dev/shm }
+      volumes:
+        {{- include "data.vaultVolumes" . | nindent 8 }}
+        - { name: tls, secret: { secretName: postgres-tls, defaultMode: 0440 } }
+        - { name: config, configMap: { name: postgres } }
+        - name: init
+          configMap:
+            name: postgres
+            items:
+              - { key: 01-vault-database-roles.sql, path: 01-vault-database-roles.sql }
+              - { key: 02-audit-owner.sql, path: 02-audit-owner.sql }
+              - { key: 03-vault-admin-password.sh, path: 03-vault-admin-password.sh }
+        - { name: run, emptyDir: { sizeLimit: 1Mi } }
+        - { name: tmp, emptyDir: { sizeLimit: 64Mi } }
+        # parallel queries: the 64 MB a container gets are shared by all of them
+        - { name: shm, emptyDir: { medium: Memory, sizeLimit: 128Mi } }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: {{ .Values.postgres.storage }} } } }
