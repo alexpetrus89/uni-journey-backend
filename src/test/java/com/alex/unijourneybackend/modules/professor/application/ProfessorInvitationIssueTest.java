@@ -14,9 +14,12 @@ import java.time.ZoneOffset;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
 import com.alex.unijourneybackend.common.application.port.out.EmailMessage;
 import com.alex.unijourneybackend.common.application.port.out.EmailSenderPort;
@@ -30,6 +33,7 @@ import com.alex.unijourneybackend.modules.user.application.api.AccountDirectory;
 import com.alex.unijourneybackend.modules.user.application.api.AccountSummary;
 
 /** Issuing an invitation (stored as a hash, e-mailed with its link) and checking it without consuming it. */
+@ExtendWith(OutputCaptureExtension.class)
 class ProfessorInvitationIssueTest {
 
     private static final Instant NOW = Instant.parse("2026-12-28T14:05:00Z");
@@ -43,7 +47,7 @@ class ProfessorInvitationIssueTest {
 
     @ParameterizedTest
     @CsvSource({ "false,/registration", "true,/account/professor-invitation" })
-    void theProfessorIsEmailedTheCodeAndTheRightPage(boolean hasAccount, String page) {
+    void theProfessorIsEmailedTheCodeAndTheRightPage(boolean hasAccount, String page, CapturedOutput output) {
         when(accounts.findByUsername("prof@uni.it"))
             .thenReturn(hasAccount ? Optional.of(mock(AccountSummary.class)) : Optional.empty());
 
@@ -55,10 +59,11 @@ class ProfessorInvitationIssueTest {
         assertThat(sent.getValue().template()).isEqualTo("professor-invitation");
         assertThat(sent.getValue().model())
             .containsEntry("code", view.code())
-            .containsEntry("link", "https://uni.example" + page + "?invitation=" + view.code())
+            .containsEntry("link", "https://uni.example" + page + "#invitation=" + view.code())
             .containsEntry("hasAccount", hasAccount)
             .containsEntry("expiry", "4 January 2027, 14:05 UTC");
         assertThat(invitations.byHash).hasSize(1).doesNotContainKey(view.code());
+        assertThat(output.getAll()).contains("issued by").doesNotContain(view.code());
     }
 
     @Test

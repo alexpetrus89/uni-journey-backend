@@ -34,9 +34,9 @@ public class CreateProfessorInvitationHandler
 
     /** E-mail template (templates/mail/{html,text}/professor-invitation); wording in mail/messages.properties. */
     static final String TEMPLATE = "professor-invitation";
-    /** Frontend pages that read the code from {@code ?invitation=}. */
-    static final String REGISTRATION_URL = "/registration?invitation=";
-    static final String ADD_PROFILE_URL = "/account/professor-invitation?invitation=";
+    /** Frontend pages that read the code from {@code #invitation=}: the browser never sends a fragment to a server. */
+    static final String REGISTRATION_URL = "/registration#invitation=";
+    static final String ADD_PROFILE_URL = "/account/professor-invitation#invitation=";
 
     private static final DateTimeFormatter EXPIRY =
         DateTimeFormatter.ofPattern("d MMMM uuuu, HH:mm 'UTC'", Locale.ENGLISH).withZone(ZoneOffset.UTC);

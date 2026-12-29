@@ -20,8 +20,11 @@ import java.util.Optional;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
 import com.alex.unijourneybackend.common.application.bus.command.Command;
 import com.alex.unijourneybackend.common.application.bus.command.CommandBus;
@@ -44,6 +47,7 @@ import com.alex.unijourneybackend.modules.user.application.readmodel.Registratio
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 
+@ExtendWith(OutputCaptureExtension.class)
 class RegistrationHandlersTest {
 
     private static final Instant NOW = Instant.parse("2026-12-09T12:00:00Z");
@@ -61,7 +65,7 @@ class RegistrationHandlersTest {
         RoleType.STUDENT, "INGEGNERIA INFORMATICA", "ORD270", null);
 
     @Test
-    void aNewPersonGetsTheActivationLinkAndOnlyTheTokenHashIsStored() {
+    void aNewPersonGetsTheActivationLinkAndOnlyTheTokenHashIsStored(CapturedOutput output) {
         when(accounts.findByUsername(anyString())).thenReturn(Optional.empty());
         when(accounts.findByTaxCode(anyString())).thenReturn(Optional.empty());
 
@@ -75,8 +79,10 @@ class RegistrationHandlersTest {
         assertThat(sent.getValue().template()).isEqualTo("registration-activation");
         assertThat(sent.getValue().model()).containsEntry("firstName", "Mario").containsEntry("hours", 24L);
         String link = (String) sent.getValue().model().get("link");
+        assertThat(link).startsWith(BASE_URL + "/activate-account#token=");
         String token = link.substring(link.indexOf("token=") + "token=".length());
         assertThat(saved.getValue().tokenHash()).isEqualTo(OneTimeTokens.hash(token)).isNotEqualTo(token);
+        assertThat(output.getAll()).contains("waiting for confirmation").doesNotContain(token);
         assertThat(saved.getValue().expiresAt()).isEqualTo(NOW.plus(PendingRegistration.VALIDITY));
     }
 

@@ -16,13 +16,13 @@ class MailComposerTest {
     @Test
     void registrationActivation() {
         RenderedEmail email = composer.compose("registration-activation",
-            Map.of("firstName", "Mario", "link", "https://uni.example/activate-account?token=abc", "hours", 24L));
+            Map.of("firstName", "Mario", "link", "https://uni.example/activate-account#token=abc", "hours", 24L));
 
         assertThat(email.subject()).isEqualTo("Confirm your registration - UniJourney");
         assertComplete(email);
-        assertThat(email.text()).startsWith("Hello Mario,").contains("https://uni.example/activate-account?token=abc")
+        assertThat(email.text()).startsWith("Hello Mario,").contains("https://uni.example/activate-account#token=abc")
             .contains("The link expires in 24 hours. If you didn't ask to register");
-        assertThat(email.html()).contains("Hello Mario,").contains("href=\"https://uni.example/activate-account?token=abc\"")
+        assertThat(email.html()).contains("Hello Mario,").contains("href=\"https://uni.example/activate-account#token=abc\"")
             .contains("Complete the registration").contains("<title>Confirm your registration - UniJourney</title>");
     }
 
@@ -49,47 +49,47 @@ class MailComposerTest {
     @CsvSource({ "false,Create your account", "true,You already have an account" })
     void professorInvitation(boolean hasAccount, String sentence) {
         RenderedEmail email = composer.compose("professor-invitation", Map.of("code", "ABCD-EFGH-JKMN",
-            "link", "https://uni.example/registration?invitation=ABCD-EFGH-JKMN", "hasAccount", hasAccount,
+            "link", "https://uni.example/registration#invitation=ABCD-EFGH-JKMN", "hasAccount", hasAccount,
             "expiry", "4 January 2027, 14:05 UTC"));
 
         assertThat(email.subject()).isEqualTo("You are invited to UniJourney as a professor");
         assertComplete(email);
         assertThat(email.text()).contains("Your invitation code: ABCD-EFGH-JKMN").contains(sentence)
-            .contains("https://uni.example/registration?invitation=ABCD-EFGH-JKMN").contains("expires on 4 January 2027, 14:05 UTC");
+            .contains("https://uni.example/registration#invitation=ABCD-EFGH-JKMN").contains("expires on 4 January 2027, 14:05 UTC");
         assertThat(email.html()).contains("<strong>ABCD-EFGH-JKMN</strong>").contains(sentence)
-            .contains("href=\"https://uni.example/registration?invitation=ABCD-EFGH-JKMN\"");
+            .contains("href=\"https://uni.example/registration#invitation=ABCD-EFGH-JKMN\"");
         assertThat(email.text().contains("Create your account")).isNotEqualTo(hasAccount);
     }
 
     @Test
     void passwordReset() {
-        RenderedEmail email = composer.compose("password-reset", Map.of("link", "https://uni.example/reset-password?token=t", "minutes", 30));
+        RenderedEmail email = composer.compose("password-reset", Map.of("link", "https://uni.example/reset-password#token=t", "minutes", 30));
 
         assertThat(email.subject()).isEqualTo("Password reset - UniJourney");
         assertComplete(email);
-        assertThat(email.text()).contains("https://uni.example/reset-password?token=t").contains("expires in 30 minutes");
+        assertThat(email.text()).contains("https://uni.example/reset-password#token=t").contains("expires in 30 minutes");
     }
 
     @Test
     void administratorReset() {
         RenderedEmail email = composer.compose("administrator-reset",
-            Map.of("firstName", "Anna", "link", "https://uni.example/reset-password?token=t", "hours", 24));
+            Map.of("firstName", "Anna", "link", "https://uni.example/reset-password#token=t", "hours", 24));
 
         assertThat(email.subject()).isEqualTo("Choose a new password - UniJourney");
         assertComplete(email);
         assertThat(email.text()).startsWith("Hello Anna,").contains("Your old password no longer works")
-            .contains("https://uni.example/reset-password?token=t").contains("expires in 24 hours");
+            .contains("https://uni.example/reset-password#token=t").contains("expires in 24 hours");
     }
 
     @Test
     void accountSetup() {
         RenderedEmail email = composer.compose("account-setup",
-            Map.of("firstName", "Anna", "link", "https://uni.example/reset-password?setup=1&token=t", "hours", 72));
+            Map.of("firstName", "Anna", "link", "https://uni.example/reset-password?setup=1#token=t", "hours", 72));
 
         assertThat(email.subject()).isEqualTo("Your UniJourney account is ready - choose your password");
         assertComplete(email);
         assertThat(email.text()).startsWith("Hello Anna,").contains("administration has created your UniJourney account")
-            .contains("https://uni.example/reset-password?setup=1&token=t").contains("expires in 72 hours");
+            .contains("https://uni.example/reset-password?setup=1#token=t").contains("expires in 72 hours");
     }
 
     @ParameterizedTest

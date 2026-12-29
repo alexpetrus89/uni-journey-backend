@@ -17,7 +17,8 @@ import com.alex.unijourneybackend.modules.user.application.port.out.UserReposito
  * Links an administrator's action sends to the holder of an account: the first password of a new
  * account, or a new password after a reset. A one-time link, sent by e-mail, to
  * the page that also serves the password reset ({@code ResetPasswordHandler} consumes the token).
- * The plain token only travels in the e-mail; the database keeps its hash.
+ * The plain token only travels in the e-mail, in the fragment of the link (never sent to a server, so in
+ * no access log); the database keeps its hash.
  */
 @Service
 public class PasswordSetupLinkService {
@@ -26,14 +27,14 @@ public class PasswordSetupLinkService {
     static final String TEMPLATE = "account-setup";
     /** Longer than a reset link: the holder did not ask for it and may read it days later. */
     static final int VALIDITY_HOURS = 72;
-    static final String SETUP_PASSWORD_URL = "/reset-password?setup=1&token=";
+    static final String SETUP_PASSWORD_URL = "/reset-password?setup=1#token=";
 
     /** Reset started by an administrator (templates/mail/{html,text}/administrator-reset). */
     static final String RESET_TEMPLATE = "administrator-reset";
 
     static final int RESET_VALIDITY_HOURS = 24;
 
-    static final String RESET_PASSWORD_URL = "/reset-password?token=";
+    static final String RESET_PASSWORD_URL = "/reset-password#token=";
 
     private static final Logger log = LoggerFactory.getLogger(PasswordSetupLinkService.class);
 
