@@ -341,6 +341,17 @@ if (-not $SkipObservability) {
     Write-Host "   Monitoring    http://localhost/user_admin/monitoring (sign in as admin)"
 }
 
+# Docker Desktop's virtual disk only grows on Windows, and nothing else watches it: the alert
+# uj-disk-space sees the 1 TB disk inside the VM, not C:. The stack with its images, 35 days of metrics and
+# the Kubernetes cluster fits well below this size (19 GB in December 2026).
+$dockerDisk = Join-Path "$env:LOCALAPPDATA" "Docker\wsl\disk\docker_data.vhdx"
+$dockerDiskWarningGB = 50
+if ((Test-Path $dockerDisk) -and (Get-Item $dockerDisk).Length -gt $dockerDiskWarningGB * 1GB) {
+    Write-Host ""
+    Write-Host ("⚠️ Docker's virtual disk takes {0:N0} GB on Windows (expected: under {1}). What fills it, read-only:" -f ((Get-Item $dockerDisk).Length / 1GB), $dockerDiskWarningGB)
+    Write-Host "   .\maintenance\docker\docker-disk-report.ps1 -Loki"
+}
+
 if ($InfraOnly) {
     Write-Host ""
     Write-Host "ℹ️ -InfraOnly: Spring Boot not started. Stop everything with:"

@@ -201,14 +201,19 @@ services:
     # name the containers (no `name` label, so every per-container panel had no data). 0.55 asks
     # containerd, whose socket is in a different place depending on how Docker runs it: take the one
     # that exists (/rootfs is the Docker host's / , i.e. the Docker Desktop VM on Windows).
+    # Only the kinds of metrics that prometheus.yml keeps, for Docker's containers and the host, read
+    # every 15 s like the scrape (default: every second, all kinds, one series per CPU core). The
+    # maximum too: cAdvisor slows down on idle containers, up to a minute, and rate(...[1m]) goes blank.
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
+        set -- -logtostderr --docker_only=true --store_container_labels=false \
+          --enable_metrics=cpu,memory,network,disk --housekeeping_interval=15s --max_housekeeping_interval=15s
         for sock in /run/containerd/containerd.sock /var/run/docker/containerd/containerd.sock; do
-          if [ -S "/rootfs$$sock" ]; then exec /usr/bin/cadvisor -logtostderr --containerd="/rootfs$$sock"; fi
+          if [ -S "/rootfs$$sock" ]; then exec /usr/bin/cadvisor "$$@" --containerd="/rootfs$$sock"; fi
         done
         echo "no containerd socket found: containers will have no name label" >&2
-        exec /usr/bin/cadvisor -logtostderr
+        exec /usr/bin/cadvisor "$$@"
     # No published port: scraped by Prometheus on cadvisor:8080. The image ships its own HEALTHCHECK.
     # Privileged and host mounts: it reads every container's cgroups. Fine on a dev machine; in
     # production (Kubernetes) the kubelet's own cAdvisor metrics replace this container.

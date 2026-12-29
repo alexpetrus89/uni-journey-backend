@@ -410,6 +410,8 @@ degree courses on the Politecnico di Bari 2025/26 plans (one curriculum each).
   days) and, for availability as a user sees it, a public API page through nginx (job `edge-availability`).
   Latency objectives need a histogram bucket at each threshold:
   `management.metrics.distribution.slo.http.server.requests`. Prometheus keeps 35 days, at most 4 GB.
+  Of cAdvisor it stores only the metrics in use (keep list in `prometheus.yml`): a panel on another `container_*` needs it there.
+  Docker's disk on Windows: `start.ps1` warns over 50 GB, scripts and theory in `maintenance/docker/README.md`.
   Service level objectives: `docker/observability/rules/slo.yml` (indicators, burn rate, error budget as recording
   rules `slo:*`), tested by `slo_test.yml` with `promtool`; a new slow or non-user endpoint goes into its exclusion list.
   Alerts on the budget (`uj-slo-fast-burn`, `uj-slo-slow-burn`) only read its `slo:*_burn:bool`; dashboard `unijourney-slo`,

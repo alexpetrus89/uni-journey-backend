@@ -10,19 +10,23 @@
     by itself: what Linux frees stays inside the file (README.md in this folder, "Why the virtual
     disk only grows"). Giving that space back takes two steps, in this order:
 
-      a. free it inside Linux    (prune what Docker no longer needs)
+      a. free it inside Linux    (prune what Docker no longer needs, then trim: ext4 tells the disk
+                                  which blocks hold nothing any more)
       b. compact the file        (drop the blocks that are now free, with the disk detached)
 
     The script:
       1. shows what uses space (images, containers, volumes)              - always
-      2. prunes stopped containers, unused networks, build cache and
+      2. removes stray stopped containers, stray networks, build cache and
          dangling images                                                  - unless -ReportOnly
+         The Compose stack and the k3d cluster are never touched, stopped or not: they take turns
+         on this PC, so one of the two is always stopped.
       3. optionally removes every unused image (-Aggressive), every
-         unused volume (-PruneVolumes) or Loki's logs (-ResetLoki)
-      4. stops Docker Desktop and WSL, so that nothing holds the file
-      5. compacts docker_data.vhdx: Optimize-VHD when the Hyper-V module is
+         unused volume (-PruneVolumes, after a confirmation) or Loki's logs (-ResetLoki)
+      4. trims the file system, so that the compaction finds the freed blocks
+      5. stops Docker Desktop and WSL, so that nothing holds the file
+      6. compacts docker_data.vhdx: Optimize-VHD when the Hyper-V module is
          installed (Windows Pro), diskpart otherwise (Windows Home too)
-      6. starts Docker Desktop again and prints the size before and after
+      7. starts Docker Desktop again and prints the size before and after
 
     Compaction removes only blocks that are free inside Linux: run it after fixing what keeps
     rewriting data (docker-disk-report.ps1 shows the churn), or the file grows back.
@@ -36,7 +40,7 @@
 
 .EXAMPLE
     .\maintenance\docker\docker-cleanup.ps1
-    Safe cleanup + compaction: stopped containers, unused networks, build cache, dangling images.
+    Safe cleanup + compaction: stray containers and networks, build cache, dangling images.
 
 .EXAMPLE
     .\maintenance\docker\docker-cleanup.ps1 -ResetLoki -Aggressive
@@ -48,10 +52,9 @@ param(
     # layers left by rebuilds). They are downloaded again at the next `compose up`.
     [switch]$Aggressive,
 
-    # Remove ALL unused volumes, named ones included. Careful: a volume is "unused" when no
-    # container, running or stopped, refers to it. The Kafka cluster's volumes (kafka_ha_*) while
-    # running the single node, or the data of a project whose containers were removed, would go:
-    # data in them is lost for good.
+    # Remove ALL unused volumes, named ones included: they are listed first, and go only after typing
+    # DELETE. Careful: a volume is "unused" when no container, running or stopped, refers to it. After
+    # a `docker compose down` that is every volume of the stack, the database and its backups included.
     [switch]$PruneVolumes,
 
     # Wipe the content of the Loki data volume: the log history is lost, Loki starts empty.
@@ -213,6 +216,35 @@ exit
     }
 }
 
+# Stopped containers and unused networks that belong to nobody. Not `docker container prune`: the
+# Compose stack and the k3d cluster take turns, and a prune while one is stopped deletes its
+# containers (for k3d that is the whole cluster) or the network they need to start again.
+# Filtered here and not with two `--filter label!=...`: Docker removes what matches EITHER of them,
+# i.e. everything.
+function Remove-Strays {
+    $format = '{{.ID}}|{{.Label "com.docker.compose.project"}}|{{.Label "app"}}'
+    $isStray = { $id, $project, $app = $_ -split '\|'; $id -and -not $project -and $app -ne 'k3d' }
+
+    $containers = @(docker ps -a --filter status=exited --filter status=created --filter status=dead --format $format |
+        Where-Object $isStray | ForEach-Object { ($_ -split '\|')[0] })
+    if ($containers) { docker rm $containers }
+
+    $networks = @(docker network ls --filter type=custom --filter dangling=true --format $format |
+        Where-Object $isStray | ForEach-Object { ($_ -split '\|')[0] })
+    if ($networks) { docker network rm $networks }
+
+    Write-Host "    $($containers.Count) containers and $($networks.Count) networks removed."
+}
+
+# Tells the virtual disk which blocks ext4 has freed (FITRIM): the compaction cannot see inside ext4 and
+# drops only those. The data disk is mounted without "discard", so what was pruned a moment ago may
+# not have been trimmed yet. The throwaway volume is just a way in: trimming any mount point trims
+# its whole file system.
+function Invoke-Trim {
+    docker run --rm --privileged -v /trim alpine:3.25 fstrim -v /trim
+    if ($LASTEXITCODE -ne 0) { Write-Warn 'Trim failed: the compaction may give back much less.' }
+}
+
 # What uses space now: Docker's own summary, then the largest volumes and the largest writable
 # layers of containers (what a container wrote outside its volumes).
 function Show-SpaceReport {
@@ -260,11 +292,9 @@ Show-SpaceReport
 
 if ($ReportOnly) { return }
 
-# a. Free space inside Linux. Safe: nothing here holds data. Stopped containers include the
-#    one-shot Vault agents (unijourney-*-secrets, "Exited (0)"): the next `compose up` recreates them.
-Write-Step 'Pruning stopped containers, unused networks, build cache'
-docker container prune -f
-docker network prune -f
+# a. Free space inside Linux. Safe: nothing here holds data.
+Write-Step 'Removing stray containers and networks, build cache'
+Remove-Strays
 docker builder prune -a -f
 
 if ($Aggressive) {
@@ -277,8 +307,18 @@ if ($Aggressive) {
 
 if ($PruneVolumes) {
     Write-Step 'Removing ALL unused volumes (named included)'
-    Write-Warn 'Only volumes not attached to any container are removed.'
-    docker volume prune -a -f
+    $unused = @(docker volume ls --filter dangling=true --format '{{.Name}}')
+    if (-not $unused) {
+        Write-Host '    No unused volume.'
+    } else {
+        $unused | ForEach-Object { Write-Host "    $_" }
+        Write-Warn "The data in these $($unused.Count) volumes is lost for good."
+        if ((Read-Host '    Type DELETE to remove them') -ceq 'DELETE') {
+            docker volume rm $unused
+        } else {
+            Write-Host '    Kept.'
+        }
+    }
 }
 
 # Loki's volume emptied from a throwaway container (Loki itself is distroless: no shell inside),
@@ -302,6 +342,9 @@ docker system df
 
 # b. Give the freed blocks back to Windows.
 if (-not $SkipCompact) {
+    Write-Step 'Trimming the file system'
+    Invoke-Trim
+
     Write-Step 'Stopping Docker and WSL'
     Stop-DockerDesktop
     Wait-FileUnlocked $vhdx
