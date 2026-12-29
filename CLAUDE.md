@@ -58,6 +58,11 @@ Use the Maven wrapper, not a system `mvn`, on Windows: `.\mvnw.cmd` (bash: `./mv
   branch by hand. `.\deploy\gitops\gitops.ps1 up|status|trust <name>`; `deploy/gitops/check.sh` (CI) tests it with its own Git server.
   Flux's manifest is generated: `deploy/gitops/update-flux.sh <version>`. `write-branch.sh` is the same file in both repos.
   No `helm.sh/chart` label in the charts: Flux adds the commit to the version, and every merge would restart everything
+- Releases without interruption (`docs/runbooks/release.md`): `deploy/release/check.sh` (CI `release-check.yml`, every change of `src/main`)
+  goes from the version in staging to the new one and back while k6 books exams and listens to the notifications. The previous version runs
+  on the new schema, during the update and after a way back: migrations from V30 on only add (expand), what is removed goes in a later release
+  with a comment `-- contract: why` above the statement (`MigrationCompatibilityTest`). The same holds for session, cache and event classes.
+  `db/migration/beforeEachMigrate.sql` is a Flyway callback: a migration waits 3 seconds for a lock at most
 - Vault in the cluster: `.\deploy\platform\vault.ps1 init|unseal|environment <name>|set <name> <KEY>|status`. A pod signs in with its service account (role
   `<environment>-<service>`), secrets are in `kv-<environment>/uni-journey/*`, database users in `database-<environment>`, policies
   are those of `docker/vault/*.hcl` with the paths replaced. No password in a Kubernetes Secret, value or manifest. The backend's Vault settings are

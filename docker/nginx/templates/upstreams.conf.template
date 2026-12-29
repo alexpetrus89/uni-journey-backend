@@ -11,6 +11,10 @@
 upstream backend {
     zone backend 64k;
     server ${BACKEND_UPSTREAM} ${BACKEND_UPSTREAM_OPTIONS};
+    # A new connection for each request. An open one belongs to one instance of the backend: when that stops, during a
+    # release, a request sent at that very moment is lost, and nginx does not repeat a write. It costs about 3 ms
+    # (a TLS handshake); docs/runbooks/release.md
+    keepalive 0;
 }
 
 # The single-page application: ng serve on the host unless FRONTEND_UPSTREAM says otherwise.

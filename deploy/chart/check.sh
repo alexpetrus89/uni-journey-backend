@@ -6,6 +6,8 @@
 #   - a renewed certificate comes into use by itself;
 #   - RESTART=1: data and sessions outlive a restart of the whole cluster, and one key is enough to come back.
 #
+#   INSTALL_ONLY=1: stops once everything is ready (../release/check.sh goes on from there).
+#
 #   BACKEND_IMAGE=... EDGE_IMAGE=... FRONTEND_IMAGE=... deploy/chart/check.sh <folder of uni-journey-frontend>
 #
 # The images are local ones, already imported in the cluster. Everything lives in two namespaces of its own,
@@ -58,7 +60,7 @@ h -n "$app" upgrade --install data ../data --set "vault.address=https://vault.$p
 h -n "$app" upgrade --install frontend "$frontend/deploy/chart" \
     --set image="${FRONTEND_IMAGE:?}" --set imagePullPolicy=Never > /dev/null || fail "the frontend's chart"
 h -n "$app" upgrade --install backend . -f ci/values.yaml \
-    --set backend.image="${BACKEND_IMAGE:?}" --set edge.image="${EDGE_IMAGE:?}" > /dev/null || fail "the backend's chart"
+    --set backend.image="${BACKEND_IMAGE:?}" --set edge.image="${EDGE_IMAGE:?}" --set backend.imagePullPolicy="${PULL_POLICY:-Never}" --set edge.imagePullPolicy="${PULL_POLICY:-Never}" > /dev/null || fail "the backend's chart"
 
 vault() { pwsh -NoProfile -File ../platform/vault.ps1 "$@" -Context "$context" -Namespace "$platform"; }
 eventually 120 vault status > /dev/null 2>&1 || fail "Vault does not start"
@@ -76,6 +78,7 @@ ready() { # everything of the environment, at the state its charts ask for
 eventually 300 ready || fail "not everything is ready after 5 minutes"
 k -n "$app" wait job --all --for=condition=Complete --timeout=60s > /dev/null || fail "Kafka's rules were not written"
 echo "OK: installed, no pod is root"
+[ -z "${INSTALL_ONLY:-}" ] || exit 0
 
 browse() { curl -sS --noproxy '*' --cacert "$work/ca.crt" --resolve "$host:80:127.0.0.1" --resolve "$host:443:127.0.0.1" \
     -b "$work/cookies" -c "$work/cookies" "$@"; }

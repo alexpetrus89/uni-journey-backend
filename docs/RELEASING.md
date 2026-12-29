@@ -35,7 +35,7 @@ are signed by `staging.yml`, not by `release.yml`, so `verify-image.ps1` never t
      GitHub Release is created;
    - creates the GitHub Release with notes generated from the merged pull requests.
 
-4. First release only: a new package on GitHub starts private. Make it public in the package's
+4. First release only: a new package on GitHub may start private. If so, make it public in the package's
    settings (*Package settings > Change visibility*), or nobody without a login can pull or verify it.
 5. Verify the image, then deploy it by the digest the script prints, never by `:latest`:
 
@@ -93,6 +93,7 @@ so that a rollback to the previous image keeps working.
 
 ## Rollback
 
-Deploy the previous image tag. Flyway never runs migrations backwards: if the faulty release
-changed data, restore from the backup taken before the release (see
+Deploy the previous image tag: it works on the newer schema, because migrations only add
+([Releasing while people work](runbooks/release.md), checked by `release-check.yml`). Flyway never runs
+migrations backwards: if the faulty release damaged data, restore from the backup taken before the release (see
 `runbooks/backup-and-restore.md`).
