@@ -7,11 +7,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.alex.unijourneybackend.common.application.bus.command.CommandBus;
+import com.alex.unijourneybackend.common.web.device.DeviceRecognition;
 import com.alex.unijourneybackend.modules.password.application.command.reset.ResetPasswordCommand;
 import com.alex.unijourneybackend.modules.password.application.command.send.SendPasswordResetCommand;
 import com.alex.unijourneybackend.modules.password.web.dto.ForgotPasswordRequest;
 import com.alex.unijourneybackend.modules.password.web.dto.ResetPasswordRequest;
 
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 
 
@@ -20,9 +23,11 @@ import jakarta.validation.Valid;
 public class PasswordResetController {
 
     private final CommandBus commandBus;
+    private final DeviceRecognition devices;
 
-    public PasswordResetController(CommandBus commandBus) {
+    public PasswordResetController(CommandBus commandBus, DeviceRecognition devices) {
         this.commandBus = commandBus;
+        this.devices = devices;
     }
 
     @PostMapping("/forgot")
@@ -32,8 +37,14 @@ public class PasswordResetController {
     }
 
     @PostMapping("/reset")
-    public ResponseEntity<Void> reset(@Valid @RequestBody ResetPasswordRequest request) {
-        commandBus.dispatch(new ResetPasswordCommand(request.token(), request.password()));
+    public ResponseEntity<Void> reset(
+        @Valid @RequestBody ResetPasswordRequest request,
+        HttpServletRequest httpRequest,
+        HttpServletResponse httpResponse
+    ) {
+        String username = commandBus.dispatch(new ResetPasswordCommand(request.token(), request.password()));
+        // the link proved who they are: the sign-in that follows, from here, is not held up by others' failures
+        devices.remember(username, httpRequest, httpResponse);
         return ResponseEntity.ok().build();
     }
 

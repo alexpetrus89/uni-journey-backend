@@ -25,4 +25,5 @@ public class LockedAccountModel extends RepresentationModel<LockedAccountModel> 
     public List<String> getRoles() { return view.roles(); }
     public int getFailedLoginAttempts() { return view.failedLoginAttempts(); }
     public Instant getLastFailedLogin() { return view.lastFailedLogin(); }
+    public Instant getLockedUntil() { return view.lockedUntil(); }
 }

@@ -11,6 +11,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -23,6 +25,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.AuthorityUtils;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextImpl;
+import org.springframework.security.test.context.TestSecurityContextHolder;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -49,6 +58,7 @@ import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 
 import com.alex.unijourneybackend.modules.admin.application.api.AdminAccessView;
+import com.alex.unijourneybackend.modules.auth.application.policy.SessionPolicy;
 import com.alex.unijourneybackend.modules.auth.infrastructure.security.authorization.AdminAreaAuthorizationManager;
 import com.alex.unijourneybackend.infrastructure.config.paths.UniJourneyPathsConfig;
 import com.alex.unijourneybackend.infrastructure.web.error.ErrorLogger;
@@ -214,6 +224,8 @@ class AuthorizationRulesTest {
 
     @BeforeEach
     void setUp() {
+        // Another test class may have left its sign-in on this thread: springSecurity() would add it to every request
+        TestSecurityContextHolder.clearContext();
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
     }
 
@@ -243,6 +255,20 @@ class AuthorizationRulesTest {
             .andExpect(jsonPath("$.properties.code").value("SECOND_FACTOR_REQUIRED"));
     }
 
+    @Test
+    void aSessionPastItsLifetimeIsNoLongerSignedIn() throws Exception {
+        SecurityContext context = new SecurityContextImpl(
+            UsernamePasswordAuthenticationToken.authenticated("someone", null, AuthorityUtils.createAuthorityList("ROLE_STUDENT")));
+        for (int hours : List.of(11, 13)) {
+            MockHttpSession session = new MockHttpSession();
+            session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, context);
+            session.setAttribute("unijourney.signed-in-at", Instant.now().minus(Duration.ofHours(hours)).toEpochMilli());
+
+            mvc.perform(request(HttpMethod.GET, "/api/v1/me/account").session(session))
+                .andExpect(status().is(hours < 12 ? 200 : 401));
+        }
+    }
+
     // =========================
     // Test context: the real security configuration, a stub controller answering 200 everywhere
     // =========================
@@ -265,6 +291,12 @@ class AuthorizationRulesTest {
             return new AdminAreaAuthorizationManager(username ->
                 Optional.of(new AdminAccessView("1", true, Set.of(), "1")), enrolled, Clock.systemUTC());
         }
+
+        @Bean
+        Clock clock() { return Clock.systemUTC(); }
+
+        @Bean
+        SessionPolicy sessionPolicy() { return new SessionPolicy(Duration.ofHours(12)); }
 
         @Bean
         ProblemDetailFactory problemDetailFactory() { return new ProblemDetailFactory(Clock.systemUTC()); }

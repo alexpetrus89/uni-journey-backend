@@ -56,6 +56,7 @@ public class SecurityUserAdapter implements UserDetails, CredentialsContainer {
     // An immutable JDK list of SimpleGrantedAuthority at runtime, both Serializable: as above
     @SuppressWarnings("serial")
     private final List<GrantedAuthority> authorities;
+    /** Kept for the sessions already in Redis; always true (see {@link #isAccountNonLocked}). */
     private final boolean accountNonLocked;
     private final boolean enabled;
     private final boolean credentialsNonExpired;
@@ -71,7 +72,7 @@ public class SecurityUserAdapter implements UserDetails, CredentialsContainer {
             .toList();
         this.activeRole = roles.size() == 1 ? roles.get(0) : null;
         this.authorities = authoritiesOf(activeRole);
-        this.accountNonLocked = !user.isLocked();
+        this.accountNonLocked = true;
         this.enabled = user.isActive();
         this.credentialsNonExpired = user.hasValidCredentials();
     }
@@ -166,6 +167,10 @@ public class SecurityUserAdapter implements UserDetails, CredentialsContainer {
         this.password = null;
     }
 
+    /**
+     * The pause after wrong passwords concerns password sign-ins from unknown devices only, which
+     * this class cannot tell apart: {@code LoginAttemptService#isPaused} applies it.
+     */
     @Override public boolean isAccountNonLocked() { return accountNonLocked; }
     @Override public boolean isEnabled() { return enabled; }
     @Override public boolean isCredentialsNonExpired() { return credentialsNonExpired; }

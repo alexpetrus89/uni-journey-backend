@@ -21,6 +21,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -42,7 +43,9 @@ import com.alex.unijourneybackend.infrastructure.web.error.ErrorLogger;
 import com.alex.unijourneybackend.infrastructure.web.error.GlobalExceptionHandler;
 import com.alex.unijourneybackend.infrastructure.web.error.ProblemDetailFactory;
 import com.alex.unijourneybackend.modules.auth.application.service.AuthenticationAudit;
+import com.alex.unijourneybackend.modules.auth.application.port.out.KnownDevices;
 import com.alex.unijourneybackend.modules.auth.application.service.LoginAttemptService;
+import com.alex.unijourneybackend.modules.auth.infrastructure.security.device.DeviceCookie;
 import com.alex.unijourneybackend.modules.auth.application.service.RedirectLoginService;
 import com.alex.unijourneybackend.modules.auth.infrastructure.security.session.AccountSessionService;
 import com.alex.unijourneybackend.modules.auth.infrastructure.security.session.RedisAccountSessionRegistry;
@@ -88,11 +91,16 @@ class AuthControllerActiveRoleTest {
             mock(ClientIpResolver.class),
             new AccountSessionService(uds, registry, secondFactors, clock),
             mock(AuthenticationAudit.class),
-            mock(CsrfTokenRepository.class));
+            mock(CsrfTokenRepository.class), new DeviceCookie(mock(KnownDevices.class)));
 
         mvc = MockMvcBuilders.standaloneSetup(controller)
             .setControllerAdvice(new GlobalExceptionHandler(new ProblemDetailFactory(clock), new ErrorLogger()))
             .build();
+        SecurityContextHolder.clearContext();
+    }
+
+    @AfterEach
+    void leaveNobodySignedIn() {
         SecurityContextHolder.clearContext();
     }
 

@@ -17,7 +17,7 @@ import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
  * @param removable the profiles the caller may remove now (never the last one, none on their own account)
  * @param security lock state, failed sign-ins and password expiry
  * @param canUnlock the account is locked and is not the caller's
- * @param canSetPassword the account is not the caller's (they use the normal password flows)
+ * @param canResetPassword the account is not the caller's (they use the normal password flows)
  */
 public record AccountView(
     String id,
@@ -32,15 +32,18 @@ public record AccountView(
     Set<RoleType> removable,
     Security security,
     boolean canUnlock,
-    boolean canSetPassword
+    boolean canResetPassword
 ) {
 
     /**
+     * @param locked password sign-ins are paused after wrong passwords in a row
+     * @param lockedUntil end of the pause; null without one, or if only a reset or an unlock ends it
      * @param passwordExpiresOn null if the password never expires
      * @param passwordExpired true from that day on: the holder can sign in again only after a reset
      */
     public record Security(
         boolean locked,
+        Instant lockedUntil,
         int failedLoginAttempts,
         Instant lastFailedLogin,
         LocalDate passwordExpiresOn,

@@ -88,6 +88,7 @@ public class AccountSessionService {
         principal.eraseCredentials();
         principal = withoutUnprovedAdmin(principal, authentication.getAuthorities());
         store(principal, authentication, SecondFactorProof.factorsIn(authentication.getAuthorities()), request, true);
+        request.getSession().setAttribute(SessionLifetimeFilter.SIGNED_IN_AT, clock.millis());
         return describe(principal, authentication.getAuthorities());
     }
 

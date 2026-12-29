@@ -56,7 +56,7 @@ public interface UserRepositoryPort {
     /** Persiste lo stato di un utente già esistente (o nuovo). Gli eventi restano sull'istanza passata. */
     void save(User user);
 
-    /** Ids of the active accounts whose credentials are locked, most recent failed sign-in first. */
+    /** Ids of the active accounts in a sign-in pause now, most recent failed sign-in first. */
     List<UserId> findLockedIds();
 
     /**
@@ -77,15 +77,22 @@ public interface UserRepositoryPort {
 
 
     /**
-     * Atomically counts a failed login for {@code username} and locks the account once
-     * {@code lockThreshold} is reached. Safe under concurrent requests: it never loads and re-saves
-     * the User aggregate, so it cannot lose increments or hit optimistic-lock conflicts.
+     * Atomically counts a failed login for {@code username} and sets the end of the pause it starts,
+     * if any. Safe under concurrent requests: it never loads and re-saves the User aggregate, so
+     * it cannot lose increments or hit optimistic-lock conflicts. Nothing is counted during a pause.
      *
-     * @return empty if no user has that username
+     * @param pause end of the pause started by the given number of failures in a row at the given
+     *     time; null for none
+     * @return empty if no user has that username, or if the account is in a pause
      */
-    Optional<FailedLoginOutcome> recordFailedLogin(String username, int lockThreshold, Instant at);
+    Optional<FailedLoginOutcome> recordFailedLogin(String username, Instant at, PauseRule pause);
 
+    /** See {@link com.alex.unijourneybackend.modules.user.domain.model.SignInPause#endOf}. */
+    @FunctionalInterface
+    interface PauseRule {
+        Instant endOf(int failures, Instant at);
+    }
 
-    /** Atomically resets the failed-login counter of {@code username} (no-op if already zero). */
+    /** Atomically resets the failed-login counter of {@code username} and its pause (no-op if already zero). */
     void resetFailedLogins(String username);
 }

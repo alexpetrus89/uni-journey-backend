@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.CredentialsExpiredException;
 import org.springframework.security.authentication.InternalAuthenticationServiceException;
+import org.springframework.security.authentication.LockedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
@@ -28,6 +29,7 @@ import com.alex.unijourneybackend.modules.auth.application.service.Authenticatio
 import com.alex.unijourneybackend.modules.auth.application.service.LoginAttemptService;
 import com.alex.unijourneybackend.modules.auth.application.service.RedirectLoginService;
 import com.alex.unijourneybackend.modules.auth.infrastructure.security.session.AccountSessionService.SessionAccount;
+import com.alex.unijourneybackend.modules.auth.infrastructure.security.device.DeviceCookie;
 import com.alex.unijourneybackend.modules.auth.infrastructure.security.session.AccountSessionService;
 import com.alex.unijourneybackend.modules.auth.web.dto.ActiveRoleRequest;
 import com.alex.unijourneybackend.modules.auth.web.support.ClientIpResolver;
@@ -57,6 +59,7 @@ public class AuthController {
     private final AccountSessionService sessions;
     private final AuthenticationAudit audit;
     private final CsrfTokenRepository csrfTokens;
+    private final DeviceCookie deviceCookie;
 
     public AuthController(
         AuthenticationManager manager,
@@ -65,7 +68,8 @@ public class AuthController {
         ClientIpResolver clientIpResolver,
         AccountSessionService sessions,
         AuthenticationAudit audit,
-        CsrfTokenRepository csrfTokens
+        CsrfTokenRepository csrfTokens,
+        DeviceCookie deviceCookie
     ) {
         this.manager = manager;
         this.redirectService = redirectService;
@@ -74,6 +78,7 @@ public class AuthController {
         this.sessions = sessions;
         this.audit = audit;
         this.csrfTokens = csrfTokens;
+        this.deviceCookie = deviceCookie;
     }
 
 
@@ -149,16 +154,18 @@ public class AuthController {
         // blocca se IP ha superato i tentativi
         if (attemptService.isIpBlocked(ip))
             throw new TooManyRequestsException("Too many login attempts. Try again later.");
+        String device = deviceCookie.read(httpRequest);
 
         try {
             UsernamePasswordAuthenticationToken token =
                 new UsernamePasswordAuthenticationToken(loginRequest.username(), loginRequest.password());
 
-            Authentication authentication = manager.authenticate(token);
+            Authentication authentication = authenticate(token, attemptService.isPaused(loginRequest.username(), device));
 
             SessionAccount account = sessions.signIn(authentication, httpRequest);
             rotateCsrfToken(httpRequest, httpResponse);
-            attemptService.onLoginSuccess(ip, authentication.getName());   // the stored username (case may differ from the typed one)
+            attemptService.onLoginSuccess(authentication.getName(), device);   // the stored username (case may differ from the typed one)
+            deviceCookie.remember(authentication.getName(), httpRequest, httpResponse);
             audit.signedIn(authentication.getName(), "password", ip);
 
             // a single role is selected automatically (ADMIN once the second factor is proved);
@@ -197,7 +204,7 @@ public class AuthController {
              * (es. email all'intestatario), mai nella risposta di login.
              */
             logger.warn("Login failed for ip={} reason={}", ip, ex.getClass().getSimpleName());
-            attemptService.onLoginFailure(ip, loginRequest.username());
+            attemptService.onLoginFailure(ip, loginRequest.username(), device);
             // the audit keeps the real reason (bad password, locked, ...); the client never sees it
             audit.signInFailed(loginRequest.username(), ex.getClass().getSimpleName(), ip);
             throw new InvalidCredentialsException(ex);
@@ -210,6 +217,22 @@ public class AuthController {
     // =========================
     // private methods
     // =========================
+    /**
+     * During a pause the password is checked all the same and the answer thrown away, so that
+     * neither the status nor the time tells a paused account from a wrong password.
+     */
+    private Authentication authenticate(UsernamePasswordAuthenticationToken token, boolean paused) {
+        try {
+            Authentication authentication = manager.authenticate(token);
+            if (!paused) return authentication;
+        } catch (InternalAuthenticationServiceException ex) {
+            throw ex;
+        } catch (AuthenticationException ex) {
+            if (!paused) throw ex;
+        }
+        throw new LockedException("Password sign-ins to this account are paused");
+    }
+
     /**
      * A new CSRF token after signing in, as Spring's CsrfAuthenticationStrategy does for its own
      * login filters (this login is a controller, so the strategy does not run): a token seen

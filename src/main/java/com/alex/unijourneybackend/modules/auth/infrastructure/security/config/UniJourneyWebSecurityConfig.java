@@ -1,5 +1,7 @@
 package com.alex.unijourneybackend.modules.auth.infrastructure.security.config;
 
+import java.time.Clock;
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -10,12 +12,15 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.firewall.HttpFirewall;
 import org.springframework.security.web.firewall.StrictHttpFirewall;
 
+import com.alex.unijourneybackend.modules.auth.application.policy.SessionPolicy;
+import com.alex.unijourneybackend.modules.auth.infrastructure.security.session.SessionLifetimeFilter;
 import com.alex.unijourneybackend.modules.auth.infrastructure.security.authorization.AdminAreaAuthorizationManager;
 import com.alex.unijourneybackend.modules.auth.infrastructure.security.handler.UniJourneyAccessDeniedHandler;
 import com.alex.unijourneybackend.modules.auth.infrastructure.security.handler.UniJourneyAuthenticationEntryPoint;
@@ -110,7 +115,9 @@ public class UniJourneyWebSecurityConfig {
 		HttpSecurity http,
 		UserDetailsService uds,
 		CsrfTokenRepository csrfTokenRepository,
-		AdminAreaAuthorizationManager adminArea
+		AdminAreaAuthorizationManager adminArea,
+		SessionPolicy sessionPolicy,
+		Clock clock
 	){
 		return http
 			.authorizeHttpRequests(requests -> requests
@@ -130,6 +137,9 @@ public class UniJourneyWebSecurityConfig {
 				.anyRequest()
 				.denyAll()
 			)
+
+			// ⏱ a session ends some hours after its sign-in, in use or not
+			.addFilterBefore(new SessionLifetimeFilter(sessionPolicy.maxLifetime(), clock), SecurityContextHolderFilter.class)
 
 			// 🔐 FORM LOGIN (SPA)
 			.formLogin(form -> form.disable())

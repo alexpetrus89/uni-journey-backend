@@ -1,5 +1,6 @@
 package com.alex.unijourneybackend.modules.user.infrastructure.persistence;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -67,8 +68,8 @@ public interface UserJpaRepository
      * @param pageable
      * @return Page<User>
      */
-    @Query("select u.id.id from UserJpaEntity u join u.credentials c where c.accountState.locked = true order by c.lastFailedLogin desc nulls last")
-    List<UUID> findLockedIds();
+    @Query("select u.id.id from UserJpaEntity u join u.credentials c where c.accountState.lockedUntil > :now order by c.lastFailedLogin desc nulls last")
+    List<UUID> findLockedIds(@Param("now") Instant now);
 
     @Query("select u from UserJpaEntity u join u.roles r where r = :role")
     Page<UserJpaEntity> findByRole(@Param("role") RoleType role, Pageable pageable);

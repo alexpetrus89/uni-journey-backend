@@ -4,8 +4,8 @@ import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 
 /**
- * Result of an atomic failed-login update.
+ * A failed login counted on an account.
  *
- * @param newlyLocked true only for the request that moved the account from unlocked to locked
+ * @param failures failed logins in a row, this one included
  */
-public record FailedLoginOutcome(UserId userId, String username, RoleType role, boolean newlyLocked) {}
+public record FailedLoginOutcome(UserId userId, String username, RoleType role, int failures) {}

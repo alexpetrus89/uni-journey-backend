@@ -1,4 +1,4 @@
-package com.alex.unijourneybackend.modules.account.application.command.setpassword;
+package com.alex.unijourneybackend.modules.account.application.command.resetpassword;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,14 +13,14 @@ import com.alex.unijourneybackend.modules.user.domain.model.User;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 
 @Service
-public class SetAccountPasswordHandler implements CommandHandler<SetAccountPasswordCommand, AccountView> {
+public class ResetAccountPasswordHandler implements CommandHandler<ResetAccountPasswordCommand, AccountView> {
 
     private final AccountAdministration administration;
     private final AccountManagement management;
     private final AccountViewAssembler assembler;
     private final PendingDomainEventsPublisher publisher;
 
-    public SetAccountPasswordHandler(
+    public ResetAccountPasswordHandler(
         AccountAdministration administration,
         AccountManagement management,
         AccountViewAssembler assembler,
@@ -34,11 +34,11 @@ public class SetAccountPasswordHandler implements CommandHandler<SetAccountPassw
 
     @Override
     @Transactional
-    public AccountView handle(SetAccountPasswordCommand command) {
+    public AccountView handle(ResetAccountPasswordCommand command) {
         UserId actor = administration.requireOtherAccount(command.actorUsername(), command.id());
-        User user = management.setPassword(command.id(), command.password());
-        // PasswordChangedEvent: the holder is told by e-mail
-        publisher.publish(user);   
+        User user = management.requirePasswordReset(command.id());
+        // PasswordResetRequiredEvent: the holder is sent the link by e-mail
+        publisher.publish(user);
         return assembler.assemble(command.id(), actor);
     }
 

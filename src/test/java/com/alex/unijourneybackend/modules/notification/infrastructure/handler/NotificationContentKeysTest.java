@@ -3,9 +3,13 @@ package com.alex.unijourneybackend.modules.notification.infrastructure.handler;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
 import java.util.UUID;
 import java.util.function.Function;
 
@@ -93,13 +97,26 @@ class NotificationContentKeysTest {
         }
     }
 
+    /** communication.notifications.message holds 255 characters: a longer text never reaches anybody. */
+    @Test
+    void theFixedTextsFitTheColumn() throws Exception {
+        Properties all = new Properties();
+        try (Reader in = new InputStreamReader(getClass().getResourceAsStream("/mail/messages.properties"), StandardCharsets.UTF_8)) {
+            all.load(in);
+        }
+        assertThat(all.stringPropertyNames())
+            .filteredOn(key -> key.startsWith("notification.") && key.endsWith(".text"))
+            .isNotEmpty()
+            .allSatisfy(key -> assertThat(all.getProperty(key).replace("''", "'")).as(key).hasSizeLessThanOrEqualTo(255));
+    }
+
     @Test
     void keysOfTheOtherHandlersExist() {
         for (String key : List.of("password-changed", "password-reset", "study-plan-updated", "user-registered",
                 "user-registered.by-administrator", "user-deleted", "account-locked.owner")) {
             assertThat(text(NotificationContent.of(key))).as(key).isNotBlank();
         }
-        assertThat(text(NotificationContent.of("account-locked.admin", "x@example.com"))).isEqualTo("Account locked: x@example.com");
+        assertThat(text(NotificationContent.of("account-locked.admin", "x@example.com"))).isEqualTo("Repeated failed sign-ins, now paused: x@example.com");
         assertThat(text(NotificationContent.of("faculty-news", "Title"))).isEqualTo("Title");
     }
 }

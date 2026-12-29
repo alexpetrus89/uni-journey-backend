@@ -50,8 +50,8 @@ public final class Rels {
     public static final String UPDATE_CONTACT = "update-contact";
     /** Admin: lift the lock of an account (wrong passwords). POST /accounts/{id}/unlock, no body. */
     public static final String UNLOCK = "unlock";
-    /** Admin: set the password of an account. PUT /accounts/{id}/password, body {"password": "..."}. */
-    public static final String SET_PASSWORD = "set-password";
+    /** Admin: void the password of an account and e-mail its holder a link. POST /accounts/{id}/password-reset, no body. */
+    public static final String RESET_PASSWORD = "reset-password";
     /** Super admin changes the panels of another admin. PUT, body AdminPermissionsRequest. */
     public static final String UPDATE_PERMISSIONS = "update-permissions";
     /** Super admin: an admin who lost phone and recovery codes enrolls again. DELETE /admins/{id}/second-factor. */

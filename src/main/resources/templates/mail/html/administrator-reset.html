@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{html/layout :: layout(~{::main})}">
+<head>
+  <title th:text="#{mail.administrator-reset.title}">Password reset</title>
+</head>
+<body>
+<main>
+  <p th:text="#{mail.greeting(${firstName})}">Hello,</p>
+  <p th:text="#{mail.administrator-reset.intro}">intro</p>
+  <th:block th:replace="~{html/layout :: button(${link}, #{mail.administrator-reset.button})}" />
+  <p th:text="#{mail.administrator-reset.expiry(${hours})}">expiry</p>
+</main>
+</body>
+</html>

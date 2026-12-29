@@ -1,0 +1,10 @@
+[(#{mail.greeting(${firstName})})]
+
+[(#{mail.administrator-reset.intro})]
+
+[(${link})]
+
+[(#{mail.administrator-reset.expiry(${hours})})]
+
+--
+[(#{mail.footer})]
