@@ -1,0 +1,54 @@
+{{- $labels := dict "name" "edge" "root" . }}
+# From the outside to our nginx. The Gateway ends the browser's TLS and opens its own towards nginx, which
+# keeps the limits, the headers and the rules on who may see what. Not a TLS passthrough: nginx would see
+# Traefik as the only client, and its limits per address would treat everybody as one.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: edge
+  labels: {{- include "uj.labels" $labels | nindent 4 }}
+spec:
+  gatewayClassName: {{ .Values.gateway.className }}
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: {{ .Values.gateway.httpPort }}
+      hostname: {{ required "host is missing" .Values.host | quote }}
+    - name: https
+      protocol: HTTPS
+      port: {{ .Values.gateway.httpsPort }}
+      hostname: {{ .Values.host | quote }}
+      tls:
+        certificateRefs: [{ name: {{ .Values.edge.tlsSecret }} }]
+---
+# plain HTTP reaches nginx too: it sends people to HTTPS and refuses the API
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: edge-http
+  labels: {{- include "uj.labels" $labels | nindent 4 }}
+spec:
+  parentRefs: [{ name: edge, sectionName: http }]
+  rules:
+    - backendRefs: [{ name: edge, port: 80 }]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: edge-https
+  labels: {{- include "uj.labels" $labels | nindent 4 }}
+spec:
+  parentRefs: [{ name: edge, sectionName: https }]
+  rules:
+    - backendRefs: [{ name: edge, port: 443 }]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: BackendTLSPolicy
+metadata:
+  name: edge
+  labels: {{- include "uj.labels" $labels | nindent 4 }}
+spec:
+  targetRefs: [{ group: "", kind: Service, name: edge, sectionName: https }]
+  validation:
+    hostname: edge
+    caCertificateRefs: [{ group: "", kind: ConfigMap, name: {{ .Values.edge.caConfigMap }} }]

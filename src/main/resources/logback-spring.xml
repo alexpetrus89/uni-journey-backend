@@ -3,6 +3,8 @@
   Logs go to the console and to files under ./logs. Nothing is pushed from here: Grafana Alloy
   ships them to Loki (docker/observability/alloy-config.alloy), tailing ./logs/*.log while the
   backend runs on the host, or reading the container output when it runs in Docker.
+  Profile "kubernetes" (deploy/chart): console only. The container's file system is read-only and the
+  files would die with the pod.
 -->
 <configuration scan="true">
 
@@ -23,6 +25,9 @@
         </encoder>
     </appender>
 
+    <!-- The files. The condition is here and at each reference: logback opens a file whose reference it has
+         seen, whatever the profile. -->
+    <springProfile name="!kubernetes">
     <!-- Everything not routed below -->
     <appender name="ROOT_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
         <file>${LOG_DIR}/application.log</file>
@@ -82,27 +87,28 @@
             <pattern>${LOG_PATTERN}</pattern>
         </encoder>
     </appender>
+    </springProfile>
 
     <!-- Noisy framework areas get their own file. They also go to the console, which is what
          Alloy reads when the backend runs in a container. -->
     <logger name="org.springframework.security" level="INFO" additivity="false">
         <appender-ref ref="CONSOLE"/>
-        <appender-ref ref="SECURITY_FILE"/>
+        <springProfile name="!kubernetes"><appender-ref ref="SECURITY_FILE"/></springProfile>
     </logger>
 
     <logger name="org.hibernate" level="WARN" additivity="false">
         <appender-ref ref="CONSOLE"/>
-        <appender-ref ref="DB_FILE"/>
+        <springProfile name="!kubernetes"><appender-ref ref="DB_FILE"/></springProfile>
     </logger>
 
     <logger name="org.springframework.web" level="INFO" additivity="false">
         <appender-ref ref="CONSOLE"/>
-        <appender-ref ref="WEB_FILE"/>
+        <springProfile name="!kubernetes"><appender-ref ref="WEB_FILE"/></springProfile>
     </logger>
 
     <root level="INFO">
         <appender-ref ref="CONSOLE"/>
-        <appender-ref ref="ROOT_FILE"/>
+        <springProfile name="!kubernetes"><appender-ref ref="ROOT_FILE"/></springProfile>
     </root>
 
 </configuration>

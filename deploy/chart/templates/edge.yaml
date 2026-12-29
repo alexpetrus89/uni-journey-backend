@@ -1,0 +1,91 @@
+{{- $labels := dict "name" "edge" "root" . }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: edge
+  labels: {{- include "uj.labels" $labels | nindent 4 }}
+spec:
+  selector: { app.kubernetes.io/name: edge }
+  ports:
+    - { name: http, port: 80, targetPort: http }
+    - { name: https, port: 443, targetPort: https }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: edge
+  labels: {{- include "uj.labels" $labels | nindent 4 }}
+data:
+  # Traefik comes first here: the client is whoever Traefik says. It discards the header a client sends.
+  realip.conf: |
+    set_real_ip_from {{ .Values.podCidr }};
+    real_ip_header X-Forwarded-For;
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: edge
+  labels: {{- include "uj.labels" $labels | nindent 4 }}
+spec:
+  replicas: {{ .Values.edge.replicas }}
+  revisionHistoryLimit: 3
+  strategy: { rollingUpdate: { maxUnavailable: 0, maxSurge: 1 } }
+  selector:
+    matchLabels: { app.kubernetes.io/name: edge }
+  template:
+    metadata:
+      labels: {{- include "uj.labels" $labels | nindent 8 }}
+      annotations:
+        # a mounted file changes under a running nginx, which would not read it again: a new pod does
+        checksum/podCidr: {{ .Values.podCidr | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        {{- include "uj.podSecurity" (dict "user" 101 "group" 101) | nindent 8 }}
+        # ports 80 and 443 without being root, inside this pod only
+        sysctls:
+          - { name: net.ipv4.ip_unprivileged_port_start, value: "0" }
+      containers:
+        - name: nginx
+          image: {{ required "edge.image is missing: repository@sha256:..." .Values.edge.image | quote }}
+          imagePullPolicy: {{ .Values.edge.imagePullPolicy }}
+          securityContext: {{- include "uj.containerSecurity" . | nindent 12 }}
+          ports:
+            - { name: http, containerPort: 80 }
+            - { name: https, containerPort: 443 }
+          env:
+            - { name: BACKEND_UPSTREAM, value: "backend:8081" }
+            # a Service keeps its address: looked up once, at the start
+            - { name: BACKEND_UPSTREAM_OPTIONS, value: "" }
+            - { name: FRONTEND_UPSTREAM, value: {{ .Values.edge.frontend | quote }} }
+            - { name: NGINX_HSTS, value: {{ .Values.edge.hsts | quote }} }
+          resources: {{- toYaml .Values.edge.resources | nindent 12 }}
+          readinessProbe:
+            httpGet: { path: /nginx-health, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /nginx-health, port: http }
+            periodSeconds: 10
+            failureThreshold: 6
+          volumeMounts:
+            - { name: config, mountPath: /etc/nginx/realip.conf, subPath: realip.conf, readOnly: true }
+            - { name: tls, mountPath: /etc/nginx/tls, readOnly: true }
+            # the only places nginx writes to, all in memory: rendered templates, cache, pid
+            - { name: work, mountPath: /etc/nginx/conf.d, subPath: conf.d }
+            - { name: work, mountPath: /var/cache/nginx, subPath: cache }
+            - { name: work, mountPath: /run, subPath: run }
+            - { name: work, mountPath: /tmp, subPath: tmp }
+      volumes:
+        - name: config
+          configMap: { name: edge }
+        - name: work
+          emptyDir: { medium: Memory, sizeLimit: 32Mi }
+        - name: tls
+          secret:
+            secretName: {{ .Values.edge.tlsSecret }}
+            defaultMode: 0440
+            items:
+              - { key: tls.crt, path: edge.crt }
+              - { key: tls.key, path: edge.key }
+              - { key: ca.crt, path: ca.crt }

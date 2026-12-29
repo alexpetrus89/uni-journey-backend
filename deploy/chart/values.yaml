@@ -1,0 +1,52 @@
+# One release per namespace, one namespace per environment: the objects are simply called "backend" and
+# "edge", the names their certificates carry.
+
+# the name the browser uses
+host: ""
+
+# The cluster's pods, as nginx and as Tomcat write them: whom to believe about the client's address.
+# k3s's default range.
+podCidr: 10.42.0.0/16
+podCidrRegex: 10\.42\.\d{1,3}\.\d{1,3}
+
+backend:
+  image: ""           # by digest: repository@sha256:...
+  imagePullPolicy: IfNotPresent
+  replicas: 1
+  # "kubernetes": logs to the console only (logback-spring.xml)
+  profiles: tls,kubernetes
+  # not secret, as environment variables (application.properties)
+  env: {}
+  # Secrets whose keys become environment variables
+  envFromSecrets: []
+  # tls.crt, tls.key, ca.crt: server certificate for "backend"
+  tlsSecret: backend-tls
+  # the same keys: client certificate towards Kafka
+  kafkaTlsSecret: backend-kafka-tls
+  # Memory: requested = limit, so the pod is never the one to give way when the node is short. The JVM
+  # takes 65% of it as heap (Dockerfile). No CPU limit: it would slow the start down and buy nothing.
+  resources:
+    requests: { cpu: 250m, memory: 1536Mi }
+    limits: { memory: 1536Mi }
+
+edge:
+  image: ""
+  imagePullPolicy: IfNotPresent
+  replicas: 1
+  # name:port of the frontend's Service (chart in the frontend's repository)
+  frontend: frontend:8080
+  # Strict-Transport-Security (docker/nginx/templates/hsts.conf.template)
+  hsts: max-age=300
+  # tls.crt, tls.key, ca.crt: server certificate for "edge" and for the host above
+  tlsSecret: edge-tls
+  # ConfigMap whose ca.crt signed that certificate: the Gateway checks it is talking to our nginx
+  caConfigMap: internal-ca
+  resources:
+    requests: { cpu: 20m, memory: 64Mi }
+    limits: { memory: 128Mi }
+
+gateway:
+  className: traefik
+  # Traefik's own ports, not the public ones: 80 and 443 lead there
+  httpPort: 8000
+  httpsPort: 8443

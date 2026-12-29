@@ -38,7 +38,44 @@ One node teaches the method, not high availability: when the PC stops, everythin
 - `deploy/cluster/check.sh`: what everything else takes for granted (edge, encryption, network rules, data after a
   restart). CI runs it on a real cluster (`cluster.yml`).
 
+- `deploy/cluster/traefik.yaml`: Traefik serves the Gateway API. `cluster.ps1 up` applies it every time.
+
 A new k3s minor version: one minor at a time, and only if the node's data matters. Otherwise delete and create.
+
+## The charts
+
+A chart is a set of Kubernetes objects with parameters. Staging and production install the same chart with
+different values, so what was tried is what gets released. Each repository has the chart of what it builds:
+
+| Chart | Objects |
+|---|---|
+| `deploy/chart` (this repository) | `backend`, `edge` (our nginx), the Gateway and its routes |
+| `deploy/chart` (frontend) | `frontend` |
+
+A request goes browser, Traefik, our nginx, then frontend or backend. Every step but nginx to frontend (static, public
+files) is TLS, and each checks the certificate of the next.
+
+| Choice | Why | Not chosen |
+|---|---|---|
+| Gateway API | The cluster's entry points and each environment's routes are separate objects, with separate owners | Ingress: frozen, and everything beyond a path is an annotation of one product |
+| Traefik ends TLS and opens a new one towards nginx | nginx needs the client's address for its limits, and gets it in a header | TLS passthrough: every client would have Traefik's address |
+| nginx stays, as an image with its configuration inside | Limits, headers and access rules are already written, scanned and signed with it. Going back = the previous digest | Rewriting them for Traefik; a ConfigMap, a copy to keep in step |
+| Helm | One package with a version, values per environment, and Flux installs it | Kustomize: patches, no parameters and no version |
+| Namespace per environment, plain names | `backend` and `edge` are the names in the certificates | Names prefixed with the release: a certificate for each |
+
+What a pod may not do, and Kubernetes checks at the door (`restricted` Pod Security Standard, a label on the
+namespace): be root, gain privileges, keep any Linux capability, share something with the node. The charts add a
+read-only disk and no Kubernetes token. nginx binds ports 80 and 443 without being root thanks to a setting that
+holds inside its pod only.
+
+Three probes, three questions: has it started (up to 4 minutes, migrations included), can it take traffic, is it
+stuck. Only the last one restarts, and it does not look at the database: a restart would not repair it.
+
+`deploy/chart/check.sh` installs both charts with throwaway services and certificates, opens the page, signs in and
+reads the session back. CI runs it for a change to the charts, the images or the configuration (`chart.yml`).
+
+Not there yet: databases with a disk, Vault and renewed certificates (phase K2), the administrators' tools behind
+nginx (K5: `/observability` and `/vault` answer an error in the cluster).
 
 ## Memory
 
