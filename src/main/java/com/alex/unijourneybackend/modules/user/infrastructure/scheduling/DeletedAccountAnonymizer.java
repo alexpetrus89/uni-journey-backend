@@ -71,6 +71,7 @@ public class DeletedAccountAnonymizer {
         MapSqlParameterSource params = new MapSqlParameterSource("ids", ids).addValue("domain", ANONYMIZED_DOMAIN);
         jdbc.update("DELETE FROM auth.password_history WHERE credentials IN (:ids)", params);
         jdbc.update("DELETE FROM auth.password_reset_tokens WHERE user_id IN (:ids)", params);
+        jdbc.update("DELETE FROM auth.federated_identities WHERE user_id IN (:ids)", params);
         jdbc.update("DELETE FROM auth.second_factors WHERE account_id IN (:ids)", params);   // recovery codes, passkeys: cascade
         jdbc.update("""
             UPDATE auth.credentials

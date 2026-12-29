@@ -1,6 +1,7 @@
 package com.alex.unijourneybackend.modules.auth.infrastructure.security;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -130,6 +131,7 @@ class AuthorizationRulesTest {
         // any logged-in account, also with no active role
         new Endpoint(HttpMethod.PUT, "/api/v1/auth/active-role", Access.AUTHENTICATED),
         new Endpoint(HttpMethod.POST, "/api/v1/auth/second-factor", Access.AUTHENTICATED),
+        new Endpoint(HttpMethod.PUT, "/api/v1/me/password", Access.AUTHENTICATED),
         new Endpoint(HttpMethod.GET, "/api/v1/me/second-factor", Access.AUTHENTICATED),
         new Endpoint(HttpMethod.POST, "/api/v1/me/second-factor/totp", Access.AUTHENTICATED),
         new Endpoint(HttpMethod.POST, "/api/v1/me/second-factor/totp/confirmation", Access.AUTHENTICATED),
@@ -256,6 +258,17 @@ class AuthorizationRulesTest {
                 mvc.perform(request(endpoint.method(), endpoint.path()).with(user("someone").roles("STUDENT", "PROFESSOR", "ADMIN")))
                     .andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.properties.code").value("CSRF_TOKEN_INVALID"));
+    }
+
+    /** "__Host-" is a promise the browser checks: without Secure and Path=/ it drops the cookie, or its deletion. */
+    @Test
+    void theSignOutDeletesTheCookiesAsTheBrowserWants() throws Exception {
+        List<String> cookies = mvc.perform(request(HttpMethod.POST, "/api/v1/auth/logout").with(user("someone")).with(csrf()))
+            .andExpect(status().isOk()).andReturn().getResponse().getHeaders("Set-Cookie");
+
+        assertThat(cookies).anyMatch(cookie -> cookie.startsWith("__Host-SESSION=;"))
+            .allMatch(cookie -> cookie.startsWith("__Host-"))
+            .allMatch(cookie -> cookie.contains("Path=/;") && cookie.contains("Secure") && !cookie.contains("Domain"));
     }
 
     @Test

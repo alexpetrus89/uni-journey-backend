@@ -13,11 +13,13 @@ import org.springframework.security.config.annotation.web.configurers.HeadersCon
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
-import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.authentication.logout.CookieClearingLogoutHandler;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.firewall.HttpFirewall;
 import org.springframework.security.web.firewall.StrictHttpFirewall;
+
+import jakarta.servlet.http.Cookie;
 
 import com.alex.unijourneybackend.modules.auth.application.policy.SessionPolicy;
 import com.alex.unijourneybackend.modules.auth.infrastructure.security.session.SessionLifetimeFilter;
@@ -40,6 +42,8 @@ public class UniJourneyWebSecurityConfig {
 	private static final String PROFESSOR = "PROFESSOR";
 	private static final String LOGIN_PAGE = "/api/v1/auth/login";
 	private static final String LOGOUT_PAGE = "/api/v1/auth/logout";
+	/** {@code server.servlet.session.cookie.name}. */
+	static final String SESSION_COOKIE = "__Host-SESSION";
 
 	// instance variables
 	private final PathsByRoleMappings paths;
@@ -75,19 +79,10 @@ public class UniJourneyWebSecurityConfig {
     }
 
 
-	/**
-	 * XSRF-TOKEN cookie readable by the SPA. A bean, because the login controller rotates the
-	 * token after signing in.
-	 */
+	/** A bean, because the login controller rotates the token after signing in. */
 	@Bean
-	@SuppressWarnings({"java:S3330"})
 	CsrfTokenRepository csrfTokenRepository() {
-		// HttpOnly=false is intentional: Angular reads XSRF-TOKEN to send it as X-XSRF-TOKEN.
-		CookieCsrfTokenRepository repository =  CookieCsrfTokenRepository.withHttpOnlyFalse();
-		// Secure always, not only when the request looks secure: the cookie never travels over plain HTTP
-		// SameSite=Lax like the session cookie: other sites' requests do not carry it
-		repository.setCookieCustomizer(cookie -> cookie.secure(true).sameSite("Lax"));
-		return repository;
+		return new SpaCsrfTokenRepository();
 	}
 
 
@@ -159,13 +154,13 @@ public class UniJourneyWebSecurityConfig {
 				.logoutUrl(LOGOUT_PAGE)
 				.invalidateHttpSession(true)
 				.clearAuthentication(true)
-				.deleteCookies("JSESSIONID")
+				.addLogoutHandler(new CookieClearingLogoutHandler(expired(SESSION_COOKIE)))
 				.logoutSuccessHandler((req, res, auth) -> res.setStatus(200))
 			)
 
 			// 🛡️ CSRF (cookie-based SPA)
 			.csrf(csrf -> csrf
-				// HttpOnly=false is intentional: Angular SPA needs to read XSRF-TOKEN
+				// HttpOnly=false is intentional: Angular SPA needs to read __Host-XSRF-TOKEN
     			// via JavaScript to inject it as X-XSRF-TOKEN request header (RFC standard).
 				.csrfTokenRepository(csrfTokenRepository)
 				.csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
@@ -187,9 +182,13 @@ public class UniJourneyWebSecurityConfig {
 			.build();
 	}
 
-
+	/** A browser ignores a "__Host-" cookie that is not Secure and for the whole site, also to delete it. */
+	private static Cookie expired(String name) {
+		Cookie cookie = new Cookie(name, null);
+		cookie.setPath("/");
+		cookie.setSecure(true);
+		cookie.setHttpOnly(true);
+		cookie.setMaxAge(0);
+		return cookie;
+	}
 }
-
-
-
-

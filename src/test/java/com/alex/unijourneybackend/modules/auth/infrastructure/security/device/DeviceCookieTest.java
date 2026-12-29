@@ -31,7 +31,7 @@ class DeviceCookieTest {
         assertThat(token.getValue()).hasSize(43);
         assertThat(response.getHeader("Set-Cookie"))
             .startsWith(DeviceCookie.NAME + "=" + token.getValue() + ";")
-            .contains("HttpOnly", "Secure", "SameSite=Lax", "Path=/api/v1/auth", "Max-Age=7776000");
+            .contains("HttpOnly", "Secure", "SameSite=Lax", "Path=/;", "Max-Age=7776000");
     }
 
     @Test

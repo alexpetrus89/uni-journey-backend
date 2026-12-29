@@ -7,7 +7,7 @@
 | One address | 30 failures in 15 minutes: no sign-in from there for 30 minutes | `unijourney.security.login.*`, Redis |
 | One account | 5 failures in a row: password sign-ins pause for 1 minute; each further failure doubles it, up to 1 hour | `SignInPause`, `auth.credentials.locked_until` |
 | One account, 100 in a row | paused until the password is reset or an administrator lifts it | `SignInPause.CEILING` |
-| A device the account already used | not affected by the pause; after 5 failures of its own it is no longer known | cookie `UJ-DEVICE` (90 days), Redis `unijourney:known-device:*` |
+| A device the account already used | not affected by the pause; after 5 failures of its own it is no longer known | cookie `__Host-UJ-DEVICE` (90 days), Redis `unijourney:known-device:*` |
 | Session | ends after 30 minutes without requests, and 12 hours after the sign-in in any case | `server.servlet.session.timeout`, `unijourney.security.session.max-lifetime` |
 
 Attempts made during a pause are refused, right password or not, with the same answer as a wrong
@@ -28,7 +28,22 @@ day, 100 in all) and ends by itself.
    It is worth asking the holder first: if the attempts are not theirs, leaving the pause costs
    them nothing.
 
+## "Google (or GitHub) no longer opens my account"
+
+The first sign-in links the provider's account to ours by the verified address; from then on only the
+provider's own identifier counts (`auth.federated_identities`), because an address can pass to another person. Who
+has a new Google account with the old address is therefore refused, and signs in with the password. Once
+sure of who is asking, delete the link (as the database owner); the next sign-in makes the new one:
+
+```sql
+DELETE FROM auth.federated_identities i USING auth.users u
+WHERE u.id = i.user_id AND i.provider = 'google' AND u.username = 'the address of the account';
+```
+
 ## An account may be in the wrong hands
+
+The holder, still signed in: "My account", "Change the password". It asks for the current one (5 wrong ones close it for 15
+minutes) and ends every session.
 
 "Send a reset link" on the account's page: the password stops working at once, all its sessions end
 and the holder gets a link valid for 24 hours. The administrator never sees nor chooses the

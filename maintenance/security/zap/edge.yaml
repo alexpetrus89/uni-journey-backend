@@ -27,7 +27,7 @@ jobs:
       # Angular must read it to send it back as X-XSRF-TOKEN; it is no credential (the session cookie is HttpOnly).
       - ruleId: 10010
         ruleName: Cookie No HttpOnly Flag
-        parameter: XSRF-TOKEN
+        parameter: __Host-XSRF-TOKEN
         newRisk: Info
 
   # one address for each nginx location that serves the application, with the answer it must give

@@ -1,5 +1,6 @@
 package com.alex.unijourneybackend.modules.auth.infrastructure.security.session;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -17,7 +18,11 @@ import org.springframework.data.redis.core.SetOperations;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.session.Session;
 import org.springframework.session.SessionRepository;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 class RedisAccountSessionRegistryTest {
 
@@ -41,6 +46,7 @@ class RedisAccountSessionRegistryTest {
     void tearDown() {
         if (TransactionSynchronizationManager.isSynchronizationActive())
             TransactionSynchronizationManager.clearSynchronization();
+        RequestContextHolder.resetRequestAttributes();
     }
 
     @Test
@@ -60,6 +66,22 @@ class RedisAccountSessionRegistryTest {
         verify(sessions).deleteById("s1");
         verify(sessions).deleteById("s2");
         verify(redis).delete(KEY);
+    }
+
+    @Test
+    void theSessionOfTheRequestBeingServedEndsHereToo() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        MockHttpSession own = new MockHttpSession();
+        request.setSession(own);
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+
+        when(sets.members(KEY)).thenReturn(Set.of("of another device"));
+        registry.endAllSessions(USERNAME);
+        assertThat(own.isInvalid()).isFalse();
+
+        when(sets.members(KEY)).thenReturn(Set.of(own.getId()));
+        registry.endAllSessions(USERNAME);
+        assertThat(own.isInvalid()).isTrue();
     }
 
     @Test

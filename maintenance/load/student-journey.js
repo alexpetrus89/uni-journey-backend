@@ -119,7 +119,7 @@ function stepNow() {
 const api = () => (scenario.classroom && exec.scenario.name === 'measure' ? THROUGH_NGINX : DIRECT);
 
 function send(method, path, { body = null, name = path, headers = {}, expected = 200 } = {}) {
-  const token = http.cookieJar().cookiesForURL(`${api()}/`)['XSRF-TOKEN'];
+  const token = http.cookieJar().cookiesForURL(`${api()}/`)['__Host-XSRF-TOKEN'];
   const kind = method === 'GET' ? 'read' : 'write';
   const step = stepNow();
   const response = http.request(method, `${api()}/${path}`, body, {

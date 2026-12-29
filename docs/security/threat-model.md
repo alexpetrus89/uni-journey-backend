@@ -5,7 +5,8 @@ Shostack: *what are we working on* (the diagrams below), *what can go wrong* (ST
 *what are we going to do about it* (a control or a risk accepted with a date), *did we do a good job*
 (`ThreatModelTest`, at every build).
 
-The threats are in [threats.yaml](threats.yaml), one entry each. This page draws the flows they belong to.
+The threats are in [threats.yaml](threats.yaml), one entry each. How we stand against a standard: [asvs.yaml](asvs.yaml); the decisions it
+asks to write down: [decisions.md](decisions.md). This page draws the flows they belong to.
 
 ## How to use it
 

@@ -63,14 +63,13 @@ loki.process "containers" {
     }
 
     stage.regex {
-      expression = `^(?P<timestamp>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}) \[(?P<thread>[^\]]+)\] \[(?P<trace_id>[0-9a-f]*)\] (?P<level>\w+)\s+(?P<logger>\S+) - (?P<message>.*)`
+      expression = `^(?P<timestamp>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}(?:Z|[+-]\d{2}:\d{2})?) \[(?P<thread>[^\]]+)\] \[(?P<trace_id>[0-9a-f]*)\] (?P<level>\w+)\s+(?P<logger>\S+) - (?P<message>.*)`
     }
 
     // The line's own time, not the time Alloy read it: see the file block below.
     stage.timestamp {
       source   = "timestamp"
-      format   = "2006-01-02 15:04:05.000"
-      location = "Europe/Rome"
+      format   = "2006-01-02 15:04:05.000Z07:00"
     }
 
     // Only the level is a label: see the file block below.
@@ -109,7 +108,7 @@ loki.process "backend" {
   stage.regex {
     // "<date> [<thread>] [<traceId or empty>] <LEVEL> <logger> - <message>" (logback-spring.xml).
     // The trace id stays in the line (Grafana links it to Tempo), never a label: one value per request.
-    expression = `^(?P<timestamp>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}) \[(?P<thread>[^\]]+)\] \[(?P<trace_id>[0-9a-f]*)\] (?P<level>\w+)\s+(?P<logger>\S+) - (?P<message>.*)`
+    expression = `^(?P<timestamp>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}(?:Z|[+-]\d{2}:\d{2})?) \[(?P<thread>[^\]]+)\] \[(?P<trace_id>[0-9a-f]*)\] (?P<level>\w+)\s+(?P<logger>\S+) - (?P<message>.*)`
   }
 
   // Every line keeps the time it was written, not the time Alloy read it. Without this, a file
@@ -118,11 +117,10 @@ loki.process "backend" {
   // all of them. With the line's own time a copy is either a duplicate (same time, same text:
   // dropped by the ingester) or more than an hour behind the newest line of its stream
   // (max_chunk_age / 2: refused as "too far behind").
-  // logback writes local time without a zone: Europe/Rome, as start.ps1's backend runs.
+  // logback writes the local time with its offset from UTC.
   stage.timestamp {
     source   = "timestamp"
-    format   = "2006-01-02 15:04:05.000"
-    location = "Europe/Rome"
+    format   = "2006-01-02 15:04:05.000Z07:00"
   }
 
   // Only the level is a label. The logger was one too: one stream per Java class and level, i.e.

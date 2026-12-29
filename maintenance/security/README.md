@@ -88,7 +88,7 @@ What the first run found (2026-12-28), all fixed:
 |---|---|
 | a sign-in with a username of 300 characters, or a request with U+0000 in a field, left no audit record | the audit trail could be dodged on purpose (CWE-778) |
 | U+0000 in a field that reaches a query answered 503, broken percent-encoding 500 | false alarms, and work for the database that a caller can cause at will |
-| `XSRF-TOKEN` without `SameSite` | one defence less against requests from other sites |
+| `__Host-XSRF-TOKEN` (then `XSRF-TOKEN`) without `SameSite` | one defence less against requests from other sites |
 | no security headers on `/api/v1/ws`, two of them sent twice under `/api` | a repeated `X-Frame-Options` is not valid |
 
 ZAP reported only the cookie and the WebSocket address as alerts. The first two rows came from the backend's
