@@ -65,6 +65,10 @@ Tests (`src/test/java`):
   writes go on, a client without a certificate or without a rule is refused; the clients are built from `application.properties` + `application-tls.properties`).
 - `architecture/EndpointAccessMappingTest` fails when a controller endpoint is missing from
   `paths-by-role-mappings.json` (security denies unlisted paths).
+- `architecture/ThreatModelTest` checks the threat register `docs/security/threats.yaml` (model and diagrams:
+  `docs/security/threat-model.md`): every flow answers the six STRIDE categories, every proof (test or file) exists, no
+  accepted risk is past its date. Renaming a test named there, or adding a flow, means updating the register. A weakness
+  is fixed first and written there afterwards: the repository is public.
 - `UniJourneyBackendApplicationTests` loads the full context and needs the whole local stack.
 
 ## Architecture
@@ -154,7 +158,9 @@ Delivery is outbox/inbox + Kafka, not direct in-process publishing:
    `infrastructure/websocket/UniJourneyWebSocketConfig`), so it works across backend instances;
    `simple` is the in-memory broker for a single instance. RabbitMQ's user comes from Vault
    (`secret/uni-journey/rabbitmq`, `docker/vault/setup-rabbitmq.ps1`). Running several instances:
-   `docs/runbooks/multiple-instances.md`. RabbitMQ is TLS 1.3 only (no AMQP, no plain-text port):
+   `docs/runbooks/multiple-instances.md`. A live connection does not outlive its HTTP session: `LiveConnectionGuard`
+   compares them every 30 s (`app.websocket.session-check`) and closes with 1008, on which the frontend asks for
+   the notifications again and so finds out it is signed out. RabbitMQ is TLS 1.3 only (no AMQP, no plain-text port):
    STOMP 61614, management 15671 (nginx verifies it), metrics 15691; certificate `rabbitmq` from
    `docker/tls`, key copied for the rabbitmq user on a tmpfs by `docker/rabbitmq/tls-entrypoint.sh`.
    With profile `tls` the relay uses the SSL bundle `rabbitmq` (`app.websocket.relay.ssl-bundle`,
