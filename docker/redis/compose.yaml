@@ -43,7 +43,7 @@ services:
     restart: "no"
 
   redis-1:
-    image: redis:7.4-alpine
+    image: redis:8.12-alpine
     container_name: unijourney-redis-1
     security_opt:
       - no-new-privileges:true
@@ -74,7 +74,7 @@ services:
     restart: unless-stopped
 
   redis-2:
-    image: redis:7.4-alpine
+    image: redis:8.12-alpine
     container_name: unijourney-redis-2
     security_opt:
       - no-new-privileges:true
@@ -107,7 +107,7 @@ services:
     restart: unless-stopped
 
   redis-3:
-    image: redis:7.4-alpine
+    image: redis:8.12-alpine
     container_name: unijourney-redis-3
     security_opt:
       - no-new-privileges:true
@@ -140,7 +140,7 @@ services:
     restart: unless-stopped
 
   sentinel-1:
-    image: redis:7.4-alpine
+    image: redis:8.12-alpine
     container_name: unijourney-sentinel-1
     security_opt:
       - no-new-privileges:true
@@ -177,7 +177,7 @@ services:
     restart: unless-stopped
 
   sentinel-2:
-    image: redis:7.4-alpine
+    image: redis:8.12-alpine
     container_name: unijourney-sentinel-2
     security_opt:
       - no-new-privileges:true
@@ -214,7 +214,7 @@ services:
     restart: unless-stopped
 
   sentinel-3:
-    image: redis:7.4-alpine
+    image: redis:8.12-alpine
     container_name: unijourney-sentinel-3
     security_opt:
       - no-new-privileges:true
