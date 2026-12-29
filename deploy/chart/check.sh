@@ -175,7 +175,8 @@ state=$(sed -n 's/.*[?&]state=\([^&]*\).*/\1/p' <<< "$google")
 [ -n "$state" ] || fail "the sign-in with Google does not start: $google"
 status "https://$host/login/oauth2/code/google?code=invented&state=$state" > /dev/null
 asked() { k -n "$app" logs deployment/egress | grep -q "\"CONNECT oauth2.googleapis.com:443 HTTP/1.1\" 200 "; }
-eventually 20 asked || { k -n "$app" logs deployment/egress --tail=5; fail "the backend does not reach Google through the proxy"; }
+# nginx writes the line when the tunnel closes: the backend keeps it for the next sign-in, until the proxy's 60 seconds
+eventually 90 asked || { k -n "$app" logs deployment/egress --tail=5; fail "the backend does not reach Google through the proxy"; }
 echo "OK: every door that is needed, and no other"
 
 echo "== certificates renewed"
