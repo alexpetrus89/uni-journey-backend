@@ -275,7 +275,8 @@ class KafkaClusterFailoverIntegrationTest {
     @Test
     void theBackendConsumesWithItsOwnGroup() throws Exception {
         producer.send(new ProducerRecord<>(TOPIC, 2, "event-group", "for the listener")).get(30, TimeUnit.SECONDS);
-        Map<String, Object> props = new HashMap<>(backend.getBean(ConsumerFactory.class).getConfigurationProperties());
+        ConsumerFactory<?, ?> consumerFactory = backend.getBean(ConsumerFactory.class);
+        Map<String, Object> props = new HashMap<>(consumerFactory.getConfigurationProperties());
         List<String> values = new ArrayList<>();
         try (KafkaConsumer<String, String> consumer = new KafkaConsumer<>(props, new StringDeserializer(), new StringDeserializer())) {
             consumer.subscribe(List.of(TOPIC));

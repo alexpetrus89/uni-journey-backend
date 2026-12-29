@@ -40,8 +40,8 @@ public class UserPersistenceAdapter implements UserRepositoryPort {
     /**
      * Row-locks the credentials (FOR UPDATE) to read the lock state before the update, so exactly
      * one concurrent request sees the unlocked -> locked transition.
+     * Locks the row: concurrent failures queue here, and each one sees the pause set by the previous.
      */
-    /** Locks the row: concurrent failures queue here, and each one sees the pause set by the previous. */
     private static final String LOCK_CREDENTIALS_SQL = """
         SELECT c.user_id, u.username,
                (SELECT r.role FROM auth.user_roles r WHERE r.user_id = u.id
