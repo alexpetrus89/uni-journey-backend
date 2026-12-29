@@ -5,6 +5,7 @@
 #   .\maintenance\load\load-test.ps1 -Scenario expected     # a normal day, 10 requests/s for 10 minutes
 #   .\maintenance\load\load-test.ps1 -Scenario opening      # the bookings open, 50 requests/s
 #   .\maintenance\load\load-test.ps1 -Scenario capacity     # steps from 50 to 600 requests/s: where does it give in?
+#   .\maintenance\load\load-test.ps1 -Scenario overload     # twice the capacity: does it refuse the excess and go on?
 #   .\maintenance\load\load-test.ps1 -Scenario endurance    # a normal day for an hour: does memory stay level?
 #   .\maintenance\load\load-test.ps1 -Scenario classroom    # 30 students behind one address, through nginx
 #   .\maintenance\load\load-test.ps1 -SkipBuild             # again, with the image of the last run
@@ -18,7 +19,7 @@
 # in target/load/<time>-<scenario>/. How to read them: maintenance/load/README.md
 
 param(
-    [ValidateSet("smoke", "expected", "opening", "capacity", "endurance", "classroom")]
+    [ValidateSet("smoke", "expected", "opening", "capacity", "endurance", "classroom", "overload")]
     [string]$Scenario = "smoke",
     [switch]$SkipBuild,
     # leaves the stack running, to look into a result
@@ -157,7 +158,7 @@ try {
     # Without a clear answer (5xx, timeout, k6 stopped while waiting) the booking may or may not have been saved.
     # Beyond the capacity that happens, and only a booking that nobody asked for or a lost one is a defect.
     $inDoubt = (Get-Count "booking_attempts") - $confirmed - (Get-Count "bookings_denied")
-    $allowed = if ($Scenario -eq "capacity") { $inDoubt } else { 0 }
+    $allowed = if ($Scenario -in "capacity", "overload") { $inDoubt } else { 0 }
     if ($saved -lt $confirmed -or $saved -gt $confirmed + $allowed) { $failed += "bookings: $confirmed confirmed to students, $saved saved, $inDoubt without a clear answer" }
 
     $read = $metrics["http_req_duration{phase:measure,kind:read}"].values
@@ -191,28 +192,37 @@ try {
     }
 
     # Capacity: the figures of each step, and the last one in a row where the objectives hold
-    if ($Scenario -eq "capacity") {
+    if ($Scenario -in "capacity", "overload") {
         $script:journey = Get-Content "$PSScriptRoot/student-journey.js" -Raw
         $setting = { param($Name) [int][regex]::Match($journey, "const $Name = (\d+)").Groups[1].Value }
         $length = & $setting "STEP_SECONDS"; $settling = & $setting "SETTLING_SECONDS"; $end = & $setting "WARM_UP_SECONDS"
         $steps = @($metrics.Keys | ForEach-Object { if ($_ -match '^http_reqs\{step:(\d+)\}$') { [int]$Matches[1] } } | Sort-Object)
-        $capacity = 0; $holds = $true
-        $stepRows = "", "| Requests/s, asked / sent | Reads p95 | Writes p95 | Server errors | 409 | Backend CPU / held back | Postgres CPU / held back | k6 CPU / held back | Connections waiting, peak | Objectives |", "|---|---|---|---|---|---|---|---|---|---|"
+        $capacity = 0; $holds = $true; $served = @{}
+        $stepRows = "", "| Requests/s, asked / sent / served | Reads p95 | Writes p95 | Server errors | 409 | Backend CPU / held back | Postgres CPU / held back | k6 CPU / held back | Connections waiting, peak | Objectives |", "|---|---|---|---|---|---|---|---|---|---|"
         foreach ($step in $steps) {
             $from = $end + $settling; $end += $length
             $sent = $metrics["http_reqs{step:$step}"].values.count / ($length - $settling)
-            $readP95 = $metrics["http_req_duration{step:$step,kind:read}"].values["p(95)"]
-            $writeP95 = $metrics["http_req_duration{step:$step,kind:write}"].values["p(95)"]
+            $readP95 = $metrics["http_req_duration{step:$step,kind:read,expected_response:true}"].values["p(95)"]
+            $writeP95 = $metrics["http_req_duration{step:$step,kind:write,expected_response:true}"].values["p(95)"]
             $errors = $metrics["server_errors{step:$step}"].values.rate
+            $served[$step] = $sent * (1 - $errors)
             $ok = $readP95 -lt 300 -and $writeP95 -lt 1000 -and $errors -lt 0.005 -and $sent -ge 0.9 * $step
             $holds = $holds -and $ok
             if ($holds) { $capacity = $step }
             $cpu = foreach ($service in "backend", "postgres", "k6") { $c = Get-Cpu $service $from $end; if ($c) { "{0:N2} / {1:P0}" -f $c.Cores, $c.HeldBack } else { "n/a" } }
             $waiting = Get-Peak "hikaricp_connections_pending" ($length - $settling) ($started.ToUnixTimeSeconds() + $end)
-            $stepRows += "| $step / {0:N0} | {1:N0} ms | {2:N0} ms | {3:P2} | {4} | {5} | {6} | {7} | {8:N0} | {9} |" -f `
-                $sent, $readP95, $writeP95, $errors, (Get-Count "booking_conflicts{step:$step}"), $cpu[0], $cpu[1], $cpu[2], $waiting, $(if ($ok) { "✅" } else { "❌" })
+            $stepRows += "| $step / {0:N0} / {10:N0} | {1:N0} ms | {2:N0} ms | {3:P2} | {4} | {5} | {6} | {7} | {8:N0} | {9} |" -f `
+                $sent, $readP95, $writeP95, $errors, (Get-Count "booking_conflicts{step:$step}"), $cpu[0], $cpu[1], $cpu[2], $waiting, $(if ($ok) { "✅" } else { "❌" }), $served[$step]
         }
         $rows = @("**Capacity: $capacity requests/s**") + $stepRows + "" + $rows
+        if ($Scenario -eq "overload") {
+            # past the capacity the backend refuses the excess and goes on serving (OverloadFilter)
+            $most = ($served.Values | Measure-Object -Maximum).Maximum
+            $last = $steps[-1]
+            $lastRead = $metrics["http_req_duration{step:$last,kind:read,expected_response:true}"].values["p(95)"]
+            if ($served[$last] -lt 0.8 * $most) { $failed += "at $last requests/s only {0:N0} are served, against {1:N0} below that load" -f $served[$last], $most }
+            if ($lastRead -ge 1000) { $failed += "at $last requests/s the reads served take {0:N0} ms (p95), more than 1 s" -f $lastRead }
+        }
         # the reference load of the plan
         if ($capacity -lt 50) { $failed += "the objectives do not hold at 50 requests/s" }
     }
@@ -234,4 +244,4 @@ if ($failed) {
     Write-Host "🛑 The scenario did not pass. See maintenance/load/README.md"
     exit 1
 }
-Write-Host "✅ Every confirmed booking is in the database$(if ($Scenario -eq "capacity") { ". Capacity: $capacity requests/s" } else { " and the objectives are met" })."
+Write-Host "✅ Every confirmed booking is in the database$(if ($Scenario -eq "capacity") { ". Capacity: $capacity requests/s" } elseif ($Scenario -eq "overload") { " and the backend goes on serving past its capacity" } else { " and the objectives are met" })."

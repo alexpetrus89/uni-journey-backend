@@ -554,7 +554,7 @@
       "id": 8,
       "type": "timeseries",
       "title": "Server errors",
-      "description": "5xx answers of the backend. UNKNOWN = failed before reaching a controller, e.g. Redis down",
+      "description": "5xx answers of the backend. UNKNOWN = ended before reaching a controller: refused for overload (panel below), or Redis down",
       "datasource": {
         "type": "prometheus",
         "uid": "Prometheus"
@@ -636,6 +636,53 @@
             "drawStyle": "bars",
             "fillOpacity": 60,
             "lineWidth": 1
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Requests refused for overload (503)",
+      "description": "Refused at once because too many were in progress (OverloadFilter): the others keep their usual times",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "Prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 38
+      },
+      "targets": [
+        {
+          "expr": "sum by (limit) (increase(unijourney_http_refused_total[$__rate_interval])) > 0",
+          "legendFormat": "{{limit}}",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "normal"
+            }
           }
         },
         "overrides": []

@@ -44,8 +44,9 @@ Users are noticing now. It stops by itself 5 to 30 minutes after the problem doe
    [db-pool](alerts.md#db-pool), [heap](alerts.md#heap))? Start there.
 2. What changed in the last hour? If a release did, going back is quicker than understanding.
 3. By objective:
-   - `correctness`: panel *Server errors* tells which endpoints. `UNKNOWN` means that the request failed
-     before reaching a controller, usually because Redis (sessions) is unreachable. Then Grafana >
+   - `correctness`: panel *Server errors* tells which endpoints. `UNKNOWN` means that the request ended
+     before reaching a controller: refused for [overload](#overload) if the panel *Requests refused for
+     overload* shows it too, otherwise usually because Redis (sessions) is unreachable. Then Grafana >
      Explore > Loki, level `ERROR`: the `traceId` of a line opens the request in Tempo.
    - `latency-read`, `latency-write`: panel *Slowest pages*, then a slow trace in Tempo to see which step
      takes the time (query, Redis, e-mail). Every page slow together = a shared resource: database
@@ -55,6 +56,22 @@ Users are noticing now. It stops by itself 5 to 30 minutes after the problem doe
 
 `availability` sends no alert: on a developer's machine the backend is stopped on purpose, and
 [backend-down](alerts.md#backend-down) covers the rest. In production remove the filter in `grafana-alerting.yml`.
+
+## Overload
+
+The backend works on a limited number of requests at the same time (`app.overload.*`, `OverloadFilter`) and
+answers 503 to the next ones at once, with `Retry-After`. The users who get in keep their usual times; the
+others see "Service temporarily unavailable" or, on a page that only reads, wait a few seconds. Sign-ins have a
+smaller limit of their own (`limit="sign-ins"`), so that a crowd at the door does not slow down who is inside.
+
+1. Who sends the requests? Many addresses at the same moment (the bookings open): it is real demand.
+   A few addresses: nginx's limits for each address (429) should have stopped them, look at its log.
+2. Is the backend slower than usual, with the same traffic? Then the limit is a symptom: every request stays
+   inside longer. Look for the slow resource as for `latency-read`.
+3. Real demand that comes back: more CPU, or a second instance ([multiple instances](multiple-instances.md)).
+   Raising the limits alone (`MAX_CONCURRENT_REQUESTS`, `MAX_CONCURRENT_SIGN_INS`) lengthens the queue for
+   the CPU and the database connections, not the number of requests served: prove a new value with
+   `.\maintenance\load\load-test.ps1 -Scenario overload`.
 
 ## slow-burn
 

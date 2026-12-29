@@ -35,7 +35,7 @@ Use the Maven wrapper, not a system `mvn`, on Windows: `.\mvnw.cmd` (bash: `./mv
   `.\maintenance\security\dynamic-scan.ps1` (OWASP ZAP on a throwaway stack, needs the frontend repo next to this
   one; fails on alerts from Low up, on any 5xx, and when a GET of a student/professor has no example value). GitHub Actions are
   referenced by commit SHA only (checked by zizmor)
-- Load tests (Docker only): `.\maintenance\load\load-test.ps1 [-Scenario smoke|expected|opening|capacity|endurance|classroom]`: k6 on a throwaway stack that
+- Load tests (Docker only): `.\maintenance\load\load-test.ps1 [-Scenario smoke|expected|opening|capacity|overload|endurance|classroom]`: k6 on a throwaway stack that
   extends the ZAP one, with 5,000 students (`students.sql`); fails on a missed objective or when the bookings saved are not the
   ones confirmed. Scenarios and how to read the result: `maintenance/load/README.md`; CI `load-test.yml`. A schema change to the
   tables of students, appeals or exams may need `students.sql` updated. The thresholds repeat `docker/observability/rules/slo.yml`
@@ -340,6 +340,10 @@ degree courses on the Politecnico di Bari 2025/26 plans (one curriculum each).
   `kafka` in `application-tls.properties` (`KAFKA_SECURITY_PROTOCOL=PLAINTEXT` only without TLS, e.g.
   the frontend e2e job). CLI tools in the containers need `--command-config /etc/kafka/client-ssl.properties`.
   Runbook: `docs/runbooks/kafka-ha.md`.
+- Overload: virtual threads are no limit, so `OverloadFilter` (`infrastructure/web/filter`) caps the requests in progress
+  (`app.overload.max-concurrent-requests`, and a smaller `max-concurrent-sign-ins` because BCrypt is slow) and answers 503 with
+  `Retry-After` at once to the others, before session and database. Not on the actuator's port. New values are proved with the load
+  test `overload`; runbook `docs/runbooks/error-budget.md#overload`.
 - Caching: Redis `CacheManager` in `infrastructure/cache/redis`; cache read models (records),
   not domain objects or web DTOs.
 - Secrets (DB, mail, OAuth2, Redis, etc.) are sourced from HashiCorp Vault
