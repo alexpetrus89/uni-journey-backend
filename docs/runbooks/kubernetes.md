@@ -111,7 +111,7 @@ kubectl -n staging logs deployment/backend -f
 1. The workflow `staging.yml` runs the tests on the merged code, builds the images, scans, publishes and signs them.
 2. It adds a commit to the branch `staging`: the folder `deploy/` of the merge and `images.yaml`, with the images' digests.
 3. Flux looks at that branch every minute and installs what it finds. New pods start, and the old ones stop when the
-   new ones are ready.
+   new ones are ready: nobody notices, on conditions that [Releasing while people work](release.md) explains.
 
 **GitOps** is the control loop of Kubernetes extended to Git. Four rules ([OpenGitOps](https://opengitops.dev/)): the
 desired state is declared, versioned, pulled, and reconciled forever. Pulled is the one that changes security: if the

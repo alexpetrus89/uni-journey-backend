@@ -68,6 +68,9 @@ spec:
       labels: {{- include "uj.labels" $labels | nindent 8 }}
     spec:
       serviceAccountName: backend
+      # 5 seconds of preStop, up to 30 for the requests in progress (Spring's graceful shutdown), then Kafka, the pools
+      # and the database user handed back to Vault
+      terminationGracePeriodSeconds: 60
       # no variables for every Service. Nor a token for Kubernetes: the only one in the pod is good for Vault alone
       enableServiceLinks: false
       securityContext: {{- include "uj.podSecurity" (dict "user" 100 "group" 101) | nindent 8 }}
@@ -115,6 +118,9 @@ spec:
             {{- range $name, $value := .Values.backend.env }}
             - { name: {{ $name }}, value: {{ $value | quote }} }
             {{- end }}
+          # Kubernetes says "stop" to the pod and "do not send it anything any more" to the rest of the cluster at the same
+          # moment: without a pause some requests would find the door closed
+          lifecycle: { preStop: { sleep: { seconds: 5 } } }
           resources: {{- toYaml .Values.backend.resources | nindent 12 }}
           # The kubelet does not check the certificate: it calls the pod by address, on its own node.
           # Starting: up to 4 minutes, migrations included; the other two wait for it.

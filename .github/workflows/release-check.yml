@@ -1,0 +1,76 @@
+name: Release check
+
+# The change of version, seen by who is using the application: from the version now in staging to the one in this
+# change and back, under a steady traffic (deploy/release/check.sh). What a database, a session or an event holds
+# outlives the version that wrote it, so any change of the code can matter.
+on:
+  pull_request:
+    paths:
+      - 'src/main/**'
+      - 'pom.xml'
+      - 'Dockerfile'
+      - 'deploy/chart/**'
+      - 'deploy/release/**'
+      - 'docker/nginx/**'
+      - 'maintenance/load/students.sql'
+      - '.github/workflows/release-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  release:
+    name: Release under load
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          persist-credentials: false
+          path: backend
+
+      # the branch with the same name, for a change that spans both repositories, or the working branch
+      - name: Get the frontend
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          remote=https://github.com/alexpetrus89/uni-journey-frontend
+          git ls-remote --exit-code --heads "$remote" "$BRANCH" > /dev/null || BRANCH=uni-journey-frontend-v2
+          echo "frontend: $BRANCH"
+          git clone --quiet --depth 1 --branch "$BRANCH" "$remote" frontend
+
+      - name: Images
+        run: |
+          docker build --quiet --tag uj-backend:check backend & backend=$!
+          docker build --quiet --tag uj-frontend:check frontend & frontend=$!
+          docker build --quiet --tag uj-edge:check backend/docker/nginx
+          # one at a time: "wait" with two would report only the last failure
+          wait $backend
+          wait $frontend
+
+      - name: Cluster
+        shell: pwsh
+        run: ./backend/deploy/cluster/cluster.ps1 up
+
+      - name: Bring the images into the cluster
+        run: backend/deploy/cluster/bin/k3d-* image import --cluster unijourney uj-backend:check uj-frontend:check uj-edge:check
+
+      # public images, by digest, as staging.yml wrote them
+      - name: The version now in staging
+        run: |
+          git clone --quiet --depth 1 --branch staging https://github.com/alexpetrus89/uni-journey-backend staging
+          sed -n 's/^  image: \(ghcr.io\/alexpetrus89\/uni-journey-backend@sha256:[0-9a-f]\{64\}\)$/PREVIOUS_BACKEND_IMAGE=\1/p
+                  s/^  image: \(ghcr.io\/alexpetrus89\/uni-journey-nginx@sha256:[0-9a-f]\{64\}\)$/PREVIOUS_EDGE_IMAGE=\1/p' \
+              staging/images.yaml | tee -a "$GITHUB_ENV"
+
+      - name: Release and back, under load
+        env:
+          BACKEND_IMAGE: uj-backend:check
+          EDGE_IMAGE: uj-edge:check
+          FRONTEND_IMAGE: uj-frontend:check
+        run: backend/deploy/release/check.sh frontend
