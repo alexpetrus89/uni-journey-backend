@@ -71,6 +71,7 @@ After every restart of the Vault container, unseal it again (`start.ps1` tells y
 
 ## Documentation
 
+- [Architecture](docs/architecture.md): who uses UniJourney, what it is made of, what it talks to
 - [Releasing](docs/RELEASING.md): tag `vX.Y.Z`, then the pipeline builds, scans and publishes the image
 - [Alerts runbook](docs/runbooks/alerts.md): what each Grafana alert means and what to check
 - [A security check reports something](docs/runbooks/security-finding.md): leaked secret, defect, vulnerability, bad image
