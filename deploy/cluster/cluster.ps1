@@ -87,6 +87,18 @@ function Wait-Cluster {
     }
 }
 
+# Traefik as we want it (traefik.yaml). At every "up": a cluster made before a change gets it too
+function Set-Edge {
+    Get-Content "$PSScriptRoot/traefik.yaml" -Raw | docker exec -i $node kubectl apply -f - | Out-Null
+    if ($LASTEXITCODE -ne 0) { Stop-WithMessage "Traefik's settings were refused (deploy/cluster/traefik.yaml)." }
+    # k3s restarts Traefik with them: ready when Traefik has taken charge of its class
+    foreach ($i in 1..60) {
+        if ((Invoke-Kubectl get gatewayclass traefik -o "jsonpath={.status.conditions[?(@.type=='Accepted')].status}" 2>$null) -eq "True") { return }
+        Start-Sleep -Seconds 2
+    }
+    Stop-WithMessage "Traefik does not serve the Gateway API after 2 minutes: kubectl logs -n kube-system deployment/traefik"
+}
+
 function Show-Status {
     $docker = Get-DockerInfo
     if ($IsWindows) {
@@ -126,6 +138,7 @@ switch ($Action) {
         if ($LASTEXITCODE -ne 0) { Stop-WithMessage "k3d failed (exit code $LASTEXITCODE)." }
         Write-Host "⏳ Waiting for the services of the cluster (up to 5 minutes the first time, they are downloaded) ..."
         Wait-Cluster
+        Set-Edge
         Write-Host "✅ The cluster is ready."
         Show-Status
     }

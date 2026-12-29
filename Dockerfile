@@ -27,7 +27,8 @@ FROM eclipse-temurin:25-jre-alpine@sha256:69c2a26e9894016e274c880fa542956d005b37
 
 # No `apk upgrade`: it made two builds of the same commit differ. OS fixes arrive with the base
 # image's new digest (Dependabot), and the Trivy gate in CI stops an image with known CRITICALs.
-RUN addgroup -S unijourney && adduser -S -G unijourney unijourney
+# Fixed numbers: Kubernetes checks "not root" on the number (deploy/chart/values.yaml repeats it).
+RUN addgroup -S -g 101 unijourney && adduser -S -u 100 -G unijourney unijourney
 WORKDIR /app
 
 # Layers from least to most frequently changing, for better image layer reuse. Without --launcher
