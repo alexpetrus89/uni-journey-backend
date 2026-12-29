@@ -3,6 +3,7 @@
 # the databases (../data), the charts of the backend and of the frontend. Then checks that
 #   - the application answers a browser: Gateway -> nginx -> frontend and backend -> database;
 #   - no password is in the cluster outside Vault;
+#   - each pod reaches the ones it needs and no others, and the internet only through the proxy and its list;
 #   - a renewed certificate comes into use by itself;
 #   - RESTART=1: data and sessions outlive a restart of the whole cluster, and one key is enough to come back.
 #
@@ -110,7 +111,7 @@ traefik=$(k -n kube-system get pod -l app.kubernetes.io/name=traefik -o jsonpath
 log=$(k -n "$app" logs deployment/edge)
 grep -q '"POST /api/v1/auth/login ' <<< "$log" || fail "nginx did not log the sign-in"
 if grep -q "^$traefik " <<< "$log"; then fail "nginx takes Traefik for the client"; fi
-for workload in deployment/frontend deployment/edge deployment/backend statefulset/postgres statefulset/redis statefulset/kafka statefulset/rabbitmq; do
+for workload in deployment/frontend deployment/edge deployment/egress deployment/backend statefulset/postgres statefulset/redis statefulset/kafka statefulset/rabbitmq; do
     if k -n "$app" exec "$workload" -- touch /etc/probe 2> /dev/null; then fail "$workload can write on its disk"; fi
 done
 echo "OK: client's address, read-only disks"
@@ -137,6 +138,47 @@ for secret in postgres/password redis/users.acl; do
 done
 echo "OK: passwords are in Vault only"
 
+echo "== the network"
+# from the pods an intruder would be in, with the tools that are there
+knock() { k -n "$app" exec "deployment/$1" -- nc -z -w 3 "$2" "$3" > /dev/null 2>&1; }
+while read -r from to port; do
+    knock "$from" "$to" "$port" || fail "$from does not reach $to:$port"
+done <<< "edge backend 8081
+edge frontend 8080
+backend postgres 5432
+backend egress 3128"
+api=$(k get endpointslices -l kubernetes.io/service-name=kubernetes -o jsonpath='{.items[0].endpoints[0].addresses[0]}')
+while read -r from to port; do
+    if knock "$from" "$to" "$port"; then fail "$from reaches $to:$port"; fi
+done <<< "frontend backend 8081
+frontend postgres 5432
+frontend egress 3128
+edge postgres 5432
+edge backend 8082
+edge egress 3128
+edge vault.$platform 8200
+backend edge 443
+backend rabbitmq 15671
+backend $api 6443
+backend traefik.kube-system 80
+backend 1.1.1.1 443
+egress backend 8081
+egress postgres 5432
+egress $api 6443"
+tunnel() { k -n "$app" exec deployment/backend -- sh -c "printf 'CONNECT $1 HTTP/1.1\r\nHost: $1\r\n\r\n' | nc -w 6 egress 3128 | head -1" 2> /dev/null | tr -d '\r'; }
+[[ $(tunnel evil.example:443) == *" 403 "* ]] || fail "the proxy lets out to any name"
+[[ $(tunnel github.com:22) == *" 403 "* ]] || fail "the proxy lets out to any port"
+[[ $(tunnel postgres:5432) == *" 403 "* ]] || fail "the proxy leads back inside"
+# a sign-in with Google that comes back with an invented code: the backend asks Google about it, through the proxy
+google=$(browse -o /dev/null -w '%{redirect_url}' "https://$host/oauth2/authorization/google")
+state=$(sed -n 's/.*[?&]state=\([^&]*\).*/\1/p' <<< "$google")
+[ -n "$state" ] || fail "the sign-in with Google does not start: $google"
+status "https://$host/login/oauth2/code/google?code=invented&state=$state" > /dev/null
+asked() { k -n "$app" logs deployment/egress | grep -q "\"CONNECT oauth2.googleapis.com:443 HTTP/1.1\" 200 "; }
+# nginx writes the line when the tunnel closes: the backend keeps it for the next sign-in, until the proxy's 60 seconds
+eventually 90 asked || { k -n "$app" logs deployment/egress --tail=5; fail "the backend does not reach Google through the proxy"; }
+echo "OK: every door that is needed, and no other"
+
 echo "== certificates renewed"
 edge_serial() { echo | openssl s_client -connect 127.0.0.1:443 -servername "$host" 2> /dev/null | openssl x509 -noout -serial; }
 in_secret() { k -n "$1" get secret "$2" -o jsonpath='{.data.tls\.crt}' | base64 -d | openssl x509 -noout -serial; }
@@ -158,13 +200,23 @@ for name in "${!before[@]}"; do
     eventually 60 renewed "$namespace" "${name%-tls}-tls" "${before[$name]}" || fail "cert-manager did not renew $name"
 done
 # in use, not only written: asked to the service itself
-in_use() { [ "$(k -n "$app" exec rabbitmq-0 -c rabbitmq -- sh -c "echo | openssl s_client $3 -connect $1 -servername ${1%%[.:]*} 2> /dev/null | openssl x509 -noout -serial" 2> /dev/null)" = "$(in_secret "$2" "${1%%[.:]*}-tls")" ]; }
+# from outside the cluster's network, where no rule applies: the pods themselves may not all talk to each other
+in_use() { # service:port, namespace, options of s_client
+    local name=${1%%:*} serial forward
+    # shellcheck disable=SC2086
+    # not through k(): the process to stop would be a shell around it
+    kubectl --context "$context" -n "$2" port-forward "service/$name" "15999:${1##*:}" > "$work/forward" 2>&1 & forward=$!
+    eventually 10 grep -q Forwarding "$work/forward" || true
+    serial=$(echo | timeout 5 openssl s_client $3 -connect 127.0.0.1:15999 -servername "$name" 2> /dev/null | openssl x509 -noout -serial 2> /dev/null || true)
+    kill "$forward" 2> /dev/null; wait "$forward" 2> /dev/null || true
+    [ -n "$serial" ] && [ "$serial" = "$(in_secret "$2" "$name-tls")" ]
+}
 at_the_gateway() { [ "$(edge_serial)" = "$(in_secret "$app" gateway-tls)" ]; }
 eventually 180 in_use postgres:5432 "$app" "-starttls postgres" || fail "PostgreSQL still shows the old certificate"
 for service in redis:6379 kafka:9092 rabbitmq:61614 backend:8081 edge:443; do
     eventually 180 in_use "$service" "$app" "" || fail "$service still shows the old certificate"
 done
-eventually 180 in_use "vault.$platform:8200" "$platform" "" || fail "Vault still shows the old certificate"
+eventually 180 in_use vault:8200 "$platform" "" || fail "Vault still shows the old certificate"
 eventually 60 at_the_gateway || fail "the Gateway still shows the old certificate"
 [ "$(k -n "$platform" get pod vault-0 -o jsonpath='{.status.containerStatuses[*].restartCount}')" = "$vault_before" ] || fail "Vault was restarted: it would be sealed"
 eventually 240 ready || fail "not everything came back after the renewal"

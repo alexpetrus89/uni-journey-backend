@@ -1,0 +1,33 @@
+# Vault answers the pods that have an identity in it, in any environment, and nobody else in the cluster. It calls
+# Kubernetes to check their tokens, and the environments' databases to create users. It never needs the internet.
+# Theory: deploy/data/templates/network.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: nothing-by-default }
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: vault }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: vault } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector: {}
+          podSelector:
+            matchExpressions: [{ key: app.kubernetes.io/name, operator: In, values: [backend, postgres, redis, rabbitmq] }]
+      ports: [{ port: 8200 }]
+  egress:
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+          podSelector: { matchLabels: { k8s-app: kube-dns } }
+      ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]
+    # Kubernetes' API is not a pod: only its port can be named here
+    - ports: [{ port: 6443 }]
+    - to:
+        - namespaceSelector: {}
+          podSelector: { matchLabels: { app.kubernetes.io/name: postgres } }
+      ports: [{ port: 5432 }]

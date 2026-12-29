@@ -115,6 +115,10 @@ spec:
             - { name: VAULT_KV, value: {{ printf "kv-%s" .Release.Namespace }} }
             # nginx's address is one of these: the client's is the one it passes on
             - { name: SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES, value: {{ .Values.podCidrRegex | quote }} }
+            # HTTPS towards the internet goes through the proxy (egress.yaml), inside it does not. The JVM's own setting:
+            # whatever library makes the call, it obeys. E-mails have a setting of their own
+            - name: JDK_JAVA_OPTIONS
+              value: {{ printf "-Dhttps.proxyHost=egress -Dhttps.proxyPort=3128 -Dhttp.nonProxyHosts=localhost|127.*|%s" (urlParse .Values.vault.address).hostname | quote }}
             {{- range $name, $value := .Values.backend.env }}
             - { name: {{ $name }}, value: {{ $value | quote }} }
             {{- end }}
