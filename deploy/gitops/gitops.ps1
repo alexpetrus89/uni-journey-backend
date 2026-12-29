@@ -49,7 +49,7 @@ switch ($Action) {
         Write-Host "✅ Flux follows Git. What it is doing: .\deploy\gitops\gitops.ps1 status"
     }
     "status" {
-        Invoke-Kubectl get gitrepositories,kustomizations -n flux-system
+        Invoke-Kubectl get "gitrepositories,kustomizations" -n flux-system
         if ($LASTEXITCODE -ne 0) { Stop-WithMessage "No Flux in this cluster: .\deploy\gitops\gitops.ps1 up" }
         ""
         Invoke-Kubectl get helmreleases -A
