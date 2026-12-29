@@ -236,7 +236,7 @@ Windows gets half of the PC's memory unless `%USERPROFILE%\.wslconfig` says othe
 | "Docker uses cgroup v1" | Kubernetes refuses it since 1.35. `wsl --update`, then restart Docker Desktop |
 | Port 80 or 443 already in use | Another program has it: `Get-NetTCPConnection -LocalPort 80,443 -State Listen` |
 | "is not ready after 5 minutes" | The script lists pods and warnings. The first start downloads about 400 MB: on a slow line, run `up` again |
-| Pods at `ImagePullBackOff` in staging | The package is private: on GitHub, *Package settings > Change visibility* (once for each of the three) |
+| Pods at `ImagePullBackOff` in staging | The image cannot be downloaded: `kubectl -n staging describe pod <pod>` says why. If access is denied, the package is private: on GitHub, *Package settings > Change visibility* |
 | A merge does not arrive | `gitops.ps1 status`. If the commit there is old, look at the workflow `Staging` on GitHub; if it is the right one, `kubectl -n staging describe helmrelease backend` |
 | Google or GitHub refuse to sign in from staging | Their consoles must know the address `https://staging.unijourney.localhost/login/oauth2/code/google` (or `github`). Google accepts public names and `localhost` only |
 | Pods at `Init:0/1` | Vault is sealed: `vault.ps1 status`, then `unseal`. Otherwise `kubectl logs <pod> -c secrets` |
