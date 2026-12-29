@@ -1,0 +1,32 @@
+# The local Kubernetes cluster: one k3s node inside one Docker container, made by k3d.
+# Used by cluster.ps1; the reasons are in docs/runbooks/kubernetes.md.
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: unijourney
+servers: 1
+# The Kubernetes version is ours, not k3d's default. Dependabot does not read this file: update it by hand.
+image: rancher/k3s:v1.37.4-k3s1@sha256:df13d70f3ae9f8b4fc60516ef6c78d6f7da7367e41016611ed9a7f2e9b804f9a
+kubeAPI:
+  hostIP: 127.0.0.1
+  hostPort: "6550"
+# On this machine only, like every port of the Compose stack (nginx has the same two: one stack at a time)
+ports:
+  - port: 127.0.0.1:80:80
+    nodeFilters: [server:0:direct]
+  - port: 127.0.0.1:443:443
+    nodeFilters: [server:0:direct]
+options:
+  k3d:
+    wait: true
+    timeout: 180s
+    # one node has nothing to balance: one container less
+    disableLoadbalancer: true
+  k3s:
+    extraArgs:
+      # Secrets are encrypted in the cluster's database, not only base64
+      - arg: --secrets-encryption
+        nodeFilters: [server:0]
+  kubeconfig:
+    updateDefaultKubeconfig: true
+    switchCurrentContext: true

@@ -1,0 +1,35 @@
+# The authority of this namespace: its key is born in the cluster and never leaves it. It signs Vault's
+# certificate and nothing else. Each environment has another one (deploy/data): what one signs, the others refuse.
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata: { name: self-signed }
+spec: { selfSigned: {} }
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: { name: internal-ca }
+spec:
+  secretName: internal-ca
+  isCA: true
+  commonName: UniJourney {{ .Release.Namespace }} CA
+  duration: 87600h
+  privateKey: { algorithm: ECDSA, size: 256, rotationPolicy: Never }
+  usages: [cert sign, crl sign]
+  issuerRef: { name: self-signed }
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata: { name: internal }
+spec: { ca: { secretName: internal-ca } }
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: { name: vault }
+spec:
+  secretName: vault-tls
+  commonName: vault
+  dnsNames: [vault, vault.{{ .Release.Namespace }}, vault.{{ .Release.Namespace }}.svc, localhost]
+  duration: {{ .Values.certificates.duration }}
+  privateKey: { algorithm: ECDSA, size: 256, rotationPolicy: Always }
+  usages: [digital signature, server auth]
+  issuerRef: { name: internal }

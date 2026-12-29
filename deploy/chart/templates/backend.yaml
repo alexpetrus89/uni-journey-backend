@@ -1,0 +1,168 @@
+{{- $labels := dict "name" "backend" "root" . }}
+# Who the backend is, for Vault: it shows a token of this account and gets its secrets (deploy/platform/vault.ps1)
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: backend
+  labels: {{- include "uj.labels" $labels | nindent 4 }}
+automountServiceAccountToken: false
+---
+# Only to wait, see the init container below. It asks for a database user, because that takes Vault and PostgreSQL
+# both: nobody uses it, and Vault drops it within ten minutes
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backend-vault
+  labels: {{- include "uj.labels" $labels | nindent 4 }}
+data:
+  agent.hcl: |
+    vault {
+      address = {{ .Values.vault.address | quote }}
+      ca_cert = "/run/tls/vault-ca.crt"
+    }
+    auto_auth {
+      method "kubernetes" {
+        max_backoff = "15s"
+        config = {
+          role       = "{{ .Release.Namespace }}-backend"
+          token_path = "/run/vault/token"
+        }
+      }
+    }
+    exit_after_auth = true
+    template_config { exit_on_retry_failure = true }
+    template {
+      contents    = "{{ printf `{{ with secret "database-%s/creds/uni-journey-backend" }}ready{{ end }}` .Release.Namespace | replace "\"" "\\\"" }}"
+      destination = "/tmp/vault-ready"
+    }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  labels: {{- include "uj.labels" $labels | nindent 4 }}
+spec:
+  selector: { app.kubernetes.io/name: backend }
+  ports:
+    - { name: https, port: 8081, targetPort: https }
+    - { name: management, port: 8082, targetPort: management }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  labels: {{- include "uj.labels" $labels | nindent 4 }}
+  # A renewed certificate = new pods, one at a time. The server's own would be read again without a restart, the
+  # one towards Kafka would not
+  annotations:
+    secret.reloader.stakater.com/reload: {{ .Values.backend.tlsSecret }},{{ .Values.backend.kafkaTlsSecret }}
+spec:
+  replicas: {{ .Values.backend.replicas }}
+  revisionHistoryLimit: 3
+  # the new one must be ready before the old one stops
+  strategy: { rollingUpdate: { maxUnavailable: 0, maxSurge: 1 } }
+  selector:
+    matchLabels: { app.kubernetes.io/name: backend }
+  template:
+    metadata:
+      labels: {{- include "uj.labels" $labels | nindent 8 }}
+    spec:
+      serviceAccountName: backend
+      # no variables for every Service. Nor a token for Kubernetes: the only one in the pod is good for Vault alone
+      enableServiceLinks: false
+      securityContext: {{- include "uj.podSecurity" (dict "user" 100 "group" 101) | nindent 8 }}
+      # Waits for Vault and PostgreSQL. After a restart Vault is sealed until a person opens it. Without this the backend would
+      # crash, and Kubernetes would try again less and less often
+      initContainers:
+        - name: wait-for-vault
+          image: {{ .Values.vault.image }}
+          command: [vault, agent, -config=/vault/config/agent.hcl]
+          env: [{ name: HOME, value: /tmp }]
+          securityContext: {{- include "uj.containerSecurity" . | nindent 12 }}
+          resources: { requests: { cpu: 10m, memory: 64Mi }, limits: { memory: 64Mi } }
+          volumeMounts:
+            - { name: vault-config, mountPath: /vault/config }
+            - { name: vault-token, mountPath: /run/vault }
+            - { name: tls, mountPath: /run/tls, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+      containers:
+        - name: backend
+          image: {{ required "backend.image is missing: repository@sha256:..." .Values.backend.image | quote }}
+          imagePullPolicy: {{ .Values.backend.imagePullPolicy }}
+          securityContext: {{- include "uj.containerSecurity" . | nindent 12 }}
+          ports:
+            - { name: https, containerPort: 8081 }
+            - { name: management, containerPort: 8082 }
+          env:
+            - { name: SPRING_PROFILES_ACTIVE, value: {{ .Values.backend.profiles | quote }} }
+            - { name: TLS_DIR, value: /run/tls }
+            - { name: APP_FRONTEND_BASE_URL, value: {{ printf "https://%s" (required "host is missing" .Values.host) | quote }} }
+            - { name: APP_FRONTEND_ALLOWED_ORIGINS, value: {{ printf "https://%s" .Values.host | quote }} }
+            - { name: PASSKEY_RELYING_PARTY_ID, value: {{ .Values.host | quote }} }
+            # Vault, with this pod's identity instead of a password. Here and not in a properties file: see
+            # application-kubernetes.properties
+            - { name: SPRING_CLOUD_VAULT_URI, value: {{ .Values.vault.address | quote }} }
+            - { name: SPRING_CLOUD_VAULT_AUTHENTICATION, value: KUBERNETES }
+            - { name: SPRING_CLOUD_VAULT_KUBERNETES_ROLE, value: {{ printf "%s-backend" .Release.Namespace }} }
+            - { name: SPRING_CLOUD_VAULT_KUBERNETES_SERVICEACCOUNTTOKENFILE, value: /run/vault/token }
+            - { name: SPRING_CLOUD_VAULT_SSL_TRUSTSTORE, value: "file:/run/tls/vault-ca.crt" }
+            # the client certificate is for the Compose stack's proxy
+            - { name: SPRING_CLOUD_VAULT_SSL_KEYSTORE, value: "" }
+            - { name: SPRING_CLOUD_VAULT_DATABASE_BACKEND, value: {{ printf "database-%s" .Release.Namespace }} }
+            - { name: VAULT_KV, value: {{ printf "kv-%s" .Release.Namespace }} }
+            # nginx's address is one of these: the client's is the one it passes on
+            - { name: SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES, value: {{ .Values.podCidrRegex | quote }} }
+            {{- range $name, $value := .Values.backend.env }}
+            - { name: {{ $name }}, value: {{ $value | quote }} }
+            {{- end }}
+          resources: {{- toYaml .Values.backend.resources | nindent 12 }}
+          # The kubelet does not check the certificate: it calls the pod by address, on its own node.
+          # Starting: up to 4 minutes, migrations included; the other two wait for it.
+          startupProbe:
+            httpGet: { scheme: HTTPS, path: /actuator/health/liveness, port: management }
+            periodSeconds: 3
+            failureThreshold: 80
+          # not ready = no traffic
+          readinessProbe:
+            httpGet: { scheme: HTTPS, path: /actuator/health/readiness, port: management }
+            periodSeconds: 5
+            timeoutSeconds: 3
+          # stuck = restarted. It never looks at the database: a restart would not bring that back.
+          livenessProbe:
+            httpGet: { scheme: HTTPS, path: /actuator/health/liveness, port: management }
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 6
+          volumeMounts:
+            - { name: tls, mountPath: /run/tls, readOnly: true }
+            - { name: vault-token, mountPath: /run/vault, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: vault-config, configMap: { name: backend-vault } }
+        # Kubernetes renews it before it ends
+        - name: vault-token
+          projected:
+            defaultMode: 0440
+            sources: [{ serviceAccountToken: { audience: vault, expirationSeconds: 600, path: token } }]
+        - name: tmp
+          emptyDir: { sizeLimit: 256Mi }
+        # the file names of docker/tls, from the key names every Kubernetes tool uses
+        - name: tls
+          projected:
+            defaultMode: 0440
+            sources:
+              - secret:
+                  name: {{ .Values.backend.tlsSecret }}
+                  items:
+                    - { key: tls.crt, path: backend.crt }
+                    - { key: tls.key, path: backend.key }
+                    - { key: ca.crt, path: ca.crt }
+              - secret:
+                  name: {{ .Values.backend.kafkaTlsSecret }}
+                  items:
+                    - { key: tls.crt, path: kafka-backend.crt }
+                    - { key: tls.key, path: kafka-backend.key }
+              # written by vault.ps1
+              - configMap:
+                  name: vault-ca
+                  items: [{ key: ca.crt, path: vault-ca.crt }]

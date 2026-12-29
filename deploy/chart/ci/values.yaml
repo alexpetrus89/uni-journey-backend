@@ -1,0 +1,14 @@
+# check.sh only: the dev seed, local images
+host: unijourney.localhost
+vault:
+  address: https://vault.chart-check-platform:8200
+backend:
+  profiles: dev,tls,kubernetes
+  imagePullPolicy: Never
+  env:
+    # no mail server: e-mails fail fast and are retried
+    MANAGEMENT_HEALTH_MAIL_ENABLED: "false"
+edge:
+  imagePullPolicy: Never
+gateway:
+  issuer: browser
