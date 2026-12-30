@@ -1,8 +1,9 @@
-"""Git over HTTP for check.sh: serves the bare repositories of a folder, reading and writing, to whoever asks.
+"""Git over HTTPS for check.sh: serves the bare repositories of a folder, reading and writing, to whoever asks.
 
-python3 git-server.py <folder> <port>      never outside a test
+python3 git-server.py <folder> <port> <certificate> <key>      never outside a test
 """
 import os
+import ssl
 import subprocess
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -36,7 +37,7 @@ class Handler(BaseHTTPRequestHandler):
         }
         answer = subprocess.run(["git", "http-backend"], input=body, env=environment, stdout=subprocess.PIPE, check=True).stdout
         head, _, content = answer.partition(b"\r\n\r\n")
-        headers = dict(line.split(": ", 1) for line in head.decode().split("\r\n"))
+        headers = {name: value for name, _, value in (line.partition(": ") for line in head.decode().split("\r\n"))}
         self.send_response(int(headers.pop("Status", "200").split()[0]))
         for name, value in headers.items():
             self.send_header(name, value)
@@ -47,7 +48,13 @@ class Handler(BaseHTTPRequestHandler):
     do_GET = do_POST = handle_git
 
     def log_message(self, *_):
+        # Empty on purpose: the default writes a line per request, which would bury the output of check.sh
         pass
 
 
-ThreadingHTTPServer(("0.0.0.0", int(sys.argv[2])), Handler).serve_forever()
+tls = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
+tls.load_cert_chain(sys.argv[3], sys.argv[4])
+server = ThreadingHTTPServer(("0.0.0.0", int(sys.argv[2])), Handler)
+# The handshake waits for the first read, in the thread of its connection: a silent client would stop the others here
+server.socket = tls.wrap_socket(server.socket, server_side=True, do_handshake_on_connect=False)
+server.serve_forever()
