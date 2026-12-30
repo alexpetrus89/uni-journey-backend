@@ -11,7 +11,7 @@ import { Counter, Trend } from 'k6/metrics';
 const HOST = __ENV.HOST;
 const SECONDS = Number(__ENV.SECONDS);
 const API = `https://${HOST}/api/v1`;
-const PASSWORD = 'UniJourney2026!';     // the dev seed's, public
+const PASSWORD = 'UniJourney2026!';     // NOSONAR javascript:S2068: the dev seed's, public
 const STUDENTS = 8;
 const WRITERS = 3;                      // with the rest, below nginx's 20 requests a second for one address
 const RECONNECT_MS = 5000;              // the frontend's reconnectDelay
@@ -76,11 +76,9 @@ async function call(method, path, body = null) {
 
 // notification.store.ts, as far as it matters here
 class LiveNotifications {
-  constructor() {
-    this.seen = new Set();
-    this.stopped = false;
-    this.closedAt = null;
-  }
+  seen = new Set();
+  stopped = false;
+  closedAt = null;
 
   open() {
     const cookies = http.cookieJar().cookiesForURL(`${API}/`);
@@ -99,7 +97,11 @@ class LiveNotifications {
             this.closedAt = null;
           }
           // on every connection, also after a break: what arrived in between is only in the list
-          this.load().then(ready);
+          this.load().then(ready, (error) => {
+            failed.add(1);
+            console.error(`${new Date().toISOString()} notifications after connecting: ${error}`);
+            ready();
+          });
         } else if (frame.startsWith('MESSAGE')) {
           const { notification } = JSON.parse(frame.slice(frame.indexOf('\n\n') + 2, frame.lastIndexOf('\0')));
           this.seen.add(notification.id);
@@ -128,7 +130,7 @@ class LiveNotifications {
 
 async function signIn(number) {
   const username = `load${String(number).padStart(5, '0')}@load.test`;
-  await wait(Math.random() * 3000);
+  await wait(Math.random() * 3000); // NOSONAR javascript:S2245: it only spreads the sign-ins over time, nothing secret
   await call('GET', 'csrf');
   const answer = await call('POST', 'auth/login', JSON.stringify({ username, password: PASSWORD }));
   return answer.status === 200 ? username : null;
@@ -136,8 +138,8 @@ async function signIn(number) {
 
 async function anAppeal() {
   const list = await call('GET', 'examination-appeal/available');
-  const appeals = list.status === 200 ? list.json('_embedded.appeals') : null;
-  return appeals && appeals.length ? appeals[Math.floor(Math.random() * appeals.length)].id : null;
+  const appeals = list.status === 200 ? (list.json('_embedded.appeals') || []).filter((appeal) => appeal._links && appeal._links.book) : null;
+  return appeals?.length ? appeals[Math.floor(Math.random() * appeals.length)].id : null;
 }
 
 async function isBooked(id) {
@@ -160,7 +162,8 @@ export async function writer() {
       await wait(15000);
     }
   }
-  while (id && Date.now() < end) {
+  if (!id) return;
+  while (Date.now() < end) {
     if ((await call('POST', `notification/${id}/read`)).status < 300) written.add(1);
     await wait(300);
   }
