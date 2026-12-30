@@ -23,7 +23,8 @@ public class ExaminationPersistenceMapper {
             e.getStudentLastName(),
             e.getGrade(),
             e.isWithHonors(),
-            e.getDate()
+            e.getDate(),
+            e.getRecognizedFrom()
         );
     }
 
@@ -36,6 +37,7 @@ public class ExaminationPersistenceMapper {
             e.setStudentFirstName(x.getStudentFirstName());
             e.setStudentLastName(x.getStudentLastName());
             e.setDate(x.getDate());
+            e.setRecognizedFrom(x.getRecognizedFrom().orElse(null));
         }
         e.setGrade(x.getGrade());
         e.setWithHonors(x.isWithHonors());

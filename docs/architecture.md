@@ -135,8 +135,9 @@ erDiagram
     uuid id PK "the career"
     uuid account_id FK
     varchar register UK
-    varchar status "ACTIVE, GRADUATED"
+    varchar status "ACTIVE, GRADUATED, TRANSFERRED"
     date enrolled_on
+    integer entry_year
   }
   professors {
     uuid id PK, FK
@@ -197,6 +198,7 @@ erDiagram
     varchar register "no foreign key"
     integer grade "18-30"
     varchar course_name_snapshot
+    varchar recognized_from "exams of another career"
   }
   module_results {
     uuid id PK
@@ -207,6 +209,8 @@ erDiagram
 ```
 
 - A row of `students` is a **career**: one person may have several, each with its own register number and study plan.
+  `TRANSFERRED` closes a career left for another degree course. The next one may start from a later year (`entry_year`), and its booklet says
+  which exams were recognised and from what (`recognized_from`).
 - A **curriculum** is a template: enrolling copies its courses and its elective slots into the study plan, which then belongs to the
   student. No key goes from the plan to the curriculum, so changing one never changes who is already enrolled. A slot is a free choice or
   limited to a group of courses (`curriculum_slot_options`, `study_plan_slot_options`); the degree needs every slot filled.

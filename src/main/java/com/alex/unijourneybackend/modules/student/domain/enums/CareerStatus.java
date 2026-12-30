@@ -7,5 +7,8 @@ public enum CareerStatus {
     ACTIVE,
 
     /** Degree awarded: the career is closed, its booklet stays readable. */
-    GRADUATED
+    GRADUATED,
+
+    /** Left for another degree course: closed without a degree, its booklet stays readable. */
+    TRANSFERRED
 }

@@ -31,12 +31,12 @@ public record LectureCalendar(MonthDay firstSemesterEnd, MonthDay secondSemester
     /**
      * First day on which a student can sit the exam.
      *
-     * @param enrolledOn enrollment in the career
+     * @param yearsCountedFrom a day of the academic year in which the student was, or would have been, in the first year
      * @param yearOfPlan year of the course in the student's plan, from 1
      * @param semester   semester of its lectures, 1 or 2
      */
-    public LocalDate examsOpenOn(LocalDate enrolledOn, int yearOfPlan, int semester) {
-        AcademicYear taught = new AcademicYear(AcademicYear.of(enrolledOn).startYear() + yearOfPlan - 1);
+    public LocalDate examsOpenOn(LocalDate yearsCountedFrom, int yearOfPlan, int semester) {
+        AcademicYear taught = new AcademicYear(AcademicYear.of(yearsCountedFrom).startYear() + yearOfPlan - 1);
         return lecturesEnd(taught, semester).plusDays(1);
     }
 

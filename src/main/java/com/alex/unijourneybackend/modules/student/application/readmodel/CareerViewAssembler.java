@@ -69,6 +69,7 @@ public class CareerViewAssembler {
             current != null && career.equals(current),
             career.getEnrolledOn(),
             career.getGraduation().map(g -> g.date()).orElse(null),
+            career.getTransferredOn().orElse(null),
             career.getGraduation().map(g -> g.finalGrade()).orElse(null),
             career.getGraduation().map(g -> g.honors()).orElse(false),
             earnedCfu,

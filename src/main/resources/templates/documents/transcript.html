@@ -17,6 +17,8 @@
   <th:block th:replace="~{layout :: exams}"></th:block>
   <p class="statement" th:if="${career.graduatedOn() != null}"
      th:text="#{transcript.closed(${#temporals.format(career.graduatedOn(), dateShort)})}">Closed</p>
+  <p class="statement" th:if="${career.transferredOn() != null}"
+     th:text="#{transcript.transferred(${#temporals.format(career.transferredOn(), dateShort)})}">Transferred</p>
   <th:block th:replace="~{layout :: summary}"></th:block>
   <th:block th:replace="~{layout :: certification}"></th:block>
 </main>

@@ -32,7 +32,8 @@ public record CareerDocument(
 
     /**
      * The career: degree course, state, year of course in the academic year of issue (past the
-     * legal duration the student is "fuori corso") and, once graduated, the degree awarded.
+     * legal duration the student is "fuori corso") and, once graduated, the degree awarded or, once left
+     * for another degree course, the day.
      *
      * @param degreeType BACHELOR, MASTER, ... (null if the degree course no longer exists)
      * @param planCfu    CFU of the whole study plan
@@ -49,6 +50,7 @@ public record CareerDocument(
         LocalDate graduatedOn,
         Integer finalGrade,
         boolean honors,
+        LocalDate transferredOn,
         int planCfu
     ) {
         public boolean beyondDuration() { return duration > 0 && yearOfCourse > duration; }

@@ -28,13 +28,16 @@ public class ExamAccess {
 
     /** @param moduleId the module examined, null for a course examined as a whole */
     public LocalDate opensOn(Student student, Course course, CourseModuleId moduleId) {
-        return opensOn(student.getEnrolledOn(), student.getStudyPlan().placementOf(course.getId()).orElse(null), course, moduleId);
+        return opensOn(student.getYearsCountedFrom(), student.getStudyPlan().placementOf(course.getId()).orElse(null), course, moduleId);
     }
 
-    /** @param placement year of the course in the plan when it took another course's slot, else null */
-    public LocalDate opensOn(LocalDate enrolledOn, Integer placement, Course course, CourseModuleId moduleId) {
-        Objects.requireNonNull(enrolledOn, "enrolledOn must not be null");
+    /**
+     * @param yearsCountedFrom see {@link Student#getYearsCountedFrom()}
+     * @param placement year of the course in the plan when it took another course's slot, else null
+     */
+    public LocalDate opensOn(LocalDate yearsCountedFrom, Integer placement, Course course, CourseModuleId moduleId) {
+        Objects.requireNonNull(yearsCountedFrom, "yearsCountedFrom must not be null");
         int year = placement != null ? placement : course.getYearOfStudy();
-        return calendar.examsOpenOn(enrolledOn, year, course.teachingSemester(moduleId));
+        return calendar.examsOpenOn(yearsCountedFrom, year, course.teachingSemester(moduleId));
     }
 }
