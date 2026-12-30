@@ -33,6 +33,7 @@ spec:
   values:
     browserAuthority: { domain: staging.unijourney.localhost }
     mailpit: { enabled: true }
+    collector: { enabled: true }
   install: { strategy: { name: RetryOnFailure, retryInterval: 1m } }
   upgrade: { strategy: { name: RetryOnFailure, retryInterval: 1m } }
   driftDetection: { mode: enabled }
@@ -57,7 +58,7 @@ spec:
     backend:
       # dev: the demonstration data. Every e-mail goes to Mailpit, never to a real address
       profiles: dev,tls,kubernetes
-      env: { MAIL_HOST: mailpit }
+      env: { MAIL_HOST: mailpit, TRACING_EXPORT_ENABLED: "true", OTLP_TRACES_ENDPOINT: "http://collector:4318/v1/traces" }
   install: { strategy: { name: RetryOnFailure, retryInterval: 1m } }
   upgrade: { strategy: { name: RetryOnFailure, retryInterval: 1m } }
   driftDetection: { mode: enabled }

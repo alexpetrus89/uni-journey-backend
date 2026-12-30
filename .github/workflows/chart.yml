@@ -12,6 +12,7 @@ on:
       - 'docker/postgres/**'
       - 'docker/kafka/**'
       - 'docker/rabbitmq/**'
+      - 'docker/observability/**'
       - 'Dockerfile'
       - 'src/main/resources/application*.properties'
       - 'src/main/resources/logback-spring.xml'
@@ -43,6 +44,10 @@ jobs:
           for file in postgres/init/01-vault-database-roles.sql postgres/init/02-audit-owner.sql postgres/pg_hba.conf \
               kafka/acls.sh kafka/client-ssl.properties rabbitmq/enabled_plugins; do
             diff "docker/$file" "deploy/data/files/${file/init\//}" || { echo "copy docker/$file"; exit 1; }
+          done
+          for file in loki-config.yml tempo.yaml rules/slo.yml dashboards \
+              grafana-{datasources,dashboards-provider,alerting,notifications}.yml; do
+            diff -r "docker/observability/$file" "deploy/observability/files/${file/rules\//}" || { echo "copy docker/observability/$file"; exit 1; }
           done
 
       # the branch with the same name, for a change that spans both repositories, or the working branch
@@ -85,10 +90,12 @@ jobs:
           helm lint --strict frontend/deploy/chart --set image=x
           helm lint --strict backend/deploy/chart -f backend/deploy/chart/ci/values.yaml --set backend.image=x,edge.image=x
           helm lint --strict backend/deploy/platform backend/deploy/data
+          helm lint --strict backend/deploy/data --set collector.enabled=true
+          helm lint --strict backend/deploy/observability --set host=x,edge.image=x
           RESTART=1 backend/deploy/chart/check.sh frontend
 
       # On the same cluster, emptied by the step before: Flux brings everything from a Git server of its own
-      - name: Staging and production, from Git
+      - name: Staging, production and what watches them, from Git
         env:
           BACKEND_IMAGE: uj-backend:check
           EDGE_IMAGE: uj-edge:check
