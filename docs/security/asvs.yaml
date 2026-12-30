@@ -85,15 +85,15 @@
   4.4.4: {level: 2, met: "It opens with the HTTPS session and ends with it", proof: [LiveConnectionGuardTest]}
 
 "5 Files":
-  5.1.1: {level: 2, none: "Users upload no file"}
-  5.2.1: {level: 1, met: "No upload; nginx refuses a body over 1 MB", proof: [docker/nginx/nginx.conf]}
-  5.2.2: {level: 1, none: "Users upload no file"}
-  5.2.3: {level: 2, none: "Users upload no file"}
-  5.3.1: {level: 1, none: "Users upload no file"}
-  5.3.2: {level: 1, met: "No path is built from input; PDFs are made in memory", proof: [src/main/java/com/alex/unijourneybackend/modules/document/web/controller/CareerDocumentController.java]}
-  5.4.1: {level: 2, met: "The name of a download is ours, in Content-Disposition", proof: [src/main/java/com/alex/unijourneybackend/modules/document/web/controller/CareerDocumentController.java]}
+  5.1.1: {level: 2, met: "Kinds, extensions, sizes and number of the attachments, and what happens to a file", proof: [docs/security/decisions.md]}
+  5.2.1: {level: 1, met: "6 MB on the address of the attachments, 1 MB on the others; 5 MB a file, five files", proof: [EdgeAccessLogIntegrationTest.onlyAttachmentsMayBeLarge, DegreeChangeRequestTest.aFileIsAtMostFiveMegabytes]}
+  5.2.2: {level: 1, met: "The first bytes decide the kind, and the extension must agree", proof: [DegreeChangeRequestTest.whatIsNotWhatItSaysIsRefused]}
+  5.2.3: {level: 2, none: "No compressed file is accepted, and none is opened"}
+  5.3.1: {level: 1, met: "Uploads are rows of the database, never files under an address", proof: [src/main/resources/db/migration/V36__degree_change_requests.sql]}
+  5.3.2: {level: 1, met: "No path is built from input; PDFs are made in memory, attachments are in the database", proof: [src/main/java/com/alex/unijourneybackend/modules/document/web/controller/CareerDocumentController.java]}
+  5.4.1: {level: 2, met: "The name of a document is ours; that of an attachment is cleaned when it arrives. Both in Content-Disposition", proof: [DegreeChangeRequestTest.theNameOfAFileIsOnlyItsNameWithoutTricks, MyDegreeChangesControllerTest.aFileIsSavedAndNeverOpenedOrKept]}
   5.4.2: {level: 2, met: "Encoded by Spring's ContentDisposition (RFC 6266)", proof: [src/main/java/com/alex/unijourneybackend/modules/document/web/controller/CareerDocumentController.java]}
-  5.4.3: {level: 2, none: "No file from outside is served"}
+  5.4.3: {level: 2, accept: "Attachments are not scanned: ClamAV recommends 3 GB of memory or more, which the machine does not have. Only PDF, JPG and PNG, always saved and never opened in the page, for the student who sent them and who evaluates the request", expires: 2027-06-30}
 
 "6 Authentication":
   6.1.1: {level: 1, met: "Limits, and why nobody can use them to shut somebody out", proof: [docs/runbooks/sign-in.md]}

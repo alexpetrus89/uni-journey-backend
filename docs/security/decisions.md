@@ -18,7 +18,23 @@ profile) publishes the limits of every field.
 | Page of a list | 100 rows |
 | Requests in progress; sign-ins | 40; 8 ([error budget](../runbooks/error-budget.md#overload)) |
 | Requests from one address | 20 a second; 60 sign-ins and 10 registrations or resets a minute (`docker/nginx/nginx.conf`) |
+| Request to change degree course | one open for each student; reasons and notes 2000 characters each |
+| Attachments | five for a request, 5 MB each, PDF, JPG or PNG, in the draft only |
+| Uploads | 4 at once, 30 a minute from one address |
 | Wrong passwords, codes, PINs | [sign-in](../runbooks/sign-in.md), [second factor](../runbooks/second-factor.md) |
+
+## Files from outside (5.1)
+
+Only one place takes them: the attachments of a request to change degree course.
+
+- **What is accepted**: PDF (`.pdf`), JPEG (`.jpg`, `.jpeg`), PNG (`.png`). The first bytes of the content decide, and the extension must
+  agree; the type declared by the browser is ignored. No archives, no documents with macros.
+- **The name** loses its path and the characters nobody sees, among them the one that shows the rest from right to left.
+- **Where they are**: in the database, with the request. They commit and roll back with it, are in the same backups and are
+  deleted with it. With many more files an object store would cost less, and a job would have to keep the two in step.
+- **Who reads them**: the student who sent them. They are saved, never shown inside our pages.
+- **No antivirus**: a risk accepted with a date (`CHANGE-T3`). Whoever opens an attachment treats it as any file received by e-mail.
+- **How long**: a year after the request is closed (`app.privacy.degree-change-retention`), like the drafts nobody touches.
 
 ## Ways to sign in (6.1.3)
 
@@ -54,6 +70,7 @@ Which role opens which address: `src/main/resources/path/paths-by-role-mappings.
 | Others' personal data | nothing | name and register of who booked their appeals | with the panel for it |
 | Grades | own: reads, accepts or refuses | own appeals: records | reads |
 | Study plan | own: reads, swaps free courses | nothing | reads |
+| Requests to change degree course, attachments | own: writes, submits, withdraws | nothing | nothing |
 | Curricula | reads those offered | with the duty for the degree course: writes, publishes, withdraws | gives the duty |
 | Passwords and codes | changes, never reads | changes, never reads | starts a reset, never reads nor chooses |
 | Audit trail | own actions, in the data export | own actions, in the data export | reads, with the panel for it |

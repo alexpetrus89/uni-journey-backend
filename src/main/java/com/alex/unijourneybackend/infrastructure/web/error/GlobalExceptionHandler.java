@@ -37,6 +37,7 @@ import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import org.springframework.web.util.DisconnectedClientHelper;
+import org.springframework.web.multipart.MultipartException;
 
 import com.alex.unijourneybackend.common.domain.exception.ConcurrentUpdateException;
 import com.alex.unijourneybackend.common.domain.exception.DomainValidationException;
@@ -121,6 +122,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
      */
     @ExceptionHandler({ InvalidParameterException.class, RequestRejectedException.class })
     public ResponseEntity<Object> handleUnreadableParameters(RuntimeException ex, WebRequest request) {
+        return respond(ex, ErrorCode.MALFORMED_REQUEST, ErrorCode.MALFORMED_REQUEST.title(), request);
+    }
+
+    /** An upload cut short or badly written. One that is too large is a 413 of the superclass. */
+    @ExceptionHandler(MultipartException.class)
+    public ResponseEntity<Object> handleUnreadableUpload(MultipartException ex, WebRequest request) {
         return respond(ex, ErrorCode.MALFORMED_REQUEST, ErrorCode.MALFORMED_REQUEST.title(), request);
     }
 

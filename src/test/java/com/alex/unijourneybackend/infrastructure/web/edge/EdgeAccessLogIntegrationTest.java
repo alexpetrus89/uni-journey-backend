@@ -78,6 +78,27 @@ class EdgeAccessLogIntegrationTest {
             .doesNotContain("secret-");
     }
 
+    /** Only the address of the attachments takes a body over 1 MB, and not over 6. */
+    @Test
+    void onlyAttachmentsMayBeLarge() throws Exception {
+        SSLContext tls = SSLContext.getInstance("TLS");
+        tls.init(null, PKI.trustManagerFactory().getTrustManagers(), null);
+        String api = "https://localhost:" + nginx.getMappedPort(443) + "/api/v1/student/degree-changes";
+        try (HttpClient browser = HttpClient.newBuilder().sslContext(tls).version(HttpClient.Version.HTTP_1_1).build()) {
+            // 502: nginx took the body and looked for a backend, which this test does not have
+            assertThat(statusOfUpload(browser, api + "/1/attachments", 5)).isEqualTo(502);
+            assertThat(statusOfUpload(browser, api + "/1/attachments", 7)).isEqualTo(413);
+            assertThat(statusOfUpload(browser, api, 2)).isEqualTo(413);
+            assertThat(statusOfUpload(browser, api + "/1/attachments/2", 2)).isEqualTo(413);
+        }
+    }
+
+    private static int statusOfUpload(HttpClient client, String url, int megabytes) throws Exception {
+        return client.send(HttpRequest.newBuilder(URI.create(url)).expectContinue(true)
+            .POST(HttpRequest.BodyPublishers.ofByteArray(new byte[megabytes * 1024 * 1024])).build(),
+            HttpResponse.BodyHandlers.discarding()).statusCode();
+    }
+
     /** A person is sent to HTTPS, a program that spoke in the clear is told (ASVS 4.1.2). */
     @Test
     void overHttpPagesAreRedirectedAndTheApiIsRefused() throws Exception {

@@ -13,6 +13,8 @@ public enum ErrorCode {
     DOMAIN_VALIDATION(ErrorCategory.VALIDATION, "Invalid data"),
     INVALID_REQUEST(ErrorCategory.VALIDATION, "Invalid request"),
     INVALID_INVITATION(ErrorCategory.VALIDATION, "Invalid or expired invitation code"),
+    /** A file of a kind, size, name or number a request does not accept. */
+    ATTACHMENT_REJECTED(ErrorCategory.VALIDATION, "Attachment not accepted"),
 
     // 422
     BUSINESS_RULE_VIOLATION(ErrorCategory.BUSINESS_RULE, "Business rule violated"),

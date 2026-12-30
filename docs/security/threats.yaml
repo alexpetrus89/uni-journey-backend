@@ -212,6 +212,102 @@ threats:
       - CurriculumDeskIntegrationTest.aRevisionReplacesTheCurriculumAndNotTheStudyPlans
     asvs: [8.2.2, 8.3.2]
 
+  # ---------------------------------------------------------------- degree-change: requests and their attachments
+  - id: CHANGE-S1
+    flow: degree-change
+    stride: S
+    threat: A student writes, submits or withdraws a request in the name of another
+    response: mitigate
+    risk: [4, 1]
+    controls: The account comes from the session; a request of somebody else is not found, whatever is asked of it
+    proof: [DegreeChangeIntegrationTest.somebodyElsesRequestDoesNotExist, AuthorizationRulesTest]
+    asvs: [8.2.2]
+  - id: CHANGE-T1
+    flow: degree-change
+    stride: T
+    threat: A request or its files change after it was submitted
+    response: mitigate
+    risk: [6, 1]
+    controls: The states of the request allow it to the draft only, one change at a time, and the database repeats the states
+    proof:
+      - DegreeChangeRequestTest.aSubmittedRequestCanOnlyBeWithdrawn
+      - DegreeChangeIntegrationTest.theDatabaseRefusesASubmittedRequestWithoutADate
+    asvs: [2.3.1, 2.3.2]
+  - id: CHANGE-T2
+    flow: degree-change
+    stride: T
+    threat: An attachment carries a page, a program or a name made to deceive who opens it
+    response: mitigate
+    risk: [6, 2]
+    controls: >-
+      Kind decided by the content and agreeing with the name, name without paths and invisible characters,
+      always saved and never opened under our address
+    proof:
+      - DegreeChangeRequestTest.whatIsNotWhatItSaysIsRefused
+      - DegreeChangeRequestTest.theNameOfAFileIsOnlyItsNameWithoutTricks
+      - MyDegreeChangesControllerTest.aFileIsSavedAndNeverOpenedOrKept
+    asvs: [5.2.2, 5.4.1]
+  - id: CHANGE-T3
+    flow: degree-change
+    stride: T
+    threat: A real PDF or image holds something that attacks the program that opens it
+    response: accept
+    risk: [6, 3]
+    reason: >-
+      No antivirus: the one that is free recommends 3 GB of memory or more, which the machine does not have. The only
+      readers are the student who sent the file and who evaluates the request, on readers kept up to date by
+      their browsers
+    expires: 2027-06-30
+    asvs: [5.4.3]
+  - id: CHANGE-R1
+    flow: degree-change
+    stride: R
+    threat: A student denies having submitted or withdrawn a request
+    response: mitigate
+    risk: [3, 1]
+    controls: Every command on a request is audited, refused ones too
+    proof: [AuditingCommandBusTest]
+    asvs: [16.3.3]
+  - id: CHANGE-I1
+    flow: degree-change
+    stride: I
+    threat: Somebody reads the reasons or the files of another student
+    response: mitigate
+    risk: [6, 1]
+    controls: >-
+      Looked up among the requests of the account; no copy in browsers or proxies; files deleted a year after the
+      request is closed, and everything with the account
+    proof:
+      - DegreeChangeIntegrationTest.somebodyElsesRequestDoesNotExist
+      - DegreeChangeIntegrationTest.afterAYearTheFilesOfAClosedRequestAreGone
+      - MyDegreeChangesControllerTest.aFileIsSavedAndNeverOpenedOrKept
+    asvs: [8.2.2, 14.2.4]
+  - id: CHANGE-D1
+    flow: degree-change
+    stride: D
+    threat: Large files fill the memory or the database
+    response: mitigate
+    risk: [6, 2]
+    controls: >-
+      5 MB a file, five files, one open request for each student; four uploads at a time for the whole site and 30 a
+      minute from one address
+    proof:
+      - EdgeAccessLogIntegrationTest.onlyAttachmentsMayBeLarge
+      - DegreeChangeRequestTest.atMostFiveAttachments
+      - DegreeChangeIntegrationTest.theDatabaseKeepsOneOpenRequestForEachAccount
+    asvs: [5.2.1, 2.4.1]
+  - id: CHANGE-E1
+    flow: degree-change
+    stride: E
+    threat: A student asks for a degree course they may not enter, or that they would evaluate themselves
+    response: mitigate
+    risk: [6, 1]
+    controls: Only the same level, only where somebody else is entrusted; checked when writing and again when submitting
+    proof:
+      - DegreeChangeIntegrationTest.onlyDegreeCoursesOfTheSameLevelWhereSomebodyElseEvaluates
+      - DegreeChangeIntegrationTest.aDestinationWithoutAProfessorAnyMoreIsNotSubmitted
+    asvs: [2.3.2, 8.2.1]
+
   # ---------------------------------------------------------------- administration
   - id: ADMIN-S1
     flow: administration
