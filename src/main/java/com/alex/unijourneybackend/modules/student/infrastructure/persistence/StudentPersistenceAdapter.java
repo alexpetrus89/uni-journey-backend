@@ -88,7 +88,7 @@ public class StudentPersistenceAdapter implements StudentRepositoryPort {
             "Database error while fetching the students of course '%s'.".formatted(courseId),
             () -> repository.findCurrentByStudyPlanCourse(courseId.id(), CareerStatus.ACTIVE).stream()
                 .map(career -> new PlannedCourse(new Register(career.getRegister()), new UserId(career.getAccountId()),
-                    career.getEnrolledOn(), career.getPlacement()))
+                    career.getEnrolledOn().minusYears(career.getEntryYear() - 1L), career.getPlacement()))
                 .toList());
     }
 

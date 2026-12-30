@@ -12,25 +12,27 @@ import com.alex.unijourneybackend.modules.student.domain.enums.CareerStatus;
 public enum DocumentType {
 
     /** Printout of the booklet: every exam registered in the career, with grades and averages. */
-    BOOKLET("booklet", true, true),
+    BOOKLET("booklet", true, true, true),
 
     /** Transcript of records: formal statement of the exams passed, CFU earned and averages. */
-    TRANSCRIPT("transcript", true, true),
+    TRANSCRIPT("transcript", true, true, true),
 
     /** Certificate of enrollment in the current academic year: only while the career is open. */
-    ENROLLMENT_CERTIFICATE("enrollment-certificate", true, false),
+    ENROLLMENT_CERTIFICATE("enrollment-certificate", true, false, false),
 
     /** Degree certificate (with the exams): only once the degree has been awarded. */
-    DEGREE_CERTIFICATE("degree-certificate", false, true);
+    DEGREE_CERTIFICATE("degree-certificate", false, true, false);
 
     private final String slug;
     private final boolean forActive;
     private final boolean forGraduated;
+    private final boolean forTransferred;
 
-    DocumentType(String slug, boolean forActive, boolean forGraduated) {
+    DocumentType(String slug, boolean forActive, boolean forGraduated, boolean forTransferred) {
         this.slug = slug;
         this.forActive = forActive;
         this.forGraduated = forGraduated;
+        this.forTransferred = forTransferred;
     }
 
     public String slug() { return slug; }
@@ -40,6 +42,7 @@ public enum DocumentType {
         return switch (status) {
             case ACTIVE -> forActive;
             case GRADUATED -> forGraduated;
+            case TRANSFERRED -> forTransferred;
         };
     }
 

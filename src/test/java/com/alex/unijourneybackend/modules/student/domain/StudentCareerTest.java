@@ -22,6 +22,7 @@ import com.alex.unijourneybackend.modules.student.domain.enums.CareerStatus;
 import com.alex.unijourneybackend.modules.student.domain.model.StudyPlan;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 import com.alex.unijourneybackend.modules.student.domain.service.CareerEnrollmentPolicy;
+import com.alex.unijourneybackend.modules.student.domain.valueobject.CareerId;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Graduation;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
@@ -131,6 +132,41 @@ class StudentCareerTest {
 
         assertThatThrownBy(() -> CareerEnrollmentPolicy.check(careers, MASTER, DegreeType.MASTER))
             .isInstanceOf(StateConflictException.class).hasMessageContaining("already been enrolled");
+    }
+
+    @Test
+    void aCareerLeftForAnotherDegreeCourseIsClosedWithoutADegree() {
+        Student left = transferred(MASTER);
+
+        assertThat(left.isActive()).isFalse();
+        assertThat(left.getGraduation()).isEmpty();
+        assertThat(left.canGraduate(Set.of(ANALISI, TESI))).isFalse();
+        assertThatThrownBy(left::assertActive).isInstanceOf(StateConflictException.class).hasMessageContaining("another degree course");
+        assertThatThrownBy(() -> restored(MASTER, 1, CareerStatus.TRANSFERRED, null)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> restored(MASTER, 1, CareerStatus.ACTIVE, ENROLLED)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void aBachelorLeftDoesNotOpenAMasterAndAMasterLeftCanBeTakenAgain() {
+        assertThat(CareerEnrollmentPolicy.canEnrollInMaster(Map.of(transferred(BACHELOR), DegreeType.BACHELOR))).isFalse();
+        CareerEnrollmentPolicy.check(
+            Map.of(graduated(BACHELOR), DegreeType.BACHELOR, transferred(MASTER), DegreeType.MASTER), MASTER, DegreeType.MASTER);
+    }
+
+    @Test
+    void whoStartsFromALaterYearCountsTheYearsBeforeToo() {
+        assertThat(career(BACHELOR).getYearsCountedFrom()).isEqualTo(ENROLLED);
+        assertThat(restored(BACHELOR, 3, CareerStatus.ACTIVE, null).getYearsCountedFrom()).isEqualTo(ENROLLED.minusYears(2));
+        assertThatThrownBy(() -> restored(BACHELOR, 0, CareerStatus.ACTIVE, null)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    private static Student transferred(DegreeCourseId degreeCourse) {
+        return restored(degreeCourse, 1, CareerStatus.TRANSFERRED, ENROLLED.plusMonths(4));
+    }
+
+    private static Student restored(DegreeCourseId degreeCourse, int entryYear, CareerStatus status, LocalDate transferredOn) {
+        return Student.restore(CareerId.newId(), ACCOUNT, new Register("100002"), degreeCourse, new StudyPlan("ORD270", Set.of(ANALISI, TESI)),
+            ENROLLED, entryYear, status, null, transferredOn);
     }
 
     private static Student career(DegreeCourseId degreeCourse) {

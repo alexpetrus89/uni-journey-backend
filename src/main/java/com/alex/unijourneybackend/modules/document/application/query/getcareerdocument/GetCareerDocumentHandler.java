@@ -122,10 +122,11 @@ public class GetCareerDocumentHandler implements QueryHandler<GetCareerDocumentQ
             career.getStatus().name(),
             career.getEnrolledOn(),
             current.toString(),
-            current.yearOfCourseSince(AcademicYear.of(career.getEnrolledOn())),
+            current.yearOfCourseSince(AcademicYear.of(career.getYearsCountedFrom())),
             career.getGraduation().map(g -> g.date()).orElse(null), // NOSONAR java:S1612
             career.getGraduation().map(g -> g.finalGrade()).orElse(null), // NOSONAR java:S1612
             career.getGraduation().map(g -> g.honors()).orElse(false), // NOSONAR java:S1612
+            career.getTransferredOn().orElse(null),
             planCfu);
     }
 }

@@ -123,6 +123,7 @@ public class BookletEntryViewAssembler {
             x.isWithHonors(),
             x.getDate(),
             course == null ? null : lookups.degreeCourseName(course.getDegreeCourseId()),
+            x.getRecognizedFrom().orElse(null),
             modules.stream().sorted(Comparator.comparing(r -> r.getDate())).map(BookletEntryViewAssembler::moduleEntry).toList()
         );
     }

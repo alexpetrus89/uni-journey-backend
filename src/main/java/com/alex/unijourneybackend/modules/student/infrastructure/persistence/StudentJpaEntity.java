@@ -53,6 +53,13 @@ public class StudentJpaEntity {
     @Column(name = "enrolled_on", nullable = false, updatable = false)
     private LocalDate enrolledOn;
 
+    /** Year of course the career started from (V35). */
+    @Column(name = "entry_year", nullable = false, updatable = false)
+    private int entryYear = 1;
+
+    @Column(name = "transferred_on")
+    private LocalDate transferredOn;
+
     @Column(name = "graduated_on")
     private LocalDate graduatedOn;
 
@@ -94,6 +101,10 @@ public class StudentJpaEntity {
     public void setStatus(CareerStatus status) { this.status = status; }
     public LocalDate getEnrolledOn() { return enrolledOn; }
     public void setEnrolledOn(LocalDate enrolledOn) { this.enrolledOn = enrolledOn; }
+    public int getEntryYear() { return entryYear; }
+    public void setEntryYear(int entryYear) { this.entryYear = entryYear; }
+    public LocalDate getTransferredOn() { return transferredOn; }
+    public void setTransferredOn(LocalDate transferredOn) { this.transferredOn = transferredOn; }
     public LocalDate getGraduatedOn() { return graduatedOn; }
     public void setGraduatedOn(LocalDate graduatedOn) { this.graduatedOn = graduatedOn; }
     public Integer getFinalGrade() { return finalGrade; }

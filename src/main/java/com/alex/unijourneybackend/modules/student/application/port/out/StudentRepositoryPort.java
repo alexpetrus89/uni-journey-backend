@@ -58,9 +58,10 @@ public interface StudentRepositoryPort {
 
     /**
      * A career with a given course in its study plan.
+     * @param yearsCountedFrom see {@link Student#getYearsCountedFrom()}
      * @param placement year of the course in the plan when it took another course's slot, else null
      */
-    record PlannedCourse(Register register, UserId accountId, LocalDate enrolledOn, Integer placement) {}
+    record PlannedCourse(Register register, UserId accountId, LocalDate yearsCountedFrom, Integer placement) {}
 
     /**
      * Retrieves all students with the given registers.

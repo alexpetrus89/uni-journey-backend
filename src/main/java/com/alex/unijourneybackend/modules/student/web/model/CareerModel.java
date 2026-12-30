@@ -52,7 +52,7 @@ public class CareerModel extends RepresentationModel<CareerModel> {
         return account;
     }
 
-    /** CareerStatus name: ACTIVE, GRADUATED (not serialized). */
+    /** CareerStatus name: ACTIVE, GRADUATED, TRANSFERRED (not serialized). */
     public String status() {
         return view.status();
     }

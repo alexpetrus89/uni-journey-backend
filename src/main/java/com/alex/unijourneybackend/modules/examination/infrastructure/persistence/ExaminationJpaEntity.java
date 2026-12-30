@@ -44,6 +44,9 @@ public class ExaminationJpaEntity extends VersionedJpaEntity {
     @Column(name = "examination_date", nullable = false)
     private LocalDate date;
 
+    @Column(name = "recognized_from", length = Examination.RECOGNIZED_FROM_MAX_LENGTH)
+    private String recognizedFrom;
+
     protected ExaminationJpaEntity() { }
 
     public ExaminationIdEmbeddable getId() { return id; }
@@ -64,6 +67,8 @@ public class ExaminationJpaEntity extends VersionedJpaEntity {
     public void setWithHonors(boolean withHonors) { this.withHonors = withHonors; }
     public LocalDate getDate() { return date; }
     public void setDate(LocalDate date) { this.date = date; }
+    public String getRecognizedFrom() { return recognizedFrom; }
+    public void setRecognizedFrom(String v) { this.recognizedFrom = v; }
 
 
 }
