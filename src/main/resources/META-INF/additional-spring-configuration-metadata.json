@@ -196,6 +196,21 @@
       "name": "app.websocket.session-check",
       "type": "java.lang.String",
       "description": "A description for 'app.websocket.session-check'"
+    },
+    {
+      "name": "app.exams.first-semester-lectures-end",
+      "type": "java.lang.String",
+      "description": "A description for 'app.exams.first-semester-lectures-end'"
+    },
+    {
+      "name": "app.exams.second-semester-lectures-end",
+      "type": "java.lang.String",
+      "description": "A description for 'app.exams.second-semester-lectures-end'"
+    },
+    {
+      "name": "app.exams.second-semester-lectures-end",
+      "type": "java.lang.String",
+      "description": "A description for 'app.exams.second-semester-lectures-end'"
     }
   ],
   "hints": [{
