@@ -7,6 +7,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import javax.sql.DataSource;
 
@@ -25,6 +26,8 @@ import com.alex.unijourneybackend.common.application.audit.AuditRecord;
 import com.alex.unijourneybackend.common.application.audit.AuditTarget;
 import com.alex.unijourneybackend.common.domain.pagination.PageQuery;
 import com.alex.unijourneybackend.common.domain.pagination.PageResult;
+import com.alex.unijourneybackend.modules.admin.domain.model.AdminPermission;
+import com.alex.unijourneybackend.modules.admin.infrastructure.persistence.AdminJpaEntity;
 import com.alex.unijourneybackend.modules.audit.application.readmodel.AuditEntryView;
 import com.alex.unijourneybackend.modules.audit.application.readmodel.AuditSearch;
 import com.alex.unijourneybackend.modules.audit.infrastructure.persistence.JdbcAuditEventRepository;
@@ -321,6 +324,26 @@ class FlywaySchemaIntegrationTest {
                 """).executeUpdate();
             em.createNativeQuery("set constraints all immediate").executeUpdate();
         }).hasStackTraceContaining("CFU, the course has");
+    }
+
+    /** After a way back to the previous version, the table may name a panel only the newer one knows. */
+    @Test
+    void anAdminPanelOfANewerVersionIsNotGrantedAndBreaksNothing() {
+        em.createNativeQuery("alter table people.admin_permissions drop constraint ck_admin_permissions_permission").executeUpdate();
+        em.createNativeQuery("""
+            insert into people.admin_permissions (admin_id, permission)
+            select distinct admin_id, 'PANEL_OF_TOMORROW' from people.admin_permissions
+            """).executeUpdate();
+        AdminJpaEntity admin = em.createQuery("select a from AdminJpaEntity a where a.superAdmin = false", AdminJpaEntity.class)
+            .getResultList().getFirst();
+
+        assertThat(admin.getPermissions()).isNotEmpty()
+            .hasSize((int) scalar("select count(*) - 1 from people.admin_permissions where admin_id = '" + admin.getId() + "'"));
+
+        admin.replacePermissions(Set.of(AdminPermission.STUDENTS));
+        em.flush();
+        em.clear();
+        assertThat(em.find(AdminJpaEntity.class, admin.getId()).getPermissions()).containsExactly(AdminPermission.STUDENTS);
     }
 
     private void insertAuditRecord(String occurredAt) {

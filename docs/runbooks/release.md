@@ -93,6 +93,7 @@ Whatever outlives a version may be read by another one. The same rule holds, add
 |---|---|---|
 | Redis, sessions | the signed-in user, as a serialized Java object | a changed class cannot be read: everybody is signed out, or gets a 500 |
 | Redis, cache | read models | a field that is missing or unknown |
+| A column holding a name from a list (`people.admin_permissions`) | an enum | the old version does not know the new name: read it as text and leave out the unknown one, in a release *before* the new name |
 | Kafka, outbox | events | the old version receives those of the new one, and the other way round |
 | The browser | pages opened before the release | the old frontend calls the new API |
 
