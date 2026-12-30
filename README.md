@@ -97,4 +97,5 @@ After every restart of the Vault container, unseal it again (`start.ps1` tells y
 
 **Change it**
 - [Releasing](docs/RELEASING.md): tag `vX.Y.Z`, then the pipeline builds, scans and publishes the image
+- [Releasing while people work](docs/runbooks/release.md): how a version changes unnoticed, and what a migration must respect
 - [PostgreSQL major upgrade](docs/runbooks/postgres-major-upgrade.md) and [Vault upgrade](docs/runbooks/vault-upgrade.md)
