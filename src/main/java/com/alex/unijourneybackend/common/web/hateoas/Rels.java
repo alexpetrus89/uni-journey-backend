@@ -10,12 +10,12 @@ package com.alex.unijourneybackend.common.web.hateoas;
  *   self, outcomes, booklet, replace, careers,     GET
  *   first/prev/next/last, document-*
  *   book, accept, resolve, create-appeal, unlock,  POST
- *   unblock, enroll, graduate
+ *   unblock, enroll, graduate, entrust
  *   record, swap, update-contact, set-password,
  *   update-permissions, assign-professor,          PUT
  *   add-prerequisite
  *   cancel-booking, delete, unassign-professor,    DELETE
- *   remove-prerequisite
+ *   remove-prerequisite, withdraw
  * </pre>
  */
 public final class Rels {
@@ -71,6 +71,10 @@ public final class Rels {
     public static final String ADD_PREREQUISITE = "add-prerequisite";
     /** Admin: it no longer does. DELETE, same address. */
     public static final String REMOVE_PREREQUISITE = "remove-prerequisite";
+    /** Admin: give a duty of a degree course to a professor. POST, body {"professorCode": "..."}. */
+    public static final String ENTRUST = "entrust";
+    /** Admin: take it back from this professor. DELETE. */
+    public static final String WITHDRAW = "withdraw";
     /** Admin: lift the block on an IP (failed sign-ins). POST /auth/blocked-ips/{ip}/unblock, no body. */
     public static final String UNBLOCK = "unblock";
 

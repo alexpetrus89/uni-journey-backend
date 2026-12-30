@@ -115,6 +115,8 @@ erDiagram
   curricula ||--o{ curriculum_slots : "leaves to choose"
   degree_courses ||--o{ courses : "offers"
   professors |o--o{ courses : "teaches"
+  professors ||--o{ professor_duties : "entrusted with"
+  degree_courses ||--o{ professor_duties : "looked after through"
   courses ||--o{ course_modules : "may be split into"
   courses ||--o{ course_prerequisites : "waits for"
   courses ||--o{ examination_appeals : "examined in"
@@ -165,6 +167,11 @@ erDiagram
     integer year_of_study
     integer cfu
   }
+  professor_duties {
+    varchar duty PK "CURRICULA, DEGREE_CHANGES"
+    uuid degree_course_id PK, FK
+    uuid professor_id PK, FK
+  }
   course_prerequisites {
     uuid course_id PK, FK "the exam that waits"
     uuid prerequisite_id PK, FK "the one that comes first"
@@ -203,6 +210,8 @@ erDiagram
 - A **curriculum** is a template: enrolling copies its courses and its elective slots into the study plan, which then belongs to the
   student. No key goes from the plan to the curriculum, so changing one never changes who is already enrolled. A slot is a free choice or
   limited to a group of courses (`curriculum_slot_options`, `study_plan_slot_options`); the degree needs every slot filled.
+- A **duty** (`professor_duties`) lets a professor do something for one degree course: build its curricula, or evaluate who asks to move
+  to it. It is a permission on a resource, not a role, given by the administrators and read again at every request.
 - An outcome refers to a **booking** (appeal and register together), so nobody is graded without one.
 - The booklet (`examinations`) copies names and grade, and holds the register without a foreign key (the dotted line): it is
   a historical record, and must not change when a course does.
