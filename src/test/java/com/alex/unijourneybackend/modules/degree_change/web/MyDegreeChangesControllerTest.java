@@ -123,6 +123,6 @@ class MyDegreeChangesControllerTest {
     private static DegreeChangeView view(DegreeChangeStatus status, Set<Action> actions) {
         Instant now = Instant.parse("2026-12-30T10:00:00Z");
         return new DegreeChangeView(ID, status, "100003", "INGEGNERIA INFORMATICA", UUID.randomUUID(), "INGEGNERIA GESTIONALE", null,
-            "Because", null, now, null, null, List.of(new DegreeChangeView.File(FILE, "transcript.pdf", "application/pdf", 3, now)), actions);
+            "Because", null, now, null, null, List.of(new DegreeChangeView.File(FILE, "transcript.pdf", "application/pdf", 3, now)), null, actions);
     }
 }

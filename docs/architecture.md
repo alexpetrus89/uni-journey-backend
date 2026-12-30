@@ -122,6 +122,9 @@ erDiagram
   students ||..o{ degree_change_requests : "asks to leave through"
   degree_courses ||--o{ degree_change_requests : "asked for in"
   degree_change_requests ||--o{ degree_change_attachments : "comes with"
+  degree_change_requests ||--o{ degree_change_recognitions : "accepted with"
+  examinations ||--o{ degree_change_recognitions : "counts in"
+  courses ||--o{ degree_change_recognitions : "counted as passed by"
   courses ||--o{ course_modules : "may be split into"
   courses ||--o{ course_prerequisites : "waits for"
   courses ||--o{ examination_appeals : "examined in"
@@ -221,6 +224,11 @@ erDiagram
     varchar type "PDF, JPEG, PNG"
     bytea content
   }
+  degree_change_recognitions {
+    uuid request_id PK, FK
+    uuid examination_id PK, FK "used once in a request"
+    uuid course_id FK "of the plan asked for"
+  }
   module_results {
     uuid id PK
     varchar register "no foreign key"
@@ -241,6 +249,7 @@ erDiagram
   to it. It is a permission on a resource, not a role, given by the administrators and read again at every request.
 - A **request to change degree course** (`degree_change_requests`) is a draft until the student submits it, then it no longer changes. One open
   request for each account (a partial unique index). The files are rows too, so that they live and die with the request.
+  An accepted one names the exams that are recognised and the courses they count for; the grade is computed from the booklet when it is shown.
 - An outcome refers to a **booking** (appeal and register together), so nobody is graded without one.
 - The booklet (`examinations`) copies names and grade, and holds the register without a foreign key (the dotted line): it is
   a historical record, and must not change when a course does.

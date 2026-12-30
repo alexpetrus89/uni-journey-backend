@@ -10,6 +10,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+import com.alex.unijourneybackend.common.domain.exception.ConflictOfInterestException;
 import com.alex.unijourneybackend.common.domain.exception.DomainValidationException;
 import com.alex.unijourneybackend.common.domain.exception.StateConflictException;
 import com.alex.unijourneybackend.common.domain.guard.Guard;
@@ -21,7 +22,8 @@ import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 
 /**
  * A student asks to leave a career for another degree course of the same level. The student writes a draft, with its
- * attachments, and submits it; from then on it no longer changes and can only be withdrawn or evaluated.
+ * attachments, and submits it; from then on it no longer changes: a professor of the destination
+ * accepts or rejects it, and until the student has moved it can be withdrawn.
  */
 public class DegreeChangeRequest {
 
@@ -61,11 +63,13 @@ public class DegreeChangeRequest {
     private Instant updatedAt;
     private Instant submittedAt;
     private Instant closedAt;
+    private Evaluation evaluation;
     private final List<Attachment> attachments;
 
     private DegreeChangeRequest(
         UUID id, UserId account, Register register, DegreeCourseId origin, Form form, DegreeChangeStatus status,
-        Instant createdAt, Instant updatedAt, Instant submittedAt, Instant closedAt, List<Attachment> attachments
+        Instant createdAt, Instant updatedAt, Instant submittedAt, Instant closedAt, Evaluation evaluation,
+        List<Attachment> attachments
     ) {
         this.id = Objects.requireNonNull(id);
         this.account = Objects.requireNonNull(account);
@@ -77,19 +81,22 @@ public class DegreeChangeRequest {
         this.updatedAt = Objects.requireNonNull(updatedAt);
         this.submittedAt = submittedAt;
         this.closedAt = closedAt;
+        this.evaluation = evaluation;
         this.attachments = new ArrayList<>(attachments);
     }
 
     public static DegreeChangeRequest draft(UserId account, Register register, DegreeCourseId origin, Form form, Instant now) {
         return new DegreeChangeRequest(
-            UUID.randomUUID(), account, register, origin, form, DegreeChangeStatus.DRAFT, now, now, null, null, List.of());
+            UUID.randomUUID(), account, register, origin, form, DegreeChangeStatus.DRAFT, now, now, null, null, null, List.of());
     }
 
     public static DegreeChangeRequest restore(
         UUID id, UserId account, Register register, DegreeCourseId origin, Form form, DegreeChangeStatus status,
-        Instant createdAt, Instant updatedAt, Instant submittedAt, Instant closedAt, List<Attachment> attachments
+        Instant createdAt, Instant updatedAt, Instant submittedAt, Instant closedAt, Evaluation evaluation,
+        List<Attachment> attachments
     ) {
-        return new DegreeChangeRequest(id, account, register, origin, form, status, createdAt, updatedAt, submittedAt, closedAt, attachments);
+        return new DegreeChangeRequest(
+            id, account, register, origin, form, status, createdAt, updatedAt, submittedAt, closedAt, evaluation, attachments);
     }
 
     public void edit(Form newForm, Instant now) {
@@ -127,6 +134,31 @@ public class DegreeChangeRequest {
         this.updatedAt = now;
     }
 
+    /** The professor accepts: the student will decide whether to move, knowing what is recognised. */
+    public void accept(UserId professor, int entryYear, String note, List<Recognition> recognitions, Instant now) {
+        evaluate(DegreeChangeStatus.ACCEPTED, new Evaluation(professor, now, Form.trimmed(note), entryYear, recognitions));
+    }
+
+    public void reject(UserId professor, String reasons, Instant now) {
+        String note = Form.trimmed(reasons);
+        if (note == null) throw new DomainValidationException("The reasons of the refusal are missing.");
+        evaluate(DegreeChangeStatus.REJECTED, new Evaluation(professor, now, note, null, List.of()));
+        this.closedAt = now;
+    }
+
+    private void evaluate(DegreeChangeStatus answer, Evaluation given) {
+        if (!awaitsEvaluation()) throw notNow();
+        if (given.evaluator().equals(account)) throw new ConflictOfInterestException("Nobody evaluates their own request.");
+        Form.checkLength(given.note(), "note");
+        this.status = answer;
+        this.evaluation = given;
+        this.updatedAt = given.at();
+    }
+
+    public boolean awaitsEvaluation() {
+        return status == DegreeChangeStatus.SUBMITTED;
+    }
+
     /** A draft is deleted, a submitted request is withdrawn and stays among the student's. */
     public void requireDeletable() {
         require(Action.DELETE);
@@ -136,14 +168,17 @@ public class DegreeChangeRequest {
     public Set<Action> actions() {
         return switch (status) {
             case DRAFT -> EnumSet.of(Action.EDIT, Action.DELETE, Action.SUBMIT, Action.ATTACH);
-            case SUBMITTED -> EnumSet.of(Action.WITHDRAW);
+            case SUBMITTED, ACCEPTED -> EnumSet.of(Action.WITHDRAW);   // after an acceptance: the student gives up the change
             default -> EnumSet.noneOf(Action.class);
         };
     }
 
     private void require(Action action) {
-        if (!actions().contains(action))
-            throw new StateConflictException("Not possible on a request in the state %s.".formatted(status));
+        if (!actions().contains(action)) throw notNow();
+    }
+
+    private StateConflictException notNow() {
+        return new StateConflictException("Not possible on a request in the state %s.".formatted(status));
     }
 
     public Attachment attachment(UUID attachmentId) {
@@ -164,5 +199,7 @@ public class DegreeChangeRequest {
     public Instant getUpdatedAt() { return updatedAt; }
     public Optional<Instant> getSubmittedAt() { return Optional.ofNullable(submittedAt); }
     public Optional<Instant> getClosedAt() { return Optional.ofNullable(closedAt); }
+    /** The professor's answer, once there is one. */
+    public Optional<Evaluation> getEvaluation() { return Optional.ofNullable(evaluation); }
     public List<Attachment> getAttachments() { return List.copyOf(attachments); }
 }

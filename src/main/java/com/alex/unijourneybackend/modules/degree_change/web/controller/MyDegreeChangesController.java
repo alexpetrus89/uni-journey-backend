@@ -4,14 +4,11 @@ import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
 import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.security.Principal;
 import java.util.List;
 import java.util.UUID;
 
 import org.springframework.hateoas.CollectionModel;
-import org.springframework.http.ContentDisposition;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -40,7 +37,6 @@ import com.alex.unijourneybackend.modules.degree_change.application.command.with
 import com.alex.unijourneybackend.modules.degree_change.application.query.getattachment.GetDegreeChangeFileQuery;
 import com.alex.unijourneybackend.modules.degree_change.application.query.getdestinations.GetDestinationsQuery;
 import com.alex.unijourneybackend.modules.degree_change.application.query.getmyrequests.GetMyDegreeChangesQuery;
-import com.alex.unijourneybackend.modules.degree_change.application.readmodel.AttachmentFile;
 import com.alex.unijourneybackend.modules.degree_change.application.readmodel.DestinationView;
 import com.alex.unijourneybackend.modules.degree_change.application.readmodel.MyDegreeChanges;
 import com.alex.unijourneybackend.modules.degree_change.web.dto.DegreeChangeForm;
@@ -123,17 +119,9 @@ public class MyDegreeChangesController {
             commandBus.dispatch(new DetachDegreeChangeFileCommand(principal.getName(), id, attachmentId))));
     }
 
-    /** Always saved, never opened in the page: a file from outside must not run under our address. */
     @GetMapping("/{id}/attachments/{attachmentId}")
     public ResponseEntity<byte[]> download(@PathVariable UUID id, @PathVariable UUID attachmentId, Principal principal) {
-        AttachmentFile file = queryBus.dispatch(new GetDegreeChangeFileQuery(principal.getName(), id, attachmentId));
-        return ResponseEntity.ok()
-            .contentType(MediaType.parseMediaType(file.mediaType()))
-            .header(HttpHeaders.CONTENT_DISPOSITION,
-                ContentDisposition.attachment().filename(file.fileName(), StandardCharsets.UTF_8).build().toString())
-            // personal data: never kept by the browser or a proxy
-            .header(HttpHeaders.CACHE_CONTROL, "no-store")
-            .body(file.content());
+        return AttachmentResponses.download(queryBus.dispatch(new GetDegreeChangeFileQuery(principal.getName(), id, attachmentId)));
     }
 
     private static byte[] contentOf(MultipartFile file) {

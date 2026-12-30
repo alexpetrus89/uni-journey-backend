@@ -23,6 +23,7 @@ public record DegreeChangeView(
     Instant submittedAt,
     Instant closedAt,
     List<File> attachments,
+    Evaluation evaluation,
     Set<Action> actions
 ) {
 
@@ -30,6 +31,21 @@ public record DegreeChangeView(
         attachments = List.copyOf(attachments);
         actions = Set.copyOf(actions);
     }
+
+    /**
+     * The professor's answer, null while there is none.
+     *
+     * @param note      the reasons of a refusal, a comment on an acceptance or null
+     * @param entryYear null for a refusal
+     */
+    public record Evaluation(Instant at, String note, Integer entryYear, List<Recognized> recognized) {
+        public Evaluation {
+            recognized = List.copyOf(recognized);
+        }
+    }
+
+    /** A course of the new plan that counts as passed, and the exams it comes from. */
+    public record Recognized(String course, int cfu, int grade, boolean honors, List<String> exams) {}
 
     public record File(UUID id, String fileName, String mediaType, int size, Instant uploadedAt) {}
 }

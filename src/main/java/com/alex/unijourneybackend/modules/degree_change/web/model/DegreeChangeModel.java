@@ -18,11 +18,13 @@ public class DegreeChangeModel extends RepresentationModel<DegreeChangeModel> {
     /** What the request says; its actions become links. */
     public record Content(
         UUID id, String status, String register, String from, UUID destinationId, String destination, String curriculum,
-        String motivation, String notes, Instant createdAt, Instant submittedAt, Instant closedAt
+        String motivation, String notes, Instant createdAt, Instant submittedAt, Instant closedAt,
+        DegreeChangeView.Evaluation evaluation
     ) {
-        static Content of(DegreeChangeView view) {
+        public static Content of(DegreeChangeView view) {
             return new Content(view.id(), view.status().name(), view.register(), view.from(), view.destinationId(), view.destination(),
-                view.curriculum(), view.motivation(), view.notes(), view.createdAt(), view.submittedAt(), view.closedAt());
+                view.curriculum(), view.motivation(), view.notes(), view.createdAt(), view.submittedAt(), view.closedAt(),
+                view.evaluation());
         }
     }
 

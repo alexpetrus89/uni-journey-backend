@@ -6,12 +6,15 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.NoSuchElementException;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import com.alex.unijourneybackend.common.domain.exception.ConflictOfInterestException;
 import com.alex.unijourneybackend.common.domain.exception.DomainValidationException;
 import com.alex.unijourneybackend.common.domain.exception.ErrorCode;
 import com.alex.unijourneybackend.common.domain.exception.StateConflictException;
@@ -19,7 +22,10 @@ import com.alex.unijourneybackend.modules.degree_change.domain.enums.AttachmentT
 import com.alex.unijourneybackend.modules.degree_change.domain.enums.DegreeChangeStatus;
 import com.alex.unijourneybackend.modules.degree_change.domain.exception.AttachmentRejectedException;
 import com.alex.unijourneybackend.modules.degree_change.domain.model.Attachment;
+import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
 import com.alex.unijourneybackend.modules.degree_change.domain.model.DegreeChangeRequest;
+import com.alex.unijourneybackend.modules.degree_change.domain.model.Evaluation;
+import com.alex.unijourneybackend.modules.degree_change.domain.model.Recognition;
 import com.alex.unijourneybackend.modules.degree_change.domain.model.DegreeChangeRequest.Action;
 import com.alex.unijourneybackend.modules.degree_change.domain.model.DegreeChangeRequest.Form;
 import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.DegreeCourseId;
@@ -64,6 +70,47 @@ class DegreeChangeRequestTest {
         assertThat(request.getClosedAt()).contains(NOW.plusSeconds(5));
         assertThat(request.actions()).isEmpty();
         assertThatThrownBy(() -> request.withdraw(NOW)).isInstanceOf(StateConflictException.class);
+    }
+
+    @Test
+    void anAcceptedRequestStillLetsTheStudentGiveUp() {
+        UserId professor = new UserId(UUID.randomUUID());
+        Recognition recognition = new Recognition(CourseId.newId(), Set.of(UUID.randomUUID()));
+        List<Recognition> recognitions = List.of(recognition);
+        assertThatThrownBy(() -> request.accept(professor, 2, null, recognitions, NOW)).as("a draft").isInstanceOf(StateConflictException.class);
+        request.submit(NOW);
+
+        request.accept(professor, 2, "  Welcome ", recognitions, NOW.plusSeconds(5));
+
+        assertThat(request.getStatus()).isEqualTo(DegreeChangeStatus.ACCEPTED);
+        assertThat(request.getClosedAt()).isEmpty();
+        assertThat(request.getEvaluation()).contains(new Evaluation(professor, NOW.plusSeconds(5), "Welcome", 2, recognitions));
+        assertThatThrownBy(() -> request.reject(professor, "No", NOW)).as("one answer").isInstanceOf(StateConflictException.class);
+        assertThat(request.actions()).containsExactly(Action.WITHDRAW);
+        request.withdraw(NOW.plusSeconds(9));
+        assertThat(request.getClosedAt()).contains(NOW.plusSeconds(9));
+    }
+
+    @Test
+    void aRefusalSaysWhyAndClosesTheRequest() {
+        UserId professor = new UserId(UUID.randomUUID());
+        request.submit(NOW);
+        assertThatThrownBy(() -> request.reject(professor, " ", NOW)).isInstanceOf(DomainValidationException.class);
+        request.reject(professor, "Too few CFU", NOW.plusSeconds(5));
+
+        assertThat(request.getStatus()).isEqualTo(DegreeChangeStatus.REJECTED);
+        assertThat(request.getClosedAt()).contains(NOW.plusSeconds(5));
+        assertThat(request.actions()).isEmpty();
+    }
+
+    @Test
+    void nobodyEvaluatesTheirOwnRequest() {
+        request.submit(NOW);
+        UserId self = request.getAccount();
+        List<Recognition> none = List.of();
+        assertThatThrownBy(() -> request.accept(self, 1, null, none, NOW)).isInstanceOf(ConflictOfInterestException.class);
+        assertThatThrownBy(() -> request.reject(self, "No", NOW)).isInstanceOf(ConflictOfInterestException.class);
+        assertThat(request.getStatus()).isEqualTo(DegreeChangeStatus.SUBMITTED);
     }
 
     @Test
