@@ -87,7 +87,7 @@ public class GetAvailableAppealsHandler
                 result.getModuleId().equals(appeal.getModuleId()) && result.isValidIn(AcademicYear.of(appeal.getDate()))))
             .toList();
 
-        return assembler.forStudent(available, register, today);
+        return assembler.forStudent(available, student, today);
     }
 
 

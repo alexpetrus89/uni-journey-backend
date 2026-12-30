@@ -2,7 +2,6 @@ package com.alex.unijourneybackend.modules.student.infrastructure.persistence;
 
 import java.util.Collection;
 import java.util.List;
-import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -85,11 +84,13 @@ public class StudentPersistenceAdapter implements StudentRepositoryPort {
     }
 
     @Override
-    public Map<Register, UserId> findActiveByStudyPlanCourse(CourseId courseId) {
+    public List<PlannedCourse> findActiveByStudyPlanCourse(CourseId courseId) {
         return DataAccessGuard.call(
             "Database error while fetching the students of course '%s'.".formatted(courseId),
             () -> repository.findCurrentByStudyPlanCourse(courseId.id(), CareerStatus.ACTIVE).stream()
-                .collect(Collectors.toMap(career -> new Register(career.getRegister()), career -> new UserId(career.getAccountId()))));
+                .map(career -> new PlannedCourse(new Register(career.getRegister()), new UserId(career.getAccountId()),
+                    career.getEnrolledOn(), career.getPlacement()))
+                .toList());
     }
 
     @Override

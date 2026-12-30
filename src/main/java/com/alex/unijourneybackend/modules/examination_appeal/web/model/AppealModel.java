@@ -25,6 +25,7 @@ public class AppealModel extends RepresentationModel<AppealModel> {
     private final String professorFullName;
     private final String description;
     private final LocalDate date;
+    private final LocalDate opensOn;
     private final List<AppealView.Student> students;
     private final AppealView view;
 
@@ -39,6 +40,7 @@ public class AppealModel extends RepresentationModel<AppealModel> {
         this.professorFullName = view.professorFullName();
         this.description = view.description();
         this.date = view.date();
+        this.opensOn = view.opensOn();
         this.students = view.students();
         this.view = view;
     }
@@ -55,6 +57,9 @@ public class AppealModel extends RepresentationModel<AppealModel> {
     public String getProfessorFullName() { return professorFullName; }
     public String getDescription() { return description; }
     public LocalDate getDate() { return date; }
+    /** First day the student can sit this exam, while it is later than the appeal; absent otherwise. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public LocalDate getOpensOn() { return opensOn; }
     public List<AppealView.Student> getStudents() { return students; }
 
     /**

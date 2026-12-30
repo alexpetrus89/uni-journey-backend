@@ -1,11 +1,10 @@
 package com.alex.unijourneybackend.modules.admin.infrastructure.persistence;
 
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.Set;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.ElementCollection;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import com.alex.unijourneybackend.modules.admin.domain.model.AdminPermission;
@@ -41,12 +40,14 @@ public class AdminJpaEntity {
     @Column(name = "super_admin", nullable = false, updatable = false)
     private boolean superAdmin;
 
-    /** Panels granted to an ordinary admin (V22); empty for the super admin, who has them all. */
+    /**
+     * Panels granted to an ordinary admin (V22); empty for the super admin, who has them all. Kept as text: during a
+     * release, or after a way back, the table may name a panel of a newer version (docs/runbooks/release.md).
+     */
     @ElementCollection(fetch = FetchType.LAZY)
     @CollectionTable(schema = "people", name = "admin_permissions", joinColumns = @JoinColumn(name = "admin_id"))
     @Column(name = "permission", nullable = false, length = 40)
-    @Enumerated(EnumType.STRING)
-    private Set<AdminPermission> permissions = EnumSet.noneOf(AdminPermission.class);
+    private Set<String> permissions = new HashSet<>();
 
     protected AdminJpaEntity() {}   // per Hibernate e per AdminTypeMapper (stesso package)
 
@@ -59,12 +60,17 @@ public class AdminJpaEntity {
 
     public boolean isSuperAdmin() { return superAdmin; }
 
-    public Set<AdminPermission> getPermissions() { return permissions; }
+    /** The panels this version knows; one it does not know is not granted. */
+    public Set<AdminPermission> getPermissions() {
+        Set<AdminPermission> known = EnumSet.allOf(AdminPermission.class);
+        known.removeIf(permission -> !permissions.contains(permission.name()));
+        return known;
+    }
 
     /** Replaces the granted panels in place (Hibernate tracks the collection instance). */
     public void replacePermissions(Set<AdminPermission> granted) {
         permissions.clear();
-        permissions.addAll(granted);
+        granted.forEach(permission -> permissions.add(permission.name()));
     }
 
 

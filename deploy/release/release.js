@@ -136,7 +136,7 @@ async function signIn(number) {
 
 async function anAppeal() {
   const list = await call('GET', 'examination-appeal/available');
-  const appeals = list.status === 200 ? list.json('_embedded.appeals') : null;
+  const appeals = list.status === 200 ? (list.json('_embedded.appeals') || []).filter((appeal) => appeal._links && appeal._links.book) : null;
   return appeals && appeals.length ? appeals[Math.floor(Math.random() * appeals.length)].id : null;
 }
 

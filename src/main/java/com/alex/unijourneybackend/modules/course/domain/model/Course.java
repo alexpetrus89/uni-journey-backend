@@ -26,6 +26,7 @@ public final class Course {
 
     public static final int NAME_MAX_LENGTH = 100;
     public static final int MIN_MODULES = 2;
+    public static final int LAST_SEMESTER = 2;
 
     private final CourseId id;
     private final MiurCourseCode code;
@@ -33,6 +34,7 @@ public final class Course {
     private CourseType type;
     private Integer cfu;
     private Integer yearOfStudy;
+    private Integer semester;                      // 1 or 2, null while not known
     private boolean mandatoryCourse;
     private ProfessorCode professorCode;           // facoltativo
     private final DegreeCourseId degreeCourseId;
@@ -119,10 +121,23 @@ public final class Course {
     public CourseType getType() { return type; }
     public Integer getCfu() { return cfu; }
     public Integer getYearOfStudy() { return yearOfStudy; }
+    /** Semester of the lectures (1 or 2), null while not known: see {@link #teachingSemester}. */
+    public Integer getSemester() { return semester; }
     public boolean isMandatoryCourse() { return mandatoryCourse; }
     public ProfessorCode getProfessorCode() { return professorCode; }
     public DegreeCourseId getDegreeCourseId() { return degreeCourseId; }
     public List<CourseModule> getModules() { return modules; }
+
+    /**
+     * The semester whose lectures prepare the exam of the course or, for an integrated one, of the
+     * module: the module's own, else the course's. When nobody said it, the last one of the year, so
+     * that an exam never opens before its lectures are over.
+     */
+    public int teachingSemester(CourseModuleId moduleId) {
+        Integer own = moduleId == null ? null : requireModule(moduleId).semester();
+        if (own != null) return own;
+        return semester != null ? semester : LAST_SEMESTER;
+    }
 
     // ----- integrated courses
     public boolean isIntegrated() { return !modules.isEmpty(); }
@@ -175,6 +190,8 @@ public final class Course {
         this.cfu = valid;
     }
     public void changeYearOfStudy(Integer yearOfStudy) { this.yearOfStudy = validateYearOfStudy(yearOfStudy); }
+    /** @param semester 1 or 2, null when not known */
+    public void changeSemester(Integer semester) { this.semester = validateSemester(semester); }
     public void changeMandatoryCourse(boolean mandatoryCourse) { this.mandatoryCourse = mandatoryCourse; }
     public void assignProfessor(ProfessorCode professorCode) { this.professorCode = professorCode; }   // null = nessun docente
 
@@ -197,6 +214,11 @@ public final class Course {
         Objects.requireNonNull(cfu, "cfu must not be null");
         Guard.isTrue(cfu > 0, "cfu must be positive");
         return cfu;
+    }
+
+    static Integer validateSemester(Integer semester) {
+        Guard.isTrue(semester == null || (semester >= 1 && semester <= LAST_SEMESTER), "semester must be 1 or " + LAST_SEMESTER);
+        return semester;
     }
 
     private static Integer validateYearOfStudy(Integer yearOfStudy) {

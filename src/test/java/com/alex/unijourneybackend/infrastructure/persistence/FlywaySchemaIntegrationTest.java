@@ -7,6 +7,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import javax.sql.DataSource;
 
@@ -25,6 +26,8 @@ import com.alex.unijourneybackend.common.application.audit.AuditRecord;
 import com.alex.unijourneybackend.common.application.audit.AuditTarget;
 import com.alex.unijourneybackend.common.domain.pagination.PageQuery;
 import com.alex.unijourneybackend.common.domain.pagination.PageResult;
+import com.alex.unijourneybackend.modules.admin.domain.model.AdminPermission;
+import com.alex.unijourneybackend.modules.admin.infrastructure.persistence.AdminJpaEntity;
 import com.alex.unijourneybackend.modules.audit.application.readmodel.AuditEntryView;
 import com.alex.unijourneybackend.modules.audit.application.readmodel.AuditSearch;
 import com.alex.unijourneybackend.modules.audit.infrastructure.persistence.JdbcAuditEventRepository;
@@ -135,6 +138,22 @@ class FlywaySchemaIntegrationTest {
             where a.date > current_date
               and not exists (select 1 from academic.examination_appeal_registers r where r.examination_appeal_id = a.examination_appeal_id)
             """)).as("open appeals to book").isPositive();
+    }
+
+    /** V1021: every course has its semester, and the students of the seed still have something to book. */
+    @Test
+    void seededCoursesHaveASemesterAndMostStudentsAnExamToBook() {
+        assertThat(scalar("select count(*) from academic.courses where semester is null")).as("courses without a semester").isZero();
+        assertThat(scalar("""
+            select count(*) from (
+                select dc.id from academic.degree_courses dc join academic.courses c on c.degree_course_id = dc.id
+                group by dc.id, c.year_of_study having count(distinct c.semester) < 2) uneven
+            """)).as("years taught in one semester only").isZero();
+        // enrolled in an earlier academic year: first-year exams are open whatever day the test runs
+        assertThat(scalar("""
+            select count(*) from people.students
+            where status = 'ACTIVE' and enrolled_on < make_date(extract(year from current_date - interval '8 months')::int, 9, 1)
+            """)).as("students past their first year").isGreaterThan(6);
     }
 
     /** V1020: the first career closed, the second with every course of its plan in the booklet. */
@@ -305,6 +324,26 @@ class FlywaySchemaIntegrationTest {
                 """).executeUpdate();
             em.createNativeQuery("set constraints all immediate").executeUpdate();
         }).hasStackTraceContaining("CFU, the course has");
+    }
+
+    /** After a way back to the previous version, the table may name a panel only the newer one knows. */
+    @Test
+    void anAdminPanelOfANewerVersionIsNotGrantedAndBreaksNothing() {
+        em.createNativeQuery("alter table people.admin_permissions drop constraint ck_admin_permissions_permission").executeUpdate();
+        em.createNativeQuery("""
+            insert into people.admin_permissions (admin_id, permission)
+            select distinct admin_id, 'PANEL_OF_TOMORROW' from people.admin_permissions
+            """).executeUpdate();
+        AdminJpaEntity admin = em.createQuery("select a from AdminJpaEntity a where a.superAdmin = false", AdminJpaEntity.class)
+            .getResultList().getFirst();
+
+        assertThat(admin.getPermissions()).isNotEmpty()
+            .hasSize((int) scalar("select count(*) - 1 from people.admin_permissions where admin_id = '" + admin.getId() + "'"));
+
+        admin.replacePermissions(Set.of(AdminPermission.STUDENTS));
+        em.flush();
+        em.clear();
+        assertThat(em.find(AdminJpaEntity.class, admin.getId()).getPermissions()).containsExactly(AdminPermission.STUDENTS);
     }
 
     private void insertAuditRecord(String occurredAt) {

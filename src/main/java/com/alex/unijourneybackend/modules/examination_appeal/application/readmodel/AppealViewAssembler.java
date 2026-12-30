@@ -18,6 +18,7 @@ import com.alex.unijourneybackend.modules.course.domain.model.Course;
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
 import com.alex.unijourneybackend.modules.degree_course.application.port.out.DegreeCourseRepositoryPort;
 import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.DegreeCourseId;
+import com.alex.unijourneybackend.modules.examination_appeal.application.support.ExamAccess;
 import com.alex.unijourneybackend.modules.examination_appeal.domain.model.ExaminationAppeal;
 import com.alex.unijourneybackend.modules.professor.application.port.out.ProfessorRepositoryPort;
 import com.alex.unijourneybackend.modules.professor.domain.model.Professor;
@@ -41,14 +42,17 @@ public class AppealViewAssembler {
     private final ProfessorRepositoryPort professorPort;
     private final StudentRepositoryPort studentPort;
     private final AccountDirectory accounts;
+    private final ExamAccess access;
 
     public AppealViewAssembler(
         CourseRepositoryPort coursePort,
         DegreeCourseRepositoryPort degreeCoursePort,
         ProfessorRepositoryPort professorPort,
         StudentRepositoryPort studentPort,
-        AccountDirectory accounts
+        AccountDirectory accounts,
+        ExamAccess access
     ) {
+        this.access = access;
         this.accounts = accounts;
         this.coursePort = coursePort;
         this.degreeCoursePort = degreeCoursePort;
@@ -56,17 +60,21 @@ public class AppealViewAssembler {
         this.studentPort = studentPort;
     }
 
-    /** Appeals as seen by a student: book / cancel-booking according to dates and bookings. */
-    public List<AppealView> forStudent(Collection<ExaminationAppeal> appeals, Register student, LocalDate today) {
+    /** Appeals as seen by a student: book / cancel-booking according to access, dates and bookings. */
+    public List<AppealView> forStudent(Collection<ExaminationAppeal> appeals, Student student, LocalDate today) {
         Objects.requireNonNull(student, "student must not be null");
         Lookups lookups = new Lookups(appeals);
         return appeals
             .stream()
-            .map(a -> build(a, lookups, List.of(), studentActions(a, student, today)))
+            .map(a -> {
+                LocalDate opensOn = access.opensOn(student, lookups.course(a.getCourseId()), a.getModuleId());
+                boolean open = !a.getDate().isBefore(opensOn);
+                return build(a, lookups, open ? null : opensOn, List.of(), studentActions(a, student.getRegister(), open, today));
+            })
             .toList();
     }
 
-    public AppealView forStudent(ExaminationAppeal appeal, Register student, LocalDate today) {
+    public AppealView forStudent(ExaminationAppeal appeal, Student student, LocalDate today) {
         return forStudent(List.of(appeal), student, today).get(0);
     }
 
@@ -76,7 +84,7 @@ public class AppealViewAssembler {
         Map<Register, AccountSummary> students = studentsOf(appeals);
         return appeals
             .stream()
-            .map(a -> build(a, lookups, bookedStudents(a, students), professorActions(a, today)))
+            .map(a -> build(a, lookups, null, bookedStudents(a, students), professorActions(a, today)))
             .toList();
     }
 
@@ -87,14 +95,14 @@ public class AppealViewAssembler {
     /** Appeals embedded in another resource (e.g. an outcome): data only, no actions. */
     public List<AppealView> plain(Collection<ExaminationAppeal> appeals) {
         Lookups lookups = new Lookups(appeals);
-        return appeals.stream().map(a -> build(a, lookups, List.of(), Set.of())).toList();
+        return appeals.stream().map(a -> build(a, lookups, null, List.of(), Set.of())).toList();
     }
 
     // ----- rules -> actions
-    private static Set<AppealAction> studentActions(ExaminationAppeal appeal, Register student, LocalDate today) {
+    private static Set<AppealAction> studentActions(ExaminationAppeal appeal, Register student, boolean open, LocalDate today) {
         Set<AppealAction> actions = EnumSet.noneOf(AppealAction.class);
         boolean booked = appeal.isBookedBy(student);
-        if (!booked && appeal.isBookable(today)) actions.add(AppealAction.BOOK);
+        if (!booked && open && appeal.isBookable(today)) actions.add(AppealAction.BOOK);
         if (booked && appeal.isCancellable(today)) actions.add(AppealAction.CANCEL_BOOKING);
         return actions;
     }
@@ -107,7 +115,7 @@ public class AppealViewAssembler {
     }
 
     // ----- building
-    private AppealView build(ExaminationAppeal appeal, Lookups lookups, List<AppealView.Student> students, Set<AppealAction> actions) {
+    private AppealView build(ExaminationAppeal appeal, Lookups lookups, LocalDate opensOn, List<AppealView.Student> students, Set<AppealAction> actions) {
         Course course = lookups.course(appeal.getCourseId());
         return new AppealView(
             appeal.getId(),
@@ -122,6 +130,7 @@ public class AppealViewAssembler {
             lookups.professorFullName(appeal.getProfessorCode()),
             appeal.getDescription(),
             appeal.getDate(),
+            opensOn,
             students,
             actions
         );
