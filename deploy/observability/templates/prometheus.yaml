@@ -1,0 +1,81 @@
+{{- $config := .Files.Get "files/prometheus.yml" }}
+{{- $rules := .Files.Get "files/slo.yml" }}
+# Collects nothing from the environments: their collectors write here, through "intake". It asks only the kubelet, and this
+# namespace.
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: prometheus }
+---
+# The figures of every container, from the program that runs them. "nodes/metrics" opens those pages of the kubelet and no
+# other: neither logs, nor commands in a container
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: { name: {{ .Release.Namespace }}-prometheus }
+rules:
+  - { apiGroups: [""], resources: [nodes], verbs: [get, list, watch] }
+  - { apiGroups: [""], resources: [nodes/metrics], verbs: [get] }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: { name: {{ .Release.Namespace }}-prometheus }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: {{ .Release.Namespace }}-prometheus }
+subjects: [{ kind: ServiceAccount, name: prometheus, namespace: {{ .Release.Namespace }} }]
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: prometheus }
+data:
+  prometheus.yml: |
+{{ $config | indent 4 }}
+  slo.yml: |
+{{ $rules | indent 4 }}
+---
+apiVersion: v1
+kind: Service
+metadata: { name: prometheus, labels: { app.kubernetes.io/name: prometheus } }
+spec:
+  selector: { app.kubernetes.io/name: prometheus }
+  ports: [{ name: http, port: 9090, targetPort: http }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: prometheus, labels: { app.kubernetes.io/name: prometheus } }
+spec:
+  serviceName: prometheus
+  replicas: 1
+  selector: { matchLabels: { app.kubernetes.io/name: prometheus } }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: prometheus }
+      annotations: { checksum/config: {{ print $config $rules | sha256sum }} }
+    spec:
+      serviceAccountName: prometheus
+      enableServiceLinks: false
+      securityContext: {{- include "obs.podSecurity" (dict "user" 65534 "group" 65534) | nindent 8 }}
+      containers:
+        - name: prometheus
+          image: {{ .Values.prometheus.image }}
+          # as in docker/observability/compose.yaml, where the reasons are
+          args:
+            - --config.file=/etc/prometheus/prometheus.yml
+            - --storage.tsdb.path=/prometheus/data
+            - --storage.tsdb.retention.time=35d
+            - --storage.tsdb.retention.size=4GB
+            - --web.enable-remote-write-receiver
+            - --enable-feature=exemplar-storage
+          securityContext: {{- include "obs.containerSecurity" . | nindent 12 }}
+          ports: [{ name: http, containerPort: 9090 }]
+          readinessProbe: { httpGet: { path: /-/ready, port: http }, periodSeconds: 5 }
+          livenessProbe: { httpGet: { path: /-/healthy, port: http }, periodSeconds: 30, failureThreshold: 6 }
+          resources: {{- toYaml .Values.prometheus.resources | nindent 12 }}
+          volumeMounts:
+            - { name: config, mountPath: /etc/prometheus }
+            - { name: data, mountPath: /prometheus }
+            - { name: authority, mountPath: /tls }
+      volumes:
+        - { name: config, configMap: { name: prometheus } }
+        # to recognise Grafana
+        - { name: authority, secret: { secretName: grafana-tls, items: [{ key: ca.crt, path: ca.crt }] } }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: {{ .Values.prometheus.storage }} } } }

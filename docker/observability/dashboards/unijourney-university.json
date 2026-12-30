@@ -14,7 +14,23 @@
     "to": "now"
   },
   "templating": {
-    "list": []
+    "list": [
+      {
+        "name": "environment",
+        "label": "Environment",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "Prometheus"
+        },
+        "query": "label_values(up, environment)",
+        "refresh": 2,
+        "sort": 1,
+        "includeAll": false,
+        "multi": false,
+        "description": "The cluster's environments. Empty in the Compose stack, where the series do not carry this label"
+      }
+    ]
   },
   "panels": [
     {
@@ -47,7 +63,7 @@
       },
       "targets": [
         {
-          "expr": "unijourney_accounts{job=\"spring-boot-actuator\",role=\"STUDENT\"}",
+          "expr": "unijourney_accounts{environment=~\"$environment\", job=\"spring-boot-actuator\",role=\"STUDENT\"}",
           "refId": "A",
           "legendFormat": "",
           "instant": true
@@ -100,7 +116,7 @@
       },
       "targets": [
         {
-          "expr": "unijourney_accounts{job=\"spring-boot-actuator\",role=\"PROFESSOR\"}",
+          "expr": "unijourney_accounts{environment=~\"$environment\", job=\"spring-boot-actuator\",role=\"PROFESSOR\"}",
           "refId": "A",
           "legendFormat": "",
           "instant": true
@@ -153,7 +169,7 @@
       },
       "targets": [
         {
-          "expr": "unijourney_accounts{job=\"spring-boot-actuator\",role=\"ADMIN\"}",
+          "expr": "unijourney_accounts{environment=~\"$environment\", job=\"spring-boot-actuator\",role=\"ADMIN\"}",
           "refId": "A",
           "legendFormat": "",
           "instant": true
@@ -206,7 +222,7 @@
       },
       "targets": [
         {
-          "expr": "unijourney_accounts_multi_role{job=\"spring-boot-actuator\"}",
+          "expr": "unijourney_accounts_multi_role{environment=~\"$environment\", job=\"spring-boot-actuator\"}",
           "refId": "A",
           "legendFormat": "",
           "instant": true
@@ -259,7 +275,7 @@
       },
       "targets": [
         {
-          "expr": "sum(increase(unijourney_commands_seconds_count{job=\"spring-boot-actuator\",command=~\"Register.*Command\",outcome=\"success\"}[$__range]))",
+          "expr": "sum(increase(unijourney_commands_seconds_count{environment=~\"$environment\", job=\"spring-boot-actuator\",command=~\"Register.*Command\",outcome=\"success\"}[$__range]))",
           "refId": "A",
           "legendFormat": "",
           "instant": true
@@ -312,7 +328,7 @@
       },
       "targets": [
         {
-          "expr": "sum(increase(unijourney_commands_seconds_count{job=\"spring-boot-actuator\",command=~\"Add.*ProfileCommand\",outcome=\"success\"}[$__range]))",
+          "expr": "sum(increase(unijourney_commands_seconds_count{environment=~\"$environment\", job=\"spring-boot-actuator\",command=~\"Add.*ProfileCommand\",outcome=\"success\"}[$__range]))",
           "refId": "A",
           "legendFormat": "",
           "instant": true
@@ -378,7 +394,7 @@
       },
       "targets": [
         {
-          "expr": "unijourney_appeals_upcoming{job=\"spring-boot-actuator\"}",
+          "expr": "unijourney_appeals_upcoming{environment=~\"$environment\", job=\"spring-boot-actuator\"}",
           "refId": "A",
           "legendFormat": "",
           "instant": true
@@ -431,7 +447,7 @@
       },
       "targets": [
         {
-          "expr": "unijourney_appeals_bookings_upcoming{job=\"spring-boot-actuator\"}",
+          "expr": "unijourney_appeals_bookings_upcoming{environment=~\"$environment\", job=\"spring-boot-actuator\"}",
           "refId": "A",
           "legendFormat": "",
           "instant": true
@@ -484,7 +500,7 @@
       },
       "targets": [
         {
-          "expr": "sum(increase(unijourney_commands_seconds_count{job=\"spring-boot-actuator\",command=~\"RecordOutcomeCommand\",outcome=\"success\"}[$__range]))",
+          "expr": "sum(increase(unijourney_commands_seconds_count{environment=~\"$environment\", job=\"spring-boot-actuator\",command=~\"RecordOutcomeCommand\",outcome=\"success\"}[$__range]))",
           "refId": "A",
           "legendFormat": "",
           "instant": true
@@ -537,7 +553,7 @@
       },
       "targets": [
         {
-          "expr": "sum(increase(unijourney_commands_seconds_count{job=\"spring-boot-actuator\",command=~\"AcceptGradeCommand\",outcome=\"success\"}[$__range]))",
+          "expr": "sum(increase(unijourney_commands_seconds_count{environment=~\"$environment\", job=\"spring-boot-actuator\",command=~\"AcceptGradeCommand\",outcome=\"success\"}[$__range]))",
           "refId": "A",
           "legendFormat": "",
           "instant": true
@@ -590,7 +606,7 @@
       },
       "targets": [
         {
-          "expr": "sum(increase(unijourney_commands_seconds_count{job=\"spring-boot-actuator\",command=~\"SwapCourseCommand\",outcome=\"success\"}[$__range]))",
+          "expr": "sum(increase(unijourney_commands_seconds_count{environment=~\"$environment\", job=\"spring-boot-actuator\",command=~\"SwapCourseCommand\",outcome=\"success\"}[$__range]))",
           "refId": "A",
           "legendFormat": "",
           "instant": true
@@ -643,7 +659,7 @@
       },
       "targets": [
         {
-          "expr": "sum(increase(unijourney_commands_seconds_count{job=\"spring-boot-actuator\",error=\"CONFLICT_OF_INTEREST\"}[$__range])) or vector(0)",
+          "expr": "sum(increase(unijourney_commands_seconds_count{environment=~\"$environment\", job=\"spring-boot-actuator\",error=\"CONFLICT_OF_INTEREST\"}[$__range])) or vector(0)",
           "refId": "A",
           "legendFormat": "",
           "instant": true
@@ -700,37 +716,37 @@
       },
       "targets": [
         {
-          "expr": "sum(increase(unijourney_commands_seconds_count{job=\"spring-boot-actuator\",command=~\"BookAppealCommand\",outcome=\"success\"}[$__interval]))",
+          "expr": "sum(increase(unijourney_commands_seconds_count{environment=~\"$environment\", job=\"spring-boot-actuator\",command=~\"BookAppealCommand\",outcome=\"success\"}[$__interval]))",
           "legendFormat": "Exam bookings",
           "refId": "A"
         },
         {
-          "expr": "sum(increase(unijourney_commands_seconds_count{job=\"spring-boot-actuator\",command=~\"CancelAppealBookingCommand\",outcome=\"success\"}[$__interval]))",
+          "expr": "sum(increase(unijourney_commands_seconds_count{environment=~\"$environment\", job=\"spring-boot-actuator\",command=~\"CancelAppealBookingCommand\",outcome=\"success\"}[$__interval]))",
           "legendFormat": "Booking cancellations",
           "refId": "B"
         },
         {
-          "expr": "sum(increase(unijourney_commands_seconds_count{job=\"spring-boot-actuator\",command=~\"RecordOutcomeCommand\",outcome=\"success\"}[$__interval]))",
+          "expr": "sum(increase(unijourney_commands_seconds_count{environment=~\"$environment\", job=\"spring-boot-actuator\",command=~\"RecordOutcomeCommand\",outcome=\"success\"}[$__interval]))",
           "legendFormat": "Grades recorded",
           "refId": "C"
         },
         {
-          "expr": "sum(increase(unijourney_commands_seconds_count{job=\"spring-boot-actuator\",command=~\"AcceptGradeCommand\",outcome=\"success\"}[$__interval]))",
+          "expr": "sum(increase(unijourney_commands_seconds_count{environment=~\"$environment\", job=\"spring-boot-actuator\",command=~\"AcceptGradeCommand\",outcome=\"success\"}[$__interval]))",
           "legendFormat": "Grades accepted",
           "refId": "D"
         },
         {
-          "expr": "sum(increase(unijourney_commands_seconds_count{job=\"spring-boot-actuator\",command=~\"ResolveOutcomeCommand\",outcome=\"success\"}[$__interval]))",
+          "expr": "sum(increase(unijourney_commands_seconds_count{environment=~\"$environment\", job=\"spring-boot-actuator\",command=~\"ResolveOutcomeCommand\",outcome=\"success\"}[$__interval]))",
           "legendFormat": "Grades refused / acknowledged",
           "refId": "E"
         },
         {
-          "expr": "sum(increase(unijourney_commands_seconds_count{job=\"spring-boot-actuator\",command=~\"SwapCourseCommand\",outcome=\"success\"}[$__interval]))",
+          "expr": "sum(increase(unijourney_commands_seconds_count{environment=~\"$environment\", job=\"spring-boot-actuator\",command=~\"SwapCourseCommand\",outcome=\"success\"}[$__interval]))",
           "legendFormat": "Study plan swaps",
           "refId": "F"
         },
         {
-          "expr": "sum(increase(unijourney_commands_seconds_count{job=\"spring-boot-actuator\",command=~\"Register.*Command\",outcome=\"success\"}[$__interval]))",
+          "expr": "sum(increase(unijourney_commands_seconds_count{environment=~\"$environment\", job=\"spring-boot-actuator\",command=~\"Register.*Command\",outcome=\"success\"}[$__interval]))",
           "legendFormat": "Registrations",
           "refId": "G"
         }
@@ -789,7 +805,7 @@
       },
       "targets": [
         {
-          "expr": "sum by (command, error) (increase(unijourney_commands_seconds_count{job=\"spring-boot-actuator\",outcome=\"failure\"}[$__range])) > 0",
+          "expr": "sum by (slo) (sum by (command, error) (increase(unijourney_commands_seconds_count{environment=~\"$environment\", job=\"spring-boot-actuator\",outcome=\"failure\"}[$__range])) > 0)",
           "refId": "A",
           "instant": true,
           "format": "table"
@@ -843,7 +859,7 @@
       },
       "targets": [
         {
-          "expr": "topk(5, histogram_quantile(0.95, sum by (le, command) (rate(unijourney_commands_seconds_bucket{job=\"spring-boot-actuator\"}[5m]))))",
+          "expr": "topk(5, histogram_quantile(0.95, sum by (le, command) (rate(unijourney_commands_seconds_bucket{environment=~\"$environment\", job=\"spring-boot-actuator\"}[5m]))))",
           "legendFormat": "{{command}}",
           "refId": "A"
         }
@@ -889,7 +905,7 @@
       },
       "targets": [
         {
-          "expr": "sum by (status) (increase(http_server_requests_seconds_count{job=\"spring-boot-actuator\",uri=\"/api/v1/auth/login\"}[$__interval]))",
+          "expr": "sum by (status) (increase(http_server_requests_seconds_count{environment=~\"$environment\", job=\"spring-boot-actuator\",uri=\"/api/v1/auth/login\"}[$__interval]))",
           "legendFormat": "HTTP {{status}}",
           "refId": "A"
         }
@@ -935,7 +951,7 @@
       },
       "targets": [
         {
-          "expr": "sum by (status) (increase(http_server_requests_seconds_count{job=\"spring-boot-actuator\",uri=\"/api/v1/auth/active-role\"}[$__interval]))",
+          "expr": "sum by (status) (increase(http_server_requests_seconds_count{environment=~\"$environment\", job=\"spring-boot-actuator\",uri=\"/api/v1/auth/active-role\"}[$__interval]))",
           "legendFormat": "HTTP {{status}}",
           "refId": "A"
         }
@@ -994,7 +1010,7 @@
       },
       "targets": [
         {
-          "expr": "unijourney_outbox_oldest_unsent_age_seconds{job=\"spring-boot-actuator\"}",
+          "expr": "unijourney_outbox_oldest_unsent_age_seconds{environment=~\"$environment\", job=\"spring-boot-actuator\"}",
           "refId": "A",
           "legendFormat": "",
           "instant": true
@@ -1055,7 +1071,7 @@
       },
       "targets": [
         {
-          "expr": "unijourney_outbox_messages{job=\"spring-boot-actuator\",status=\"FAILED\"}",
+          "expr": "unijourney_outbox_messages{environment=~\"$environment\", job=\"spring-boot-actuator\",status=\"FAILED\"}",
           "refId": "A",
           "legendFormat": "",
           "instant": true
@@ -1112,7 +1128,7 @@
       },
       "targets": [
         {
-          "expr": "unijourney_outbox_messages{job=\"spring-boot-actuator\",status=~\"PENDING|PROCESSING|FAILED\"}",
+          "expr": "unijourney_outbox_messages{environment=~\"$environment\", job=\"spring-boot-actuator\",status=~\"PENDING|PROCESSING|FAILED\"}",
           "legendFormat": "{{status}}",
           "refId": "A"
         }

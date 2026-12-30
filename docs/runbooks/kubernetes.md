@@ -53,7 +53,8 @@ different values, so what was tried is what gets released. Each repository has t
 | Chart | Objects |
 |---|---|
 | `deploy/platform` | Vault, one for the whole cluster |
-| `deploy/data` | PostgreSQL, Redis, Kafka, RabbitMQ with their disks, the environment's certificates |
+| `deploy/observability` | Prometheus, Loki, Tempo, Grafana and the door that feeds them, one for the whole cluster |
+| `deploy/data` | PostgreSQL, Redis, Kafka, RabbitMQ with their disks, the environment's certificates, its `collector` |
 | `deploy/chart` (this repository) | `backend`, `edge` (our nginx), `egress` (the way out to the internet), the Gateway and its routes |
 | `deploy/chart` (frontend) | `frontend` |
 
@@ -80,9 +81,9 @@ stuck. Only the last one restarts, and it does not look at the database: a resta
 certificates and restarts the cluster. CI runs it for a change to the charts, the images or the configuration
 (`chart.yml`).
 
-Not there yet: the administrators' tools, each with a name of its own (K6, with the tools themselves: `/observability` and
-`/vault` answer an error in the cluster), backups of the cluster's data (K6). Until then nothing in the cluster is worth
-keeping: the real data is in the Compose stack, with its backups.
+Not there: backups of the cluster's data. Nothing in the cluster is worth keeping: the real data is in the Compose stack, with
+its backups. `/observability` and `/vault`, the tools' addresses in Compose, answer an error here: Grafana has a name of its own
+("Observability"), and Kafka UI, RabbitMQ's and Vault's pages are not published.
 
 ## The network
 
@@ -95,16 +96,17 @@ what NIST SP 800-207 calls microsegmentation: being inside gives no right.
 |---|---|---|
 | `edge` | `backend`, `frontend` | Traefik |
 | `frontend` | nobody | `edge` |
-| `backend` | the four databases and brokers, Vault, Mailpit, `egress` | `edge` |
+| `backend` | the four databases and brokers, Vault, Mailpit, `egress`, `collector` | `edge` |
 | `postgres` | Vault, once at the start | `backend`, Vault |
 | `redis`, `rabbitmq` | Vault, once at the start | `backend` |
 | `kafka` | itself | `backend`, `kafka-acls` |
 | `egress` | public addresses, on the ports in its list | `backend` |
+| `collector` | the ports it watches, Kubernetes' API, `intake` in the namespace `observability` | `backend`, for the traces |
 | Vault | Kubernetes' API, the environments' PostgreSQL | who has an identity in it |
 | all of them | the cluster's DNS | |
 
 This adds to TLS and passwords and replaces neither: rules stop who may not knock, certificates say who has opened. The metrics port of the
-backend (8082) is closed to everybody until something in the cluster reads it.
+backend (8082) is open to the `collector` only.
 
 **The internet.** A rule knows addresses, not names, and Google's change all the time. So the backend may not go out: it asks `egress`, a
 small proxy that knows the names, for a tunnel (`CONNECT`). A name outside the list gets a 403. In the tunnel goes the TLS between
@@ -135,7 +137,9 @@ The first time:
 .\deploy\gitops\gitops.ps1 up                      # installs Flux, which brings everything else
 .\deploy\platform\vault.ps1 init                   # shows two keys, once: into the password manager
 .\deploy\platform\vault.ps1 environment staging    # asks for the root token
+.\deploy\platform\vault.ps1 grafana                # shows Grafana's password; without this Grafana waits
 .\deploy\gitops\gitops.ps1 trust staging           # Windows asks whether to trust the page's authority
+.\deploy\gitops\gitops.ps1 trust observability     # the same for Grafana's
 ```
 
 Then only `cluster.ps1 up` and `vault.ps1 unseal`. What was merged while the cluster was off arrives when it is on.
@@ -217,7 +221,8 @@ namespace, disks, secrets, certificates and network rules, and nothing in stagin
 **Built once, promoted.** Production does not get a new image made from the same code, but the same image, by digest, that ran in
 staging: a second build could pick up another version of a library, and nobody would have tried it. The chart comes from the same commit too.
 
-1. On GitHub, *Actions > Promote to production > Run workflow*, in the repository to release (backend first, if both). It checks the
+1. On GitHub, *Actions > Promote to production > Run workflow*, in the repository to release (backend first, if both), with the
+   working branch (`uni-journey-backend-v2` or `uni-journey-frontend-v2`) in *Use workflow from*: from another one it does nothing. It checks the
    signatures of the images in staging and prepares the branch `promotion`.
 2. The summary of that run has a link: it opens the pull request into the branch `production`. Its *Files changed* are exactly what
    will change in the cluster: digests and charts.
@@ -281,6 +286,43 @@ administrator rights, and removes those of clusters deleted since.
 
 Browsers send every name that ends in `.localhost` to this computer. Other programs may need
 `127.0.0.1 staging.unijourney.localhost` in the `hosts` file.
+
+## Observability
+
+`https://grafana.unijourney.localhost`, user `admin`; the password is the one `vault.ps1 grafana` shows, again at every call.
+Dashboards, alerts and service level objectives are those of the Compose stack, the same files. At the top of each dashboard,
+**Environment** chooses between staging and production: each has its own error budget.
+
+```
+staging:    pods -> collector --\
+                                 >-- TLS, with a certificate --> intake -> Prometheus, Loki, Tempo <- Grafana <- browser
+production: pods -> collector --/                                              ^
+                                                     kubelet (containers) -----/
+```
+
+Each environment has a `collector` (Grafana Alloy). It reads the metrics of the backend and of RabbitMQ, knocks at every service like
+a client, follows the logs, receives the traces, and writes everything to `intake` with the name of its environment. `intake` is
+our nginx with three addresses, all for writing, and asks for a certificate signed by the observability's own authority.
+
+| Choice | Why | Not chosen |
+|---|---|---|
+| The environment delivers (*push*) | One door out and none in: who breaks into the observability does not reach the databases. The certificates of an environment stay in it | Prometheus that goes round (*pull*): a door and an authority for each service of each environment |
+| Mutual TLS | Both sides prove who they are, and there is no password to keep | A token in a Secret |
+| Logs through Kubernetes' API | A right on one namespace, and no folder of the node | An agent on each node that reads `/var/log`: it sees the logs of everybody |
+| The kubelet's own figures | It runs the containers, so it already measures them: it has cAdvisor inside. The right to read them (`nodes/metrics`) opens nothing else | The cAdvisor of Compose, which must be `privileged`, that is master of the machine |
+| A host name for Grafana | A browser separates pages by name. A script that got into Grafana's pages cannot use the application's session, and the other way round (ASVS 3.5.4) | A path of the application, as in Compose |
+| Grafana without a disk | What it knows is in Git; what is changed by hand goes away at the next start | A database to back up |
+
+**Its limits.** Grafana's sign-in has one factor, unlike the application's administrators in Compose: it opens from this PC only, and before
+a real server it needs one with two (GitHub's, for instance). A stolen collector could write false figures, also under another
+environment's name, but read none. Vault's audit log stays in its pod: `kubectl -n platform logs vault-0 -c vault`. The monitoring is in the
+cluster it watches: if the PC is off, nobody says so.
+
+The alerts by e-mail arrive in a Mailpit of its own: `kubectl -n observability port-forward service/mailpit 8026:8025`, then
+http://localhost:8026. Prometheus has no page outside: `kubectl -n observability port-forward service/prometheus 9090`.
+
+To save about 650 MB of memory: `gitops.ps1 stop observability`, then `start`. The environments do not notice. An
+environment that is off has no collector, so it raises no alert.
 
 ## Secrets
 
@@ -357,6 +399,8 @@ Measured on 2026-12-29 on a 4-CPU Linux machine, at rest, one run each:
 | PostgreSQL | 54 MB |
 | Vault | 40 MB |
 | Reloader, nginx, frontend, Redis | 19 MB together |
+| `collector`, one for each environment | 77 MB |
+| Observability | 630 MB, of which Grafana 350 |
 
 So one environment is about 1 GB on top of the cluster, at rest.
 
@@ -367,12 +411,16 @@ Windows gets half of the PC's memory unless `%USERPROFILE%\.wslconfig` says othe
 
 | Symptom | Cause and remedy |
 |---|---|
+| Grafana at `Init:0/1` or `ContainerCreating` | It waits for its password: `vault.ps1 grafana`, with Vault open |
+| `collector` at `ContainerCreating`, "secret collector-tls not found" | Its certificate is signed by the observability's authority: `kubectl get clusterissuer observability`, `gitops.ps1 status` |
+| Empty dashboards | *Environment* at the top; then `kubectl -n staging logs deployment/collector` and `kubectl -n observability logs deployment/intake`, which writes who was refused |
 | "Docker uses cgroup v1" | Kubernetes refuses it since 1.35. `wsl --update`, then restart Docker Desktop |
 | Port 80 or 443 already in use | Another program has it: `Get-NetTCPConnection -LocalPort 80,443 -State Listen` |
 | "is not ready after 5 minutes" | The script lists pods and warnings. The first start downloads about 400 MB: on a slow line, run `up` again |
 | Pods at `ImagePullBackOff` in staging | The image cannot be downloaded: `kubectl -n staging describe pod <pod>` says why. If access is denied, the package is private: on GitHub, *Package settings > Change visibility* |
 | "admission webhook "policy.sigstore.dev" denied the request" | It says why. "no matching policies": the image is not listed ("Only signed images"). "failed policy: ours-...": not signed by its workflow, or no internet to check it, and then it tries again by itself |
 | "failed calling webhook "policy.sigstore.dev"" | The guard does not answer: `kubectl -n signatures get pods`. It starts only with the internet |
+| *Promote to production* is not in the list of *Actions* | GitHub shows a workflow started by hand only if its file is on the default branch: bring `main` up to date, `git fetch origin`, then `git push origin origin/uni-journey-backend-v2:main` (in the other repository, `uni-journey-frontend-v2`) |
 | `production` is "not ready" in `gitops.ps1 status` | Before the first promotion it is normal: its branch does not exist. Afterwards, `kubectl -n production describe helmrelease backend` |
 | A merge does not arrive | `gitops.ps1 status`. If the commit there is old, look at the workflow `Staging` on GitHub; if it is the right one, `kubectl -n staging describe helmrelease backend` |
 | Google or GitHub refuse to sign in from staging | Their consoles must know the address `https://staging.unijourney.localhost/login/oauth2/code/google` (or `github`). Google accepts public names and `localhost` only |

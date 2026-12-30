@@ -14,7 +14,23 @@
     "to": "now"
   },
   "templating": {
-    "list": []
+    "list": [
+      {
+        "name": "environment",
+        "label": "Environment",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "Prometheus"
+        },
+        "query": "label_values(up, environment)",
+        "refresh": 2,
+        "sort": 1,
+        "includeAll": false,
+        "multi": false,
+        "description": "The cluster's environments. Empty in the Compose stack, where the series do not carry this label"
+      }
+    ]
   },
   "panels": [
     {
@@ -34,7 +50,7 @@
       },
       "targets": [
         {
-          "expr": "slo:error_budget_remaining:ratio28d",
+          "expr": "slo:error_budget_remaining:ratio28d{environment=~\"$environment\"}",
           "legendFormat": "{{slo}}",
           "refId": "A",
           "instant": true
@@ -152,35 +168,35 @@
       },
       "targets": [
         {
-          "expr": "slo:objective:ratio",
+          "expr": "sum by (slo) (slo:objective:ratio)",
           "legendFormat": "{{slo}}",
           "refId": "A",
           "instant": true,
           "format": "table"
         },
         {
-          "expr": "1 - slo:error_ratio:28d",
+          "expr": "sum by (slo) (1 - slo:error_ratio:28d{environment=~\"$environment\"})",
           "legendFormat": "{{slo}}",
           "refId": "B",
           "instant": true,
           "format": "table"
         },
         {
-          "expr": "slo:error_budget_remaining:ratio28d",
+          "expr": "sum by (slo) (slo:error_budget_remaining:ratio28d{environment=~\"$environment\"})",
           "legendFormat": "{{slo}}",
           "refId": "C",
           "instant": true,
           "format": "table"
         },
         {
-          "expr": "slo:burn_rate:1h",
+          "expr": "sum by (slo) (slo:burn_rate:1h{environment=~\"$environment\"})",
           "legendFormat": "{{slo}}",
           "refId": "D",
           "instant": true,
           "format": "table"
         },
         {
-          "expr": "slo:events:increase28d",
+          "expr": "sum by (slo) (slo:events:increase28d{environment=~\"$environment\"})",
           "legendFormat": "{{slo}}",
           "refId": "E",
           "instant": true,
@@ -341,7 +357,7 @@
       },
       "targets": [
         {
-          "expr": "slo:burn_rate:1h",
+          "expr": "slo:burn_rate:1h{environment=~\"$environment\"}",
           "legendFormat": "{{slo}}",
           "refId": "A"
         }
@@ -406,7 +422,7 @@
       },
       "targets": [
         {
-          "expr": "slo:error_budget_remaining:ratio28d",
+          "expr": "slo:error_budget_remaining:ratio28d{environment=~\"$environment\"}",
           "legendFormat": "{{slo}}",
           "refId": "A"
         }
@@ -468,17 +484,17 @@
       },
       "targets": [
         {
-          "expr": "sum(rate(http_server_requests_seconds_bucket{job=\"spring-boot-actuator\", uri=~\"/api/v1/.*\", uri!~\"/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog\", method=\"GET\", status!~\"5..\", le=\"0.1\"}[5m])) / (sum(rate(http_server_requests_seconds_count{job=\"spring-boot-actuator\", uri=~\"/api/v1/.*\", uri!~\"/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog\", method=\"GET\", status!~\"5..\"}[5m])) > 0)",
+          "expr": "sum(rate(http_server_requests_seconds_bucket{environment=~\"$environment\", job=\"spring-boot-actuator\", uri=~\"/api/v1/.*\", uri!~\"/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog\", method=\"GET\", status!~\"5..\", le=\"0.1\"}[5m])) / (sum(rate(http_server_requests_seconds_count{environment=~\"$environment\", job=\"spring-boot-actuator\", uri=~\"/api/v1/.*\", uri!~\"/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog\", method=\"GET\", status!~\"5..\"}[5m])) > 0)",
           "legendFormat": "100 ms",
           "refId": "A"
         },
         {
-          "expr": "sum(rate(http_server_requests_seconds_bucket{job=\"spring-boot-actuator\", uri=~\"/api/v1/.*\", uri!~\"/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog\", method=\"GET\", status!~\"5..\", le=\"0.3\"}[5m])) / (sum(rate(http_server_requests_seconds_count{job=\"spring-boot-actuator\", uri=~\"/api/v1/.*\", uri!~\"/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog\", method=\"GET\", status!~\"5..\"}[5m])) > 0)",
+          "expr": "sum(rate(http_server_requests_seconds_bucket{environment=~\"$environment\", job=\"spring-boot-actuator\", uri=~\"/api/v1/.*\", uri!~\"/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog\", method=\"GET\", status!~\"5..\", le=\"0.3\"}[5m])) / (sum(rate(http_server_requests_seconds_count{environment=~\"$environment\", job=\"spring-boot-actuator\", uri=~\"/api/v1/.*\", uri!~\"/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog\", method=\"GET\", status!~\"5..\"}[5m])) > 0)",
           "legendFormat": "300 ms",
           "refId": "B"
         },
         {
-          "expr": "sum(rate(http_server_requests_seconds_bucket{job=\"spring-boot-actuator\", uri=~\"/api/v1/.*\", uri!~\"/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog\", method=\"GET\", status!~\"5..\", le=\"1.0\"}[5m])) / (sum(rate(http_server_requests_seconds_count{job=\"spring-boot-actuator\", uri=~\"/api/v1/.*\", uri!~\"/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog\", method=\"GET\", status!~\"5..\"}[5m])) > 0)",
+          "expr": "sum(rate(http_server_requests_seconds_bucket{environment=~\"$environment\", job=\"spring-boot-actuator\", uri=~\"/api/v1/.*\", uri!~\"/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog\", method=\"GET\", status!~\"5..\", le=\"1.0\"}[5m])) / (sum(rate(http_server_requests_seconds_count{environment=~\"$environment\", job=\"spring-boot-actuator\", uri=~\"/api/v1/.*\", uri!~\"/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog\", method=\"GET\", status!~\"5..\"}[5m])) > 0)",
           "legendFormat": "1 s",
           "refId": "C"
         }
@@ -523,7 +539,7 @@
       },
       "targets": [
         {
-          "expr": "topk(5, sum by (method, uri) (rate(http_server_requests_seconds_sum{job=\"spring-boot-actuator\", uri=~\"/api/v1/.*\", uri!~\"/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog\"}[5m])) / (sum by (method, uri) (rate(http_server_requests_seconds_count{job=\"spring-boot-actuator\", uri=~\"/api/v1/.*\", uri!~\"/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog\"}[5m])) > 0))",
+          "expr": "topk(5, sum by (method, uri) (rate(http_server_requests_seconds_sum{environment=~\"$environment\", job=\"spring-boot-actuator\", uri=~\"/api/v1/.*\", uri!~\"/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog\"}[5m])) / (sum by (method, uri) (rate(http_server_requests_seconds_count{environment=~\"$environment\", job=\"spring-boot-actuator\", uri=~\"/api/v1/.*\", uri!~\"/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog\"}[5m])) > 0))",
           "legendFormat": "{{method}} {{uri}}",
           "refId": "A"
         }
@@ -567,7 +583,7 @@
       },
       "targets": [
         {
-          "expr": "sum by (method, uri, status) (increase(http_server_requests_seconds_count{job=\"spring-boot-actuator\", status=~\"5..\"}[$__rate_interval])) > 0",
+          "expr": "sum by (method, uri, status) (increase(http_server_requests_seconds_count{environment=~\"$environment\", job=\"spring-boot-actuator\", status=~\"5..\"}[$__rate_interval])) > 0",
           "legendFormat": "{{status}} {{method}} {{uri}}",
           "refId": "A"
         }
@@ -614,7 +630,7 @@
       },
       "targets": [
         {
-          "expr": "sum(count_over_time({container=\"unijourney-nginx\"} |~ `\" 429 ` [$__interval]))",
+          "expr": "sum(count_over_time({environment=~\"$environment\", container=\"unijourney-nginx\"} |~ `\" 429 ` [$__interval]))",
           "legendFormat": "429",
           "refId": "A"
         }
@@ -658,7 +674,7 @@
       },
       "targets": [
         {
-          "expr": "sum by (limit) (increase(unijourney_http_refused_total[$__rate_interval])) > 0",
+          "expr": "sum by (limit) (increase(unijourney_http_refused_total{environment=~\"$environment\"}[$__rate_interval])) > 0",
           "legendFormat": "{{limit}}",
           "refId": "A"
         }

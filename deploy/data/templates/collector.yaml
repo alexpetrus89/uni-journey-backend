@@ -1,0 +1,102 @@
+{{- if .Values.collector.enabled }}
+# The environment's own observer (files/collector.alloy): one per environment, so that it can read the logs of this
+# namespace only, and nobody in the observability's namespace can enter here.
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: collector }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: { name: collector }
+rules:
+  - { apiGroups: [""], resources: [pods], verbs: [get, list, watch] }
+  - { apiGroups: [""], resources: [pods/log], verbs: [get] }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: collector }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: collector }
+subjects: [{ kind: ServiceAccount, name: collector, namespace: {{ .Release.Namespace }} }]
+---
+# its ticket for the observability's door, signed by the authority of that side
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: { name: collector }
+spec:
+  secretName: collector-tls
+  commonName: {{ .Release.Namespace }}
+  dnsNames: [collector.{{ .Release.Namespace }}]
+  duration: {{ .Values.certificates.duration }}
+  privateKey: { algorithm: ECDSA, size: 256, encoding: PKCS8, rotationPolicy: Always }
+  usages: [digital signature, client auth]
+  issuerRef: { name: observability, kind: ClusterIssuer }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: collector }
+data:
+  config.alloy: |
+{{ .Files.Get "files/collector.alloy" | indent 4 }}
+---
+# where the backend sends its traces
+apiVersion: v1
+kind: Service
+metadata: { name: collector, labels: { app.kubernetes.io/name: collector } }
+spec:
+  selector: { app.kubernetes.io/name: collector }
+  ports: [{ name: otlp, port: 4318, targetPort: otlp }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: collector, labels: { app.kubernetes.io/name: collector } }
+spec:
+  replicas: 1
+  revisionHistoryLimit: 1
+  # never two: everything would be counted twice
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app.kubernetes.io/name: collector } }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: collector }
+      annotations:
+        checksum/config: {{ .Files.Get "files/collector.alloy" | sha256sum }}
+    spec:
+      serviceAccountName: collector
+      enableServiceLinks: false
+      securityContext: {{- include "data.podSecurity" (dict "user" 473 "group" 473) | nindent 8 }}
+      containers:
+        - name: alloy
+          image: {{ .Values.collector.image }}
+          args:
+            - run
+            - --server.http.listen-addr=0.0.0.0:12345
+            - --storage.path=/data
+            - --disable-reporting
+            - /etc/alloy/config.alloy
+          env:
+            - { name: ENVIRONMENT, valueFrom: { fieldRef: { fieldPath: metadata.namespace } } }
+            - { name: INTAKE, value: {{ .Values.collector.intake | quote }} }
+            # Go does not know the limit by itself
+            - { name: GOMEMLIMIT, value: 200MiB }
+          securityContext: {{- include "data.containerSecurity" . | nindent 12 }}
+          ports:
+            - { name: http, containerPort: 12345 }
+            - { name: otlp, containerPort: 4318 }
+          readinessProbe: { httpGet: { path: /-/ready, port: http }, periodSeconds: 5 }
+          livenessProbe: { httpGet: { path: /-/ready, port: http }, periodSeconds: 30, failureThreshold: 6 }
+          resources: {{- toYaml .Values.collector.resources | nindent 12 }}
+          volumeMounts:
+            - { name: config, mountPath: /etc/alloy }
+            - { name: tls, mountPath: /tls/collector }
+            - { name: internal-ca, mountPath: /tls/internal }
+            - { name: data, mountPath: /data }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: config, configMap: { name: collector } }
+        - { name: tls, secret: { secretName: collector-tls } }
+        # the certificate alone, without the key next to it
+        - { name: internal-ca, secret: { secretName: internal-ca, items: [{ key: tls.crt, path: ca.crt }] } }
+        # what could not be delivered yet. A new pod reads the logs again: Loki recognises the lines it has
+        - { name: data, emptyDir: { sizeLimit: 512Mi } }
+        - { name: tmp, emptyDir: { sizeLimit: 16Mi } }
+{{- end }}

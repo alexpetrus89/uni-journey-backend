@@ -125,4 +125,7 @@ Nobody using the application can make it call an address of their choice.
 | Metrics (Prometheus) | numbers, no personal data | 35 days, 4 GB at most | administrators, Grafana |
 | Traces (Tempo) | path and times of a request | 7 days | administrators, Grafana |
 
+In the cluster the same, for each environment by name, except Vault's audit log and the backend's files: the first stays in Vault's
+pod, the others do not exist. There Grafana has one administrator, with a password from Vault.
+
 Times carry their offset from UTC. The clocks are the host's: Docker's containers share it.

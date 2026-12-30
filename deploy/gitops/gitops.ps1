@@ -75,7 +75,7 @@ switch ($Action) {
         ""
         Invoke-Kubectl get helmreleases -A
         ""
-        Invoke-Kubectl get pods -A -l "app.kubernetes.io/name in (backend, edge, frontend, vault, postgres, redis, kafka, rabbitmq, mailpit)"
+        Invoke-Kubectl get pods -A -l "app.kubernetes.io/name in (backend, edge, frontend, vault, postgres, redis, kafka, rabbitmq, mailpit, collector, intake, prometheus, loki, tempo, grafana)"
     }
     "stop" {
         # Flux first, or it would put back what the next line stops

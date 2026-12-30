@@ -12,6 +12,12 @@ A rule whose data source does not answer (Loki or Prometheus still starting) sen
 `DatasourceError` e-mail for that rule: it says that the rule could not be evaluated, not that
 the condition is true.
 
+In the Kubernetes cluster the rules are the same, copied by `deploy/observability`, and each alert carries the label
+`environment` (`staging` or `production`). Left out there: Redis' two (one node, no exporter: see
+[service-unreachable](#service-unreachable)) and those on backups, which the cluster does not have. The commands become
+`kubectl -n <environment> get pods` and `kubectl -n <environment> logs <pod>`; where the e-mails are:
+[kubernetes.md](kubernetes.md#observability).
+
 Each section says what the alert means, what users notice, and what to check first.
 
 ## backend-down
@@ -25,6 +31,19 @@ to answer.
 2. Backend logs in Grafana > Explore > Loki (`{container="unijourney-backend"}` or the host log
    files): look for the last `ERROR` before the stop.
 3. If it is alive but not answering: check the [heap](#heap) and [db-pool](#db-pool) alerts.
+
+## service-unreachable
+
+**Rule:** `min by (environment, instance) (probe_success{job="tls-certificates"}) < 1` for 3 minutes (critical). Only in the
+cluster, where the environment's `collector` knocks at `backend`, `redis`, `kafka`, `rabbitmq` and `edge` every 15 seconds.
+
+The service of the label `instance` refuses the connection, or shows a certificate that our authority did not sign or for
+another name. What users notice depends on which one: without `redis` everybody is signed out, without `edge` there is no page.
+
+1. `kubectl -n <environment> get pods`: is it running and ready? `Init:0/1` = Vault is sealed.
+2. `kubectl -n <environment> describe pod <pod>`: at the bottom, why it does not start or was stopped (`OOMKilled`).
+3. Running, and yet closed: its certificate (`kubectl -n <environment> get certificate`) or a missing network rule
+   ([kubernetes.md](kubernetes.md#the-network)).
 
 ## redis-down
 

@@ -1,0 +1,47 @@
+# Prometheus in the cluster (docker/observability/prometheus.yml is the one of the Compose stack). The names of the jobs and
+# the labels are the same, so rules, alerts and dashboards are too. What concerns an environment is not here: its
+# collector measures it (deploy/data/files/collector.alloy) and writes the result, with the label "environment".
+global:
+  scrape_interval: 15s
+
+rule_files: [/etc/prometheus/slo.yml]
+
+scrape_configs:
+# The kubelet, which runs the containers, also measures them: it has cAdvisor inside. No program with
+# full rights on the machine, as Compose needs.
+- job_name: cadvisor
+  scheme: https
+  metrics_path: /metrics/cadvisor
+  # it repeats the time of its own measure, and a container that is gone must disappear at once all the same
+  track_timestamps_staleness: true
+  authorization: { credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token }
+  tls_config: { ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt }
+  kubernetes_sd_configs: [{ role: node }]
+  metric_relabel_configs:
+  # the disks of the machine; processor and memory of each container; network, which belongs to the pod
+  - source_labels: [ __name__, id, container ]
+    regex: container_fs_(usage|limit)_bytes;/;.*|container_(cpu_usage_seconds_total|memory_usage_bytes);.*;.+|container_network_(receive|transmit)_bytes_total;.*
+    action: keep
+  - { source_labels: [ namespace ], target_label: environment }
+  # backend-6f7d9c5b8-x2x4p -> unijourney-backend, as the containers are called in Compose
+  - source_labels: [ pod ]
+    regex: (.+?)(-[a-z0-9]{6,10}-[a-z0-9]{5}|-[0-9]+)?
+    target_label: name
+    replacement: unijourney-$1
+  # long, different at each start, and said already by the pod's name
+  - { source_labels: [ pod ], regex: .+, target_label: id, replacement: "" }
+  - { regex: image, action: labeldrop }
+
+# itself and its neighbours: a silent Loki would look like "no errors"
+- job_name: prometheus
+  static_configs: [{ targets: [ 'localhost:9090' ] }]
+- job_name: loki
+  static_configs: [{ targets: [ 'loki:3100' ] }]
+- job_name: tempo
+  static_configs: [{ targets: [ 'tempo:3200' ] }]
+- job_name: grafana
+  scheme: https
+  tls_config: { ca_file: /tls/ca.crt }
+  static_configs: [{ targets: [ 'grafana:3000' ] }]
+  metric_relabel_configs:
+  - { source_labels: [ __name__ ], regex: grafana_alerting_.+, action: keep }

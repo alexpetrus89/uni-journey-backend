@@ -30,6 +30,7 @@ spec:
     browserAuthority: { domain: production.unijourney.localhost }
     # simulated: its people do not exist, so neither do their mailboxes
     mailpit: { enabled: true }
+    collector: { enabled: true }
   install: { strategy: { name: RetryOnFailure, retryInterval: 1m } }
   upgrade: { strategy: { name: RetryOnFailure, retryInterval: 1m } }
   driftDetection: { mode: enabled }
@@ -54,6 +55,8 @@ spec:
       # prod: no API documentation, no details in the errors, one trace out of ten
       profiles: prod,tls,kubernetes
       env:
+        TRACING_EXPORT_ENABLED: "true"
+        OTLP_TRACES_ENDPOINT: http://collector:4318/v1/traces
         # What makes it a simulation, and must go away for real people. The demonstration data: the application has no
         # page yet to create the first administrator and the degree courses, and an empty university lets nobody in
         SPRING_FLYWAY_LOCATIONS: classpath:db/migration,classpath:db/seed

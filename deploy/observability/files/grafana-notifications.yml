@@ -1,0 +1,33 @@
+# Who is told about the alerts of grafana-alerting.yml, and how often (Grafana provisioning).
+# Grafana sends the e-mails through the SMTP server of its GF_SMTP_* settings (compose.yaml):
+# locally Mailpit, so they are read at http://localhost:8025 and never leave the machine.
+# $GRAFANA_ALERT_EMAIL is replaced by Grafana when it reads this file.
+apiVersion: 1
+
+contactPoints:
+- orgId: 1
+  name: uj-ops-email
+  receivers:
+  - uid: uj-ops-email
+    type: email
+    settings:
+      addresses: $GRAFANA_ALERT_EMAIL
+      # one e-mail per group (see the policy below), not one per alert instance
+      singleEmail: true
+    disableResolveMessage: false
+
+policies:
+- orgId: 1
+  receiver: uj-ops-email
+  # One notification per rule, service and environment (none in Compose): four Redis nodes down = one e-mail, not four.
+  group_by: [grafana_folder, alertname, environment, service]
+  # wait for alerts firing together before the first e-mail, then batch new ones of the group
+  group_wait: 30s
+  group_interval: 5m
+  # an alert still firing is repeated: every 4 h, every hour when critical
+  repeat_interval: 4h
+  routes:
+  - receiver: uj-ops-email
+    object_matchers:
+    - ['severity', '=', 'critical']
+    repeat_interval: 1h

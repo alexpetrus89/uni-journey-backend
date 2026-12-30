@@ -10,6 +10,7 @@
     },
     "templating": {
         "list": [
+      {"name": "environment", "label": "Environment", "type": "query", "datasource": {"type": "prometheus", "uid": "Prometheus"}, "query": "label_values(up, environment)", "refresh": 2, "sort": 1, "includeAll": false, "multi": false, "description": "The cluster's environments. Empty in the Compose stack, where the series do not carry this label"},
             {
                 "name": "loki_service",
                 "type": "query",
@@ -30,7 +31,7 @@
             "gridPos": { "h": 8, "w": 24, "x": 0, "y": 0 },
             "targets": [
                 {
-                    "expr": "sum by (service) (count_over_time({service=~\"$loki_service\"}[1m]))",
+                    "expr": "sum by (service) (count_over_time({environment=~\"$environment\", service=~\"$loki_service\"}[1m]))",
                     "legendFormat": "{{service}}",
                     "refId": "A"
                 }
@@ -52,12 +53,12 @@
             "description": "Backend: righe con livello ERROR (label level estratta da Alloy). Altri container: righe con un livello di errore riconoscibile (level=error, ERROR, FATAL, PANIC, [error], [crit]), non la parola \"error\" ovunque nel testo.",
             "targets": [
                 {
-                    "expr": "sum by (service) (count_over_time({service=~\"$loki_service\", level=~\"ERROR|FATAL\"}[1m]))",
+                    "expr": "sum by (service) (count_over_time({environment=~\"$environment\", service=~\"$loki_service\", level=~\"ERROR|FATAL\"}[1m]))",
                     "legendFormat": "{{service}} errors",
                     "refId": "A"
                 },
                 {
-                    "expr": "sum by (service) (count_over_time({service=~\"$loki_service\", service!=\"unijourney-backend\"} |~ `(?i:level=\"?(error|fatal|crit))|\\b(ERROR|FATAL|PANIC)\\b|\\[(error|crit|alert|emerg)\\]`[1m]))",
+                    "expr": "sum by (service) (count_over_time({environment=~\"$environment\", service=~\"$loki_service\", service!=\"unijourney-backend\"} |~ `(?i:level=\"?(error|fatal|crit))|\\b(ERROR|FATAL|PANIC)\\b|\\[(error|crit|alert|emerg)\\]`[1m]))",
                     "legendFormat": "{{service}} errors",
                     "refId": "B"
                 }
@@ -79,7 +80,7 @@
             "gridPos": { "h": 10, "w": 24, "x": 0, "y": 16 },
             "targets": [
                 {
-                    "expr": "{service=~\"$loki_service\"}",
+                    "expr": "{environment=~\"$environment\", service=~\"$loki_service\"}",
                     "refId": "A"
                 }
             ],
@@ -97,7 +98,7 @@
             "gridPos": { "h": 8, "w": 12, "x": 0, "y": 26 },
             "targets": [
                 {
-                    "expr": "sum by (name) (rate(container_cpu_usage_seconds_total{name=~\"unijourney-.*\"}[1m])) * 100",
+                    "expr": "sum by (name) (rate(container_cpu_usage_seconds_total{environment=~\"$environment\", name=~\"unijourney-.*\"}[1m])) * 100",
                     "legendFormat": "{{name}}",
                     "refId": "A"
                 }
@@ -118,7 +119,7 @@
             "gridPos": { "h": 8, "w": 12, "x": 12, "y": 26 },
             "targets": [
                 {
-                    "expr": "container_memory_usage_bytes{name=~\"unijourney-.*\"}",
+                    "expr": "container_memory_usage_bytes{environment=~\"$environment\", name=~\"unijourney-.*\"}",
                     "legendFormat": "{{name}}",
                     "refId": "A"
                 }
@@ -139,12 +140,12 @@
             "gridPos": { "h": 8, "w": 12, "x": 0, "y": 34 },
             "targets": [
                 {
-                    "expr": "sum by (name) (rate(container_network_receive_bytes_total{name=~\"unijourney-.*\"}[1m]))",
+                    "expr": "sum by (name) (rate(container_network_receive_bytes_total{environment=~\"$environment\", name=~\"unijourney-.*\"}[1m]))",
                     "legendFormat": "{{name}} rx",
                     "refId": "A"
                 },
                 {
-                    "expr": "sum by (name) (rate(container_network_transmit_bytes_total{name=~\"unijourney-.*\"}[1m]))",
+                    "expr": "sum by (name) (rate(container_network_transmit_bytes_total{environment=~\"$environment\", name=~\"unijourney-.*\"}[1m]))",
                     "legendFormat": "{{name}} tx",
                     "refId": "B"
                 }
@@ -165,7 +166,7 @@
             "gridPos": { "h": 8, "w": 12, "x": 12, "y": 34 },
             "targets": [
                 {
-                    "expr": "jvm_memory_used_bytes{area=\"heap\", job=\"spring-boot-actuator\"}",
+                    "expr": "jvm_memory_used_bytes{environment=~\"$environment\", area=\"heap\", job=\"spring-boot-actuator\"}",
                     "legendFormat": "{{id}}",
                     "refId": "A"
                 }

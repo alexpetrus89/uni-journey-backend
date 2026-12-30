@@ -19,8 +19,8 @@ contactPoints:
 policies:
 - orgId: 1
   receiver: uj-ops-email
-  # One notification per rule and service: four Redis nodes down = one e-mail, not four.
-  group_by: [grafana_folder, alertname, service]
+  # One notification per rule, service and environment (none in Compose): four Redis nodes down = one e-mail, not four.
+  group_by: [grafana_folder, alertname, environment, service]
   # wait for alerts firing together before the first e-mail, then batch new ones of the group
   group_wait: 30s
   group_interval: 5m

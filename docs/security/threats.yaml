@@ -241,8 +241,10 @@ threats:
     threat: Kafka UI, Grafana, the queues or Vault are reached by who is not an administrator
     response: mitigate
     risk: [6, 1]
-    controls: No published port; nginx asks the backend at every request; Vault for the super admin only, with its own sign-in
-    proof: [docker/nginx/nginx.conf, AuthorizationRulesTest]
+    controls: >-
+      No published port; nginx asks the backend at every request; Vault for the super admin only, with its own sign-in.
+      In the cluster Grafana alone has a page, under its own name and with its own password; the others have none
+    proof: [docker/nginx/nginx.conf, AuthorizationRulesTest, deploy/gitops/check.sh]
     asvs: [13.4.5, 8.4.2]
   - id: ADMIN-D1
     flow: administration
@@ -433,6 +435,17 @@ threats:
     controls: The forwarded address is believed only from our own proxies
     proof: [ForwardedClientIpTest]
     asvs: [4.1.3]
+  - id: EVIDENCE-S2
+    flow: evidence
+    stride: S
+    threat: A broken-into environment of the cluster reads the logs of the others, or writes false ones
+    response: mitigate
+    risk: [4, 2]
+    controls: >-
+      The monitoring opens one door, for writing only, to who shows a certificate that only the collectors have.
+      A stolen collector could still lie, also in another's name: the audit trail in the database does not pass from there
+    proof: [deploy/observability/templates/intake.yaml, deploy/observability/templates/network.yaml, deploy/gitops/check.sh]
+    asvs: [16.4.3]
   - id: EVIDENCE-T1
     flow: evidence
     stride: T
@@ -646,6 +659,8 @@ threats:
     risk: [3, 3]
     reason: >-
       It needs to be privileged to read the figures of every container. It publishes no port, only Prometheus
-      talks to it, and it can be left out (start.ps1 -SkipObservability). On Kubernetes the kubelet does its job
+      talks to it, and it can be left out (start.ps1 -SkipObservability). This is the development stack only: in the
+      cluster the kubelet gives the same figures, and Prometheus may read those and nothing else
+      (deploy/observability/templates/prometheus.yaml)
     expires: 2027-12-31
     asvs: [13.2.2]
