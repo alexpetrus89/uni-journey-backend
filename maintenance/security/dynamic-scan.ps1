@@ -134,6 +134,13 @@ try {
     Copy-Item "$PSScriptRoot/zap/edge.yaml" "$work/edge.yaml"
     Invoke-Zap "edge"
 
+    # the student below has no curriculum in the seed: an elective slot, so that the operations on it are reached
+    $slot = "5107a000-0000-4000-8000-000000000001"
+    "insert into study.study_plan_slots (id, study_plan_id, position, year_of_study, semester, cfu)
+     select '$slot', study_plan_id, 1, 1, 2, 6 from people.students where register = '100001'" |
+        docker compose -f $composeFile exec -T postgres psql -q -v ON_ERROR_STOP=1 -U postgres -d uni_journey
+    Assert-LastExitCode "The elective slot of the student"
+
     $roles = [ordered]@{
         student   = @{
             Username = "brant.bjork@unijourney.test"
@@ -144,7 +151,7 @@ try {
                     "/api/v1/examination-appeal/{id}/booking#id"  = Get-Id $account "examination-appeal/available" "appeals"
                     "/api/v1/examination-outcome/{id}#id"         = $outcome
                     "/api/v1/examination-outcome/{id}/resolve#id" = $outcome
-                    outcomeId = $outcome; register = "100001"; type = "transcript"; lang = "it"
+                    outcomeId = $outcome; slotId = $slot; register = "100001"; type = "transcript"; lang = "it"
                     degreeCourse = "INGEGNERIA GESTIONALE MAGISTRALE"; degreeCourseName = "INGEGNERIA GESTIONALE"
                     replacing = "lean production"; replacingDegreeCourse = "INGEGNERIA GESTIONALE MAGISTRALE"
                 }
@@ -155,7 +162,7 @@ try {
             Examples = {
                 param($account)
                 # two different ones: the operation on "id" may delete it
-                @{ id = Get-Id $account "teaching/appeals" "appeals" 1; appealId = Get-Id $account "teaching/appeals" "appeals"; register = "100001"; degreeCourseName = "INGEGNERIA GESTIONALE" }
+                @{ id = Get-Id $account "teaching/appeals" "appeals" 1; appealId = Get-Id $account "teaching/appeals" "appeals"; register = "100001"; degreeCourse = "INGEGNERIA GESTIONALE"; degreeCourseName = "INGEGNERIA GESTIONALE" }
             }
         }
     }

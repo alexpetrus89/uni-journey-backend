@@ -11,6 +11,9 @@ public record AccountProfileRequest(
     @Size(max = 255, message = "Degree course must be at most {max} characters")
     String degreeCourseName,
 
+    @Size(max = 100, message = "Curriculum must be at most {max} characters")
+    String curriculum,
+
     @Size(max = 255, message = "ordering must be at most {max} characters")
     String ordering
 ) {}

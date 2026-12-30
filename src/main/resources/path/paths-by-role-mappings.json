@@ -20,6 +20,7 @@
                     "/api/v1/password/policy",
                     "/api/v1/client-errors",
                     "/api/v1/degree-course/catalog",
+                    "/api/v1/curricula",
                     "/api/v1/course/read/public/**",
                     "/swagger-ui/**",
                     "/swagger-ui.html",

@@ -92,6 +92,7 @@ public class RegistrationController {
             request.phone().trim(),
             request.role(),
             request.role() == RoleType.STUDENT ? request.degreeCourse().trim() : null,
+            request.role() == RoleType.STUDENT && !isBlank(request.curriculum()) ? request.curriculum().trim() : null,
             request.role() == RoleType.STUDENT ? request.ordering().trim() : null,
             request.role() == RoleType.PROFESSOR ? request.invitationCode().trim() : null)));
 
@@ -116,6 +117,7 @@ public class RegistrationController {
             data.phone(),
             data.role(),
             data.degreeCourse(),
+            data.curriculum(),
             data.ordering(),
             data.invitationCode());
 

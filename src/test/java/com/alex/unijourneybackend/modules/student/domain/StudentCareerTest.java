@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -12,6 +13,9 @@ import org.junit.jupiter.api.Test;
 
 import com.alex.unijourneybackend.common.domain.exception.StateConflictException;
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
+import com.alex.unijourneybackend.modules.curriculum.domain.model.Curriculum.ElectiveSlot;
+import com.alex.unijourneybackend.modules.curriculum.domain.model.Curriculum.PlannedCourse;
+import com.alex.unijourneybackend.modules.curriculum.domain.model.Curriculum;
 import com.alex.unijourneybackend.modules.degree_course.domain.enums.DegreeType;
 import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.DegreeCourseId;
 import com.alex.unijourneybackend.modules.student.domain.enums.CareerStatus;
@@ -50,6 +54,28 @@ class StudentCareerTest {
         assertThatThrownBy(() -> career.graduate(graduation(105, false), Set.of(ANALISI)))
             .isInstanceOf(StateConflictException.class);
         assertThat(career.isActive()).isTrue();
+    }
+
+    @Test
+    void theDegreeNeedsEveryElectiveChosen() {
+        Curriculum curriculum = new Curriculum(BACHELOR, "Automazione", null,
+            List.of(new PlannedCourse(ANALISI, null)), List.of(new ElectiveSlot(3, 1, 6, Set.of())));
+        Student career = new Student(ACCOUNT, new Register("100001"), BACHELOR, StudyPlan.of("ORD270", curriculum), ENROLLED);
+
+        assertThat(career.canGraduate(Set.of(ANALISI))).isFalse();
+        career.chooseElective(career.getStudyPlan().getSlots().get(0).id(), TESI, 6, "tesi", null, "user");
+        assertThat(career.canGraduate(Set.of(ANALISI))).isFalse();
+        assertThat(career.canGraduate(Set.of(ANALISI, TESI))).isTrue();
+        assertThat(career.getDomainEvents()).as("filling an empty slot replaces nothing").isEmpty();
+    }
+
+    @Test
+    void aPlanWithACurriculumChangesOnlyThroughItsSlots() {
+        Curriculum curriculum = new Curriculum(BACHELOR, "Automazione", null, List.of(new PlannedCourse(ANALISI, null)), List.of());
+        Student career = new Student(ACCOUNT, new Register("100001"), BACHELOR, StudyPlan.of("ORD270", curriculum), ENROLLED);
+
+        assertThatThrownBy(() -> career.swapCourseInStudyPlan(ANALISI, TESI, 1, "a", "b", "user"))
+            .isInstanceOf(StateConflictException.class);
     }
 
     @Test

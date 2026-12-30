@@ -50,7 +50,7 @@ public class AddAccountProfileHandler implements CommandHandler<AddAccountProfil
                     throw new DomainValidationException("degreeCourseName is required for a student profile");
                 String ordering = command.ordering() == null || command.ordering().isBlank()
                     ? DEFAULT_ORDERING : command.ordering();
-                students.addProfile(command.accountId(), command.degreeCourseName(), ordering);
+                students.addProfile(command.accountId(), command.degreeCourseName(), command.curriculum(), ordering);
             }
             case PROFESSOR -> professors.addProfile(command.accountId());
             case ADMIN -> admins.addProfile(command.accountId());

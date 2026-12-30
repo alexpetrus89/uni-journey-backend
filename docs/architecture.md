@@ -108,6 +108,11 @@ erDiagram
   degree_courses |o--o{ students : "enrols"
   students ||--|| study_plans : "follows"
   study_plans }o--o{ courses : "lists"
+  study_plans ||--o{ study_plan_slots : "leaves to choose"
+  study_plan_slots |o--o| courses : "filled by"
+  degree_courses ||--o{ curricula : "may offer"
+  curricula }o--o{ courses : "asks for"
+  curricula ||--o{ curriculum_slots : "leaves to choose"
   degree_courses ||--o{ courses : "offers"
   professors |o--o{ courses : "teaches"
   courses ||--o{ course_modules : "may be split into"
@@ -140,6 +145,25 @@ erDiagram
     integer cfu
     integer semester "1, 2"
     varchar professor_code FK
+  }
+  study_plans {
+    uuid study_plan_id PK
+    varchar curriculum "its name, a copy"
+  }
+  study_plan_slots {
+    uuid id PK
+    integer year_of_study
+    integer cfu
+    uuid course_id "empty until chosen"
+  }
+  curricula {
+    uuid id PK
+    varchar name
+  }
+  curriculum_slots {
+    uuid id PK
+    integer year_of_study
+    integer cfu
   }
   course_prerequisites {
     uuid course_id PK, FK "the exam that waits"
@@ -176,6 +200,9 @@ erDiagram
 ```
 
 - A row of `students` is a **career**: one person may have several, each with its own register number and study plan.
+- A **curriculum** is a template: enrolling copies its courses and its elective slots into the study plan, which then belongs to the
+  student. No key goes from the plan to the curriculum, so changing one never changes who is already enrolled. A slot is a free choice or
+  limited to a group of courses (`curriculum_slot_options`, `study_plan_slot_options`); the degree needs every slot filled.
 - An outcome refers to a **booking** (appeal and register together), so nobody is graded without one.
 - The booklet (`examinations`) copies names and grade, and holds the register without a foreign key (the dotted line): it is
   a historical record, and must not change when a course does.

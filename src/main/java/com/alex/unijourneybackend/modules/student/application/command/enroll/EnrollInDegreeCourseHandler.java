@@ -29,6 +29,7 @@ public class EnrollInDegreeCourseHandler implements CommandHandler<EnrollInDegre
         Student career = profiles.enrollInNewCareer(
             accounts.requireByUsername(command.username()).id(),
             command.degreeCourseName(),
+            command.curriculum(),
             command.ordering());
         return assembler.view(career, career);
     }

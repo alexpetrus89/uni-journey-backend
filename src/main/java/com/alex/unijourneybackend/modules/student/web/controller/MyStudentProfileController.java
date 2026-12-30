@@ -32,7 +32,7 @@ public class MyStudentProfileController {
 
     @PostMapping
     public ResponseEntity<AccountRolesView> addStudentProfile(@Valid @RequestBody AddStudentProfileRequest request, Principal principal) {
-        AccountRolesView roles = commandBus.dispatch(new AddMyStudentProfileCommand(principal.getName(), request.degreeCourseName(), request.ordering()));
+        AccountRolesView roles = commandBus.dispatch(new AddMyStudentProfileCommand(principal.getName(), request.degreeCourseName(), request.curriculum(), request.ordering()));
         return ResponseEntity.status(HttpStatus.CREATED).body(roles);
     }
 

@@ -81,6 +81,7 @@ public class AccountController {
         AccountView view = commandBus.dispatch(new AddAccountProfileCommand(
             nameOf(principal), id, parse(role),
             body == null ? null : body.degreeCourseName(),
+            body == null ? null : body.curriculum(),
             body == null ? null : body.ordering()));
         AccountModel model = toModel(view);
         return ResponseEntity.created(model.getRequiredLink("self").toUri()).body(model);

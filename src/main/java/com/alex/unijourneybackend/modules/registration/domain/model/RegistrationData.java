@@ -23,6 +23,7 @@ public record RegistrationData(
     String phone,
     RoleType role,
     String degreeCourse,
+    String curriculum,
     String ordering,
     String invitationCode
 ) {

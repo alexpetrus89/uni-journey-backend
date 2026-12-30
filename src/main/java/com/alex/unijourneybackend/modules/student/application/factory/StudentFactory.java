@@ -3,11 +3,9 @@ package com.alex.unijourneybackend.modules.student.application.factory;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Objects;
-import java.util.Set;
 
 import org.springframework.stereotype.Service;
 
-import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
 import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.DegreeCourseId;
 import com.alex.unijourneybackend.modules.student.domain.model.StudyPlan;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
@@ -23,15 +21,14 @@ public class StudentFactory {
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
     }
 
-    /** New career of an account, enrolled today, with the initial study plan of its degree course. */
+    /** New career of an account, enrolled today, with its initial study plan. */
     public Student create(
         UserId accountId,
         DegreeCourseId degreeCourseId,
-        Set<CourseId> initialCourseIds,
-        Register register,
-        String ordering
+        StudyPlan initialPlan,
+        Register register
     ) {
-        return new Student(accountId, register, degreeCourseId, new StudyPlan(ordering, initialCourseIds), LocalDate.now(clock));
+        return new Student(accountId, register, degreeCourseId, initialPlan, LocalDate.now(clock));
     }
 
 

@@ -48,7 +48,7 @@ public class CareerViewAssembler {
     public CareerView view(Student career, Student current) {
         Set<CourseId> passed = passedCourses.passedCourseIds(career.getRegister());
         Collection<Course> planCourses = coursePort.findAllByIds(career.getStudyPlan().getCourseIds()).values();
-        int totalCfu = planCourses.stream().mapToInt(c -> Objects.requireNonNull(c.getCfu())).sum();
+        int totalCfu = planCourses.stream().mapToInt(c -> Objects.requireNonNull(c.getCfu())).sum() + career.getStudyPlan().openCfu();
         int earnedCfu = planCourses.stream().filter(c -> passed.contains(c.getId())).mapToInt(c -> Objects.requireNonNull(c.getCfu())).sum();
         return build(career, current, earnedCfu, totalCfu);
     }

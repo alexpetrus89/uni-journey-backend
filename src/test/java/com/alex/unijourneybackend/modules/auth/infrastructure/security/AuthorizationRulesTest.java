@@ -126,6 +126,7 @@ class AuthorizationRulesTest {
         new Endpoint(HttpMethod.POST, "/api/v1/password/reset", Access.PUBLIC),
         new Endpoint(HttpMethod.GET, "/api/v1/password/policy", Access.PUBLIC),
         new Endpoint(HttpMethod.GET, "/api/v1/degree-course/catalog", Access.PUBLIC),
+        new Endpoint(HttpMethod.GET, "/api/v1/curricula", Access.PUBLIC),
         new Endpoint(HttpMethod.GET, "/api/v1/course/read/public/INGEGNERIA", Access.PUBLIC),
 
         // any logged-in account, also with no active role

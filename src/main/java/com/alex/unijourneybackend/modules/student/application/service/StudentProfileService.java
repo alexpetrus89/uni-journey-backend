@@ -14,6 +14,7 @@ import com.alex.unijourneybackend.common.domain.exception.ProfileExistsException
 import com.alex.unijourneybackend.common.domain.exception.StateConflictException;
 import com.alex.unijourneybackend.modules.course.application.port.out.CourseRepositoryPort;
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
+import com.alex.unijourneybackend.modules.curriculum.application.api.CurriculumCatalog;
 import com.alex.unijourneybackend.modules.degree_course.application.port.out.DegreeCourseRepositoryPort;
 import com.alex.unijourneybackend.modules.degree_course.domain.model.DegreeCourse;
 import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.DegreeCourseId;
@@ -25,6 +26,7 @@ import com.alex.unijourneybackend.modules.student.application.factory.StudentFac
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.application.readmodel.CareerViewAssembler;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
+import com.alex.unijourneybackend.modules.student.domain.model.StudyPlan;
 import com.alex.unijourneybackend.modules.student.domain.service.CareerEnrollmentPolicy;
 import com.alex.unijourneybackend.modules.student.domain.service.RegisterGenerator;
 import com.alex.unijourneybackend.modules.student.domain.service.StudyPlanConflictOfInterest;
@@ -47,6 +49,7 @@ public class StudentProfileService implements StudentProfiles {
     private final StudentRepositoryPort port;
     private final DegreeCourseRepositoryPort degreeCoursePort;
     private final CourseRepositoryPort coursePort;
+    private final CurriculumCatalog curricula;
     private final ProfessorRepositoryPort professorPort;
     private final StudentFactory factory;
     private final RegisterGenerator generator;
@@ -57,6 +60,7 @@ public class StudentProfileService implements StudentProfiles {
         StudentRepositoryPort port,
         DegreeCourseRepositoryPort degreeCoursePort,
         CourseRepositoryPort coursePort,
+        CurriculumCatalog curricula,
         ProfessorRepositoryPort professorPort,
         StudentFactory factory,
         RegisterGenerator generator,
@@ -66,6 +70,7 @@ public class StudentProfileService implements StudentProfiles {
         this.port = port;
         this.degreeCoursePort = degreeCoursePort;
         this.coursePort = coursePort;
+        this.curricula = curricula;
         this.professorPort = professorPort;
         this.factory = factory;
         this.generator = generator;
@@ -75,36 +80,36 @@ public class StudentProfileService implements StudentProfiles {
 
     @Override
     @Transactional
-    public User addProfile(UserId accountId, String degreeCourseName, String ordering) {
+    public User addProfile(UserId accountId, String degreeCourseName, String curriculum, String ordering) {
         Objects.requireNonNull(accountId, "accountId must not be null");
         if (port.findById(accountId).isPresent())
             throw new ProfileExistsException(RoleType.STUDENT.name());
 
         User account = accounts.grantRole(accountId, RoleType.STUDENT);
-        enroll(accountId, degreeCourseName, ordering);
+        enroll(accountId, degreeCourseName, curriculum, ordering);
         return account;
     }
 
     /**
      * Creates the student profile of {@code accountId} (whose STUDENT role is already granted):
-     * register, degree course and the initial study plan (all the courses of the degree course).
+     * register, degree course and the initial study plan ({@link #initialPlan}).
      * A profile removed earlier is revived with its register.
      */
     @Transactional
-    public Student enroll(UserId accountId, String degreeCourseName, String ordering) {
+    public Student enroll(UserId accountId, String degreeCourseName, String curriculum, String ordering) {
         DegreeCourse degreeCourse = degreeCoursePort
             .findByName(Objects.requireNonNull(degreeCourseName, "Degree course cannot be null"))
             .orElseThrow(() -> new NoSuchElementException("Degree course '%s' not found.".formatted(degreeCourseName)));
         DegreeCourseId degreeCourseId = Objects.requireNonNull(degreeCourse.getId(), "Degree course id cannot be null");
-        Set<CourseId> courseIds = coursePort.findCourseIdsByDegreeCourseId(degreeCourseId);
+        StudyPlan plan = initialPlan(degreeCourseId, curriculum, ordering);
 
-        checkConflictOfInterest(accountId, courseIds);
+        checkConflictOfInterest(accountId, plan.getCourseIds());
 
         if (port.restoreRemoved(accountId)) {
             Student student = port.findById(accountId)
                 .orElseThrow(() -> new IllegalStateException("Restored student profile not found: " + accountId));
             if (student.isActive()) {
-                student.reenroll(degreeCourseId, ordering, courseIds);
+                student.reenroll(degreeCourseId, plan);
                 port.save(student);
                 return student;
             }
@@ -112,7 +117,7 @@ public class StudentProfileService implements StudentProfiles {
             CareerEnrollmentPolicy.check(careers.degreeTypes(port.findCareers(accountId)), degreeCourseId, degreeCourse.getGraduationClass());
         }
 
-        Student student = factory.create(accountId, degreeCourseId, courseIds, generateUniqueRegister(), ordering);
+        Student student = factory.create(accountId, degreeCourseId, plan, generateUniqueRegister());
         return port.create(Objects.requireNonNull(student, "Created student cannot be null"));
     }
 
@@ -121,7 +126,7 @@ public class StudentProfileService implements StudentProfiles {
      * study plan and booklet; the previous careers stay as they are.
      */
     @Transactional
-    public Student enrollInNewCareer(UserId accountId, String degreeCourseName, String ordering) {
+    public Student enrollInNewCareer(UserId accountId, String degreeCourseName, String curriculum, String ordering) {
         Objects.requireNonNull(accountId, "accountId must not be null");
         List<Student> existing = port.findCareers(accountId);
         if (existing.isEmpty())
@@ -132,11 +137,18 @@ public class StudentProfileService implements StudentProfiles {
         DegreeCourseId degreeCourseId = Objects.requireNonNull(degreeCourse.getId(), "Degree course id cannot be null");
         CareerEnrollmentPolicy.check(careers.degreeTypes(existing), degreeCourseId, degreeCourse.getGraduationClass());
 
-        Set<CourseId> courseIds = coursePort.findCourseIdsByDegreeCourseId(degreeCourseId);
-        checkConflictOfInterest(accountId, courseIds);
+        StudyPlan plan = initialPlan(degreeCourseId, curriculum, ordering);
+        checkConflictOfInterest(accountId, plan.getCourseIds());
 
-        Student student = factory.create(accountId, degreeCourseId, courseIds, generateUniqueRegister(), ordering);
+        Student student = factory.create(accountId, degreeCourseId, plan, generateUniqueRegister());
         return port.create(Objects.requireNonNull(student, "Created student cannot be null"));
+    }
+
+    /** A copy of the chosen curriculum; in a degree course without curricula, all its courses. */
+    private StudyPlan initialPlan(DegreeCourseId degreeCourseId, String curriculum, String ordering) {
+        return curricula.choose(degreeCourseId, curriculum)
+            .map(chosen -> StudyPlan.of(ordering, chosen))
+            .orElseGet(() -> new StudyPlan(ordering, coursePort.findCourseIdsByDegreeCourseId(degreeCourseId)));
     }
 
     /** A professor cannot study the courses they teach. */

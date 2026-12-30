@@ -3,6 +3,7 @@ package com.alex.unijourneybackend.modules.student.application.command.swap;
 
 import java.util.NoSuchElementException;
 import java.util.Objects;
+import java.util.Set;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -101,7 +102,7 @@ public class SwapCourseHandler
 
         publisher.publish(student);
 
-        return assembler.forStudent(student.getStudyPlan());
+        return assembler.forStudent(student.getStudyPlan(), Set.of());
     }
 
 

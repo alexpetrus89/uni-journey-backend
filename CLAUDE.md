@@ -118,7 +118,7 @@ Each business capability lives under `src/main/java/com/alex/unijourneybackend/m
 (`user`, `admin`, `professor`, `student` (incl. the study plan, part of the Student aggregate),
 `mfa` (second factor of the administrators), `registration`, `account` (admin management of accounts and their profiles), `auth`, `password`
 (reset flow), `password_policy`, `degree_course`, `course`,
-`prerequisite` (which exams come before which others), `examination` (booklet), `examination_appeal`, `examination_outcome`, `notification`, `audit`
+`curriculum` (study plans to copy at the enrollment), `prerequisite` (which exams come before which others), `examination` (booklet), `examination_appeal`, `examination_outcome`, `notification`, `audit`
 (append-only audit trail of commands and sign-ins), `privacy` (personal data export), `document` (PDF
 booklet, transcript and certificates of a career: Thymeleaf `templates/documents` + openhtmltopdf)). Every module
 follows the same four-layer split:
@@ -289,6 +289,14 @@ prerequisites in the booklet (`PREREQUISITES_MISSING`; names in `missingPrerequi
 the degree course first. The page offers the `candidates` the backend sends. A new `AdminPermission` widens
 the CHECK of `people.admin_permissions` in a migration, and needs a rule in `AdminAreaAuthorizationManager`.
 
+Curricula (V32, module `curriculum`, public `GET /api/v1/curricula?degreeCourse=`): a study plan already filled in, plus elective slots
+(year, semester, CFU, optional group of courses). It is a template: `StudyPlan.of` copies it at the enrollment (field `curriculum`, a name, in the
+registration, the student profile and `POST /student/careers`), the plan keeps only its name. No name = the first curriculum, no curricula = every course of the
+degree course, as before V32. A plan with a curriculum changes only through its slots (`/study-plan/slots/{id}`, rel `choose`; who can
+fill one: `ElectiveCourses`), a plan without one through `/study-plan/swap`. The degree needs every slot filled (`StudyPlan.isComplete`), and the CFU of a plan are
+its courses' plus `openCfu()`. `mandatory_course` means mandatory for the whole degree course: a course of one curriculum only is `false`.
+Curricula are written by migrations; the seeded ones (V1023, all 180 or 120 CFU, checked by `FlywaySchemaIntegrationTest`) come from the regolamenti.
+
 Integrated courses (V21): a `Course` may hold `CourseModule`s (>= 2, CFU adding up to the course's), each
 with its own professor (the course's professor is the coordinator). Their appeals are per module
 (`examination_appeals.module_id`, `ExaminationAppeal.ofModule`); an accepted module grade becomes a
@@ -297,7 +305,7 @@ with its own professor (the course's professor is the coordinator). Their appeal
 (`common/domain/time/AcademicYear`, 1 September - 31 August): CFU-weighted grade rounded half up,
 honours only if every module has them. A module still pending after 31 August has lapsed.
 `GET /examination/booklet/partials` lists the courses in progress. Dev seed V1015 rebuilds four
-degree courses on the Politecnico di Bari 2025/26 plans (one curriculum each).
+degree courses on the Politecnico di Bari 2025/26 plans (one curriculum each, the first of V1023).
 
 ### Persistence & config
 

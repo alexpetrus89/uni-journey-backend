@@ -113,7 +113,7 @@ public class GetCareerDocumentHandler implements QueryHandler<GetCareerDocumentQ
         int planCfu = career.getStudyPlan().getCourseIds().stream()
             .flatMap(id -> courses.findById(Objects.requireNonNull(id)).stream())
             .mapToInt(course -> Objects.requireNonNullElse(course.getCfu(), 0))
-            .sum();
+            .sum() + career.getStudyPlan().openCfu();
         return new CareerDocument.Career(
             career.getRegister().value(),
             degreeCourse == null ? null : degreeCourse.getName(),
