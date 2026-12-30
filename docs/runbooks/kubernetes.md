@@ -256,8 +256,9 @@ It costs as much memory as staging. To turn it off and on, data included:
 .\deploy\gitops\gitops.ps1 start production
 ```
 
-On GitHub, a ruleset for the branch `production` (*Settings > Rules > Rulesets*: require a pull request, block force pushes and deletions)
-makes the pull request the only way, for the owner too.
+On GitHub the ruleset `protected-branches` (*Settings > Rules > Rulesets*, both repositories) keeps `production`, `staging`, the working branch and
+`main` from being rewritten or deleted, by the owner too. Small changes can still be pushed to the working branch. `promotion` is left out:
+each promotion overwrites it. A direct push to `production` is not refused: *Require a pull request* on that branch would do it.
 
 ### What is real and what is not
 
