@@ -3,16 +3,17 @@
 UniJourney from the outside in. First two levels of the [C4 model](https://c4model.com): the *context* (who uses it, what it
 talks to) and the *containers* (the programs and stores it is made of; a C4 container is anything that runs on its own, in
 Docker or not). Then three views of what is hardest to read from the code: the main [data](#data), [the life of an
-exam](#the-life-of-an-exam) and [the journey of an event](#the-journey-of-an-event).
+exam](#the-life-of-an-exam) and [the journey of an event](#the-journey-of-an-event). Last, where it all runs: [the
+cluster](#the-cluster).
 
 The other views are where they are used:
 
 - the modules inside the backend and their layers: [`CLAUDE.md`](../CLAUDE.md), checked by `ModularityTests` and `HexagonalArchitectureTest`;
 - the flows and their trust boundaries: [threat model](security/threat-model.md);
-- where everything runs: [the local Kubernetes cluster](runbooks/kubernetes.md), [more than one instance](runbooks/multiple-instances.md).
+- how to run it: [the local Kubernetes cluster](runbooks/kubernetes.md), [more than one instance](runbooks/multiple-instances.md).
 
 **When to change this page**: a new kind of user, an outside system, a program or a store added or removed; a key or a relation
-between the tables shown; a rule on bookings, grades or events. Not for a version, a port or a class.
+between the tables shown; a rule on bookings, grades or events; a namespace or a program of the cluster. Not for a version, a port or a class.
 
 ## Context
 
@@ -246,3 +247,16 @@ sequenceDiagram
 - Kafka may hand over an event twice: the inbox makes the second time harmless.
 - An event that keeps failing goes to the dead letter topic after five retries and raises an alert.
 - E-mail is delivered at least once: a crash between sending and noting it down may send it again.
+
+## The cluster
+
+![Namespaces and programs of the Kubernetes cluster, with the path of a page, of a new version, of secrets and certificates](images/kubernetes.png)
+
+- **Desired state**: nobody orders the cluster to do something. Git describes how it must be; Flux and Kubernetes compare that with
+  what is there and remove the difference, forever. A crashed pod, a new version and a change made by hand are the same case.
+- **Pull, not push**: Flux reads GitHub from inside. GitHub has no key to the cluster, so whoever took GitHub would still have to
+  get past the signature guard.
+- **Least privilege**: in `staging` and `platform` a connection that is not written in the rules is refused, both ways.
+
+Reasons, choices and commands: [runbook](runbooks/kubernetes.md). The picture is made from [`images/kubernetes.html`](images/kubernetes.html): change that,
+then redraw it with the command at its top.
