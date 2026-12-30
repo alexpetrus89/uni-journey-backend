@@ -1,10 +1,10 @@
 name: Backend CI
 
-# A change is checked on its pull request, and once more when it reaches main (uni-journey-backend-v2 and main
-# are aligned to the same commit: checking both pushes would run everything twice).
+# A change is checked on its pull request and again when it reaches uni-journey-backend-v2: a small one is pushed there
+# directly and has no other check, and two pull requests, each good alone, meet there for the first time.
 on:
   push:
-    branches: [main]
+    branches: [main, uni-journey-backend-v2]
   pull_request:
   workflow_dispatch:
 
@@ -215,7 +215,7 @@ jobs:
       - run: pipx run zizmor==1.33.1 --offline --min-severity medium .github/
 
   # maintenance/security/security-check.ps1, the script developers run. A pull request fails only for
-  # what it adds (HEAD^1 is its base); main is scanned whole.
+  # what it adds (HEAD^1 is its base); a push is scanned whole.
   security:
     name: Secrets and code
     runs-on: ubuntu-latest
