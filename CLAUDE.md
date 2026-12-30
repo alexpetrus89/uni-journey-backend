@@ -271,13 +271,13 @@ course), each with its own register, study plan and booklet; `account_id` points
 `is_current` marks the career the account works with (the active one, else the last closed one).
 `Student.getId()` stays the account id, `getCareerId()` tells the careers apart, and
 `StudentRepositoryPort.findById/findByUsername` return the current career, so the other modules keep
-working by register. A career is ACTIVE, GRADUATED (date, final grade /110, honours) or TRANSFERRED (V35: left for another degree course, date;
+working by register. A career is ACTIVE, GRADUATED (date, final grade /110, honours) or TRANSFERRED (V34: left for another degree course, date;
 no version writes it yet); a closed
 career books no appeals and swaps no courses (`Student.assertActive`). The admin awards the degree
 (`POST /students/{id}/graduation`, every plan course in the booklet, `PassedCoursesPort` implemented
 by the booklet module); a bachelor graduate starts a master with `POST /student/careers`
 (`CareerEnrollmentPolicy`). `GET /examination/booklet?register=` reads the booklet of another own career.
-`entry_year` (V35, 1 by default) is the year of course a career starts from: the years are counted from `Student.getYearsCountedFrom()`, never from
+`entry_year` (V34, 1 by default) is the year of course a career starts from: the years are counted from `Student.getYearsCountedFrom()`, never from
 `enrolled_on` directly. `examinations.recognized_from` names the exams of a previous career an entry comes from (null: passed in this one).
 
 Exam access (V30): a student sits an exam only on a day after the lectures of its semester, in the year the course has in

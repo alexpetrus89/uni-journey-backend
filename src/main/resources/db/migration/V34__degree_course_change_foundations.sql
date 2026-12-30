@@ -1,5 +1,5 @@
 -- ============================================================
--- V35: what a change of degree course leaves in the careers and in the booklet
+-- V34: what a change of degree course leaves in the careers and in the booklet
 --
 -- The career left is closed as TRANSFERRED, on a date. The new one may start from a later year (entry_year), so that
 -- the exams of the years before are open at once, and its booklet holds the exams recognised from the career left:

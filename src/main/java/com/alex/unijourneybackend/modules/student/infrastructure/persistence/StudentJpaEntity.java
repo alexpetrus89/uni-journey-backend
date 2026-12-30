@@ -53,7 +53,7 @@ public class StudentJpaEntity {
     @Column(name = "enrolled_on", nullable = false, updatable = false)
     private LocalDate enrolledOn;
 
-    /** Year of course the career started from (V35). */
+    /** Year of course the career started from (V34). */
     @Column(name = "entry_year", nullable = false, updatable = false)
     private int entryYear = 1;
 
