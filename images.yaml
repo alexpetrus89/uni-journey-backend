@@ -1,5 +1,5 @@
-# Written by .github/workflows/staging.yml from 10b66aa34b83b275173b32352ef0660bb970d58d
+# Written by .github/workflows/staging.yml from e5d6922e0cec61fbb920d1f30b41b9ab2a8da6e0
 backend:
-  image: ghcr.io/alexpetrus89/uni-journey-backend@sha256:136a9cad5060dec575cd2418ff304e7487004033e4436ff8aea2ad92ff4b7117
+  image: ghcr.io/alexpetrus89/uni-journey-backend@sha256:6c58992538db82460a3197424968ca0b994c664225678788a9befe290985ddd8
 edge:
-  image: ghcr.io/alexpetrus89/uni-journey-nginx@sha256:de8e666f5fab4329eeb519cc24d32919e38f6f0ed2fd96bf36810cf07a2976a6
+  image: ghcr.io/alexpetrus89/uni-journey-nginx@sha256:98fe0c122e67fc4cb1193277f57da8614da002ec2867edb1f85c852f662f81d1
