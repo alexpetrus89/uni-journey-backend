@@ -3,6 +3,8 @@ package com.alex.unijourneybackend.modules.degree_change.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.nio.charset.StandardCharsets;
@@ -14,6 +16,7 @@ import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,6 +34,19 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
+import org.mockito.ArgumentCaptor;
+import com.alex.unijourneybackend.common.events.application.port.out.DomainEventPublisher;
+import com.alex.unijourneybackend.common.events.domain.model.DomainEvent;
+import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
+import com.alex.unijourneybackend.modules.course.infrastructure.persistence.CoursePersistenceAdapter;
+import com.alex.unijourneybackend.modules.course.infrastructure.persistence.CoursePersistenceMapper;
+import com.alex.unijourneybackend.modules.examination.infrastructure.persistence.ExaminationPersistenceAdapter;
+import com.alex.unijourneybackend.modules.examination.infrastructure.persistence.ExaminationPersistenceMapper;
+import com.alex.unijourneybackend.modules.degree_change.application.readmodel.EvaluationSheet;
+import com.alex.unijourneybackend.modules.degree_change.application.service.DegreeChangeDesk;
+import com.alex.unijourneybackend.modules.degree_change.domain.event.DegreeChangeEvaluatedEvent;
+import com.alex.unijourneybackend.modules.degree_change.domain.event.DegreeChangeSubmittedEvent;
+import com.alex.unijourneybackend.modules.degree_change.domain.model.Recognition;
 import com.alex.unijourneybackend.common.domain.exception.DomainValidationException;
 import com.alex.unijourneybackend.common.domain.exception.StateConflictException;
 import com.alex.unijourneybackend.modules.curriculum.application.service.CurriculumCatalogService;
@@ -39,6 +55,7 @@ import com.alex.unijourneybackend.modules.degree_change.application.port.out.Deg
 import com.alex.unijourneybackend.modules.degree_change.application.readmodel.DegreeChangeView;
 import com.alex.unijourneybackend.modules.degree_change.application.readmodel.DestinationView;
 import com.alex.unijourneybackend.modules.degree_change.application.service.DegreeChangeService;
+import com.alex.unijourneybackend.modules.degree_change.application.service.DegreeChangeViews;
 import com.alex.unijourneybackend.modules.degree_change.domain.enums.DegreeChangeStatus;
 import com.alex.unijourneybackend.modules.degree_change.domain.model.DegreeChangeRequest;
 import com.alex.unijourneybackend.modules.degree_change.domain.model.DegreeChangeRequest.Form;
@@ -67,7 +84,8 @@ import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
     "spring.flyway.locations=classpath:db/migration,classpath:db/seed"
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({ DegreeChangeService.class, JdbcDegreeChangeRepository.class, StudentPersistenceAdapter.class, StudentTypeMapper.class,
+@Import({ DegreeChangeService.class, DegreeChangeDesk.class, DegreeChangeViews.class, CoursePersistenceAdapter.class, CoursePersistenceMapper.class,
+    ExaminationPersistenceAdapter.class, ExaminationPersistenceMapper.class, JdbcDegreeChangeRepository.class, StudentPersistenceAdapter.class, StudentTypeMapper.class,
     StudyPlanPersistenceMapper.class, DegreeCoursePersistenceAdapter.class, DegreeCoursePersistenceMapper.class,
     CurriculumCatalogService.class, JdbcCurriculumRepository.class })
 class DegreeChangeIntegrationTest {
@@ -76,7 +94,8 @@ class DegreeChangeIntegrationTest {
     private static final UserId LUCA = new UserId(UUID.fromString("77777777-0000-4000-8000-000000000003"));
     private static final String USERNAME = "luca@unijourney.test";
     private static final String STRANGER = "stranger@unijourney.test";
-    private static final UserId PROFESSOR = new UserId(UUID.randomUUID());
+    private static final UserId PROFESSOR = new UserId(UUID.fromString("66666666-0000-4000-8000-000000000001"));
+    private static final String EVALUATOR = "professor@unijourney.test";
     private static final byte[] PDF = "%PDF-1.7 transcript".getBytes(StandardCharsets.US_ASCII);
 
     @Container
@@ -96,6 +115,8 @@ class DegreeChangeIntegrationTest {
     @Autowired private JdbcTemplate jdbc;
     @MockitoBean private AccountDirectory accounts;
     @MockitoBean private ProfessorDuties duties;
+    @MockitoBean private DomainEventPublisher events;
+    @Autowired private DegreeChangeDesk desk;
 
     private DegreeCourseId gestionale;
     private DegreeCourseId master;
@@ -103,6 +124,7 @@ class DegreeChangeIntegrationTest {
     @BeforeEach
     void people() {
         account(LUCA, USERNAME);
+        account(PROFESSOR, EVALUATOR);
         account(new UserId(UUID.fromString("77777777-0000-4000-8000-000000000004")), STRANGER);
         gestionale = degreeCourse("INGEGNERIA GESTIONALE");
         master = degreeCourse("INGEGNERIA GESTIONALE MAGISTRALE");
@@ -110,6 +132,8 @@ class DegreeChangeIntegrationTest {
         when(duties.professorsOf(Duty.DEGREE_CHANGES, gestionale)).thenReturn(List.of(PROFESSOR));
         when(duties.professorsOf(Duty.DEGREE_CHANGES, master)).thenReturn(List.of(PROFESSOR));
         when(duties.professorsOf(Duty.DEGREE_CHANGES, degreeCourse("INGEGNERIA INFORMATICA E DELL'AUTOMAZIONE"))).thenReturn(List.of(PROFESSOR));
+        when(duties.degreeCoursesOf(EVALUATOR, Duty.DEGREE_CHANGES)).thenReturn(List.of(gestionale));
+        when(duties.isEntrusted(EVALUATOR, Duty.DEGREE_CHANGES, gestionale)).thenReturn(true);
     }
 
     @Test
@@ -229,6 +253,138 @@ class DegreeChangeIntegrationTest {
         assertThat(service.mine(USERNAME).requests()).extracting(DegreeChangeView::id).containsExactly(id);
     }
 
+    @Test
+    void theProfessorFindsTheExamsToRecogniseAndTheOnesProposed() {
+        UUID id = submitted();
+        EvaluationSheet sheet = desk.sheet(EVALUATOR, id);
+
+        assertThat(sheet.exams()).hasSize(10).allSatisfy(exam -> assertThat(exam.cfu()).isPositive());
+        assertThat(sheet.plan()).as("without the internship and the final exam").hasSize(19);
+        assertThat(sheet.plan().stream().filter(course -> !course.proposed().isEmpty()).map(EvaluationSheet.Course::name))
+            .containsExactlyInAnyOrder("analisi matematica", "chimica", "economia ed organizzazione aziendale", "fisica generale",
+                "geometria ed algebra", "informatica per l'ingegneria");
+        assertThat(sheet.lastYear()).isEqualTo(3);
+        assertThat(sheet.entryThresholds()).containsEntry(3, 42);
+        assertThat(sheet.mayAccept()).isTrue();
+    }
+
+    @Test
+    void anAcceptanceReachesTheStudentWithTheRecognisedExams() {
+        UUID id = submitted();
+        EvaluationSheet sheet = desk.sheet(EVALUATOR, id);
+        Recognition statistics = recognition(sheet, "probabilità e statistica", "calcolo numerico");
+        Recognition mechanics = recognition(sheet, "tecnologia meccanica e dei materiali", "analisi matematica", "elettrotecnica");
+        assertThatThrownBy(() -> desk.accept(EVALUATOR, id, 4, null, List.of(statistics))).isInstanceOf(DomainValidationException.class);
+
+        desk.accept(EVALUATOR, id, 2, "Welcome", List.of(statistics, mechanics));
+
+        assertThat(service.mine(USERNAME)).satisfies(mine -> {
+            assertThat(mine.mayAsk()).as("still open").isFalse();
+            DegreeChangeView view = mine.requests().getFirst();
+            assertThat(view.status()).isEqualTo(DegreeChangeStatus.ACCEPTED);
+            assertThat(view.evaluation().entryYear()).isEqualTo(2);
+            assertThat(view.evaluation().note()).isEqualTo("Welcome");
+            // 12 CFU with 26 and 9 with 23: 24.71
+            assertThat(view.evaluation().recognized()).containsExactly(
+                new DegreeChangeView.Recognized("probabilità e statistica", 6, 25, false, List.of("calcolo numerico")),
+                new DegreeChangeView.Recognized("tecnologia meccanica e dei materiali", 12, 25, false, view.evaluation().recognized().getLast().exams()));
+            assertThat(view.evaluation().recognized().getLast().exams()).containsExactlyInAnyOrder("analisi matematica", "elettrotecnica");
+        });
+        assertThat(published()).anySatisfy(event -> assertThat(event).isInstanceOfSatisfying(DegreeChangeEvaluatedEvent.class, evaluated -> {
+            assertThat(evaluated.username()).isEqualTo(USERNAME);
+            assertThat(evaluated.accepted()).isTrue();
+        }));
+        assertThat(service.ofAccount(LUCA).getFirst().answer()).isEqualTo("Welcome");
+        List<Recognition> none = List.of();
+        assertThatThrownBy(() -> desk.accept(EVALUATOR, id, 1, null, none)).as("one answer").isInstanceOf(StateConflictException.class);
+        service.withdraw(USERNAME, id);
+        assertThat(service.mine(USERNAME).mayAsk()).isTrue();
+    }
+
+    @Test
+    void aRefusalClosesTheRequestAndAnotherCanBeWritten() {
+        UUID id = submitted();
+        assertThat(published()).singleElement().isInstanceOfSatisfying(DegreeChangeSubmittedEvent.class,
+            event -> assertThat(event.destination()).isEqualTo("INGEGNERIA GESTIONALE"));
+        desk.reject(EVALUATOR, id, "The places are over");
+
+        assertThat(service.mine(USERNAME)).satisfies(mine -> {
+            assertThat(mine.mayAsk()).isTrue();
+            assertThat(mine.requests().getFirst().evaluation().note()).isEqualTo("The places are over");
+        });
+        assertThat(desk.sheet(EVALUATOR, id)).satisfies(sheet -> {
+            assertThat(sheet.mayReject()).isFalse();
+            assertThat(sheet.exams()).isEmpty();
+        });
+    }
+
+    @Test
+    void withoutTheDutyOrBeforeItIsSubmittedARequestDoesNotExist() {
+        UUID id = draft();
+        UUID file = service.attach(USERNAME, id, "transcript.pdf", PDF).attachments().getFirst().id();
+        assertThat(desk.list(EVALUATOR)).isEmpty();
+        assertThatThrownBy(() -> desk.sheet(EVALUATOR, id)).as("a draft").isInstanceOf(NoSuchElementException.class);
+
+        service.submit(USERNAME, id);
+        assertThat(desk.list(EVALUATOR)).singleElement().satisfies(row -> assertThat(row.request().id()).isEqualTo(id));
+        assertThat(desk.download(EVALUATOR, id, file).content()).isEqualTo(PDF);
+
+        List<Recognition> none = List.of();
+        for (String other : List.of(STRANGER, USERNAME)) {
+            // the student's own request, even when the duty is theirs
+            when(duties.isEntrusted(USERNAME, Duty.DEGREE_CHANGES, gestionale)).thenReturn(true);
+            when(duties.degreeCoursesOf(USERNAME, Duty.DEGREE_CHANGES)).thenReturn(List.of(gestionale));
+            assertThat(desk.list(other)).isEmpty();
+            assertThatThrownBy(() -> desk.sheet(other, id)).isInstanceOf(NoSuchElementException.class);
+            assertThatThrownBy(() -> desk.download(other, id, file)).isInstanceOf(NoSuchElementException.class);
+            assertThatThrownBy(() -> desk.accept(other, id, 1, null, none)).isInstanceOf(NoSuchElementException.class);
+            assertThatThrownBy(() -> desk.reject(other, id, "No")).isInstanceOf(NoSuchElementException.class);
+        }
+        service.withdraw(USERNAME, id);
+        assertThat(desk.list(EVALUATOR)).as("withdrawn").isEmpty();
+    }
+
+    @Test
+    void aRequestForACurriculumOrACareerThatIsGoneCanOnlyBeRejected() {
+        UUID id = submitted();
+        List<Recognition> none = List.of();
+        jdbc.update("update academic.degree_change_requests set curriculum = 'Alchimia' where id = ?", id);
+        assertThat(desk.sheet(EVALUATOR, id)).satisfies(sheet -> {
+            assertThat(sheet.mayAccept()).isFalse();
+            assertThat(sheet.mayReject()).isTrue();
+        });
+        assertThatThrownBy(() -> desk.accept(EVALUATOR, id, 1, null, none)).isInstanceOf(StateConflictException.class);
+
+        jdbc.update("update academic.degree_change_requests set curriculum = 'Industriale', register = '999999' where id = ?", id);
+        assertThat(desk.sheet(EVALUATOR, id).mayAccept()).isFalse();
+        assertThatThrownBy(() -> desk.accept(EVALUATOR, id, 1, null, none)).isInstanceOf(StateConflictException.class);
+    }
+
+    @Test
+    void theDatabaseRefusesAnAcceptanceWithoutAnEvaluation() {
+        submitted();
+        assertThatThrownBy(() -> jdbc.update("update academic.degree_change_requests set status = 'ACCEPTED'"))
+            .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    private UUID submitted() {
+        UUID id = draft();
+        service.submit(USERNAME, id);
+        return id;
+    }
+
+    private static Recognition recognition(EvaluationSheet sheet, String course, String... exams) {
+        return new Recognition(
+            sheet.plan().stream().filter(candidate -> candidate.name().equals(course)).map(found -> new CourseId(found.id())).findFirst().orElseThrow(),
+            sheet.exams().stream().filter(exam -> List.of(exams).contains(exam.name())).map(EvaluationSheet.Exam::id).collect(Collectors.toSet()));
+    }
+
+    private List<DomainEvent> published() {
+        ArgumentCaptor<List<DomainEvent>> sent = ArgumentCaptor.captor();
+        verify(events, atLeastOnce()).publish(sent.capture());
+        return sent.getAllValues().stream().flatMap(List::stream).toList();
+    }
+
     private UUID draft() {
         return service.draft(USERNAME, form(gestionale, "Industriale")).id();
     }
@@ -250,5 +406,6 @@ class DegreeChangeIntegrationTest {
             "Via Roma 1", "Bari", "Italia", "70100", Set.of(RoleType.STUDENT));
         when(accounts.findByUsername(username)).thenReturn(Optional.of(account));
         when(accounts.requireByUsername(username)).thenReturn(account);
+        when(accounts.findById(id)).thenReturn(Optional.of(account));
     }
 }

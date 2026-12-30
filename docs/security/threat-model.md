@@ -120,11 +120,12 @@ sequenceDiagram
   Note over B,D: every step audited, refusals included
 ```
 
-### `degree-change`: requests and their attachments
+### `degree-change`: requests, their attachments and their evaluation
 
 ```mermaid
 sequenceDiagram
   actor S as Student
+  actor P as Professor
   participant N as nginx
   participant B as Backend
   participant D as PostgreSQL
@@ -136,6 +137,8 @@ sequenceDiagram
   B->>D: a row, never a file under an address
   S->>B: submit
   B->>D: from here on it no longer changes
+  P->>B: accept with the recognised exams, or reject
+  B->>D: duty held now? not their own? exams of that student, each once, enough CFU?
   Note over S,D: downloads are always saved, never opened in the page
 ```
 

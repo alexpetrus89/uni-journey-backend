@@ -32,7 +32,8 @@ Only one place takes them: the attachments of a request to change degree course.
 - **The name** loses its path and the characters nobody sees, among them the one that shows the rest from right to left.
 - **Where they are**: in the database, with the request. They commit and roll back with it, are in the same backups and are
   deleted with it. With many more files an object store would cost less, and a job would have to keep the two in step.
-- **Who reads them**: the student who sent them. They are saved, never shown inside our pages.
+- **Who reads them**: the student who sent them and, once the request is submitted, the professors entrusted with the requests for that degree
+  course, as long as they are. They are saved, never shown inside our pages.
 - **No antivirus**: a risk accepted with a date (`CHANGE-T3`). Whoever opens an attachment treats it as any file received by e-mail.
 - **How long**: a year after the request is closed (`app.privacy.degree-change-retention`), like the drafts nobody touches.
 
@@ -70,7 +71,7 @@ Which role opens which address: `src/main/resources/path/paths-by-role-mappings.
 | Others' personal data | nothing | name and register of who booked their appeals | with the panel for it |
 | Grades | own: reads, accepts or refuses | own appeals: records | reads |
 | Study plan | own: reads, swaps free courses | nothing | reads |
-| Requests to change degree course, attachments | own: writes, submits, withdraws | nothing | nothing |
+| Requests to change degree course, attachments | own: writes, submits, withdraws | with the duty for the destination: reads those submitted, with the exams passed; accepts or rejects, never their own | gives the duty |
 | Curricula | reads those offered | with the duty for the degree course: writes, publishes, withdraws | gives the duty |
 | Passwords and codes | changes, never reads | changes, never reads | starts a reset, never reads nor chooses |
 | Audit trail | own actions, in the data export | own actions, in the data export | reads, with the panel for it |

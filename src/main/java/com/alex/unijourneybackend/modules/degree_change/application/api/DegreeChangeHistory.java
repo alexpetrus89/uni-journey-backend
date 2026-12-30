@@ -11,10 +11,12 @@ public interface DegreeChangeHistory {
     List<Entry> ofAccount(UserId account);
 
     record Entry(
-        String register, String degreeCourse, String status, String motivation, String notes, Instant submittedAt, List<String> attachments
+        String register, String degreeCourse, String status, String motivation, String notes, Instant submittedAt, List<String> attachments,
+        String answer, List<String> recognizedCourses
     ) {
         public Entry {
             attachments = List.copyOf(attachments);
+            recognizedCourses = List.copyOf(recognizedCourses);
         }
     }
 }

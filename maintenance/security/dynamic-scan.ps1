@@ -153,6 +153,20 @@ try {
         docker compose -f $composeFile exec -T postgres psql -q -v ON_ERROR_STOP=1 -U postgres -d uni_journey
     Assert-LastExitCode "The student's requests to change degree course"
 
+    # and one of another student, in front of the professor the scan signs in as
+    $submitted = "5107a000-0000-4000-8000-000000000005"; $evidence = "5107a000-0000-4000-8000-000000000006"
+    "insert into people.professor_duties (degree_course_id, duty, professor_id)
+     select d.id, 'DEGREE_CHANGES', p.id from academic.degree_courses d, people.professors p
+     where d.name = 'INGEGNERIA GESTIONALE' and p.professor_code = 'ME42NB18';
+     insert into academic.degree_change_requests
+       (id, account_id, register, origin_id, destination_id, curriculum, motivation, status, created_at, updated_at, submitted_at)
+     select '$submitted', s.account_id, s.register, s.degree_course_id, d.id, 'Industriale', 'scan', 'SUBMITTED', now(), now(), now()
+     from people.students s, academic.degree_courses d where s.register = '100003' and d.name = 'INGEGNERIA GESTIONALE';
+     insert into academic.degree_change_attachments (id, request_id, file_name, type, size, uploaded_at, content)
+     values ('$evidence', '$submitted', 'scan.pdf', 'PDF', 5, now(), '%PDF-')" |
+        docker compose -f $composeFile exec -T postgres psql -q -v ON_ERROR_STOP=1 -U postgres -d uni_journey
+    Assert-LastExitCode "The request in front of the professor"
+
     $roles = [ordered]@{
         student   = @{
             Username = "brant.bjork@unijourney.test"
@@ -182,6 +196,11 @@ try {
                 # two different ones: the operation on "id" may delete it
                 # (the draft and the duty that opens it are in the seed, V1024)
                 @{ "/api/v1/teaching/curricula/{id}/draft#id" = "77777777-0000-4000-8000-000000000001"
+                   "/api/v1/teaching/degree-changes/{id}#id" = $submitted
+                   "/api/v1/teaching/degree-changes/{id}/acceptance#id" = $submitted
+                   "/api/v1/teaching/degree-changes/{id}/rejection#id" = $submitted
+                   "/api/v1/teaching/degree-changes/{id}/attachments/{attachmentId}#id" = $submitted
+                   attachmentId = $evidence
                    id = Get-Id $account "teaching/appeals" "appeals" 1; appealId = Get-Id $account "teaching/appeals" "appeals"; register = "100001"; degreeCourse = "INGEGNERIA GESTIONALE"; degreeCourseName = "INGEGNERIA GESTIONALE" }
             }
         }

@@ -4,12 +4,10 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
-import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.alex.unijourneybackend.common.domain.exception.DomainValidationException;
 import com.alex.unijourneybackend.common.domain.exception.StateConflictException;
 import com.alex.unijourneybackend.common.domain.pagination.PageQuery;
+import com.alex.unijourneybackend.common.events.application.port.out.DomainEventPublisher;
 import com.alex.unijourneybackend.modules.curriculum.application.api.CurriculumCatalog;
 import com.alex.unijourneybackend.modules.curriculum.domain.model.Curriculum;
 import com.alex.unijourneybackend.modules.degree_change.application.api.DegreeChangeHistory;
@@ -25,6 +24,7 @@ import com.alex.unijourneybackend.modules.degree_change.application.readmodel.At
 import com.alex.unijourneybackend.modules.degree_change.application.readmodel.DegreeChangeView;
 import com.alex.unijourneybackend.modules.degree_change.application.readmodel.DestinationView;
 import com.alex.unijourneybackend.modules.degree_change.application.readmodel.MyDegreeChanges;
+import com.alex.unijourneybackend.modules.degree_change.domain.event.DegreeChangeSubmittedEvent;
 import com.alex.unijourneybackend.modules.degree_change.domain.model.Attachment;
 import com.alex.unijourneybackend.modules.degree_change.domain.model.DegreeChangeRequest;
 import com.alex.unijourneybackend.modules.degree_change.domain.model.DegreeChangeRequest.Form;
@@ -53,6 +53,8 @@ public class DegreeChangeService implements DegreeChangeHistory {
     private final CurriculumCatalog curricula;
     private final ProfessorDuties duties;
     private final AccountDirectory accounts;
+    private final DegreeChangeViews views;
+    private final DomainEventPublisher events;
     private final Clock clock;
 
     public DegreeChangeService(
@@ -62,6 +64,8 @@ public class DegreeChangeService implements DegreeChangeHistory {
         CurriculumCatalog curricula,
         ProfessorDuties duties,
         AccountDirectory accounts,
+        DegreeChangeViews views,
+        DomainEventPublisher events,
         Clock clock
     ) {
         this.requests = requests;
@@ -70,6 +74,8 @@ public class DegreeChangeService implements DegreeChangeHistory {
         this.curricula = curricula;
         this.duties = duties;
         this.accounts = accounts;
+        this.views = views;
+        this.events = events;
         this.clock = clock;
     }
 
@@ -78,7 +84,7 @@ public class DegreeChangeService implements DegreeChangeHistory {
         List<DegreeChangeRequest> mine = requests.findByAccount(account);
         boolean mayAsk = mine.stream().noneMatch(request -> request.getStatus().isOpen())
             && students.findById(account).filter(Student::isActive).isPresent();
-        return new MyDegreeChanges(views(mine), mayAsk);
+        return new MyDegreeChanges(views.of(mine), mayAsk);
     }
 
     /** Where the student may ask to go: the same level, another degree course, and somebody there who evaluates. */
@@ -100,7 +106,7 @@ public class DegreeChangeService implements DegreeChangeHistory {
         DegreeChangeRequest request = DegreeChangeRequest.draft(
             account, career.getRegister(), career.getDegreeCourseId(), form, clock.instant());
         requests.create(request);
-        return view(request);
+        return views.of(request);
     }
 
     @Transactional
@@ -117,6 +123,9 @@ public class DegreeChangeService implements DegreeChangeHistory {
         return change(username, id, request -> {
             checkDestination(careerToLeave(request), request.getForm());
             request.submit(clock.instant());
+            DegreeCourseId destination = request.getForm().destination();
+            events.publish(List.of(DegreeChangeSubmittedEvent.create(
+                request.getAccount().id(), destination.id(), degreeCourse(destination).getName(), clock.instant())));
         });
     }
 
@@ -160,9 +169,11 @@ public class DegreeChangeService implements DegreeChangeHistory {
 
     @Override
     public List<Entry> ofAccount(UserId account) {
-        return views(requests.findByAccount(account)).stream()
+        return views.of(requests.findByAccount(account)).stream()
             .map(view -> new Entry(view.register(), view.destination(), view.status().name(), view.motivation(), view.notes(),
-                view.submittedAt(), view.attachments().stream().map(file -> file.fileName()).toList()))
+                view.submittedAt(), view.attachments().stream().map(file -> file.fileName()).toList(),
+                view.evaluation() == null ? null : view.evaluation().note(),
+                view.evaluation() == null ? List.of() : view.evaluation().recognized().stream().map(found -> found.course()).toList()))
             .toList();
     }
 
@@ -170,7 +181,7 @@ public class DegreeChangeService implements DegreeChangeHistory {
         DegreeChangeRequest request = own(username, id);
         action.accept(request);
         requests.update(request);
-        return view(request);
+        return views.of(request);
     }
 
     private DegreeChangeRequest own(String username, UUID id) {
@@ -217,33 +228,5 @@ public class DegreeChangeService implements DegreeChangeHistory {
 
     private static NoSuchElementException notFound() {
         return new NoSuchElementException("Request not found.");
-    }
-
-    private DegreeChangeView view(DegreeChangeRequest request) {
-        return views(List.of(request)).getFirst();
-    }
-
-    private List<DegreeChangeView> views(List<DegreeChangeRequest> found) {
-        Map<DegreeCourseId, String> names = found.stream()
-            .flatMap(request -> List.of(request.getOrigin(), request.getForm().destination()).stream())
-            .distinct()
-            .collect(Collectors.toMap(id -> id, id -> degreeCourse(id).getName()));
-        return found.stream().map(request -> new DegreeChangeView(
-            request.getId(),
-            request.getStatus(),
-            request.getRegister().value(),
-            names.get(request.getOrigin()),
-            request.getForm().destination().id(),
-            names.get(request.getForm().destination()),
-            request.getForm().curriculum(),
-            request.getForm().motivation(),
-            request.getForm().notes(),
-            request.getCreatedAt(),
-            request.getSubmittedAt().orElse(null),
-            request.getClosedAt().orElse(null),
-            request.getAttachments().stream()
-                .map(file -> new DegreeChangeView.File(file.id(), file.fileName(), file.type().mediaType(), file.size(), file.uploadedAt()))
-                .toList(),
-            request.actions())).toList();
     }
 }

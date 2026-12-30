@@ -13,7 +13,8 @@ package com.alex.unijourneybackend.common.web.hateoas;
  *   book, accept, resolve, create-appeal, unlock,  POST
  *   unblock, enroll, graduate, entrust,
  *   request-change, submit, attach,
- *   withdraw-request, create-draft, revise, publish
+ *   withdraw-request, create-draft, revise, publish,
+ *   approve, reject
  *   record, swap, update-contact, set-password,
  *   update-permissions, assign-professor,          PUT
  *   add-prerequisite, edit, save, retire
@@ -110,8 +111,12 @@ public final class Rels {
     public static final String SUBMIT = "submit";
     /** Student adds a file to a draft. POST, multipart, part {@code file}. */
     public static final String ATTACH = "attach";
-    /** Student withdraws a request already submitted. POST, no body. */
+    /** Student withdraws a request already submitted, or gives up one that was accepted. POST, no body. */
     public static final String WITHDRAW_REQUEST = "withdraw-request";
+    /** Professor accepts it, with the exams that are recognised. POST /teaching/degree-changes/{id}/acceptance, body AcceptanceRequest. */
+    public static final String APPROVE = "approve";
+    /** Professor rejects it. POST /teaching/degree-changes/{id}/rejection, body {"reasons": "..."}. */
+    public static final String REJECT = "reject";
 
     /** Admin: award the degree of the student's current career. POST /students/{id}/graduation, body GraduationRequest. */
     public static final String GRADUATE = "graduate";

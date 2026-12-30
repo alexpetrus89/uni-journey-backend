@@ -259,10 +259,24 @@ threats:
       their browsers
     expires: 2027-06-30
     asvs: [5.4.3]
+  - id: CHANGE-T4
+    flow: degree-change
+    stride: T
+    threat: An evaluation recognises exams never passed, twice, or for more than they are worth
+    response: mitigate
+    risk: [6, 1]
+    controls: >-
+      The exams come from the booklet of the career to leave and are checked again when the answer is given; the grade is computed here and
+      never received; one answer for each request, and the database keeps an exam once
+    proof:
+      - RecognitionRulesTest.whatCannotBeMatched
+      - DegreeChangeIntegrationTest.anAcceptanceReachesTheStudentWithTheRecognisedExams
+      - DegreeChangeIntegrationTest.theDatabaseRefusesAnAcceptanceWithoutAnEvaluation
+    asvs: [2.3.2, 2.2.2]
   - id: CHANGE-R1
     flow: degree-change
     stride: R
-    threat: A student denies having submitted or withdrawn a request
+    threat: A student denies having submitted or withdrawn a request, or a professor having evaluated it
     response: mitigate
     risk: [3, 1]
     controls: Every command on a request is audited, refused ones too
@@ -271,14 +285,16 @@ threats:
   - id: CHANGE-I1
     flow: degree-change
     stride: I
-    threat: Somebody reads the reasons or the files of another student
+    threat: Somebody reads the reasons, the grades or the files of another student
     response: mitigate
     risk: [6, 1]
     controls: >-
-      Looked up among the requests of the account; no copy in browsers or proxies; files deleted a year after the
+      Looked up among the requests of the account or, for a professor, among those submitted for a degree course entrusted to
+      them now; no copy in browsers or proxies; files deleted a year after the
       request is closed, and everything with the account
     proof:
       - DegreeChangeIntegrationTest.somebodyElsesRequestDoesNotExist
+      - DegreeChangeIntegrationTest.withoutTheDutyOrBeforeItIsSubmittedARequestDoesNotExist
       - DegreeChangeIntegrationTest.afterAYearTheFilesOfAClosedRequestAreGone
       - MyDegreeChangesControllerTest.aFileIsSavedAndNeverOpenedOrKept
     asvs: [8.2.2, 14.2.4]
@@ -307,6 +323,18 @@ threats:
       - DegreeChangeIntegrationTest.onlyDegreeCoursesOfTheSameLevelWhereSomebodyElseEvaluates
       - DegreeChangeIntegrationTest.aDestinationWithoutAProfessorAnyMoreIsNotSubmitted
     asvs: [2.3.2, 8.2.1]
+
+  - id: CHANGE-E2
+    flow: degree-change
+    stride: E
+    threat: A professor who is also a student evaluates their own request, or one after losing the duty
+    response: mitigate
+    risk: [6, 1]
+    controls: The duty is read from the database at every call; one's own request does not exist on that side, and the request refuses it too
+    proof:
+      - DegreeChangeIntegrationTest.withoutTheDutyOrBeforeItIsSubmittedARequestDoesNotExist
+      - DegreeChangeRequestTest.nobodyEvaluatesTheirOwnRequest
+    asvs: [8.2.2, 8.3.1]
 
   # ---------------------------------------------------------------- administration
   - id: ADMIN-S1
