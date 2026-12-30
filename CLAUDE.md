@@ -61,7 +61,9 @@ Use the Maven wrapper, not a system `mvn`, on Windows: `.\mvnw.cmd` (bash: `./mv
   branch by hand. `.\deploy\gitops\gitops.ps1 up|status|trust <name>`; `deploy/gitops/check.sh` (CI) tests it with its own Git server.
   Only images signed by `staging.yml` or listed in `deploy/gitops/signatures` start there (policy-controller, namespace `signatures`): a new
   third-party image needs its line, renaming `staging.yml` or the working branch changes who signs.
-  Flux's manifest is generated: `deploy/gitops/update-flux.sh <version>`. `write-branch.sh` is the same file in both repos.
+  Production (simulated, same cluster, namespace `production`): the workflow `promote.yml` (`promote.sh`) prepares the tree of `staging` on the
+  branch `promotion`, a pull request into `production` releases it, its *Revert* goes back. `gitops.ps1 stop|start <name>`
+  Flux's manifest is generated: `deploy/gitops/update-flux.sh <version>`. `write-branch.sh` and `promote.sh` are the same files in both repos.
   No `helm.sh/chart` label in the charts: Flux adds the commit to the version, and every merge would restart everything
 - Releases without interruption (`docs/runbooks/release.md`): `deploy/release/check.sh` (CI `release-check.yml`, every change of `src/main`)
   goes from the version in staging to the new one and back while k6 books exams and listens to the notifications. The previous version runs
