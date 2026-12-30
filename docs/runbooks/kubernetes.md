@@ -221,7 +221,8 @@ namespace, disks, secrets, certificates and network rules, and nothing in stagin
 **Built once, promoted.** Production does not get a new image made from the same code, but the same image, by digest, that ran in
 staging: a second build could pick up another version of a library, and nobody would have tried it. The chart comes from the same commit too.
 
-1. On GitHub, *Actions > Promote to production > Run workflow*, in the repository to release (backend first, if both). It checks the
+1. On GitHub, *Actions > Promote to production > Run workflow*, in the repository to release (backend first, if both), with the
+   working branch (`uni-journey-backend-v2` or `uni-journey-frontend-v2`) in *Use workflow from*: from another one it does nothing. It checks the
    signatures of the images in staging and prepares the branch `promotion`.
 2. The summary of that run has a link: it opens the pull request into the branch `production`. Its *Files changed* are exactly what
    will change in the cluster: digests and charts.
@@ -419,6 +420,7 @@ Windows gets half of the PC's memory unless `%USERPROFILE%\.wslconfig` says othe
 | Pods at `ImagePullBackOff` in staging | The image cannot be downloaded: `kubectl -n staging describe pod <pod>` says why. If access is denied, the package is private: on GitHub, *Package settings > Change visibility* |
 | "admission webhook "policy.sigstore.dev" denied the request" | It says why. "no matching policies": the image is not listed ("Only signed images"). "failed policy: ours-...": not signed by its workflow, or no internet to check it, and then it tries again by itself |
 | "failed calling webhook "policy.sigstore.dev"" | The guard does not answer: `kubectl -n signatures get pods`. It starts only with the internet |
+| *Promote to production* is not in the list of *Actions* | GitHub shows a workflow started by hand only if its file is on the default branch: bring `main` up to date, `git fetch origin`, then `git push origin origin/uni-journey-backend-v2:main` (in the other repository, `uni-journey-frontend-v2`) |
 | `production` is "not ready" in `gitops.ps1 status` | Before the first promotion it is normal: its branch does not exist. Afterwards, `kubectl -n production describe helmrelease backend` |
 | A merge does not arrive | `gitops.ps1 status`. If the commit there is old, look at the workflow `Staging` on GitHub; if it is the right one, `kubectl -n staging describe helmrelease backend` |
 | Google or GitHub refuse to sign in from staging | Their consoles must know the address `https://staging.unijourney.localhost/login/oauth2/code/google` (or `github`). Google accepts public names and `localhost` only |
