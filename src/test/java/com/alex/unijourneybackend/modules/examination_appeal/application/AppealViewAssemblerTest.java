@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import com.alex.unijourneybackend.modules.student.domain.model.StudyPlan;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 import com.alex.unijourneybackend.modules.examination_appeal.application.support.ExamAccess;
+import com.alex.unijourneybackend.modules.examination_appeal.application.support.MissingPrerequisites;
 import com.alex.unijourneybackend.modules.course.application.port.out.CourseRepositoryPort;
 import com.alex.unijourneybackend.modules.course.domain.model.Course;
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
@@ -52,6 +53,7 @@ class AppealViewAssemblerTest {
     private final CourseRepositoryPort courses = mock(CourseRepositoryPort.class);
     private final ProfessorRepositoryPort professors = mock(ProfessorRepositoryPort.class);
     private final AccountDirectory accounts = mock(AccountDirectory.class);
+    private final MissingPrerequisites prerequisites = mock(MissingPrerequisites.class);
     private AppealViewAssembler assembler;
 
     @BeforeEach
@@ -79,7 +81,7 @@ class AppealViewAssemblerTest {
         when(accounts.findAllById(anyCollection())).thenReturn(Map.of());
         when(accounts.findAllById(List.of(professorAccount))).thenReturn(Map.of(professorAccount, professor));
 
-        assembler = new AppealViewAssembler(courses, degreeCourses, professors, students, accounts, new ExamAccess("01-08", "06-11"));
+        assembler = new AppealViewAssembler(courses, degreeCourses, professors, students, accounts, new ExamAccess("01-08", "06-11"), prerequisites);
     }
 
     private static Student student(LocalDate enrolledOn) {
@@ -132,6 +134,21 @@ class AppealViewAssemblerTest {
         assertThat(assembler.forStudent(appeal(STUDENT), firstYear, APPEAL_DATE.minusDays(1)).actions())
             .containsExactly(AppealAction.CANCEL_BOOKING);
         assertThat(assembler.forStudent(appeal(), student(LocalDate.of(2025, 10, 1)), APPEAL_DATE.minusDays(1)).opensOn()).isNull();
+    }
+
+    @Test
+    void anExamThatWaitsForOthersNamesThemAndHasNoBooking() {
+        Student student = student(LocalDate.of(2025, 10, 1));
+        when(prerequisites.of(student, Set.of(COURSE_ID))).thenReturn(Map.of(COURSE_ID, List.of("Geometria")));
+
+        AppealView view = assembler.forStudent(appeal(), student, APPEAL_DATE.minusDays(1));
+        AppealView booked = assembler.forStudent(appeal(STUDENT), student, APPEAL_DATE.minusDays(1));
+
+        assertThat(view.missingPrerequisites()).containsExactly("Geometria");
+        assertThat(view.actions()).isEmpty();
+        // booked before the prerequisite was introduced: it stays
+        assertThat(booked.missingPrerequisites()).isEmpty();
+        assertThat(booked.actions()).containsExactly(AppealAction.CANCEL_BOOKING);
     }
 
     @Test

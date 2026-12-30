@@ -21,6 +21,11 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import com.alex.unijourneybackend.modules.examination_appeal.application.support.ExamAccess;
+import com.alex.unijourneybackend.modules.examination_appeal.application.support.MissingPrerequisites;
+import com.alex.unijourneybackend.modules.degree_course.infrastructure.persistence.DegreeCoursePersistenceAdapter;
+import com.alex.unijourneybackend.modules.degree_course.infrastructure.persistence.DegreeCoursePersistenceMapper;
+import com.alex.unijourneybackend.modules.prerequisite.application.service.PrerequisiteAdministration;
+import com.alex.unijourneybackend.modules.prerequisite.infrastructure.persistence.JdbcPrerequisiteRepository;
 import com.alex.unijourneybackend.modules.course.infrastructure.persistence.CoursePersistenceMapper;
 import com.alex.unijourneybackend.modules.course.infrastructure.persistence.CoursePersistenceAdapter;
 import com.alex.unijourneybackend.modules.examination.infrastructure.persistence.ExaminationPersistenceAdapter;
@@ -46,7 +51,8 @@ import jakarta.persistence.EntityManager;
     "spring.flyway.locations=classpath:db/migration,classpath:db/seed"
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({ AppealAudience.class, ExamAccess.class, CoursePersistenceAdapter.class, CoursePersistenceMapper.class, ExaminationAppealPersistenceAdapter.class, ExaminationAppealPersistenceMapper.class,
+@Import({ AppealAudience.class, ExamAccess.class, MissingPrerequisites.class, PrerequisiteAdministration.class, JdbcPrerequisiteRepository.class,
+    DegreeCoursePersistenceAdapter.class, DegreeCoursePersistenceMapper.class, CoursePersistenceAdapter.class, CoursePersistenceMapper.class, ExaminationAppealPersistenceAdapter.class, ExaminationAppealPersistenceMapper.class,
     ExaminationPersistenceAdapter.class, ExaminationPersistenceMapper.class, ModuleResultPersistenceAdapter.class,
     StudentPersistenceAdapter.class, StudentTypeMapper.class, StudyPlanPersistenceMapper.class })
 class AppealAudienceIntegrationTest {
@@ -71,9 +77,10 @@ class AppealAudienceIntegrationTest {
     @Autowired private AppealAudience audience;
     @Autowired private EntityManager em;
 
-    /** Everybody enrolled long ago, so that every exam is open: the other rules are tested alone. */
+    /** Everybody enrolled long ago and no prerequisites, so that every exam is open: the other rules are tested alone. */
     private void everyExamIsOpen() {
         em.createNativeQuery("update people.students set enrolled_on = date '2015-10-01'").executeUpdate();
+        em.createNativeQuery("delete from academic.course_prerequisites").executeUpdate();
     }
 
     @Test
@@ -137,6 +144,35 @@ class AppealAudienceIntegrationTest {
         em.createNativeQuery("update people.students set enrolled_on = current_date where id = :id").setParameter("id", row[1]).executeUpdate();
 
         assertThat(audience.whoCanBook(appeal)).doesNotContain(student);
+    }
+
+    @Test
+    void whoHasNotPassedAPrerequisiteIsNotToldUntilTheyDo() {
+        everyExamIsOpen();
+        Object[] row = (Object[]) em.createNativeQuery("""
+            select c.id, p.id, s.register, s.account_id, c.degree_course_id
+            from people.students s
+            join study.study_plan_courses pc on pc.study_plan_id = s.study_plan_id join academic.courses c on c.id = pc.course_id
+            join study.study_plan_courses pp on pp.study_plan_id = s.study_plan_id join academic.courses p on p.id = pp.course_id
+            where s.is_current and not s.deleted and s.status = 'ACTIVE' and c.id <> p.id and c.degree_course_id = p.degree_course_id
+              and not exists (select 1 from academic.examinations e where e.register = s.register and e.course_id in (c.id, p.id))
+              and not exists (select 1 from academic.course_modules m where m.course_id = c.id)
+            order by s.register, c.name, p.name limit 1""").getSingleResult();
+        UserId student = new UserId((UUID) row[3]);
+        Long appeal = appeal((UUID) row[0], null, LocalDate.now().plusDays(20));
+        assertThat(audience.whoCanBook(appeal)).contains(student);
+
+        em.createNativeQuery("insert into academic.course_prerequisites values (:degree, :course, :before)")
+            .setParameter("degree", row[4]).setParameter("course", row[0]).setParameter("before", row[1]).executeUpdate();
+        assertThat(audience.whoCanBook(appeal)).doesNotContain(student);
+
+        // any exam of theirs becomes the prerequisite's: only the pair register, course counts here
+        em.createNativeQuery("""
+            insert into academic.examinations (id, course_id, course_name_snapshot, examination_date, grade, register,
+                student_first_name, student_last_name, with_honors)
+            values (gen_random_uuid(), :before, 'before', current_date - 10, 25, :register, 'A', 'B', false)""")
+            .setParameter("before", row[1]).setParameter("register", row[2]).executeUpdate();
+        assertThat(audience.whoCanBook(appeal)).contains(student);
     }
 
     @Test

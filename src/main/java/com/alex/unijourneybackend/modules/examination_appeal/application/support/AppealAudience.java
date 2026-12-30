@@ -23,7 +23,7 @@ import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 
 /**
  * The students an appeal is for: those who could book it now. Same rules as the booking (active
- * career, course in the study plan and open to the student, not passed yet), asked for all the students at once.
+ * career, course in the study plan and open to the student, prerequisites passed, not passed yet), asked for all the students at once.
  */
 @Component
 public class AppealAudience {
@@ -34,6 +34,7 @@ public class AppealAudience {
     private final ModuleResultRepositoryPort moduleResults;
     private final CourseRepositoryPort courses;
     private final ExamAccess access;
+    private final MissingPrerequisites prerequisites;
     private final Clock clock;
 
     public AppealAudience(
@@ -43,10 +44,12 @@ public class AppealAudience {
         ModuleResultRepositoryPort moduleResults,
         CourseRepositoryPort courses,
         ExamAccess access,
+        MissingPrerequisites prerequisites,
         Clock clock
     ) {
         this.courses = courses;
         this.access = access;
+        this.prerequisites = prerequisites;
         this.appeals = appeals;
         this.students = students;
         this.examinations = examinations;
@@ -68,9 +71,11 @@ public class AppealAudience {
             .orElseThrow(() -> new IllegalStateException("Course not found: " + appeal.getCourseId()));
         Set<Register> passed = examinations.findRegistersByCourseId(appeal.getCourseId());
         Set<Register> modulePassed = appeal.isForModule() ? passedModule(appeal) : Set.of();
+        Set<Register> waiting = prerequisites.studentsWaitingFor(appeal.getCourseId());
         return students.findActiveByStudyPlanCourse(appeal.getCourseId()).stream()
             .filter(student -> !appeal.getDate().isBefore(
                 access.opensOn(student.enrolledOn(), student.placement(), course, appeal.getModuleId())))
+            .filter(student -> !waiting.contains(student.register()))
             .filter(student -> !passed.contains(student.register()))
             .filter(student -> !modulePassed.contains(student.register()))
             .filter(student -> !appeal.isBookedBy(student.register()))

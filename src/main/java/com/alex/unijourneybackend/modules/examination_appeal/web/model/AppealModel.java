@@ -60,6 +60,9 @@ public class AppealModel extends RepresentationModel<AppealModel> {
     /** First day the student can sit this exam, while it is later than the appeal; absent otherwise. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public LocalDate getOpensOn() { return opensOn; }
+    /** Names of the courses the student must pass before booking this exam; absent when there are none. */
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    public List<String> getMissingPrerequisites() { return view.missingPrerequisites(); }
     public List<AppealView.Student> getStudents() { return students; }
 
     /**
