@@ -1,0 +1,15 @@
+# Settings of the Traefik that k3s installs (applied by cluster.ps1 at every "up").
+# Gateway API instead of Ingress: the cluster owns the entry points, each environment its own routes.
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    providers:
+      kubernetesGateway:
+        enabled: true
+    # the class only: each environment brings its Gateway (deploy/chart/templates/gateway.yaml)
+    gateway:
+      enabled: false

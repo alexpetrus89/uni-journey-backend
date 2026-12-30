@@ -1,0 +1,33 @@
+# From the browser to Grafana, under its own name: a script that runs in its pages can touch neither the application's cookies nor its
+# addresses, and the other way round. The other tools have no page here: Grafana shows what they hold, and for the rest there is
+#   kubectl -n {{ .Release.Namespace }} port-forward service/prometheus 9090
+# Only HTTPS: nobody writes this address by hand without it.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata: { name: grafana }
+spec:
+  gatewayClassName: {{ .Values.gateway.className }}
+  listeners:
+    - name: https
+      protocol: HTTPS
+      port: {{ .Values.gateway.httpsPort }}
+      hostname: {{ .Values.host | quote }}
+      tls: { certificateRefs: [{ name: gateway-tls }] }
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: { name: grafana }
+spec:
+  parentRefs: [{ name: grafana, sectionName: https }]
+  rules:
+    - backendRefs: [{ name: grafana, port: 3000 }]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: BackendTLSPolicy
+metadata: { name: grafana }
+spec:
+  targetRefs: [{ group: "", kind: Service, name: grafana, sectionName: https }]
+  validation:
+    hostname: grafana
+    # deploy/chart/templates/gateway.yaml
+    caCertificateRefs: [{ group: "", kind: Secret, name: grafana-tls }]

@@ -1,0 +1,62 @@
+{{- $labels := dict "name" "network" "root" . }}
+{{- $backend := dict "podSelector" (dict "matchLabels" (dict "app.kubernetes.io/name" "backend")) }}
+# The doors of this chart's pods. That everything else is closed, and why: deploy/data/templates/network.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: backend
+  labels: {{- include "uj.labels" $labels | nindent 4 }}
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: backend } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { app.kubernetes.io/name: edge } } }]
+      ports: [{ port: 8081 }]
+  egress:
+    {{- range $name, $port := .Values.backend.calls }}
+    - to: [{ podSelector: { matchLabels: { app.kubernetes.io/name: {{ $name }} } } }]
+      ports: [{ port: {{ $port }} }]
+    {{- end }}
+---
+# only through the Gateway: from anywhere else its limits per address could be fooled
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: edge
+  labels: {{- include "uj.labels" $labels | nindent 4 }}
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: edge } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: traefik } }
+      ports: [{ port: 80 }, { port: 443 }]
+  egress:
+    - to: [{ podSelector: { matchLabels: { app.kubernetes.io/name: backend } } }]
+      ports: [{ port: 8081 }]
+    - to: [{ podSelector: { matchLabels: { app.kubernetes.io/name: frontend } } }]
+      ports: [{ port: 8080 }]
+---
+# The only pod that reaches the internet, and nothing of ours
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: egress
+  labels: {{- include "uj.labels" $labels | nindent 4 }}
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: egress } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { app.kubernetes.io/name: backend } } }]
+      ports: [{ port: 3128 }]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            # private addresses: this cluster, the PC, the home network, a cloud's metadata service
+            except: [10.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16]
+      ports:
+        {{- range uniq (regexFindAll ":\\d+" (join " " .Values.egress.allowed) -1) }}
+        - { port: {{ trimPrefix ":" . }} }
+        {{- end }}

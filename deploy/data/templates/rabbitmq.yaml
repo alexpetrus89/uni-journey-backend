@@ -1,0 +1,72 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: rabbitmq }
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: rabbitmq }
+data:
+  enabled_plugins: |
+{{ .Files.Get "files/rabbitmq/enabled_plugins" | indent 4 }}
+---
+apiVersion: v1
+kind: Service
+metadata: { name: rabbitmq, labels: { app.kubernetes.io/name: rabbitmq } }
+spec:
+  selector: { app.kubernetes.io/name: rabbitmq }
+  ports:
+    - { name: stomp, port: 61614, targetPort: stomp }
+    - { name: management, port: 15671, targetPort: management }
+    - { name: metrics, port: 15691, targetPort: metrics }
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: rabbitmq
+  labels: { app.kubernetes.io/name: rabbitmq }
+  annotations: {{- include "data.reload" "rabbitmq-tls" | nindent 4 }}
+spec:
+  serviceName: rabbitmq
+  replicas: 1
+  selector: { matchLabels: { app.kubernetes.io/name: rabbitmq } }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: rabbitmq }
+      annotations: { checksum/config: {{ (.Files.Glob "files/rabbitmq/*").AsConfig | sha256sum }} }
+    spec:
+      serviceAccountName: rabbitmq
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 60
+      securityContext: {{- include "data.podSecurity" (dict "user" 100 "group" 101) | nindent 8 }}
+      initContainers: {{- include "data.vaultAgent" (dict "name" "rabbitmq" "root" .) | nindent 8 }}
+      containers:
+        - name: rabbitmq
+          image: {{ .Values.rabbitmq.image }}
+          env:
+            - { name: RABBITMQ_CONFIG_FILES, value: /etc/rabbitmq/unijourney.d }
+            # logs to the console, no crash dumps: the disk is read-only
+            - { name: RABBITMQ_LOGS, value: "-" }
+            - { name: ERL_CRASH_DUMP, value: /dev/null }
+          ports:
+            - { name: stomp, containerPort: 61614 }
+            - { name: management, containerPort: 15671 }
+            - { name: metrics, containerPort: 15691 }
+          securityContext: {{- include "data.containerSecurity" . | nindent 12 }}
+          startupProbe: { tcpSocket: { port: stomp }, periodSeconds: 3, failureThreshold: 60 }
+          readinessProbe: { tcpSocket: { port: stomp }, periodSeconds: 10 }
+          resources: {{- toYaml .Values.rabbitmq.resources | nindent 12 }}
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/rabbitmq }
+            - { name: secrets, mountPath: /etc/rabbitmq/unijourney.d, readOnly: true }
+            - { name: config, mountPath: /etc/rabbitmq/enabled_plugins, subPath: enabled_plugins }
+            - { name: tls, mountPath: /tls, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        {{- include "data.vaultVolumes" . | nindent 8 }}
+        - { name: tls, secret: { secretName: rabbitmq-tls, defaultMode: 0440 } }
+        - { name: config, configMap: { name: rabbitmq } }
+        - { name: tmp, emptyDir: { sizeLimit: 16Mi } }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: {{ .Values.rabbitmq.storage }} } } }

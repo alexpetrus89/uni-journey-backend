@@ -1,0 +1,6 @@
+apiVersion: v2
+name: uni-journey-observability
+description: What watches every environment of the cluster. Prometheus, Loki, Tempo, Grafana and the door that feeds them
+type: application
+version: 0.1.0
+kubeVersion: ">=1.35.0-0"

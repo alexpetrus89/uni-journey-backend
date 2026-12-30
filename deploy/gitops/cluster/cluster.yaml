@@ -1,0 +1,100 @@
+# What Flux keeps true in this cluster: where the desired state is, and which parts of it are here.
+# gitops.ps1 applies this folder once; from then on Flux applies it to itself, so a change here arrives like any other.
+#
+# The branch "staging" of each repository is written by its workflow staging.yml after a merge: the charts and the
+# digest of the images built from the same commit. Flux does not follow the working branch, because a chart would
+# arrive before its image exists.
+#
+# Both repositories are public: Flux reads them without credentials, and has none that could write.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata: { name: uni-journey-backend, namespace: flux-system }
+spec:
+  url: https://github.com/alexpetrus89/uni-journey-backend
+  ref: { branch: staging }
+  interval: 1m
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata: { name: uni-journey-frontend, namespace: flux-system }
+spec:
+  url: https://github.com/alexpetrus89/uni-journey-frontend
+  ref: { branch: staging }
+  interval: 1m
+---
+# Production follows a branch of its own, which only a merged pull request changes (../promote.sh). Until the first one the
+# branch does not exist, these two are "not ready", and nothing of production is installed
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata: { name: uni-journey-backend-production, namespace: flux-system }
+spec:
+  url: https://github.com/alexpetrus89/uni-journey-backend
+  ref: { branch: production }
+  interval: 1m
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata: { name: uni-journey-frontend-production, namespace: flux-system }
+spec:
+  url: https://github.com/alexpetrus89/uni-journey-frontend
+  ref: { branch: production }
+  interval: 1m
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata: { name: cluster, namespace: flux-system }
+spec:
+  sourceRef: { kind: GitRepository, name: uni-journey-backend }
+  path: ./deploy/gitops/cluster
+  interval: 10m
+  # Flux must not remove itself because a file was moved
+  prune: false
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata: { name: platform, namespace: flux-system }
+spec:
+  sourceRef: { kind: GitRepository, name: uni-journey-backend }
+  path: ./deploy/gitops/platform
+  interval: 10m
+  prune: true
+---
+# Apart from "platform": policies are a kind of object that the guard brings, so they are refused until it is there
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata: { name: signatures, namespace: flux-system }
+spec:
+  sourceRef: { kind: GitRepository, name: uni-journey-backend }
+  path: ./deploy/gitops/signatures
+  interval: 10m
+  retryInterval: 30s
+  prune: true
+---
+# one for all the environments, like Vault. gitops.ps1 stop observability turns it off
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata: { name: observability, namespace: flux-system }
+spec:
+  sourceRef: { kind: GitRepository, name: uni-journey-backend }
+  path: ./deploy/gitops/observability
+  interval: 10m
+  prune: true
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata: { name: staging, namespace: flux-system }
+spec:
+  sourceRef: { kind: GitRepository, name: uni-journey-backend }
+  path: ./deploy/gitops/staging
+  interval: 10m
+  prune: true
+---
+# gitops.ps1 stop production writes "suspend" here in the cluster: it is not in this file on purpose, so Flux leaves it alone
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata: { name: production, namespace: flux-system }
+spec:
+  sourceRef: { kind: GitRepository, name: uni-journey-backend-production }
+  path: ./deploy/gitops/production
+  interval: 10m
+  prune: true

@@ -1,0 +1,23 @@
+{{- $labels := dict "name" "certificates" "root" . }}
+# Signed by the environment's own authorities, the Issuers of deploy/data. cert-manager renews them
+{{- range $secret, $spec := dict
+    .Values.backend.tlsSecret (dict "cn" "backend" "names" (list "backend" "localhost") "usage" "server auth")
+    .Values.backend.kafkaTlsSecret (dict "cn" "kafka-backend" "names" (list "uni-journey-backend") "usage" "client auth")
+    .Values.edge.tlsSecret (dict "cn" "edge" "names" (list "edge") "usage" "server auth")
+    .Values.gateway.tlsSecret (dict "cn" .Values.host "names" (list .Values.host) "usage" "server auth" "issuer" .Values.gateway.issuer) }}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ $secret }}
+  labels: {{- include "uj.labels" $labels | nindent 4 }}
+spec:
+  secretName: {{ $secret }}
+  # Kafka gives rights to this name (deploy/data/files/kafka/acls.sh)
+  commonName: {{ $spec.cn }}
+  dnsNames: {{ $spec.names | toJson }}
+  duration: {{ $.Values.certificates.duration }}
+  privateKey: { algorithm: ECDSA, size: 256, encoding: PKCS8, rotationPolicy: Always }
+  usages: [digital signature, {{ $spec.usage }}]
+  issuerRef: { name: {{ $spec.issuer | default "internal" }} }
+{{- end }}

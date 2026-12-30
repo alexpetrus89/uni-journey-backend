@@ -1,0 +1,152 @@
+{{- /* the namespace of Vault, from its address: https://vault.<namespace>:8200 */}}
+{{- $vault := regexFind "^[^.:/]+$" (regexReplaceAll "^https://vault\\.([^.:/]+).*$" .Values.vault.address "${1}") | required "vault.address is not https://vault.<namespace>:8200" }}
+{{- /* what the collector watches, and on which ports: pages and probes, then metrics */}}
+{{- $watched := dict "backend" (list 8081 8082) "redis" (list 6379) "kafka" (list 9092) "rabbitmq" (list 61614 15691) "edge" (list 443) }}
+# Who may talk to whom. Without rules every pod reaches every other one, and the internet: whoever broke into the page's
+# server could knock at the database. Here everything is refused, in both directions, and each line below opens one
+# door. A connection needs two: the one who calls may go out, the one who answers may let it in.
+#
+# Rules know pods by their labels, not by their address. Answers pass by themselves. The kubelet's checks and
+# "kubectl port-forward" come from the node and are not concerned. The rules of the backend, nginx and the way to the
+# internet are in deploy/chart/templates/network.yaml, the frontend's in its repository.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: nothing-by-default }
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+# the cluster's own DNS, and no other: a question to a foreign server can carry data out
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: names }
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+          podSelector: { matchLabels: { k8s-app: kube-dns } }
+      ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]
+---
+# who asks Vault for secrets before starting
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: to-vault }
+spec:
+  podSelector:
+    matchExpressions: [{ key: app.kubernetes.io/name, operator: In, values: [backend, postgres, redis, rabbitmq] }]
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: {{ $vault }} } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: vault } }
+      ports: [{ port: 8200 }]
+---
+# Vault too: it creates the backend's short-lived users
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: postgres }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: postgres } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: backend } }
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: {{ $vault }} } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: vault } }
+      ports: [{ port: 5432 }]
+{{- range $name, $port := dict "redis" 6379 "rabbitmq" 61614 }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: {{ $name }} }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: {{ $name }} } }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { app.kubernetes.io/name: backend } } }]
+      ports: [{ port: {{ $port }} }]
+{{- end }}
+---
+# itself too: a broker calls itself by its public name
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: kafka }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: kafka } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions: [{ key: app.kubernetes.io/name, operator: In, values: [backend, kafka, kafka-acls] }]
+      ports: [{ port: 9092 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: to-kafka }
+spec:
+  podSelector:
+    matchExpressions: [{ key: app.kubernetes.io/name, operator: In, values: [kafka, kafka-acls] }]
+  policyTypes: [Egress]
+  egress:
+    - to: [{ podSelector: { matchLabels: { app.kubernetes.io/name: kafka } } }]
+      ports: [{ port: 9092 }]
+---
+# Reloader watches the certificates through Kubernetes' API, which is not a pod: only its port can be named here
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: reloader }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: reloader } }
+  policyTypes: [Egress]
+  egress:
+    - ports: [{ port: 6443 }]
+{{- if .Values.collector.enabled }}
+---
+# The collector knocks at every door and carries what it hears to the observability, which cannot enter here. Kubernetes'
+# API, where it reads the logs, is not a pod: only its port can be named
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: collector }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: collector } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { app.kubernetes.io/name: backend } } }]
+      ports: [{ port: 4318 }]
+  egress:
+    {{- range $name, $ports := $watched }}
+    - to: [{ podSelector: { matchLabels: { app.kubernetes.io/name: {{ $name }} } } }]
+      ports: [{{ range $i, $port := $ports }}{{ if $i }}, {{ end }}{ port: {{ $port }} }{{ end }}]
+    {{- end }}
+    - ports: [{ port: 6443 }]
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: {{ regexReplaceAll "^https://intake\\.([^.:/]+).*$" .Values.collector.intake "${1}" }} } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: intake } }
+      ports: [{ port: 8443 }]
+{{- range $name, $ports := $watched }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: {{ $name }}-watched }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: {{ $name }} } }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { app.kubernetes.io/name: collector } } }]
+      ports: [{{ range $i, $port := $ports }}{{ if $i }}, {{ end }}{ port: {{ $port }} }{{ end }}]
+{{- end }}
+{{- end }}
+{{- if .Values.mailpit.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: mailpit }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: mailpit } }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { app.kubernetes.io/name: backend } } }]
+      ports: [{ port: 1025 }]
+{{- end }}

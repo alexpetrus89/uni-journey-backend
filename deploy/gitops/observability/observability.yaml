@@ -1,0 +1,33 @@
+# What watches the environments: one for the whole cluster, at the last commit of the branch "staging" like the platform.
+# The environments do without it: their collectors keep what they cannot deliver for a while, and nobody waits for them.
+#
+# The first time Grafana waits for its password: deploy/platform/vault.ps1 grafana
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: observability
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    # only signed or listed images: ../signatures
+    policy.sigstore.dev/include: "true"
+  # deleting it would delete the history
+  annotations: { kustomize.toolkit.fluxcd.io/prune: disabled }
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata: { name: observability, namespace: observability }
+spec:
+  releaseName: observability
+  interval: 10m
+  chart:
+    spec:
+      chart: ./deploy/observability
+      sourceRef: { kind: GitRepository, name: uni-journey-backend, namespace: flux-system }
+      reconcileStrategy: Revision
+      # images.yaml: our nginx, for the door
+      valuesFiles: [./deploy/observability/values.yaml, ./images.yaml]
+  values:
+    host: grafana.unijourney.localhost
+  install: { strategy: { name: RetryOnFailure, retryInterval: 1m } }
+  upgrade: { strategy: { name: RetryOnFailure, retryInterval: 1m } }
+  driftDetection: { mode: enabled }
