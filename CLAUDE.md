@@ -53,6 +53,12 @@ Use the Maven wrapper, not a system `mvn`, on Windows: `.\mvnw.cmd` (bash: `./mv
   release of each per namespace = environment, fixed names. `deploy/chart/check.sh` (CI `chart.yml`, both repos) installs them all,
   signs in, renews every certificate, restarts the cluster. Pods meet the `restricted` Pod Security Standard with a read-only disk:
   something new to write on disk needs a volume in the chart. `deploy/data/files` holds copies of files of `docker/`: CI compares them
+- Observability in the cluster: `deploy/observability`, one for all the environments, namespace of the same name. Files in `docker/observability` are the
+  source: rules, alerts and dashboards serve both stacks, keep the label `environment` in every `by (...)` and `environment=~"$environment"` in
+  every panel (empty in Compose), and copy them to `deploy/observability/files` (CI compares). Each environment has a `collector`
+  (`deploy/data/files/collector.alloy`) that writes to `intake` with a client certificate; container figures come from the kubelet.
+  Grafana: `https://grafana.unijourney.localhost`, password from `vault.ps1 grafana`. A new service to watch: its line in the collector and in
+  `$watched` of `deploy/data/templates/network.yaml`
 - Network in the cluster: everything refused unless listed (`templates/network.yaml` of each chart): a new connection between pods needs a line on
   both sides, a new port of the backend too. The backend reaches the internet only through `egress` (our nginx, `CONNECT`, names in
   `egress.allowed`), by the JVM's `https.proxyHost`. `deploy/chart/check.sh` tests open and closed doors. Runbook: "The network"
@@ -70,7 +76,7 @@ Use the Maven wrapper, not a system `mvn`, on Windows: `.\mvnw.cmd` (bash: `./mv
   on the new schema, during the update and after a way back: migrations from V30 on only add (expand), what is removed goes in a later release
   with a comment `-- contract: why` above the statement (`MigrationCompatibilityTest`). The same holds for session, cache and event classes.
   `db/migration/beforeEachMigrate.sql` is a Flyway callback: a migration waits 3 seconds for a lock at most
-- Vault in the cluster: `.\deploy\platform\vault.ps1 init|unseal|environment <name>|set <name> <KEY>|status`. A pod signs in with its service account (role
+- Vault in the cluster: `.\deploy\platform\vault.ps1 init|unseal|environment <name>|grafana|set <name> <KEY>|status`. A pod signs in with its service account (role
   `<environment>-<service>`), secrets are in `kv-<environment>/uni-journey/*`, database users in `database-<environment>`, policies
   are those of `docker/vault/*.hcl` with the paths replaced. No password in a Kubernetes Secret, value or manifest. The backend's Vault settings are
   environment variables in the chart: a profile's file is read too late. Certificates: cert-manager, one authority per environment, Reloader

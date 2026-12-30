@@ -67,7 +67,7 @@
   3.5.1: {level: 1, met: "A token on every request that writes", proof: [AuthorizationRulesTest.everyChangeWithoutTheCsrfTokenIsRefused]}
   3.5.2: {level: 1, met: "Does not rely on the preflight: the token is checked in any case", proof: [AuthorizationRulesTest.everyChangeWithoutTheCsrfTokenIsRefused]}
   3.5.3: {level: 1, met: "A GET never changes anything", proof: [AuthorizationRulesTest]}
-  3.5.4: {level: 2, accept: "Grafana, Kafka UI, RabbitMQ's and Vault's pages share the application's host name, each under its path. They are for administrators, who pass our check first. On Kubernetes, where they are not yet, each one gets its name", expires: 2027-12-31}
+  3.5.4: {level: 2, met: "In the cluster Grafana has its own host name, certificate and sign-in; the other tools have no page. In Compose, for development on one PC, they share the application's name behind our check", proof: [deploy/observability/templates/gateway.yaml, deploy/gitops/check.sh]}
   3.5.5: {level: 2, met: "No postMessage between windows; the channel between tabs is of one origin and carries no data", proof: ["frontend: src/app/core/session/session-channel.service.ts"]}
   3.7.1: {level: 2, met: "Standard browser technologies only", proof: ["frontend: package.json"]}
   3.7.2: {level: 2, met: "Redirects lead to our own paths, or to Google and GitHub by configuration", proof: ["frontend: src/app/core/routing/safe-return-url.ts"]}
@@ -223,7 +223,7 @@
   12.1.3: {level: 2, met: "Our CA and the right use of the certificate, before the name counts", proof: [KafkaClusterFailoverIntegrationTest.aServerCertificateIsNotAClientIdentity]}
   12.2.1: {level: 1, met: "HTTP only redirects pages", proof: [EdgeAccessLogIntegrationTest.overHttpPagesAreRedirectedAndTheApiIsRefused]}
   12.2.2: {level: 1, met: "In production a public certificate by ACME; on a developer's computer its own CA", proof: [docs/https.md]}
-  12.3.1: {level: 2, accept: "Everything that carries the application's data uses TLS. Inside the monitoring stack (Alloy to Loki, Grafana to its sources, traces to Tempo) it is HTTP, on Docker's network of one machine", expires: 2027-12-31}
+  12.3.1: {level: 2, accept: "Everything that carries the application's data uses TLS. Inside the monitoring stack (Alloy to Loki, Grafana to its sources, traces to Tempo) it is HTTP, on Docker's network of one machine or inside its own namespace of the cluster. What crosses from an environment to it is mutual TLS", expires: 2027-12-31}
   12.3.2: {level: 2, met: "Chain and name", proof: [StompRelayMultiInstanceIntegrationTest.aCertificateForAnotherNameIsRefused]}
   12.3.3: {level: 2, accept: "As 12.3.1: the monitoring stack", expires: 2027-12-31}
   12.3.4: {level: 2, met: "Each client trusts our CA only", proof: [RedisAclIntegrationTest.aServerOutsideTheTrustedCaIsRefused]}
@@ -273,7 +273,7 @@
   16.1.1: {level: 2, met: "What is written, where, for how long, who reads it", proof: [docs/security/decisions.md]}
   16.2.1: {level: 2, met: "When, where, who, what and the request's id", proof: [CorrelationIdFilterTest, AuditingCommandBusTest]}
   16.2.2: {level: 2, met: "The offset from UTC is in every line; the audit uses timestamps with time zone", proof: [src/main/resources/logback-spring.xml]}
-  16.2.3: {level: 2, met: "Alloy to Loki, and the files of the inventory", proof: [docker/observability/alloy-config.alloy]}
+  16.2.3: {level: 2, met: "Alloy to Loki, and the files of the inventory", proof: [docker/observability/alloy-config.alloy, deploy/data/files/collector.alloy]}
   16.2.4: {level: 2, met: "One format, read by Alloy", proof: [docker/observability/alloy-config.alloy]}
   16.2.5: {level: 2, met: "Addresses and tax codes masked, never a password or a code", proof: [MaskingMessageConverterTest]}
   16.3.1: {level: 2, met: "With the way used", proof: [src/main/java/com/alex/unijourneybackend/modules/auth/application/service/AuthenticationAudit.java]}

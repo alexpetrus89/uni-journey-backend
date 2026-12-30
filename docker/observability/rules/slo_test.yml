@@ -168,3 +168,27 @@ tests:
   - { expr: 'slo:slow_burn:bool{slo="correctness"}', eval_time: 2d, exp_samples: [ { labels: 'slo:slow_burn:bool{slo="correctness"}', value: 0 } ] }
   - { expr: 'max_over_time(slo:slow_burn:bool{slo="correctness"}[1h])', eval_time: 73h, exp_samples: [ { labels: '{slo="correctness"}', value: 1 } ] }
   - { expr: 'max_over_time(slo:fast_burn:bool{slo="correctness"}[1h])', eval_time: 73h, exp_samples: [ { labels: '{slo="correctness"}', value: 0 } ] }
+
+- name: each environment has its own budget
+  interval: 1m
+  input_series:
+  - series: 'http_server_requests_seconds_count{job="spring-boot-actuator", environment="production", instance="a", uri="/api/v1/study-plan", method="GET", status="200"}'
+    values: '0+100x90'
+  - series: 'http_server_requests_seconds_count{job="spring-boot-actuator", environment="staging", instance="b", uri="/api/v1/study-plan", method="GET", status="200"}'
+    values: '0+50x90'
+  - series: 'http_server_requests_seconds_count{job="spring-boot-actuator", environment="staging", instance="b", uri="/api/v1/study-plan", method="GET", status="500"}'
+    values: '0+50x90'
+  promql_expr_test:
+  - expr: round(slo:error_ratio:1h{slo="correctness"}, 0.01)
+    eval_time: 90m
+    exp_samples:
+    - labels: '{environment="production", slo="correctness"}'
+      value: 0
+    - labels: '{environment="staging", slo="correctness"}'
+      value: 0.5
+  # staging's trouble is not production's
+  - expr: slo:fast_burn:bool{slo="correctness"}
+    eval_time: 90m
+    exp_samples:
+    - labels: 'slo:fast_burn:bool{environment="staging", slo="correctness"}'
+      value: 1

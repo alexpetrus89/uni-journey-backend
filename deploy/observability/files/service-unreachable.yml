@@ -1,0 +1,34 @@
+# Only in the cluster: takes the place of the alerts on Redis' exporter, and covers every service with a port
+uid: uj-service-unreachable
+title: Service unreachable
+condition: C
+for: 3m
+# an environment that was turned off on purpose has no collector, hence no figure
+noDataState: OK
+execErrState: Error
+annotations:
+  summary: '{{ $labels.instance }} in {{ $labels.environment }} does not answer, or shows a certificate that is not good'
+  runbook_url: docs/runbooks/alerts.md#service-unreachable
+labels:
+  severity: critical
+  service: cluster
+data:
+- refId: A
+  relativeTimeRange: { from: 600, to: 0 }
+  datasourceUid: Prometheus
+  model:
+    refId: A
+    expr: min by (environment, instance) (probe_success{job="tls-certificates"})
+    instant: true
+    intervalMs: 1000
+    maxDataPoints: 43200
+- refId: B
+  datasourceUid: __expr__
+  model: { refId: B, type: reduce, expression: A, reducer: last }
+- refId: C
+  datasourceUid: __expr__
+  model:
+    refId: C
+    type: threshold
+    expression: B
+    conditions: [{ evaluator: { type: lt, params: [1] } }]

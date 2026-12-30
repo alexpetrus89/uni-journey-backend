@@ -157,7 +157,7 @@ groups:
       datasourceUid: Prometheus
       model:
         refId: A
-        expr: min(up{job="rabbitmq"})
+        expr: min by (environment) (up{job="rabbitmq"})
         instant: true
         intervalMs: 1000
         maxDataPoints: 43200
@@ -201,7 +201,7 @@ groups:
       model:
         refId: A
         # days left before the earliest notAfter of each endpoint's chain (blackbox.yml)
-        expr: min by (instance) ((probe_ssl_earliest_cert_expiry{job="tls-certificates"} - time()) / 86400)
+        expr: min by (environment, instance) ((probe_ssl_earliest_cert_expiry{job="tls-certificates"} - time()) / 86400)
         instant: true
         intervalMs: 1000
         maxDataPoints: 43200
@@ -332,7 +332,7 @@ groups:
       datasourceUid: Prometheus
       model:
         refId: A
-        expr: max(unijourney_outbox_oldest_unsent_age_seconds)
+        expr: max by (environment) (unijourney_outbox_oldest_unsent_age_seconds)
         instant: true
         intervalMs: 1000
         maxDataPoints: 43200
@@ -374,7 +374,7 @@ groups:
       datasourceUid: Prometheus
       model:
         refId: A
-        expr: max(unijourney_outbox_messages{status="FAILED"})
+        expr: max by (environment) (unijourney_outbox_messages{status="FAILED"})
         instant: true
         intervalMs: 1000
         maxDataPoints: 43200
@@ -416,7 +416,7 @@ groups:
       datasourceUid: Prometheus
       model:
         refId: A
-        expr: sum(increase(unijourney_kafka_dead_letters_total[15m]))
+        expr: sum by (environment) (increase(unijourney_kafka_dead_letters_total[15m]))
         instant: true
         intervalMs: 1000
         maxDataPoints: 43200
@@ -458,7 +458,7 @@ groups:
       datasourceUid: Prometheus
       model:
         refId: A
-        expr: sum(increase(unijourney_audit_write_failures_total[15m]))
+        expr: sum by (environment) (increase(unijourney_audit_write_failures_total[15m]))
         instant: true
         intervalMs: 1000
         maxDataPoints: 43200
@@ -500,7 +500,7 @@ groups:
       datasourceUid: Prometheus
       model:
         refId: A
-        expr: max(delta(unijourney_notification_deliveries{status="FAILED"}[15m]))
+        expr: max by (environment) (delta(unijourney_notification_deliveries{status="FAILED"}[15m]))
         instant: true
         intervalMs: 1000
         maxDataPoints: 43200
@@ -542,7 +542,7 @@ groups:
       datasourceUid: Prometheus
       model:
         refId: A
-        expr: sum(increase(unijourney_client_errors_total[10m]))
+        expr: sum by (environment) (increase(unijourney_client_errors_total[10m]))
         instant: true
         intervalMs: 1000
         maxDataPoints: 43200
@@ -584,7 +584,7 @@ groups:
       datasourceUid: Prometheus
       model:
         refId: A
-        expr: max(sum by (instance) (jvm_memory_used_bytes{area="heap"}) / sum by (instance) (jvm_memory_max_bytes{area="heap"} > 0))
+        expr: max by (environment) (sum by (environment, instance) (jvm_memory_used_bytes{area="heap"}) / sum by (environment, instance) (jvm_memory_max_bytes{area="heap"} > 0))
         instant: true
         intervalMs: 1000
         maxDataPoints: 43200
@@ -626,7 +626,7 @@ groups:
       datasourceUid: Prometheus
       model:
         refId: A
-        expr: max(hikaricp_connections_pending)
+        expr: max by (environment) (hikaricp_connections_pending)
         instant: true
         intervalMs: 1000
         maxDataPoints: 43200
@@ -710,7 +710,7 @@ groups:
       datasourceUid: Prometheus
       model:
         refId: A
-        expr: sum(rate(loki_write_sent_entries_total{job="alloy"}[10m]))
+        expr: sum by (environment) (rate(loki_write_sent_entries_total{job="alloy"}[10m]))
         instant: true
         intervalMs: 1000
         maxDataPoints: 43200
@@ -752,7 +752,7 @@ groups:
       datasourceUid: Prometheus
       model:
         refId: A
-        expr: sum(increase(loki_write_dropped_entries_total{job="alloy"}[10m]))
+        expr: sum by (environment) (increase(loki_write_dropped_entries_total{job="alloy"}[10m]))
         instant: true
         intervalMs: 1000
         maxDataPoints: 43200

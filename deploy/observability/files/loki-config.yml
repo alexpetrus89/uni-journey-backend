@@ -1,0 +1,42 @@
+# observability/loki-config.yml
+auth_enabled: false
+
+server:
+  http_listen_port: 3100
+
+common:
+  path_prefix: /loki
+  storage:
+    filesystem:
+      chunks_directory: /loki/chunks
+      rules_directory: /loki/rules
+  replication_factor: 1
+  ring:
+    kvstore:
+      store: inmemory
+
+schema_config:
+  configs:
+  - from: 2024-01-01
+    store: tsdb
+    object_store: filesystem
+    schema: v13
+    index:
+      prefix: index_
+      period: 24h
+
+# Retention is applied by the compactor, and only with retention_enabled: without this block the
+# retention_period below is ignored and the volume grows forever.
+compactor:
+  working_directory: /loki/compactor
+  retention_enabled: true
+  delete_request_store: filesystem
+
+limits_config:
+  # Development stack on a laptop: three days of logs are enough to look into a problem, and each
+  # day kept is more data the compactor rewrites (and Docker Desktop's disk never gives back by
+  # itself). Production would follow the retention policy, not this.
+  retention_period: 72h
+  # A line older than the retention would be deleted at the next compaction anyway: refuse it.
+  reject_old_samples: true
+  reject_old_samples_max_age: 72h

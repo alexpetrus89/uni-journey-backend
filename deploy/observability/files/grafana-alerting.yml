@@ -1,0 +1,1043 @@
+# Grafana alert rules (provisioned). Each links to its runbook in docs/runbooks/alerts.md.
+# Who gets notified, and how often: grafana-notifications.yml.
+apiVersion: 1
+# Grafana keeps a rule that disappears from this file: it must be deleted by name.
+deleteRules:
+- orgId: 1
+  uid: uj-http-5xx   # replaced by uj-slo-fast-burn, whose threshold follows the traffic
+groups:
+- orgId: 1
+  name: unijourney
+  folder: UniJourney
+  interval: 1m
+  rules:
+  - uid: uj-backend-down
+    title: Backend down
+    condition: C
+    for: 2m
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: Prometheus cannot scrape the backend
+      runbook_url: docs/runbooks/alerts.md#backend-down
+    labels:
+      severity: critical
+      service: unijourney-backend
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: Prometheus
+      model:
+        refId: A
+        expr: up{job="spring-boot-actuator"}
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: lt
+            params:
+            - 1
+  - uid: uj-redis-down
+    title: Redis has no primary
+    condition: C
+    for: 1m
+    noDataState: Alerting
+    execErrState: Error
+    annotations:
+      summary: No reachable Redis primary (sessions and sign-ins fail)
+      runbook_url: docs/runbooks/alerts.md#redis-down
+    labels:
+      severity: critical
+      service: unijourney-redis
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: Prometheus
+      model:
+        refId: A
+        expr: sum(redis_instance_info{role="master"} * on(instance) group_left redis_up)
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: lt
+            params:
+            - 1
+  - uid: uj-redis-node-down
+    title: Redis node down
+    condition: C
+    for: 2m
+    noDataState: Alerting
+    execErrState: Error
+    annotations:
+      summary: A Redis node does not answer (less redundancy, no outage yet)
+      runbook_url: docs/runbooks/alerts.md#redis-node-down
+    labels:
+      severity: warning
+      service: unijourney-redis
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: Prometheus
+      model:
+        refId: A
+        expr: min(redis_up)
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: lt
+            params:
+            - 1
+  - uid: uj-rabbitmq-down
+    title: RabbitMQ down
+    condition: C
+    for: 1m
+    noDataState: Alerting
+    execErrState: Error
+    annotations:
+      summary: RabbitMQ does not answer (no real-time notifications)
+      runbook_url: docs/runbooks/alerts.md#rabbitmq-down
+    labels:
+      severity: warning
+      service: unijourney-rabbitmq
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: Prometheus
+      model:
+        refId: A
+        expr: min by (environment) (up{job="rabbitmq"})
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: lt
+            params:
+            - 1
+  - uid: uj-tls-expiry
+    title: TLS certificate expiring
+    condition: C
+    for: 1h
+    # no probe answered (stack starting, backend not running): nothing to say about expiry
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: A TLS certificate expires in less than 21 days (one alert per endpoint)
+      runbook_url: docs/runbooks/alerts.md#tls-expiry
+    labels:
+      severity: warning
+      service: tls
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: Prometheus
+      model:
+        refId: A
+        # days left before the earliest notAfter of each endpoint's chain (blackbox.yml)
+        expr: min by (environment, instance) ((probe_ssl_earliest_cert_expiry{job="tls-certificates"} - time()) / 86400)
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: lt
+            params:
+            - 21
+  - uid: uj-slo-fast-burn
+    title: Error budget burning fast
+    condition: C
+    # no waiting: the two windows of slo.yml already tell a blip from an incident
+    for: 0s
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: 'The {{ $labels.slo }} objective is being missed so fast that its 28-day error budget lasts a few days at most'
+      runbook_url: docs/runbooks/error-budget.md#fast-burn
+    labels:
+      severity: critical
+      service: slo
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: Prometheus
+      model:
+        refId: A
+        # availability is left to uj-backend-down: on a developer's machine the backend is stopped on
+        # purpose. In production drop the filter.
+        expr: slo:fast_burn:bool{slo!="availability"}
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: uj-slo-slow-burn
+    title: Error budget burning
+    condition: C
+    for: 0s
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: 'At the pace of the last 3 days the {{ $labels.slo }} objective will be missed'
+      runbook_url: docs/runbooks/error-budget.md#slow-burn
+    labels:
+      severity: warning
+      service: slo
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: Prometheus
+      model:
+        refId: A
+        # availability is left to uj-backend-down: on a developer's machine the backend is stopped on
+        # purpose. In production drop the filter.
+        expr: slo:slow_burn:bool{slo!="availability"}
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: uj-outbox-lag
+    title: Domain events not delivered
+    condition: C
+    for: 5m
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: An event has waited more than 5 minutes in the outbox
+      runbook_url: docs/runbooks/alerts.md#outbox-lag
+    labels:
+      severity: warning
+      service: unijourney-backend
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: Prometheus
+      model:
+        refId: A
+        expr: max by (environment) (unijourney_outbox_oldest_unsent_age_seconds)
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 300
+  - uid: uj-outbox-failed
+    title: Domain events failed
+    condition: C
+    for: 1m
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: Outbox messages gave up after every retry
+      runbook_url: docs/runbooks/alerts.md#outbox-failed
+    labels:
+      severity: warning
+      service: unijourney-backend
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: Prometheus
+      model:
+        refId: A
+        expr: max by (environment) (unijourney_outbox_messages{status="FAILED"})
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: uj-kafka-dead-letters
+    title: Domain events dead-lettered
+    condition: C
+    for: 0s
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: A domain event failed every retry of its consumer and went to the dead letter topic
+      runbook_url: docs/runbooks/alerts.md#kafka-dead-letters
+    labels:
+      severity: warning
+      service: unijourney-backend
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 900
+        to: 0
+      datasourceUid: Prometheus
+      model:
+        refId: A
+        expr: sum by (environment) (increase(unijourney_kafka_dead_letters_total[15m]))
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: uj-audit-write-failed
+    title: Audit records lost
+    condition: C
+    for: 0s
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: An action or a sign-in left no audit record because the write failed
+      runbook_url: docs/runbooks/alerts.md#audit-write-failures
+    labels:
+      severity: critical
+      service: unijourney-backend
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 900
+        to: 0
+      datasourceUid: Prometheus
+      model:
+        refId: A
+        expr: sum by (environment) (increase(unijourney_audit_write_failures_total[15m]))
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: uj-notification-failed
+    title: Notifications not delivered
+    condition: C
+    for: 0s
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: An e-mail or WebSocket notification gave up after every attempt
+      runbook_url: docs/runbooks/alerts.md#notification-failed
+    labels:
+      severity: warning
+      service: unijourney-backend
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 900
+        to: 0
+      datasourceUid: Prometheus
+      model:
+        refId: A
+        expr: max by (environment) (delta(unijourney_notification_deliveries{status="FAILED"}[15m]))
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: uj-client-errors
+    title: Browser errors spike
+    condition: C
+    for: 5m
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: More than 20 errors reported by browsers in 10 minutes
+      runbook_url: docs/runbooks/alerts.md#client-errors
+    labels:
+      severity: warning
+      service: unijourney-backend
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: Prometheus
+      model:
+        refId: A
+        expr: sum by (environment) (increase(unijourney_client_errors_total[10m]))
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 20
+  - uid: uj-heap
+    title: JVM heap almost full
+    condition: C
+    for: 10m
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: Heap above 90% for 10 minutes
+      runbook_url: docs/runbooks/alerts.md#heap
+    labels:
+      severity: warning
+      service: unijourney-backend
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: Prometheus
+      model:
+        refId: A
+        expr: max by (environment) (sum by (environment, instance) (jvm_memory_used_bytes{area="heap"}) / sum by (environment, instance) (jvm_memory_max_bytes{area="heap"} > 0))
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0.9
+  - uid: uj-db-pool
+    title: Database connections exhausted
+    condition: C
+    for: 5m
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: Requests are waiting for a database connection
+      runbook_url: docs/runbooks/alerts.md#db-pool
+    labels:
+      severity: warning
+      service: unijourney-backend
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: Prometheus
+      model:
+        refId: A
+        expr: max by (environment) (hikaricp_connections_pending)
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: uj-observability-down
+    title: Observability component down
+    condition: C
+    for: 5m
+    noDataState: Alerting
+    execErrState: Error
+    annotations:
+      summary: Prometheus cannot scrape Loki, Alloy, Tempo or Grafana (logs, traces or dashboards are blind)
+      runbook_url: docs/runbooks/alerts.md#observability-down
+    labels:
+      severity: warning
+      service: unijourney-observability
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 1800
+        to: 0
+      datasourceUid: Prometheus
+      model:
+        refId: A
+        expr: up{job=~"loki|alloy|tempo|grafana"}
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: lt
+            params:
+            - 1
+  - uid: uj-logs-not-shipped
+    title: Logs not reaching Loki
+    condition: C
+    for: 10m
+    noDataState: Alerting
+    execErrState: Error
+    annotations:
+      summary: 'Alloy has sent no log line to Loki for 10 minutes, so an empty log panel would look like "no errors"'
+      runbook_url: docs/runbooks/alerts.md#logs-not-shipped
+    labels:
+      severity: warning
+      service: unijourney-observability
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 1800
+        to: 0
+      datasourceUid: Prometheus
+      model:
+        refId: A
+        expr: sum by (environment) (rate(loki_write_sent_entries_total{job="alloy"}[10m]))
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: lt
+            params:
+            - 0.001
+  - uid: uj-logs-dropped
+    title: Log lines dropped
+    condition: C
+    for: 0s
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: Alloy gave up on some log lines (Loki refused them or kept failing), so they are lost
+      runbook_url: docs/runbooks/alerts.md#logs-dropped
+    labels:
+      severity: warning
+      service: unijourney-observability
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 1800
+        to: 0
+      datasourceUid: Prometheus
+      model:
+        refId: A
+        expr: sum by (environment) (increase(loki_write_dropped_entries_total{job="alloy"}[10m]))
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: uj-backup-postgres-stale
+    title: No Postgres backup for over a day
+    condition: C
+    for: 10m
+    # a dead man's switch: silence is the failure (job stopped, container gone, every run FAILED),
+    # so no data means alerting. The job runs at start and every 24 h; 26 h leaves room for a slow run.
+    noDataState: Alerting
+    execErrState: Error
+    annotations:
+      summary: 'No "backup: done" line from unijourney-postgres-backup in the last 26 hours, so the Postgres RPO is no longer met'
+      runbook_url: docs/runbooks/alerts.md#backup-stale
+    labels:
+      severity: critical
+      service: backup
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 93600
+        to: 0
+      datasourceUid: Loki
+      model:
+        refId: A
+        expr: 'sum(count_over_time({container="unijourney-postgres-backup"} |= "backup: done" [26h]))'
+        queryType: instant
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: lt
+            params:
+            - 1
+  - uid: uj-backup-vault-stale
+    title: No Vault backup for over a day
+    condition: C
+    for: 10m
+    # a dead man's switch: silence is the failure (job stopped, container gone, every run FAILED),
+    # so no data means alerting. The job runs at start and every 24 h; 26 h leaves room for a slow run.
+    noDataState: Alerting
+    execErrState: Error
+    annotations:
+      summary: 'No "backup: done" line from unijourney-vault-backup in the last 26 hours, so the Vault RPO is no longer met'
+      runbook_url: docs/runbooks/alerts.md#backup-stale
+    labels:
+      severity: critical
+      service: backup
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 93600
+        to: 0
+      datasourceUid: Loki
+      model:
+        refId: A
+        expr: 'sum(count_over_time({container="unijourney-vault-backup"} |= "backup: done" [26h]))'
+        queryType: instant
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: lt
+            params:
+            - 1
+  - uid: uj-backup-pgbackrest-stale
+    title: No pgBackRest backup for over a day
+    condition: C
+    for: 10m
+    # a dead man's switch: silence is the failure (job stopped, container gone, every run FAILED),
+    # so no data means alerting. A full or differential backup runs at least every 24 h.
+    noDataState: Alerting
+    execErrState: Error
+    annotations:
+      summary: 'No "pgbackrest: done" line from unijourney-pgbackrest in the last 26 hours: no new base backup, the PITR chain grows and restores slow down'
+      runbook_url: docs/runbooks/alerts.md#backup-stale
+    labels:
+      severity: critical
+      service: backup
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 93600
+        to: 0
+      datasourceUid: Loki
+      model:
+        refId: A
+        expr: 'sum(count_over_time({container="unijourney-pgbackrest"} |= "pgbackrest: done" [26h]))'
+        queryType: instant
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: lt
+            params:
+            - 1
+  - uid: uj-wal-archive-failing
+    title: WAL archiving failing
+    condition: C
+    # Postgres retries the archive_command every minute: 15 minutes of failures is not a blip
+    for: 15m
+    # no failure line in the window is the normal case
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: 'Postgres cannot archive WAL into pgBackRest''s repository: point-in-time recovery stops at the last archived segment and pg_wal grows'
+      runbook_url: docs/runbooks/alerts.md#wal-archive-failing
+    labels:
+      severity: critical
+      service: backup
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 900
+        to: 0
+      datasourceUid: Loki
+      model:
+        refId: A
+        expr: 'sum(count_over_time({container="unijourney-postgres"} |= "archive command failed" [15m]))'
+        queryType: instant
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: uj-backup-failed
+    title: Backup job failed
+    condition: C
+    # one failed round is worth a look; the jobs retry by themselves (hourly or at the next round)
+    for: 0m
+    # no failure line in the window is the normal case
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: 'A backup job logged FAILED in the last 2 hours (pg_dump, Vault snapshot, pgBackRest on repo1 or repo2, off-site copy)'
+      runbook_url: docs/runbooks/alerts.md#backup-failed
+    labels:
+      severity: warning
+      service: backup
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 7200
+        to: 0
+      datasourceUid: Loki
+      model:
+        refId: A
+        expr: 'sum(count_over_time({container=~"unijourney-(postgres-backup|vault-backup|pgbackrest|offsite-copy)"} |~ "(backup|pgbackrest|offsite): FAILED" [2h]))'
+        queryType: instant
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: uj-disk-space
+    title: Docker disk almost full
+    condition: C
+    for: 15m
+    # cAdvisor not running (observability profile off): nothing to say
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: A disk of the Docker host is more than 85% full (one alert per device)
+      runbook_url: docs/runbooks/alerts.md#disk-space
+    labels:
+      severity: warning
+      service: docker-host
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: Prometheus
+      model:
+        refId: A
+        # id="/" = the host's root cgroup: one series per mounted block device. Only real disks of
+        # more than 1 GB: the small read-only images Docker mounts are always "100% full".
+        expr: >-
+          100 * max by (device) (container_fs_usage_bytes{job="cadvisor", id="/", device=~"/dev/(sd|vd|nvme|xvd|mapper/).*"}
+          / (container_fs_limit_bytes{job="cadvisor", id="/"} > 1e9))
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 85

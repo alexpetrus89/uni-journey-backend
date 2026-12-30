@@ -18,7 +18,7 @@ spec:
     - from:
         - namespaceSelector: {}
           podSelector:
-            matchExpressions: [{ key: app.kubernetes.io/name, operator: In, values: [backend, postgres, redis, rabbitmq] }]
+            matchExpressions: [{ key: app.kubernetes.io/name, operator: In, values: [backend, postgres, redis, rabbitmq, grafana] }]
       ports: [{ port: 8200 }]
   egress:
     - to:

@@ -10,10 +10,12 @@
     environment <name>   the secrets of one environment (= one namespace): generates what is missing, never
                          replaces what is there. The data chart must be installed: until this runs, its
                          pods wait
+    grafana              the password of Grafana's administrator: generates it the first time, then SHOWS IT. The
+                         observability chart must be installed: until this runs, Grafana waits
     set <name> <KEY>     asks for one of the backend's secrets, such as GOOGLE_CLIENT_SECRET, and stores it
     status               sealed or not
 
-    "init" and "environment" are safe to repeat. The unseal key and the root token are asked for, or read from
+    "init", "environment" and "grafana" are safe to repeat. The unseal key and the root token are asked for, or read from
     VAULT_UNSEAL_KEY and VAULT_TOKEN. They travel on standard input, never on a command line.
 
 .EXAMPLE
@@ -22,7 +24,7 @@
     .\deploy\platform\vault.ps1 environment staging
 #>
 param(
-    [Parameter(Mandatory, Position = 0)][ValidateSet("init", "unseal", "environment", "set", "status")][string]$Action,
+    [Parameter(Mandatory, Position = 0)][ValidateSet("init", "unseal", "environment", "grafana", "set", "status")][string]$Action,
     # what follows becomes part of names in Vault and in Kubernetes
     [Parameter(Position = 1)][ValidatePattern('^([a-z][a-z0-9-]{0,30})?$')][string]$Name = "",
     [Parameter(Position = 2)][ValidatePattern('^([A-Z][A-Z0-9_]*)?$')][string]$Key = "",
@@ -72,6 +74,16 @@ function Open-Vault([string]$UnsealKey) {
     Write-Host "✅ Vault is open. What was waiting for it starts within a minute."
 }
 
+# Public: how the pods recognise Vault. They wait for it
+function Publish-VaultAuthority([string]$Target) {
+    $authority = kubectl --context $Context -n $namespace get secret vault-tls -o "jsonpath={.data.ca\.crt}"
+    @{
+        apiVersion = "v1"; kind = "ConfigMap"; metadata = @{ name = "vault-ca"; namespace = $Target }
+        data = @{ "ca.crt" = [Text.Encoding]::ASCII.GetString([Convert]::FromBase64String($authority)) }
+    } | ConvertTo-Json | kubectl --context $Context apply -f - | Out-Null
+    if ($LASTEXITCODE -ne 0) { Stop-WithMessage "The cluster refused the ConfigMap vault-ca in $Target." }
+}
+
 switch ($Action) {
     "status" {
         $status = Get-VaultStatus
@@ -112,6 +124,25 @@ switch ($Action) {
         if (-not $value) { Stop-WithMessage "Empty: nothing changed." }
         Invoke-Vault "vault kv patch kv-$Name/uni-journey/backend - > /dev/null" (@{ $Key = $value } | ConvertTo-Json -Compress)
         Write-Host "✅ Stored. The backend reads it at its start: kubectl -n $Name rollout restart deployment/backend"
+    }
+    "grafana" {
+        # the namespace of deploy/observability
+        $target = $Name ? $Name : "observability"
+        if ((Get-VaultStatus).sealed) { Stop-WithMessage "Vault is sealed: .\deploy\platform\vault.ps1 unseal" }
+        kubectl --context $Context get namespace $target -o name 2>$null | Out-Null
+        if ($LASTEXITCODE -ne 0) { Stop-WithMessage "No namespace ${target}: install the observability first." }
+        $token = Read-Secret "Root token" "VAULT_TOKEN"
+        $kv = "kv-$target"
+        Invoke-Vault "vault secrets list -format=json | grep -q '`"$kv/`"' || vault secrets enable -path=$kv -version=2 kv"
+        # never replaces the one that is there
+        Invoke-Vault "vault kv metadata get $kv/uni-journey/grafana > /dev/null 2>&1 || vault kv put -cas=0 $kv/uni-journey/grafana - > /dev/null" `
+            (@{ password = New-Password } | ConvertTo-Json -Compress)
+        Invoke-Vault "vault policy write $target-grafana -" "path `"$kv/data/uni-journey/grafana`" { capabilities = [`"read`"] }"
+        Invoke-Vault ("vault write auth/kubernetes/role/$target-grafana bound_service_account_names=grafana " +
+            "bound_service_account_namespaces=$target audience=vault token_policies=$target-grafana token_ttl=5m token_max_ttl=10m")
+        Publish-VaultAuthority $target
+        Write-Host "🔑 Grafana, user admin. For your password manager:"
+        "Password: $(Invoke-Vault "vault kv get -field=password $kv/uni-journey/grafana")"
     }
     "environment" {
         if (-not $Name) { Stop-WithMessage "Which environment? .\deploy\platform\vault.ps1 environment staging" }
@@ -184,13 +215,7 @@ switch ($Action) {
                 "bound_service_account_namespaces=$Name audience=vault token_policies=$Name-$service $life")
         }
 
-        # Public: how the pods recognise Vault. They wait for it
-        $vaultAuthority = kubectl --context $Context -n $namespace get secret vault-tls -o "jsonpath={.data.ca\.crt}"
-        @{
-            apiVersion = "v1"; kind = "ConfigMap"; metadata = @{ name = "vault-ca"; namespace = $Name }
-            data = @{ "ca.crt" = [Text.Encoding]::ASCII.GetString([Convert]::FromBase64String($vaultAuthority)) }
-        } | ConvertTo-Json | kubectl --context $Context apply -f - | Out-Null
-        if ($LASTEXITCODE -ne 0) { Stop-WithMessage "The cluster refused the ConfigMap vault-ca in $Name." }
+        Publish-VaultAuthority $Name
         Write-Host "✅ $Name can start: its pods stop waiting within a minute."
     }
 }

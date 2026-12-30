@@ -43,76 +43,76 @@ groups:
   # has no uri, and is an error the user sees.
   - record: slo:events:count
     labels: { slo: correctness }
-    expr: sum by (instance) (http_server_requests_seconds_count{job="spring-boot-actuator", uri!~"/actuator.*|/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog"})
+    expr: sum by (environment, instance) (http_server_requests_seconds_count{job="spring-boot-actuator", uri!~"/actuator.*|/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog"})
   - record: slo:bad_events:count
     labels: { slo: correctness }
     expr: >-
-      sum by (instance) (http_server_requests_seconds_count{job="spring-boot-actuator", uri!~"/actuator.*|/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog", status=~"5.."})
-      or 0 * sum by (instance) (http_server_requests_seconds_count{job="spring-boot-actuator", uri!~"/actuator.*|/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog"})
+      sum by (environment, instance) (http_server_requests_seconds_count{job="spring-boot-actuator", uri!~"/actuator.*|/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog", status=~"5.."})
+      or 0 * sum by (environment, instance) (http_server_requests_seconds_count{job="spring-boot-actuator", uri!~"/actuator.*|/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog"})
 
   # Failed requests are left to correctness: a quick error must not count as a quick answer.
   - record: slo:events:count
     labels: { slo: latency-read }
-    expr: sum by (instance) (http_server_requests_seconds_count{job="spring-boot-actuator", uri=~"/api/v1/.*", uri!~"/actuator.*|/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog", method="GET", status!~"5.."})
+    expr: sum by (environment, instance) (http_server_requests_seconds_count{job="spring-boot-actuator", uri=~"/api/v1/.*", uri!~"/actuator.*|/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog", method="GET", status!~"5.."})
   - record: slo:bad_events:count
     labels: { slo: latency-read }
     expr: >-
-      sum by (instance) (http_server_requests_seconds_count{job="spring-boot-actuator", uri=~"/api/v1/.*", uri!~"/actuator.*|/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog", method="GET", status!~"5.."})
-      - sum by (instance) (http_server_requests_seconds_bucket{job="spring-boot-actuator", uri=~"/api/v1/.*", uri!~"/actuator.*|/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog", method="GET", status!~"5..", le="0.3"})
+      sum by (environment, instance) (http_server_requests_seconds_count{job="spring-boot-actuator", uri=~"/api/v1/.*", uri!~"/actuator.*|/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog", method="GET", status!~"5.."})
+      - sum by (environment, instance) (http_server_requests_seconds_bucket{job="spring-boot-actuator", uri=~"/api/v1/.*", uri!~"/actuator.*|/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog", method="GET", status!~"5..", le="0.3"})
   - record: slo:events:count
     labels: { slo: latency-write }
-    expr: sum by (instance) (http_server_requests_seconds_count{job="spring-boot-actuator", uri=~"/api/v1/.*", uri!~"/actuator.*|/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog", method=~"POST|PUT|PATCH|DELETE", status!~"5.."})
+    expr: sum by (environment, instance) (http_server_requests_seconds_count{job="spring-boot-actuator", uri=~"/api/v1/.*", uri!~"/actuator.*|/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog", method=~"POST|PUT|PATCH|DELETE", status!~"5.."})
   - record: slo:bad_events:count
     labels: { slo: latency-write }
     expr: >-
-      sum by (instance) (http_server_requests_seconds_count{job="spring-boot-actuator", uri=~"/api/v1/.*", uri!~"/actuator.*|/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog", method=~"POST|PUT|PATCH|DELETE", status!~"5.."})
-      - sum by (instance) (http_server_requests_seconds_bucket{job="spring-boot-actuator", uri=~"/api/v1/.*", uri!~"/actuator.*|/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog", method=~"POST|PUT|PATCH|DELETE", status!~"5..", le="1.0"})
+      sum by (environment, instance) (http_server_requests_seconds_count{job="spring-boot-actuator", uri=~"/api/v1/.*", uri!~"/actuator.*|/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog", method=~"POST|PUT|PATCH|DELETE", status!~"5.."})
+      - sum by (environment, instance) (http_server_requests_seconds_bucket{job="spring-boot-actuator", uri=~"/api/v1/.*", uri!~"/actuator.*|/api/v1/(ws|system)/.*|/api/v1/student/careers/.*/documents/.*|/api/v1/degree-course/catalog", method=~"POST|PUT|PATCH|DELETE", status!~"5..", le="1.0"})
 
   # --- indicators that watch a state: the share of the last minute spent in the bad one ---
 
   - record: slo:bad_state:ratio1m
     labels: { slo: availability }
-    expr: 1 - avg by (instance) (avg_over_time(probe_success{job="edge-availability"}[1m]))
+    expr: 1 - avg by (environment, instance) (avg_over_time(probe_success{job="edge-availability"}[1m]))
   - record: slo:bad_state:ratio1m
     labels: { slo: freshness }
-    expr: max by (job) (unijourney_outbox_oldest_unsent_age_seconds{job="spring-boot-actuator"} > bool 60)
+    expr: max by (environment, job) (unijourney_outbox_oldest_unsent_age_seconds{job="spring-boot-actuator"} > bool 60)
 
   # --- the windows of the alerts; same group, so that they see the events counted just above ---
 
   - record: slo:events:increase5m
-    expr: sum by (slo) (increase(slo:events:count[5m]))
+    expr: sum by (environment, slo) (increase(slo:events:count[5m]))
   # no event, no ratio: silence is not success
   - record: slo:error_ratio:5m
     expr: >-
-      sum by (slo) (increase(slo:bad_events:count[5m])) / (slo:events:increase5m > 0)
-      or avg by (slo) (avg_over_time(slo:bad_state:ratio1m[5m]))
+      sum by (environment, slo) (increase(slo:bad_events:count[5m])) / (slo:events:increase5m > 0)
+      or avg by (environment, slo) (avg_over_time(slo:bad_state:ratio1m[5m]))
   # 1 = the budget lasts exactly 28 days; 14.4 = gone in two days
   - record: slo:burn_rate:5m
-    expr: slo:error_ratio:5m / on (slo) (1 - slo:objective:ratio)
+    expr: slo:error_ratio:5m / on (slo) group_left () (1 - slo:objective:ratio)
   - record: slo:events:increase30m
-    expr: sum by (slo) (increase(slo:events:count[30m]))
+    expr: sum by (environment, slo) (increase(slo:events:count[30m]))
   - record: slo:error_ratio:30m
     expr: >-
-      sum by (slo) (increase(slo:bad_events:count[30m])) / (slo:events:increase30m > 0)
-      or avg by (slo) (avg_over_time(slo:bad_state:ratio1m[30m]))
+      sum by (environment, slo) (increase(slo:bad_events:count[30m])) / (slo:events:increase30m > 0)
+      or avg by (environment, slo) (avg_over_time(slo:bad_state:ratio1m[30m]))
   - record: slo:burn_rate:30m
-    expr: slo:error_ratio:30m / on (slo) (1 - slo:objective:ratio)
+    expr: slo:error_ratio:30m / on (slo) group_left () (1 - slo:objective:ratio)
   - record: slo:events:increase1h
-    expr: sum by (slo) (increase(slo:events:count[1h]))
+    expr: sum by (environment, slo) (increase(slo:events:count[1h]))
   - record: slo:error_ratio:1h
     expr: >-
-      sum by (slo) (increase(slo:bad_events:count[1h])) / (slo:events:increase1h > 0)
-      or avg by (slo) (avg_over_time(slo:bad_state:ratio1m[1h]))
+      sum by (environment, slo) (increase(slo:bad_events:count[1h])) / (slo:events:increase1h > 0)
+      or avg by (environment, slo) (avg_over_time(slo:bad_state:ratio1m[1h]))
   - record: slo:burn_rate:1h
-    expr: slo:error_ratio:1h / on (slo) (1 - slo:objective:ratio)
+    expr: slo:error_ratio:1h / on (slo) group_left () (1 - slo:objective:ratio)
   - record: slo:events:increase6h
-    expr: sum by (slo) (increase(slo:events:count[6h]))
+    expr: sum by (environment, slo) (increase(slo:events:count[6h]))
   - record: slo:error_ratio:6h
     expr: >-
-      sum by (slo) (increase(slo:bad_events:count[6h])) / (slo:events:increase6h > 0)
-      or avg by (slo) (avg_over_time(slo:bad_state:ratio1m[6h]))
+      sum by (environment, slo) (increase(slo:bad_events:count[6h])) / (slo:events:increase6h > 0)
+      or avg by (environment, slo) (avg_over_time(slo:bad_state:ratio1m[6h]))
   - record: slo:burn_rate:6h
-    expr: slo:error_ratio:6h / on (slo) (1 - slo:objective:ratio)
+    expr: slo:error_ratio:6h / on (slo) group_left () (1 - slo:objective:ratio)
 
   # --- alerts (Grafana only reads these: the conditions stay here, where promtool can test them) ---
   # 1 = firing. The long window says that the problem matters, the short one that it is not over. Under
@@ -122,16 +122,16 @@ groups:
   - record: slo:fast_burn:bool
     expr: >-
       (
-        (slo:burn_rate:1h > 14.4 and on (slo) slo:burn_rate:5m > 14.4 unless on (slo) slo:events:increase1h < 50)
-        or on (slo)
-        (slo:burn_rate:6h > 6 and on (slo) slo:burn_rate:30m > 6 unless on (slo) slo:events:increase6h < 50)
+        (slo:burn_rate:1h > 14.4 and on (environment, slo) slo:burn_rate:5m > 14.4 unless on (environment, slo) slo:events:increase1h < 50)
+        or on (environment, slo)
+        (slo:burn_rate:6h > 6 and on (environment, slo) slo:burn_rate:30m > 6 unless on (environment, slo) slo:events:increase6h < 50)
       ) > bool 0
       or on (slo) 0 * slo:objective:ratio
   # At this pace the objective will be missed: look into it in working hours. Not before Prometheus has
   # three days of history: until then the "3 days" are the last hours, and any blip would do
   - record: slo:slow_burn:bool
     expr: >-
-      (slo:burn_rate:3d > 1 and on (slo) slo:burn_rate:6h > 1 and on () slo:history:days >= 3 unless on (slo) slo:events:increase3d < 50) > bool 0
+      (slo:burn_rate:3d > 1 and on (environment, slo) slo:burn_rate:6h > 1 and on () slo:history:days >= 3 unless on (environment, slo) slo:events:increase3d < 50) > bool 0
       or on (slo) 0 * slo:objective:ratio
 
 # long windows: they move slowly and read a lot of history
@@ -139,21 +139,21 @@ groups:
   interval: 2m   # below the 5 minutes after which Prometheus forgets a sample
   rules:
   - record: slo:events:increase3d
-    expr: sum by (slo) (increase(slo:events:count[3d]))
+    expr: sum by (environment, slo) (increase(slo:events:count[3d]))
   - record: slo:error_ratio:3d
     expr: >-
-      sum by (slo) (increase(slo:bad_events:count[3d])) / (slo:events:increase3d > 0)
-      or avg by (slo) (avg_over_time(slo:bad_state:ratio1m[3d]))
+      sum by (environment, slo) (increase(slo:bad_events:count[3d])) / (slo:events:increase3d > 0)
+      or avg by (environment, slo) (avg_over_time(slo:bad_state:ratio1m[3d]))
   - record: slo:burn_rate:3d
-    expr: slo:error_ratio:3d / on (slo) (1 - slo:objective:ratio)
+    expr: slo:error_ratio:3d / on (slo) group_left () (1 - slo:objective:ratio)
   - record: slo:events:increase28d
-    expr: sum by (slo) (increase(slo:events:count[28d]))
+    expr: sum by (environment, slo) (increase(slo:events:count[28d]))
   - record: slo:error_ratio:28d
     expr: >-
-      sum by (slo) (increase(slo:bad_events:count[28d])) / (slo:events:increase28d > 0)
-      or avg by (slo) (avg_over_time(slo:bad_state:ratio1m[28d]))
+      sum by (environment, slo) (increase(slo:bad_events:count[28d])) / (slo:events:increase28d > 0)
+      or avg by (environment, slo) (avg_over_time(slo:bad_state:ratio1m[28d]))
   - record: slo:burn_rate:28d
-    expr: slo:error_ratio:28d / on (slo) (1 - slo:objective:ratio)
+    expr: slo:error_ratio:28d / on (slo) group_left () (1 - slo:objective:ratio)
   # 1 = untouched, 0 = spent, negative = objective missed
   - record: slo:error_budget_remaining:ratio28d
     expr: 1 - slo:burn_rate:28d

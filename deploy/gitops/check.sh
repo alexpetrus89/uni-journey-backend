@@ -6,6 +6,8 @@
 #   - a change made by hand is put back;
 #   - an environment takes only images signed by our workflow, or listed (tried on those really published);
 #   - what staging runs reaches production with a pull request and goes back with another, timed, and nobody notices;
+#   - metrics, logs and traces of both arrive in one place, each with its name; only a collector can write there and nobody
+#     of an environment can read; Grafana has a name and a password of its own;
 #   - the two environments cannot reach each other, and production goes off and on again with its data;
 #   - the authority that browsers are asked to trust is good for our names only.
 #
@@ -39,8 +41,10 @@ cleanup() {
         # the guard's own rules before the guard, or the API server would keep asking a program that is not there
         k delete validatingwebhookconfiguration policy.sigstore.dev validating.clusterimagepolicy.sigstore.dev --ignore-not-found > /dev/null || true
         k delete mutatingwebhookconfiguration policy.sigstore.dev defaulting.clusterimagepolicy.sigstore.dev --ignore-not-found > /dev/null || true
-        k delete namespace staging production platform signatures signed-check --ignore-not-found --wait=false > /dev/null || true
-        k delete clusterrolebinding platform-vault-token-review --ignore-not-found > /dev/null || true
+        k delete namespace staging production platform observability signatures signed-check --ignore-not-found --wait=false > /dev/null || true
+        k delete clusterrolebinding platform-vault-token-review observability-prometheus --ignore-not-found > /dev/null || true
+        k delete clusterrole/observability-prometheus clusterissuer/observability --ignore-not-found > /dev/null || true
+        k -n cert-manager delete certificate/observability-ca issuer/observability-self-signed secret/observability-ca --ignore-not-found > /dev/null || true
     fi
     rm -rf "$work"
 }
@@ -59,7 +63,7 @@ eventually() { # seconds, command
     until "$@"; do [ "$SECONDS" -lt "$deadline" ] || return 1; sleep 2; done
 }
 
-for namespace in flux-system staging production platform signatures; do
+for namespace in flux-system staging production platform observability signatures; do
     [ -z "$(k get namespace "$namespace" --ignore-not-found -o name)" ] || { echo "The cluster already has $namespace: not touched."; exit 1; }
 done
 mine=1
@@ -80,7 +84,7 @@ for repository in uni-journey-backend uni-journey-frontend; do
 done
 sed -i "s|https://github.com/|http://$gateway:$port/|" "$work/uni-journey-backend/deploy/gitops/cluster/cluster.yaml"
 # the images of this check are built here and signed by nobody: the environments do without the guard, tried apart below
-sed -i '/policy.sigstore.dev\/include/d' "$work"/uni-journey-backend/deploy/gitops/{staging/staging,production/production}.yaml
+sed -i '/policy.sigstore.dev\/include/d' "$work"/uni-journey-backend/deploy/gitops/{staging/staging,production/production,observability/observability}.yaml
 # what staging.yml does after a merge
 publish() { # repository, message, images.yaml
     git -C "$work/$1" add -A
@@ -100,7 +104,8 @@ vault init > "$work/init.log" || { grep -v -e "Unseal key" -e "Root token" "$wor
 VAULT_TOKEN=$(sed -n 's/^Root token: //p' "$work/init.log")
 export VAULT_TOKEN
 vault environment staging || fail "vault.ps1 environment"
-releases=5
+vault grafana > "$work/grafana.log" || { grep -v "^Password" "$work/grafana.log"; fail "vault.ps1 grafana"; }
+releases=6
 released() { # everything Flux installs is in place and ready
     k get helmrelease -A -o json | jq -e --argjson releases "$releases" '(.items | length) == $releases and ([.items[]
         | (.status.observedGeneration == .metadata.generation) and any(.status.conditions[]?; .type == "Ready" and .status == "True")] | all)' > /dev/null
@@ -139,7 +144,7 @@ refused() { # image, words of the refusal
 published() { curl -fsS --retry 3 "https://raw.githubusercontent.com/alexpetrus89/$1/staging/images.yaml" | sed -n 's/^ *image: //p'; }
 ours="$(published uni-journey-backend) $(published uni-journey-frontend)"
 [ "$(wc -w <<< "$ours")" = 3 ] || fail "three published images expected: $ours"
-theirs=$(sed -n 's/^ *image: \([^ "]*@sha256:[0-9a-f]*\).*/\1/p' deploy/data/values.yaml deploy/platform/values.yaml | sort -u)
+theirs=$(sed -n 's/^ *image: \([^ "]*@sha256:[0-9a-f]*\).*/\1/p' deploy/{data,platform,observability}/values.yaml | sort -u)
 [ -n "$theirs" ] || fail "no image found in the charts"
 for image in $ours $theirs; do
     # the first time, the guard is still fetching the authorities it trusts
@@ -206,7 +211,7 @@ start=$SECONDS
 exists() { k get namespace production > /dev/null 2>&1; }
 eventually 180 exists || fail "Flux did not begin with production"
 vault environment production || fail "vault.ps1 environment production"
-releases=8
+releases=9
 eventually 600 released || fail "production is not ready after 10 minutes"
 echo "installed in $((SECONDS - start)) seconds"
 token_of() { awk '$6 == "__Host-XSRF-TOKEN" { print $7 }' "$work/cookies"; }
@@ -235,7 +240,62 @@ for door in "postgres 5432" "redis 6379" "backend 8081" "egress 3128"; do
 done
 echo "OK: the version tried in staging, apart from staging"
 
+echo "== what the environments say of themselves"
+inside=/api/v1/namespaces/observability/services
+# Prometheus is asked from the node, as "kubectl port-forward" does: from a pod of an environment it is closed (below)
+figure() { k get --raw "$inside/prometheus:9090/proxy/api/v1/query?query=$(jq -rn --arg query "$1" '$query | @uri')" 2> /dev/null | jq -r '.data.result[].value[1]' 2> /dev/null; }
+at_least() { local value; value=$(figure "$2"); [ -n "$value" ] && [ "${value%%.*}" -ge "$1" ]; }
+for environment in staging production; do
+    eventually 90 at_least 1 "sum(up{job=\"spring-boot-actuator\", environment=\"$environment\"})" || fail "no metrics of the backend from $environment"
+    eventually 60 at_least 5 "count(probe_success{job=\"tls-certificates\", environment=\"$environment\"} == 1)" || fail "a service of $environment does not answer its collector"
+    eventually 60 at_least 1 "sum(probe_success{job=\"edge-availability\", environment=\"$environment\"})" || fail "the collector of $environment gets no page"
+    # from the kubelet
+    eventually 60 at_least 1000000 "max(container_memory_usage_bytes{environment=\"$environment\", name=\"unijourney-backend\"})" || fail "no memory figure of the containers of $environment"
+    logged() { k get --raw "$inside/loki:3100/proxy/loki/api/v1/series?match%5B%5D=%7Benvironment%3D%22$environment%22%2Clevel%3D%22INFO%22%7D" 2> /dev/null | grep -q unijourney-backend; }
+    eventually 60 logged || fail "no log of the backend from $environment"
+    traced() { k get --raw "$inside/tempo:3200/proxy/api/search?limit=1&q=%7Bspan.environment%3D%22$environment%22%7D" 2> /dev/null | jq -e '.traces | length > 0' > /dev/null; }
+    page_of() { curl -s --noproxy '*' -k --resolve "$environment.unijourney.localhost:443:127.0.0.1" -o /dev/null "https://$environment.unijourney.localhost/api/v1/degree-course/catalog"; }
+    # production keeps one trace out of ten
+    traces_arrive() { for _ in 1 2 3 4 5; do page_of; done; traced; }
+    eventually 90 traces_arrive || fail "no trace from $environment"
+done
+silent=$(figure 'count(up == 0) or vector(0)')
+[ "$silent" = 0 ] || fail "$silent sources do not answer Prometheus"
+
+door=https://intake.observability:8443
+k -n staging get secret collector-tls -o json | jq -r '.data | to_entries[] | "\(.key) \(.value)"' |
+    while read -r file content; do base64 -d <<< "$content" > "$work/$file"; done
+# "kubectl port-forward" comes from the node too: what is tried here is the certificate, not the network
+k -n observability port-forward service/intake 18443:8443 > /dev/null 2>&1 &
+forward=$!
+knock() { curl -sS --max-time 10 --noproxy '*' --cacert "$work/ca.crt" --connect-to "intake.observability:8443:127.0.0.1:18443" -o /dev/null -w '%{http_code}' "$@" 2> /dev/null || true; }
+with_ticket() { knock --cert "$work/tls.crt" --key "$work/tls.key" "$@"; }
+door_open() { [ "$(with_ticket "$door/")" = 403 ]; }
+eventually 20 door_open || fail "the door answers $(with_ticket "$door/")"
+[ "$(knock -X POST "$door/loki/api/v1/push")" = 400 ] || fail "the door opens without a certificate"
+[ "$(with_ticket "$door/loki/api/v1/query_range?query=%7Benvironment%3D%22production%22%7D")" = 403 ] || fail "a collector can read the logs"
+[ "$(with_ticket "$door/api/v1/query?query=up")" = 403 ] || fail "a collector can read the metrics"
+kill "$forward"
+for target in "loki 3100" "prometheus 9090" "grafana 3000" "intake 8443"; do
+    # shellcheck disable=SC2086
+    set -- $target
+    if reaches staging "$1.observability" "$2"; then fail "staging's backend reaches $1"; fi
+done
+
+host=grafana.unijourney.localhost
+k -n observability get secret browser-ca -o jsonpath='{.data.tls\.crt}' | base64 -d > "$work/ca.crt"
+[ "$(status "https://$host/api/search")" = 401 ] || fail "Grafana shows its dashboards to anybody"
+sign_in() { status "https://$host/login" -H "Content-Type: application/json" -d "{\"user\":\"admin\",\"password\":\"$1\"}"; }
+[ "$(sign_in admin)" = 401 ] || fail "Grafana takes its factory password"
+[ "$(sign_in "$(sed -n 's/^Password: //p' "$work/grafana.log")")" = 200 ] || fail "Grafana refuses the password of Vault"
+[ "$(browse "https://$host/api/search?type=dash-db" | jq length)" = 3 ] || fail "three dashboards expected"
+broken=$(browse "https://$host/api/prometheus/grafana/api/v1/rules" | jq -r '[.data.groups[].rules[]] | if length < 10 then "too few" else .[] | select(.health == "error") | .name end')
+[ -z "$broken" ] || fail "alerts that cannot be evaluated: $broken"
+echo "OK: metrics, logs and traces of both, one door, Grafana"
+
 echo "== the next version, and back"
+host=production.unijourney.localhost
+k -n production get secret gateway-tls -o jsonpath='{.data.ca\.crt}' | base64 -d > "$work/ca.crt"
 serves() { [ "$(k -n production get deployment frontend -o jsonpath='{.spec.template.spec.containers[0].image} {.status.updatedReplicas} {.status.replicas} {.status.readyReplicas}')" = "$1 1 1 1" ]; }
 serves uj-frontend:next || fail "production should run uj-frontend:next"
 rm "$work/stop"

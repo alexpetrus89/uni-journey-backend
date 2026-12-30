@@ -54,5 +54,10 @@ spec:
     - glob: index.docker.io/apache/kafka@*
     - glob: index.docker.io/stakater/reloader@*
     - glob: index.docker.io/axllent/mailpit@*
+    - glob: index.docker.io/grafana/alloy@*
+    - glob: index.docker.io/grafana/grafana@*
+    - glob: index.docker.io/grafana/loki@*
+    - glob: index.docker.io/grafana/tempo@*
+    - glob: index.docker.io/prom/prometheus@*
   authorities:
     - static: { action: pass }

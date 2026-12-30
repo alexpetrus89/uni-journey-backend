@@ -1,0 +1,76 @@
+# The authority of the observability. A ClusterIssuer, the only one here: a collector asks for its certificate from its own
+# namespace. Who can ask is who can create a Certificate, that is Flux and a person, no pod. Its key stays next to cert-manager.
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata: { name: self-signed }
+spec: { selfSigned: {} }
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata: { name: observability-self-signed, namespace: {{ .Values.certificates.managerNamespace }} }
+spec: { selfSigned: {} }
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: { name: observability-ca, namespace: {{ .Values.certificates.managerNamespace }} }
+spec:
+  secretName: observability-ca
+  isCA: true
+  commonName: UniJourney observability CA
+  duration: 87600h
+  privateKey: { algorithm: ECDSA, size: 256, rotationPolicy: Never }
+  usages: [cert sign, crl sign]
+  issuerRef: { name: observability-self-signed }
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata: { name: observability }
+spec: { ca: { secretName: observability-ca } }
+{{- range $name := list "intake" "grafana" }}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: { name: {{ $name }} }
+spec:
+  secretName: {{ $name }}-tls
+  commonName: {{ $name }}
+  dnsNames: [{{ $name }}, {{ $name }}.{{ $.Release.Namespace }}]
+  duration: {{ $.Values.certificates.duration }}
+  privateKey: { algorithm: ECDSA, size: 256, encoding: PKCS8, rotationPolicy: Always }
+  usages: [digital signature, server auth]
+  issuerRef: { name: observability, kind: ClusterIssuer }
+{{- end }}
+---
+# What the browser is asked to trust, good for Grafana's name only: deploy/data/templates/certificates.yaml
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: { name: browser-ca }
+spec:
+  secretName: browser-ca
+  isCA: true
+  commonName: UniJourney {{ .Release.Namespace }} browser CA
+  duration: 87600h
+  privateKey: { algorithm: ECDSA, size: 256, rotationPolicy: Never }
+  usages: [cert sign, crl sign]
+  nameConstraints:
+    critical: true
+    permitted: { dnsDomains: [{{ required "host is missing" .Values.host | quote }}] }
+    excluded: { ipRanges: [0.0.0.0/0, "::/0"] }
+  issuerRef: { name: self-signed }
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata: { name: browser }
+spec: { ca: { secretName: browser-ca } }
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: { name: gateway }
+spec:
+  secretName: gateway-tls
+  commonName: {{ .Values.host }}
+  dnsNames: [{{ .Values.host | quote }}]
+  duration: {{ .Values.certificates.duration }}
+  privateKey: { algorithm: ECDSA, size: 256, rotationPolicy: Always }
+  usages: [digital signature, server auth]
+  issuerRef: { name: browser }
