@@ -6,6 +6,7 @@ import static org.mockito.Mockito.mock;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -20,6 +21,8 @@ import com.alex.unijourneybackend.infrastructure.email.MailTestSupport;
 import com.alex.unijourneybackend.infrastructure.notification.email.TemplateNotificationContentRenderer;
 import com.alex.unijourneybackend.modules.course.domain.event.CourseProfessorChangedEvent;
 import com.alex.unijourneybackend.modules.course.domain.event.CourseProfessorChangedEvent.Role;
+import com.alex.unijourneybackend.modules.degree_change.domain.event.DegreeChangeEvaluatedEvent;
+import com.alex.unijourneybackend.modules.degree_change.domain.event.DegreeChangeSubmittedEvent;
 import com.alex.unijourneybackend.modules.examination_appeal.domain.event.ExamAppealBookedEvent;
 import com.alex.unijourneybackend.modules.examination_appeal.domain.event.ExamAppealBookingCancelledEvent;
 import com.alex.unijourneybackend.modules.examination_appeal.domain.event.ExamAppealScheduledEvent;
@@ -83,6 +86,20 @@ class NotificationContentKeysTest {
             .isEqualTo("A new exam session for \"Fisica\" is scheduled on 2027-01-20.");
         assertThat(text(ExamAppealEventHandler.contentFor(ExamAppealScheduledEvent.create(7L, "Tecnologia", "Materiali", day))))
             .isEqualTo("A new exam session for the module \"Materiali\" of \"Tecnologia\" is scheduled on 2027-01-20.");
+    }
+
+    @Test
+    void aChangeOfDegreeCourseSpeaksToTheProfessorAndToTheStudent() {
+        assertThat(text(DegreeChangeSubmittedEventHandler.contentFor(
+            DegreeChangeSubmittedEvent.create(UUID.randomUUID(), UUID.randomUUID(), "Gestionale", Instant.EPOCH))))
+            .isEqualTo("A student asks to move to Gestionale: the request waits for your evaluation.");
+        assertThat(text(DegreeChangeEvaluatedEventHandler.contentFor(
+            DegreeChangeEvaluatedEvent.create("s@example.com", "Gestionale", true, null, Instant.EPOCH))))
+            .isEqualTo("Your request to move to Gestionale has been accepted. The recognised exams are in \"My requests\".");
+        NotificationContent rejected = DegreeChangeEvaluatedEventHandler.contentFor(
+            DegreeChangeEvaluatedEvent.create("s@example.com", "Gestionale", false, "Too few CFU", Instant.EPOCH));
+        assertThat(text(rejected)).startsWith("Your request to move to Gestionale has been rejected.");
+        assertThat(rejected.details()).isEqualTo("Too few CFU");
     }
 
     @Test

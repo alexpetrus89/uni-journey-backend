@@ -307,7 +307,7 @@ degree course (`people.professor_duties`). Given and taken back by the PROFESSOR
 
 Change of degree course (V36, module `degree_change`, `/api/v1/student/degree-changes`): a student asks to move to a degree course of the same level where a
 professor other than the student holds `DEGREE_CHANGES`; one open request for each account. `DegreeChangeRequest` holds the states (draft, submitted, withdrawn; the evaluation
-and the confirmation come next: their states exist, nothing writes them). Attachments are the only uploads: PDF, JPG, PNG recognised by content (`AttachmentType`), 5 MB, five for a
+and the confirmation come next: their states and their events exist, nothing writes them). Attachments are the only uploads: PDF, JPG, PNG recognised by content (`AttachmentType`), 5 MB, five for a
 request, in `academic.degree_change_attachments`, always downloaded. A larger limit goes in `Attachment.MAX_SIZE`, `spring.servlet.multipart.*`, the CHECK, nginx's
 location of the attachments (the others stay at 1 MB) and the memory of the `edge` pod.
 

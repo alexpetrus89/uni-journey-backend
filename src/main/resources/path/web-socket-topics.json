@@ -17,7 +17,9 @@
                 "EXAM_APPEAL_BOOKED": "/topic/exam-appeal-booked",
                 "EXAM_APPEAL_BOOKING_CANCELLED": "/topic/exam-appeal-booking-cancelled",
                 "EXAM_OUTCOME_RESOLVED": "/topic/exam-outcome-resolved",
-                "EXAMINATION_ACCEPTED": "/topic/examination-accepted"
+                "EXAMINATION_ACCEPTED": "/topic/examination-accepted",
+                "DEGREE_CHANGE_SUBMITTED": "/topic/degree-change-submitted",
+                "DEGREE_CHANGE_EVALUATED": "/topic/degree-change-evaluated"
             }
         }
     }

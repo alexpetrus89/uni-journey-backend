@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -20,10 +21,14 @@ import com.alex.unijourneybackend.common.events.application.dto.DomainEventEnvel
 import com.alex.unijourneybackend.common.events.domain.model.DomainEvent;
 import com.alex.unijourneybackend.modules.course.domain.event.CourseProfessorChangedEvent;
 import com.alex.unijourneybackend.modules.course.domain.event.CourseProfessorChangedEvent.Role;
+import com.alex.unijourneybackend.modules.degree_change.domain.event.DegreeChangeSubmittedEvent;
+import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.DegreeCourseId;
 import com.alex.unijourneybackend.modules.examination_appeal.application.support.AppealAudience;
 import com.alex.unijourneybackend.modules.examination_appeal.domain.event.ExamAppealScheduledEvent;
 import com.alex.unijourneybackend.modules.notification.application.command.CreateNotificationCommand;
 import com.alex.unijourneybackend.modules.notification.domain.model.NotificationChannel;
+import com.alex.unijourneybackend.modules.professor_duty.application.api.ProfessorDuties;
+import com.alex.unijourneybackend.modules.professor_duty.domain.model.Duty;
 import com.alex.unijourneybackend.modules.user.application.port.out.UserRepositoryPort;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
@@ -77,6 +82,18 @@ class MultiRecipientHandlersTest {
 
         assertThat(created).extracting(c -> c.recipient().username(), c -> c.content().key())
             .containsExactly(tuple("anna@example.com", "course-professor-changed.teacher-removed"));
+    }
+
+    @Test
+    void aRequestToChangeDegreeCourseReachesWhoEvaluatesItButNotWhoWroteIt() {
+        DegreeCourseId destination = DegreeCourseId.newId();
+        ProfessorDuties duties = mock(ProfessorDuties.class);
+        when(duties.professorsOf(Duty.DEGREE_CHANGES, destination)).thenReturn(List.of(anna, bruno));
+
+        new DegreeChangeSubmittedEventHandler(mapper, this::create, duties, users)
+            .handle(envelope(DegreeChangeSubmittedEvent.create(anna.id(), destination.id(), "Gestionale", Instant.EPOCH)));
+
+        assertThat(created).extracting(c -> c.recipient().username()).containsExactly("bruno@example.com");
     }
 
     private CourseProfessorChangedEventHandler handler() {
