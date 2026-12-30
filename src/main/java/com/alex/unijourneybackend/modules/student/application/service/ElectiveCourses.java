@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 
 import com.alex.unijourneybackend.common.domain.pagination.PageQuery;
 import com.alex.unijourneybackend.modules.course.application.port.out.CourseRepositoryPort;
+import com.alex.unijourneybackend.modules.course.domain.enums.CourseActivity;
 import com.alex.unijourneybackend.modules.course.domain.model.Course;
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
 import com.alex.unijourneybackend.modules.degree_course.application.port.out.DegreeCourseRepositoryPort;
@@ -41,13 +42,14 @@ public class ElectiveCourses {
 
     /**
      * Of another degree course only what is not mandatory there: its final exam or its core are nobody's elective. Of
-     * the student's own, everything the curriculum left out.
+     * the student's own, every course the curriculum left out, but not an internship or a final exam.
      */
     public boolean canFill(Student student, PlanSlot slot, Course course) {
         CourseId id = Objects.requireNonNull(course.getId());
         return slot.accepts(id, course.getCfu())
             && !student.hasCourseInStudyPlan(id)
-            && (!slot.isFree() || !course.isMandatoryCourse() || student.getDegreeCourseId().equals(course.getDegreeCourseId()));
+            && (!slot.isFree() || course.getActivity() == CourseActivity.TAUGHT
+                && (!course.isMandatoryCourse() || student.getDegreeCourseId().equals(course.getDegreeCourseId())));
     }
 
     public DegreeCourseId degreeCourseId(Student student, String degreeCourse) {

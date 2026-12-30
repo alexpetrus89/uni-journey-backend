@@ -13,6 +13,7 @@ import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseModule
 import com.alex.unijourneybackend.modules.course.domain.valueobject.MiurCourseCode;
 import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.DegreeCourseId;
 import com.alex.unijourneybackend.modules.professor.domain.valueobject.ProfessorCode;
+import com.alex.unijourneybackend.modules.course.domain.enums.CourseActivity;
 import com.alex.unijourneybackend.modules.course.domain.enums.CourseType;
 import com.alex.unijourneybackend.modules.course.domain.enums.MiurAcronymType;
 
@@ -34,6 +35,7 @@ public final class Course {
     private CourseType type;
     private Integer cfu;
     private Integer yearOfStudy;
+    private CourseActivity activity = CourseActivity.TAUGHT;
     private Integer semester;                      // 1 or 2, null while not known
     private boolean mandatoryCourse;
     private ProfessorCode professorCode;           // facoltativo
@@ -119,6 +121,7 @@ public final class Course {
     public MiurCourseCode getCode() { return code; }
     public String getName() { return name; }
     public CourseType getType() { return type; }
+    public CourseActivity getActivity() { return activity; }
     public Integer getCfu() { return cfu; }
     public Integer getYearOfStudy() { return yearOfStudy; }
     /** Semester of the lectures (1 or 2), null while not known: see {@link #teachingSemester}. */
@@ -195,6 +198,10 @@ public final class Course {
         this.cfu = valid;
     }
     public void changeYearOfStudy(Integer yearOfStudy) { this.yearOfStudy = validateYearOfStudy(yearOfStudy); }
+    public void changeActivity(CourseActivity activity) {
+        this.activity = Objects.requireNonNull(activity, "activity must not be null");
+    }
+
     /** @param semester 1 or 2, null when not known */
     public void changeSemester(Integer semester) { this.semester = validateSemester(semester); }
     public void changeMandatoryCourse(boolean mandatoryCourse) { this.mandatoryCourse = mandatoryCourse; }

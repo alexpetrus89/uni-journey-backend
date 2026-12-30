@@ -197,6 +197,20 @@ threats:
       - StudyPlanConflictOfInterestTest
       - CourseProfessorAssignmentTest.aProfessorCannotTeachACourseOfTheirOwnStudyPlanNorAModuleOfIt
     asvs: [8.2.2]
+  - id: EXAMS-E2
+    flow: exams
+    stride: E
+    threat: A professor changes the curricula of a degree course nobody entrusted to them, or goes on after losing the duty
+    response: mitigate
+    risk: [4, 1]
+    controls: >-
+      A duty for each degree course, given by the administrators, read from the database at every request and lost with
+      the profile; publications audited; the plans of who is enrolled are copies
+    proof:
+      - ProfessorDutyIntegrationTest
+      - CurriculumDeskIntegrationTest.withoutTheDutyNothingIsPossible
+      - CurriculumDeskIntegrationTest.aRevisionReplacesTheCurriculumAndNotTheStudyPlans
+    asvs: [8.2.2, 8.3.2]
 
   # ---------------------------------------------------------------- degree-change: requests and their attachments
   - id: CHANGE-S1

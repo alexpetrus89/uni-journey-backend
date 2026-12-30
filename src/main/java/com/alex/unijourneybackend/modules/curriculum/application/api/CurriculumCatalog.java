@@ -13,8 +13,8 @@ public interface CurriculumCatalog {
      *
      * @param name the chosen one. Null or blank means the first of the degree course: a request made before curricula
      *     existed (a registration waiting for its e-mail, a page still open during an update) does not say it
-     * @return empty when the degree course has no curricula
-     * @throws java.util.NoSuchElementException when the degree course has no curriculum of that name
+     * @return empty when the degree course offers no curricula
+     * @throws java.util.NoSuchElementException when the degree course has no curriculum of that name, or withdrew it days ago
      */
     Optional<Curriculum> choose(DegreeCourseId degreeCourse, String name);
 }

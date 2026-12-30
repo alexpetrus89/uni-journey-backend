@@ -20,6 +20,8 @@ public enum ErrorCode {
     BUSINESS_RULE_VIOLATION(ErrorCategory.BUSINESS_RULE, "Business rule violated"),
     /** The prerequisite would close a cycle, or is taught after the course. */
     PREREQUISITE_NOT_ALLOWED(ErrorCategory.BUSINESS_RULE, "Prerequisite not allowed"),
+    /** Publishing a curriculum that does not respect every rule. */
+    CURRICULUM_NOT_READY(ErrorCategory.BUSINESS_RULE, "Curriculum not ready"),
     MANDATORY_COURSE(ErrorCategory.BUSINESS_RULE, "Mandatory course cannot be replaced"),
 
     // 401 / 403
@@ -65,6 +67,9 @@ public enum ErrorCode {
     EXAM_NOT_OPEN(ErrorCategory.CONFLICT, "Exam not open to this student yet"),
     /** Booking an exam before passing its prerequisites. */
     PREREQUISITES_MISSING(ErrorCategory.CONFLICT, "Prerequisites not passed yet"),
+    CURRICULUM_NAME_TAKEN(ErrorCategory.CONFLICT, "Curriculum name already used"),
+    /** A degree course that has curricula must keep offering one. */
+    LAST_CURRICULUM(ErrorCategory.CONFLICT, "The last curriculum offered cannot be withdrawn"),
     CONFLICT_OF_INTEREST(ErrorCategory.CONFLICT, "Conflict of interest"),
     ACCOUNT_EXISTS(ErrorCategory.CONFLICT, "Account already exists"),
 

@@ -39,6 +39,11 @@ it adds; a scan of the whole code runs on `main`.
 | `java/log-injection` | 4 | A real weakness (CWE-117): a line break in a client's text could forge a log entry. Fixed for every logger at once, where the text is written (`LogText`, `logback-spring.xml`), not at each call. CodeQL does not read the Logback configuration, so it keeps reporting them: dismiss as "won't fix", mitigated in `LogText`. |
 | `java/csrf-unprotected-request-type` | 10 | False positives: GET requests that change no application data. Seven only dispatch a read-only query (the analysis cannot tell which handler a bus resolves by reflection), the others read or refresh the caller's own session. Every other method needs the CSRF token. The rule stays on: a GET that writes would be a real defect. |
 
+Two more of `java/csrf-unprotected-request-type` came on 2026-12-30 with `CurriculumDeskController` (`getDesk`, `getDraft`), false positives
+too. The path CodeQL shows goes through the links of the answer: `linkTo(methodOn(Controller.class).createDraft(...))` looks like a call of
+the method that writes, but `methodOn` returns a proxy that only records which method was named, to build its address. Expect the same for
+every new GET whose answer links to an action, and read the path before dismissing it.
+
 **An image (Trivy, `-Only images`).** The scan compares the packages in each image of the local stack with the
 published vulnerabilities. An image never changes, what is known about it does, so CI repeats the scan every
 Monday. It fails for a CRITICAL vulnerability that has a fix:
