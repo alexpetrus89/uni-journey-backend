@@ -10,7 +10,9 @@ Backend and frontend are released separately, each from its own repository, with
 procedure. When a change needs both, release the backend first.
 
 Every merge into the working branch also goes to staging by itself ([kubernetes](runbooks/kubernetes.md#staging)): its images
-are signed by `staging.yml`, not by `release.yml`, so `verify-image.ps1` never takes one for a release.
+are signed by `staging.yml`, not by `release.yml`, so `verify-image.ps1` never takes one for a release. From there a pull request
+promotes the same images to the simulated production ([kubernetes](runbooks/kubernetes.md#production)). The numbered versions below are for
+who runs UniJourney somewhere else, with Compose or by hand.
 
 ## Steps
 

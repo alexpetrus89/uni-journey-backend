@@ -5,6 +5,8 @@
 #   - a version that does not start leaves the old one at work, and the next commit repairs it;
 #   - a change made by hand is put back;
 #   - an environment takes only images signed by our workflow, or listed (tried on those really published);
+#   - what staging runs reaches production with a pull request and goes back with another, timed, and nobody notices;
+#   - the two environments cannot reach each other, and production goes off and on again with its data;
 #   - the authority that browsers are asked to trust is good for our names only.
 #
 #   BACKEND_IMAGE=... EDGE_IMAGE=... FRONTEND_IMAGE=... deploy/gitops/check.sh <folder of uni-journey-frontend>
@@ -37,7 +39,7 @@ cleanup() {
         # the guard's own rules before the guard, or the API server would keep asking a program that is not there
         k delete validatingwebhookconfiguration policy.sigstore.dev validating.clusterimagepolicy.sigstore.dev --ignore-not-found > /dev/null || true
         k delete mutatingwebhookconfiguration policy.sigstore.dev defaulting.clusterimagepolicy.sigstore.dev --ignore-not-found > /dev/null || true
-        k delete namespace staging platform signatures signed-check --ignore-not-found --wait=false > /dev/null || true
+        k delete namespace staging production platform signatures signed-check --ignore-not-found --wait=false > /dev/null || true
         k delete clusterrolebinding platform-vault-token-review --ignore-not-found > /dev/null || true
     fi
     rm -rf "$work"
@@ -57,7 +59,7 @@ eventually() { # seconds, command
     until "$@"; do [ "$SECONDS" -lt "$deadline" ] || return 1; sleep 2; done
 }
 
-for namespace in flux-system staging platform signatures; do
+for namespace in flux-system staging production platform signatures; do
     [ -z "$(k get namespace "$namespace" --ignore-not-found -o name)" ] || { echo "The cluster already has $namespace: not touched."; exit 1; }
 done
 mine=1
@@ -77,8 +79,8 @@ for repository in uni-journey-backend uni-journey-frontend; do
     cp -r "$source/deploy" "$work/$repository/"
 done
 sed -i "s|https://github.com/|http://$gateway:$port/|" "$work/uni-journey-backend/deploy/gitops/cluster/cluster.yaml"
-# the images of this check are built here and signed by nobody: staging does without the guard, tried apart below
-sed -i '/policy.sigstore.dev\/include/d' "$work/uni-journey-backend/deploy/gitops/staging/staging.yaml"
+# the images of this check are built here and signed by nobody: the environments do without the guard, tried apart below
+sed -i '/policy.sigstore.dev\/include/d' "$work"/uni-journey-backend/deploy/gitops/{staging/staging,production/production}.yaml
 # what staging.yml does after a merge
 publish() { # repository, message, images.yaml
     git -C "$work/$1" add -A
@@ -98,8 +100,9 @@ vault init > "$work/init.log" || { grep -v -e "Unseal key" -e "Root token" "$wor
 VAULT_TOKEN=$(sed -n 's/^Root token: //p' "$work/init.log")
 export VAULT_TOKEN
 vault environment staging || fail "vault.ps1 environment"
+releases=5
 released() { # everything Flux installs is in place and ready
-    k get helmrelease -A -o json | jq -e '(.items | length) == 5 and ([.items[]
+    k get helmrelease -A -o json | jq -e --argjson releases "$releases" '(.items | length) == $releases and ([.items[]
         | (.status.observedGeneration == .metadata.generation) and any(.status.conditions[]?; .type == "Ready" and .status == "True")] | all)' > /dev/null
 }
 eventually 600 released || fail "not everything is ready after 10 minutes"
@@ -111,6 +114,7 @@ done
 k -n staging get secret gateway-tls -o jsonpath='{.data.ca\.crt}' | base64 -d > "$work/ca.crt"
 browse() { curl -sS --max-time 10 --noproxy '*' --cacert "$work/ca.crt" --resolve "$host:443:127.0.0.1" -b "$work/cookies" -c "$work/cookies" "$@"; }
 status() { browse -o /dev/null -w '%{http_code}' "$@" 2> /dev/null || true; }
+same_user() { [ "$(status "https://$host/api/v1/auth/me")" = 200 ]; }
 page_answers() { [ "$(status "https://$host/")" = 200 ]; }
 eventually 30 page_answers || fail "the page answers $(status "https://$host/")"
 [ "$(status "https://$host/api/v1/csrf")" = 200 ] || fail "the backend does not answer"
@@ -184,7 +188,99 @@ restored() { [ "$(k -n staging get deployment frontend -o jsonpath='{.spec.repli
 eventually 120 restored || fail "Flux left the change where it was"
 echo "OK: put back"
 
+echo "== production"
+# what a person does: the workflow "Promote to production", then the pull request it prepared
+as_github() { # repository, script, its arguments
+    local repository=$1; shift
+    (cd "$work/$repository" && GH_TOKEN=none GITHUB_SERVER_URL="http://127.0.0.1:$port" GITHUB_REPOSITORY="alexpetrus89/$repository" \
+        no_proxy=127.0.0.1 "$@")
+}
+merge() { git -C "$work/remotes/alexpetrus89/$1" update-ref refs/heads/production refs/heads/promotion; }
+for repository in uni-journey-backend uni-journey-frontend; do
+    as_github "$repository" deploy/gitops/promote.sh > "$work/promotion" || fail "promote.sh"
+    grep -q "/alexpetrus89/$repository/compare/production...promotion?quick_pull=1&title=production" "$work/promotion" || { cat "$work/promotion"; fail "no address for the pull request"; }
+    merge "$repository"
+done
+as_github uni-journey-frontend deploy/gitops/promote.sh | grep -q "nothing to promote" || fail "the same version is proposed twice"
+start=$SECONDS
+exists() { k get namespace production > /dev/null 2>&1; }
+eventually 180 exists || fail "Flux did not begin with production"
+vault environment production || fail "vault.ps1 environment production"
+releases=8
+eventually 600 released || fail "production is not ready after 10 minutes"
+echo "installed in $((SECONDS - start)) seconds"
+token_of() { awk '$6 == "__Host-XSRF-TOKEN" { print $7 }' "$work/cookies"; }
+k -n production get secret gateway-tls -o jsonpath='{.data.ca\.crt}' | base64 -d > "$work/ca.crt"
+host=production.unijourney.localhost
+rm "$work/cookies"
+eventually 30 page_answers || fail "production's page answers $(status "https://$host/")"
+[ "$(status "https://$host/api/v1/csrf")" = 200 ] || fail "production's backend does not answer"
+token=$(token_of)
+answer=$(post auth/login '{"username":"dave.gahan@unijourney.test","password":"UniJourney2026!"}')
+[ "$answer" = 200 ] || fail "production: sign-in answers $answer"
+[ "$(k -n production exec deployment/backend -c backend -- printenv SPRING_PROFILES_ACTIVE)" = prod,tls,kubernetes ] || fail "production runs with other profiles"
+# a sign-in changes the token
+status "https://$host/api/v1/csrf" > /dev/null
+token=$(token_of)
+post password/forgot '{"email":"dave.gahan@unijourney.test"}' > /dev/null
+mail_in_production() { k get --raw /api/v1/namespaces/production/services/mailpit:http/proxy/api/v1/messages 2> /dev/null | grep -q "dave.gahan@unijourney.test"; }
+eventually 30 mail_in_production || fail "production's e-mail did not reach its Mailpit"
+reaches() { k -n "$1" exec deployment/backend -c backend -- nc -z -w 3 "$2" "$3" > /dev/null 2>&1; }
+reaches production postgres.production 5432 || fail "the check itself is wrong: production does not reach its own database"
+for door in "postgres 5432" "redis 6379" "backend 8081" "egress 3128"; do
+    # shellcheck disable=SC2086
+    set -- $door
+    if reaches staging "$1.production" "$2"; then fail "staging reaches production's $1"; fi
+    if reaches production "$1.staging" "$2"; then fail "production reaches staging's $1"; fi
+done
+echo "OK: the version tried in staging, apart from staging"
+
+echo "== the next version, and back"
+serves() { [ "$(k -n production get deployment frontend -o jsonpath='{.spec.template.spec.containers[0].image} {.status.updatedReplicas} {.status.replicas} {.status.readyReplicas}')" = "$1 1 1 1" ]; }
+serves uj-frontend:next || fail "production should run uj-frontend:next"
+rm "$work/stop"
+( while [ ! -e "$work/stop" ]; do status "https://$host/"; echo; sleep 0.2; done > "$work/answers" ) &
+visitor=$!
+publish uni-journey-frontend "third" "image: '$FRONTEND_IMAGE'"
+as_github uni-journey-frontend deploy/gitops/promote.sh > /dev/null || fail "promote.sh"
+sleep 70
+serves uj-frontend:next || fail "production changed without a merged pull request"
+start=$SECONDS
+merge uni-journey-frontend
+eventually 240 serves "$FRONTEND_IMAGE" || fail "the promotion did not arrive"
+echo "promoted in $((SECONDS - start)) seconds"
+# "Revert" on GitHub, and the merge of what it prepares
+git -C "$work/uni-journey-frontend" fetch --quiet "$work/remotes/alexpetrus89/uni-journey-frontend" production
+git -C "$work/uni-journey-frontend" checkout --quiet --detach FETCH_HEAD
+git -C "$work/uni-journey-frontend" revert --no-edit HEAD > /dev/null
+start=$SECONDS
+git -C "$work/uni-journey-frontend" push --quiet "$work/remotes/alexpetrus89/uni-journey-frontend" HEAD:refs/heads/production
+eventually 240 serves uj-frontend:next || fail "the way back did not arrive"
+echo "went back in $((SECONDS - start)) seconds"
+touch "$work/stop"; wait "$visitor"
+[ "$(grep -vc '^200$' "$work/answers")" = 0 ] || fail "somebody noticed: $(sort "$work/answers" | uniq -c | tr '\n' ' ')"
+echo "OK: $(wc -l < "$work/answers") pages in the meantime, none failed"
+
+echo "== production off, and on"
+gitops() { pwsh -NoProfile -File "$work/gitops.ps1" "$@" -Context "$context" > /dev/null; }
+cp deploy/gitops/gitops.ps1 "$work/"
+gitops stop production || fail "gitops.ps1 stop"
+off() { [ -z "$(k -n production get pods -l 'app.kubernetes.io/name in (backend, postgres, kafka)' -o name)" ]; }
+eventually 120 off || fail "production should be off"
+# Flux applies its own objects again, as every ten minutes: production must stay off
+k -n flux-system annotate kustomization.kustomize.toolkit.fluxcd.io cluster --overwrite "reconcile.fluxcd.io/requestedAt=$(date +%s)" > /dev/null
+sleep 15
+off || fail "Flux turned production on again"
+page_answers && fail "the page answers with production off"
+start=$SECONDS
+gitops start production || fail "gitops.ps1 start"
+on() { released && page_answers; }
+eventually 480 on || fail "production does not come back"
+eventually 60 same_user || fail "production lost its data"
+echo "OK: back in $((SECONDS - start)) seconds, the user still signed in"
+
 echo "== the authority that browsers trust"
+host=staging.unijourney.localhost
 k -n staging get secret browser-ca -o json > "$work/browser-ca.json"
 jq -r '.data["tls.key"]' "$work/browser-ca.json" | base64 -d > "$work/browser-ca.key"
 jq -r '.data["tls.crt"]' "$work/browser-ca.json" | base64 -d > "$work/browser-ca.crt"

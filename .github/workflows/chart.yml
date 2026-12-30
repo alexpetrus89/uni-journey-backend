@@ -55,8 +55,9 @@ jobs:
           echo "frontend: $BRANCH"
           git clone --quiet --depth 1 --branch "$BRANCH" "$remote" frontend
 
-      - name: The two copies of write-branch.sh are the same
-        run: diff backend/deploy/gitops/write-branch.sh frontend/deploy/gitops/write-branch.sh
+      - name: The two copies of write-branch.sh and promote.sh are the same
+        run: |
+          for file in write-branch.sh promote.sh; do diff "backend/deploy/gitops/$file" "frontend/deploy/gitops/$file"; done
 
       - name: Images
         run: |
@@ -87,7 +88,7 @@ jobs:
           RESTART=1 backend/deploy/chart/check.sh frontend
 
       # On the same cluster, emptied by the step before: Flux brings everything from a Git server of its own
-      - name: Staging, from Git
+      - name: Staging and production, from Git
         env:
           BACKEND_IMAGE: uj-backend:check
           EDGE_IMAGE: uj-edge:check

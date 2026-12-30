@@ -1,7 +1,7 @@
 # The local Kubernetes cluster
 
 One k3s node in one Docker container, made by [k3d](https://k3d.io). It is where staging and a simulated
-production will run. Compose (`start.ps1`) stays the everyday development environment: **one of the two at
+production run. Compose (`start.ps1`) stays the everyday development environment: **one of the two at
 a time**, because they use the same ports and more memory together than a laptop has.
 
 ```powershell
@@ -207,9 +207,73 @@ merges and GitHub's own second factor.
 
 A new image from outside: its line in `deploy/gitops/signatures/signatures.yaml`; `deploy/gitops/check.sh` fails without it.
 
+## Production
+
+`https://production.unijourney.localhost`: the version that somebody decided to release, simulated on the same PC. It has its own
+namespace, disks, secrets, certificates and network rules, and nothing in staging can reach it.
+
+### From staging to production
+
+**Built once, promoted.** Production does not get a new image made from the same code, but the same image, by digest, that ran in
+staging: a second build could pick up another version of a library, and nobody would have tried it. The chart comes from the same commit too.
+
+1. On GitHub, *Actions > Promote to production > Run workflow*, in the repository to release (backend first, if both). It checks the
+   signatures of the images in staging and prepares the branch `promotion`.
+2. The summary of that run has a link: it opens the pull request into the branch `production`. Its *Files changed* are exactly what
+   will change in the cluster: digests and charts.
+3. The merge is the decision, and the history of `production` is the register of the releases. Flux sees it within a minute.
+
+**Going back** is the button *Revert* on the merged pull request, and the merge of the one it opens. Nothing to build: the
+previous image is still on the node. The database keeps the new schema, which the previous version accepts
+([Releasing while people work](release.md)). The next promotion starts from staging as if nothing had happened.
+
+| Measured by `deploy/gitops/check.sh` (2026-12-30, 4-CPU machine, frontend) | Seconds |
+|---|---|
+| From the merge to the new version, alone at work | 52 |
+| From the merge of the way back to the previous one | 57 |
+| Pages lost in the meantime | 0 of 839 |
+
+The backend takes about a minute more, the time it needs to start.
+
+### The first time
+
+After the first promotion **of both repositories**:
+
+```powershell
+.\deploy\platform\vault.ps1 environment production    # its own secrets; asks for the root token
+.\deploy\gitops\gitops.ps1 trust production
+```
+
+It costs as much memory as staging. To turn it off and on, data included:
+
+```powershell
+.\deploy\gitops\gitops.ps1 stop production
+.\deploy\gitops\gitops.ps1 start production
+```
+
+On GitHub, a ruleset for the branch `production` (*Settings > Rules > Rulesets*: require a pull request, block force pushes and deletions)
+makes the pull request the only way, for the owner too.
+
+### What is real and what is not
+
+| As in a real one | Simulated |
+|---|---|
+| Profile `prod`: no API documentation, no details in the errors | The demonstration data. The application has no page to create the first administrator and the degree courses: an empty one would let nobody in |
+| Its own passwords, keys and authority | E-mails go to its Mailpit |
+| The way a version arrives and goes back | Same PC, same Vault and same Flux as staging. A real one has a cluster of its own, or a mistake in what they share stops both |
+| | No backup of its data yet |
+
+| Choice | Why | Not chosen |
+|---|---|---|
+| Promoting the digest | What was tried is what runs | A build for each environment |
+| A branch and a pull request | Who, when and what stay in Git, and it can be done from a phone | A button in a tool: one more program with the keys of production |
+| The pull request opened by a person | The workflow needs no right to open or approve pull requests | GitHub's switch that lets every workflow approve them |
+| The commit written whole, on top of production | It never conflicts, not even after a way back | Merging `staging`: after a *Revert*, Git takes those changes as already merged and leaves them out |
+| Two environments in one cluster | One PC | Two clusters: right for a real production |
+
 ### The certificate of the page
 
-A public authority certifies only public names, so the environment has one of its own for the browser, apart from the
+A public authority certifies only public names, so each environment has one of its own for the browser, apart from the
 one its services use. Trusting an authority means believing everything it signs, the bank's name included. So this
 one carries a **name constraint** (RFC 5280, 4.2.1.10): it is good for `staging.unijourney.localhost` and nothing else, and
 browsers refuse the rest even if its key is stolen. `trust` adds it for the current Windows user, who needs no
@@ -309,6 +373,7 @@ Windows gets half of the PC's memory unless `%USERPROFILE%\.wslconfig` says othe
 | Pods at `ImagePullBackOff` in staging | The image cannot be downloaded: `kubectl -n staging describe pod <pod>` says why. If access is denied, the package is private: on GitHub, *Package settings > Change visibility* |
 | "admission webhook "policy.sigstore.dev" denied the request" | It says why. "no matching policies": the image is not listed ("Only signed images"). "failed policy: ours-...": not signed by its workflow, or no internet to check it, and then it tries again by itself |
 | "failed calling webhook "policy.sigstore.dev"" | The guard does not answer: `kubectl -n signatures get pods`. It starts only with the internet |
+| `production` is "not ready" in `gitops.ps1 status` | Before the first promotion it is normal: its branch does not exist. Afterwards, `kubectl -n production describe helmrelease backend` |
 | A merge does not arrive | `gitops.ps1 status`. If the commit there is old, look at the workflow `Staging` on GitHub; if it is the right one, `kubectl -n staging describe helmrelease backend` |
 | Google or GitHub refuse to sign in from staging | Their consoles must know the address `https://staging.unijourney.localhost/login/oauth2/code/google` (or `github`). Google accepts public names and `localhost` only |
 | Pods at `Init:0/1` | Vault is sealed: `vault.ps1 status`, then `unseal`. Otherwise `kubectl logs <pod> -c secrets` |
