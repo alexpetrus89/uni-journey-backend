@@ -1,0 +1,247 @@
+// Grafana Alloy, one per environment: gathers what the environment says about itself (metrics, logs, traces) and hands it
+// to the namespace "observability". Nobody comes in from there: only this pod goes out, to one address, with a
+// certificate of its own. The label "environment" on everything keeps staging and production apart.
+
+discovery.kubernetes "pods" {
+  role = "pod"
+  namespaces { own_namespace = true }
+}
+
+// ---------------------------------------------------------------------------- metrics
+
+// each pod of the backend, not its Service: during an update there are two, with their own counters
+discovery.relabel "backend" {
+  targets = discovery.kubernetes.pods.targets
+  rule {
+    source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name", "__meta_kubernetes_pod_container_port_name"]
+    regex         = "backend;management"
+    action        = "keep"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_pod_name"]
+    target_label  = "instance"
+  }
+}
+
+prometheus.scrape "backend" {
+  job_name        = "spring-boot-actuator"
+  targets         = discovery.relabel.backend.output
+  metrics_path    = "/actuator/prometheus"
+  scheme          = "https"
+  scrape_interval = "15s"
+  tls_config {
+    ca_file     = "/tls/internal/ca.crt"
+    server_name = "backend"
+  }
+  forward_to = [prometheus.remote_write.observability.receiver]
+}
+
+prometheus.scrape "rabbitmq" {
+  job_name        = "rabbitmq"
+  targets         = [{"__address__" = "rabbitmq:15691"}]
+  scheme          = "https"
+  scrape_interval = "15s"
+  tls_config { ca_file = "/tls/internal/ca.crt" }
+  forward_to = [prometheus.remote_write.observability.receiver]
+}
+
+// Of itself only what the alerts on lost log lines read
+prometheus.scrape "self" {
+  job_name        = "alloy"
+  targets         = [{"__address__" = "127.0.0.1:12345", "instance" = "collector"}]
+  scrape_interval = "15s"
+  forward_to      = [prometheus.relabel.self.receiver]
+}
+
+prometheus.relabel "self" {
+  rule {
+    source_labels = ["__name__"]
+    regex         = "up|loki_write_(sent|dropped)_entries_total"
+    action        = "keep"
+  }
+  forward_to = [prometheus.remote_write.observability.receiver]
+}
+
+// Knocks at every door as a client would (docker/observability/blackbox.yml): is it open, is its certificate good and
+// for how long, does a page arrive through nginx. Not PostgreSQL: it begins TLS inside its own protocol
+prometheus.exporter.blackbox "doors" {
+  config = `
+modules:
+  tls:
+    prober: tcp
+    timeout: 5s
+    tcp: { tls: true, tls_config: { ca_file: /tls/internal/ca.crt, min_version: TLS13 } }
+  tls_edge:
+    prober: tcp
+    timeout: 5s
+    tcp: { tls: true, tls_config: { ca_file: /tls/internal/ca.crt } }
+  http_edge:
+    prober: http
+    timeout: 5s
+    http:
+      valid_status_codes: [200]
+      follow_redirects: false
+      fail_if_not_ssl: true
+      tls_config: { ca_file: /tls/internal/ca.crt }
+`
+  targets = [
+    {"name" = "backend",    "address" = "backend:8081",   "module" = "tls"},
+    {"name" = "redis",      "address" = "redis:6379",     "module" = "tls"},
+    {"name" = "kafka",      "address" = "kafka:9092",     "module" = "tls"},
+    {"name" = "rabbitmq",   "address" = "rabbitmq:61614", "module" = "tls"},
+    {"name" = "edge",       "address" = "edge:443",       "module" = "tls_edge"},
+    {"name" = "page",       "address" = "https://edge/api/v1/degree-course/catalog", "module" = "http_edge"},
+  ]
+}
+
+discovery.relabel "doors" {
+  targets = prometheus.exporter.blackbox.doors.targets
+  rule {
+    source_labels = ["__param_target"]
+    target_label  = "instance"
+  }
+  rule {
+    target_label = "job"
+    replacement  = "tls-certificates"
+  }
+  // the page is another question: does a user get an answer
+  rule {
+    source_labels = ["__param_module"]
+    regex         = "http_edge"
+    target_label  = "job"
+    replacement   = "edge-availability"
+  }
+  rule {
+    source_labels = ["__param_module"]
+    regex         = "http_edge"
+    target_label  = "instance"
+    replacement   = "edge"
+  }
+}
+
+prometheus.scrape "doors" {
+  targets         = discovery.relabel.doors.output
+  scrape_interval = "15s"
+  forward_to      = [prometheus.remote_write.observability.receiver]
+}
+
+prometheus.remote_write "observability" {
+  external_labels = {environment = sys.env("ENVIRONMENT")}
+  endpoint {
+    url = sys.env("INTAKE") + "/api/v1/write"
+    tls_config {
+      ca_file   = "/tls/collector/ca.crt"
+      cert_file = "/tls/collector/tls.crt"
+      key_file  = "/tls/collector/tls.key"
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------- logs
+
+// The labels are those of the Compose stack, so queries, alerts and dashboards are the same
+discovery.relabel "logs" {
+  targets = discovery.kubernetes.pods.targets
+  rule {
+    source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name"]
+    target_label  = "service"
+  }
+  rule {
+    source_labels = ["service"]
+    regex         = "backend"
+    target_label  = "service"
+    replacement   = "unijourney-backend"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name"]
+    target_label  = "container"
+    replacement   = "unijourney-$1"
+  }
+  rule {
+    source_labels = ["container"]
+    regex         = "unijourney-edge"
+    target_label  = "container"
+    replacement   = "unijourney-nginx"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_pod_name"]
+    target_label  = "pod"
+  }
+}
+
+// through Kubernetes' API, with a right on this namespace only: no folder of the node is mounted
+loki.source.kubernetes "pods" {
+  targets    = discovery.relabel.logs.output
+  forward_to = [loki.process.pods.receiver]
+}
+
+// As docker/observability/alloy-config.alloy, where the reasons are
+loki.process "pods" {
+  stage.match {
+    selector = `{service="unijourney-backend"}`
+    stage.multiline {
+      firstline     = `^\d{4}-\d{2}-\d{2}`
+      max_wait_time = "3s"
+    }
+    stage.regex {
+      expression = `^(?P<timestamp>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}(?:Z|[+-]\d{2}:\d{2})?) \[(?P<thread>[^\]]+)\] \[(?P<trace_id>[0-9a-f]*)\] (?P<level>\w+)\s+(?P<logger>\S+) - (?P<message>.*)`
+    }
+    stage.timestamp {
+      source = "timestamp"
+      format = "2006-01-02 15:04:05.000Z07:00"
+    }
+    stage.labels { values = {level = ""} }
+  }
+  // Kubernetes asks the frontend every few seconds whether it is well. Only there: at the edge anybody could call himself
+  // "kube-probe" and leave no trace
+  stage.match {
+    selector = `{service="frontend"} |= "kube-probe/"`
+    action   = "drop"
+  }
+  stage.label_drop { values = ["instance", "job"] }
+  forward_to = [loki.write.observability.receiver]
+}
+
+loki.write "observability" {
+  external_labels = {environment = sys.env("ENVIRONMENT")}
+  endpoint {
+    url = sys.env("INTAKE") + "/loki/api/v1/push"
+    tls_config {
+      ca_file   = "/tls/collector/ca.crt"
+      cert_file = "/tls/collector/tls.crt"
+      key_file  = "/tls/collector/tls.key"
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------- traces
+
+otelcol.receiver.otlp "backend" {
+  http { endpoint = "0.0.0.0:4318" }
+  output { traces = [otelcol.processor.attributes.environment.input] }
+}
+
+otelcol.processor.attributes "environment" {
+  action {
+    key    = "environment"
+    value  = sys.env("ENVIRONMENT")
+    action = "upsert"
+  }
+  output { traces = [otelcol.processor.batch.traces.input] }
+}
+
+otelcol.processor.batch "traces" {
+  output { traces = [otelcol.exporter.otlphttp.observability.input] }
+}
+
+otelcol.exporter.otlphttp "observability" {
+  client {
+    endpoint = sys.env("INTAKE")
+    tls {
+      ca_file         = "/tls/collector/ca.crt"
+      cert_file       = "/tls/collector/tls.crt"
+      key_file        = "/tls/collector/tls.key"
+      reload_interval = "1h"
+    }
+  }
+}

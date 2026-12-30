@@ -1,0 +1,50 @@
+# Reloader: when a certificate's Secret changes, restarts the workloads that ask for it with an annotation
+# ("data.reload"). One per environment, so that it can read the Secrets of its own namespace only: those are
+# certificates, the passwords are in Vault.
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: reloader }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: { name: reloader }
+rules:
+  - { apiGroups: [""], resources: [secrets], verbs: [get, list, watch] }
+  - { apiGroups: [apps], resources: [deployments, statefulsets], verbs: [get, list, update, patch] }
+  # none here, but it insists on looking
+  - { apiGroups: [apps], resources: [daemonsets], verbs: [get, list] }
+  - { apiGroups: [""], resources: [events], verbs: [create, patch] }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: reloader }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: reloader }
+subjects: [{ kind: ServiceAccount, name: reloader, namespace: {{ .Release.Namespace }} }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: reloader, labels: { app.kubernetes.io/name: reloader } }
+spec:
+  replicas: 1
+  revisionHistoryLimit: 1
+  selector: { matchLabels: { app.kubernetes.io/name: reloader } }
+  template:
+    metadata: { labels: { app.kubernetes.io/name: reloader } }
+    spec:
+      serviceAccountName: reloader
+      enableServiceLinks: false
+      securityContext: {{- include "data.podSecurity" (dict "user" 65534 "group" 65534) | nindent 8 }}
+      containers:
+        - name: reloader
+          image: {{ .Values.reloader.image }}
+          args:
+            - --resources-to-ignore=configmaps
+            - --ignored-workload-types=jobs,cronjobs
+            - --reload-strategy=annotations
+          env:
+            - { name: KUBERNETES_NAMESPACE, value: {{ .Release.Namespace }} }
+          securityContext: {{- include "data.containerSecurity" . | nindent 12 }}
+          ports: [{ name: http, containerPort: 9090 }]
+          readinessProbe: { httpGet: { path: /live, port: http }, periodSeconds: 5 }
+          livenessProbe: { httpGet: { path: /live, port: http }, periodSeconds: 30 }
+          resources: {{- toYaml .Values.reloader.resources | nindent 12 }}

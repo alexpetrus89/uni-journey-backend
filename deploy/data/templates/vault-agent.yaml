@@ -1,0 +1,45 @@
+{{- $files := dict
+  "postgres" (list
+    (dict "to" "username" "contents" "{{ with secret (printf \"%s/data/uni-journey/postgres-admin\" (env \"VAULT_KV\")) }}{{ .Data.data.username }}{{ end }}")
+    (dict "to" "password" "contents" "{{ with secret (printf \"%s/data/uni-journey/postgres-admin\" (env \"VAULT_KV\")) }}{{ .Data.data.password }}{{ end }}")
+    (dict "to" "vault_admin_password" "contents" "{{ with secret (printf \"%s/data/uni-journey/postgres-admin\" (env \"VAULT_KV\")) }}{{ .Data.data.vault_admin_password }}{{ end }}"))
+  "redis" (list (dict "to" "users.acl" "source" "users.acl.ctmpl"))
+  "rabbitmq" (list (dict "to" "10-unijourney.conf" "source" "rabbitmq.conf.ctmpl")) }}
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: vault-agent }
+data:
+  users.acl.ctmpl: |
+{{ .Files.Get "files/redis/users.acl.ctmpl" | indent 4 }}
+  rabbitmq.conf.ctmpl: |
+{{ .Files.Get "files/rabbitmq/rabbitmq.conf.ctmpl" | indent 4 }}
+{{- range $name, $templates := $files }}
+  {{ $name }}.hcl: |
+    vault {
+      address = {{ $.Values.vault.address | quote }}
+      ca_cert = "/vault/ca/ca.crt"
+    }
+    auto_auth {
+      method "kubernetes" {
+        max_backoff = "15s"
+        config = {
+          role       = "{{ $.Release.Namespace }}-{{ $name }}"
+          token_path = "/vault/token/token"
+        }
+      }
+    }
+    exit_after_auth = true
+    template_config { exit_on_retry_failure = true }
+    {{- range $templates }}
+    template {
+      {{- if .source }}
+      source               = "/vault/config/{{ .source }}"
+      {{- else }}
+      contents             = {{ .contents | quote }}
+      {{- end }}
+      destination          = "/secrets/{{ .to }}"
+      perms                = "0440"
+      error_on_missing_key = true
+    }
+    {{- end }}
+{{- end }}

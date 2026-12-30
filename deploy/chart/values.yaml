@@ -1,0 +1,84 @@
+# One release per namespace, one namespace per environment: the objects are simply called "backend" and
+# "edge", the names their certificates carry.
+
+# the name the browser uses
+host: ""
+
+# The cluster's pods, as nginx and as Tomcat write them: whom to believe about the client's address.
+# k3s's default range.
+podCidr: 10.42.0.0/16
+podCidrRegex: 10\.42\.\d{1,3}\.\d{1,3}
+
+vault:
+  address: https://vault.platform:8200
+  # only to wait for it. The version of deploy/platform
+  image: hashicorp/vault:2.2.3@sha256:df86384e9c87a4b5fdabfd7440a2f00ca5689cbc78742278d53900dec781bf0f
+
+certificates:
+  # renewed by cert-manager when a third of the time is left
+  duration: 2160h
+
+backend:
+  image: ""           # by digest: repository@sha256:...
+  imagePullPolicy: IfNotPresent
+  replicas: 1
+  # "kubernetes": application-kubernetes.properties, and logs to the console only (logback-spring.xml)
+  profiles: tls,kubernetes
+  # As environment variables (application.properties). The names are those of deploy/data, in the same namespace.
+  # Passwords never here: they are in Vault
+  env:
+    DB_URL: jdbc:postgresql://postgres:5432/uni_journey
+    SPRING_DATA_REDIS_HOST: redis
+    KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    RABBITMQ_HOST: rabbitmq
+  # the pods it may call, and on which port (templates/network.yaml). Vault: deploy/data. mailpit and
+  # collector are not in every environment
+  calls: { postgres: 5432, redis: 6379, kafka: 9092, rabbitmq: 61614, mailpit: 1025, collector: 4318, egress: 3128 }
+  # names of the Secrets cert-manager writes (templates/certificates.yaml). Server certificate for "backend"
+  tlsSecret: backend-tls
+  # client certificate towards Kafka
+  kafkaTlsSecret: backend-kafka-tls
+  # Memory: requested = limit, so the pod is never the one to give way when the node is short. The JVM
+  # takes 65% of it as heap (Dockerfile). No CPU limit: it would slow the start down and buy nothing.
+  resources:
+    requests: { cpu: 250m, memory: 1536Mi }
+    limits: { memory: 1536Mi }
+
+edge:
+  image: ""
+  imagePullPolicy: IfNotPresent
+  replicas: 1
+  # name:port of the frontend's Service (chart in the frontend's repository)
+  frontend: frontend:8080
+  # Strict-Transport-Security (docker/nginx/templates/hsts.conf.template)
+  hsts: max-age=300
+  # server certificate for "edge", the name Traefik checks
+  tlsSecret: edge-tls
+  resources:
+    requests: { cpu: 20m, memory: 64Mi }
+    limits: { memory: 128Mi }
+
+# The way out to the internet (templates/egress.yaml): every name the backend may call. The list and the reasons are
+# in docs/security/decisions.md (13.1)
+egress:
+  allowed:
+    # sign-in with Google
+    - oauth2.googleapis.com:443
+    - openidconnect.googleapis.com:443
+    - www.googleapis.com:443
+    # sign-in with GitHub
+    - api.github.com:443
+    - github.com:443
+  resources:
+    requests: { cpu: 5m, memory: 32Mi }
+    limits: { memory: 32Mi }
+
+gateway:
+  className: traefik
+  # Who signs the certificate the browser sees: an Issuer of the namespace. "browser" where deploy/data has a
+  # browserAuthority; "internal" is known to nobody outside
+  issuer: internal
+  tlsSecret: gateway-tls
+  # Traefik's own ports, not the public ones: 80 and 443 lead there
+  httpPort: 8000
+  httpsPort: 8443

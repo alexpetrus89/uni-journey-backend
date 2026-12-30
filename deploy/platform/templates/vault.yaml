@@ -1,0 +1,114 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: vault }
+---
+# Vault asks Kubernetes whether the token a pod shows is genuine (TokenReview): the only thing it may do there
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: { name: {{ .Release.Namespace }}-vault-token-review }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: "system:auth-delegator" }
+subjects: [{ kind: ServiceAccount, name: vault, namespace: {{ .Release.Namespace }} }]
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: vault }
+data:
+  vault.hcl: |
+    ui            = true
+    disable_mlock = true
+    api_addr      = "https://vault.{{ .Release.Namespace }}:8200"
+    cluster_addr  = "https://127.0.0.1:8201"
+
+    listener "tcp" {
+      address         = "0.0.0.0:8200"
+      cluster_address = "127.0.0.1:8201"
+      tls_cert_file   = "/vault/tls/tls.crt"
+      tls_key_file    = "/vault/tls/tls.key"
+      tls_min_version = "tls13"
+    }
+
+    storage "raft" {
+      path    = "/vault/file"
+      node_id = "vault-0"
+    }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: vault, labels: { app.kubernetes.io/name: vault } }
+spec:
+  selector: { app.kubernetes.io/name: vault }
+  ports: [{ name: https, port: 8200, targetPort: https }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: vault, labels: { app.kubernetes.io/name: vault } }
+spec:
+  serviceName: vault
+  replicas: 1
+  # A restarted Vault is sealed and waits for a person: a new version is a decision, not a side effect.
+  # After an upgrade: kubectl -n {{ .Release.Namespace }} delete pod vault-0, then vault.ps1 unseal
+  updateStrategy: { type: OnDelete }
+  selector: { matchLabels: { app.kubernetes.io/name: vault } }
+  template:
+    metadata: { labels: { app.kubernetes.io/name: vault } }
+    spec:
+      serviceAccountName: vault
+      enableServiceLinks: false
+      # the "reload" container below sends a signal to Vault's process
+      shareProcessNamespace: true
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 100
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: vault
+          image: {{ .Values.vault.image }}
+          command: [vault, server, -config=/vault/config/vault.hcl]
+          env:
+            # for the vault command inside the pod (vault.ps1)
+            - { name: VAULT_ADDR, value: "https://localhost:8200" }
+            - { name: VAULT_CACERT, value: /vault/tls/ca.crt }
+          ports: [{ name: https, containerPort: 8200 }]
+          securityContext: &locked
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          # Sealed = not ready: no traffic, and "kubectl get pods" shows it. No liveness probe: a restart
+          # would only seal it again.
+          readinessProbe: { exec: { command: [vault, status] }, periodSeconds: 5, timeoutSeconds: 5 }
+          resources: {{- toYaml .Values.vault.resources | nindent 12 }}
+          volumeMounts:
+            - { name: data, mountPath: /vault/file }
+            - { name: config, mountPath: /vault/config }
+            - { name: tls, mountPath: /vault/tls }
+            - { name: home, mountPath: /home/vault }
+        # A renewed certificate must not restart Vault, which would come back sealed: on SIGHUP it reads
+        # the files again. Every other service is simply restarted (Reloader, deploy/data).
+        - name: reload
+          image: {{ .Values.vault.image }}
+          command:
+            - sh
+            - -c
+            - |
+              trap 'exit 0' TERM
+              fingerprint() { cksum < /vault/tls/tls.crt; }
+              known=$(fingerprint)
+              while :; do
+                sleep 10 & wait $!
+                [ "$(fingerprint)" = "$known" ] && continue
+                known=$(fingerprint)
+                pkill -HUP -f '^vault server' && echo "certificate renewed: Vault has been told"
+              done
+          securityContext: *locked
+          resources: { requests: { cpu: 1m, memory: 8Mi }, limits: { memory: 16Mi } }
+          volumeMounts: [{ name: tls, mountPath: /vault/tls }]
+      volumes:
+        - { name: config, configMap: { name: vault } }
+        - { name: tls, secret: { secretName: vault-tls, defaultMode: 0440 } }
+        - { name: home, emptyDir: { sizeLimit: 16Mi } }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: {{ .Values.vault.storage }} } } }

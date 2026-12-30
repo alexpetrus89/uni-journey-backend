@@ -1,0 +1,100 @@
+{{- $labels := dict "name" "egress" "root" . }}
+# The way out to the internet. A NetworkPolicy knows addresses, not names, and those of Google change every hour: so the
+# backend may not go out at all, and asks this proxy, which knows the names. It asks for a tunnel to a name (CONNECT, RFC
+# 9110, 9.3.6): if it is in the list the proxy opens it and carries bytes it cannot read, because TLS is between the
+# backend and Google. A broken-into backend can neither send data elsewhere nor fetch tools.
+#
+# The same image as "edge", ours and scanned, with another configuration.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: egress
+  labels: {{- include "uj.labels" $labels | nindent 4 }}
+data:
+  nginx.conf: |
+    worker_processes 1;
+    pid /tmp/nginx.pid;
+    error_log /dev/stderr warn;
+    worker_shutdown_timeout 15s;
+    events { worker_connections 256; }
+    http {
+        access_log /dev/stdout;
+        server_tokens off;
+        client_body_temp_path /tmp/body;
+        proxy_temp_path /tmp/proxy;
+        fastcgi_temp_path /tmp/fastcgi;
+        uwsgi_temp_path /tmp/uwsgi;
+        scgi_temp_path /tmp/scgi;
+        resolver kube-dns.kube-system.svc.cluster.local ipv6=off;
+
+        # the method, too: a plain request would make nginx itself the client
+        map "$request_method $host:$request_port" $destination {
+            default "";
+            {{- range .Values.egress.allowed }}
+            "CONNECT {{ . }}" {{ . }};
+            {{- end }}
+        }
+        server {
+            listen 3128;
+            if ($destination = "") { return 403; }
+            tunnel_pass $destination;
+            tunnel_connect_timeout 5s;
+            # idle, not in all: a sign-in takes a second
+            tunnel_read_timeout 60s;
+        }
+        server {
+            listen 8080;
+            access_log off;
+            return 200 "ok\n";
+        }
+    }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: egress
+  labels: {{- include "uj.labels" $labels | nindent 4 }}
+spec:
+  selector: { app.kubernetes.io/name: egress }
+  ports: [{ name: proxy, port: 3128, targetPort: proxy }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: egress
+  labels: {{- include "uj.labels" $labels | nindent 4 }}
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy: { rollingUpdate: { maxUnavailable: 0, maxSurge: 1 } }
+  selector:
+    matchLabels: { app.kubernetes.io/name: egress }
+  template:
+    metadata:
+      labels: {{- include "uj.labels" $labels | nindent 8 }}
+      annotations:
+        # nginx reads its file once: another list = another pod
+        checksum/allowed: {{ toJson .Values.egress | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: {{- include "uj.podSecurity" (dict "user" 101 "group" 101) | nindent 8 }}
+      containers:
+        - name: nginx
+          image: {{ required "edge.image is missing: repository@sha256:..." .Values.edge.image | quote }}
+          imagePullPolicy: {{ .Values.edge.imagePullPolicy }}
+          command: [nginx, -c, /etc/egress/nginx.conf, -g, "daemon off;"]
+          securityContext: {{- include "uj.containerSecurity" . | nindent 12 }}
+          ports:
+            - { name: proxy, containerPort: 3128 }
+            - { name: health, containerPort: 8080 }
+          lifecycle: { preStop: { sleep: { seconds: 5 } } }
+          resources: {{- toYaml .Values.egress.resources | nindent 12 }}
+          readinessProbe: { httpGet: { path: /, port: health }, periodSeconds: 5 }
+          livenessProbe: { httpGet: { path: /, port: health }, periodSeconds: 10, failureThreshold: 6 }
+          volumeMounts:
+            - { name: config, mountPath: /etc/egress, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: config, configMap: { name: egress } }
+        - { name: tmp, emptyDir: { medium: Memory, sizeLimit: 8Mi } }

@@ -1,0 +1,93 @@
+# The only door of the observability towards the environments. Who knocks must show a certificate of our authority (mutual
+# TLS), and may only add: three addresses, all for writing. A broken-into environment cannot read the others' logs here.
+#
+# Loki, Prometheus and Tempo have no sign-in of their own and speak plain HTTP: they are reachable from this namespace only.
+# The same image as deploy/chart's "edge", with another configuration.
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: intake }
+data:
+  nginx.conf: |
+    worker_processes 1;
+    pid /tmp/nginx.pid;
+    error_log /dev/stderr warn;
+    worker_shutdown_timeout 10s;
+    events { worker_connections 256; }
+    http {
+        # who sent what; a line for each delivery would drown the rest
+        log_format sender '$ssl_client_s_dn "$request" $status';
+        map $status $refused { ~^[23] 0; default 1; }
+        access_log /dev/stdout sender if=$refused;
+        server_tokens off;
+        client_body_temp_path /tmp/body;
+        proxy_temp_path /tmp/proxy;
+        fastcgi_temp_path /tmp/fastcgi;
+        uwsgi_temp_path /tmp/uwsgi;
+        scgi_temp_path /tmp/scgi;
+        client_max_body_size 16m;
+        # a delivery stays in memory
+        client_body_buffer_size 1m;
+
+        # a name in a variable: nginx reads the file at each connection, so a renewed certificate needs no restart
+        map "" $certificate { default tls; }
+        server {
+            listen 8443 ssl;
+            ssl_protocols TLSv1.3;
+            ssl_certificate /tls/$certificate.crt;
+            ssl_certificate_key /tls/$certificate.key;
+            ssl_client_certificate /tls/ca.crt;
+            ssl_verify_client on;
+
+            location = /api/v1/write { proxy_pass http://prometheus:9090; }
+            location = /loki/api/v1/push { proxy_pass http://loki:3100; }
+            location = /v1/traces { proxy_pass http://tempo:4318; }
+            location / { return 403; }
+        }
+        server {
+            listen 8080;
+            access_log off;
+            return 200 "ok\n";
+        }
+    }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: intake, labels: { app.kubernetes.io/name: intake } }
+spec:
+  selector: { app.kubernetes.io/name: intake }
+  ports: [{ name: https, port: 8443, targetPort: https }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: intake, labels: { app.kubernetes.io/name: intake } }
+spec:
+  replicas: 1
+  revisionHistoryLimit: 1
+  selector: { matchLabels: { app.kubernetes.io/name: intake } }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: intake }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: {{- include "obs.podSecurity" (dict "user" 101 "group" 101) | nindent 8 }}
+      containers:
+        - name: nginx
+          image: {{ required "edge.image is missing: repository@sha256:..." .Values.edge.image | quote }}
+          imagePullPolicy: {{ .Values.edge.imagePullPolicy }}
+          command: [nginx, -c, /etc/intake/nginx.conf, -g, "daemon off;"]
+          securityContext: {{- include "obs.containerSecurity" . | nindent 12 }}
+          ports:
+            - { name: https, containerPort: 8443 }
+            - { name: health, containerPort: 8080 }
+          readinessProbe: { httpGet: { path: /, port: health }, periodSeconds: 5 }
+          livenessProbe: { httpGet: { path: /, port: health }, periodSeconds: 30 }
+          resources: {{- toYaml .Values.intake.resources | nindent 12 }}
+          volumeMounts:
+            - { name: config, mountPath: /etc/intake, readOnly: true }
+            - { name: tls, mountPath: /tls, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: config, configMap: { name: intake } }
+        - { name: tls, secret: { secretName: intake-tls } }
+        - { name: tmp, emptyDir: { sizeLimit: 128Mi } }
