@@ -86,7 +86,7 @@ spec:
         - name: config
           configMap: { name: edge }
         - name: work
-          emptyDir: { medium: Memory, sizeLimit: 32Mi }
+          emptyDir: { medium: Memory, sizeLimit: 64Mi }  # four uploads of 6 MB at a time (nginx.conf)
         - name: tls
           secret:
             secretName: {{ .Values.edge.tlsSecret }}
