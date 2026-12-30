@@ -31,8 +31,9 @@ backend:
     SPRING_DATA_REDIS_HOST: redis
     KAFKA_BOOTSTRAP_SERVERS: kafka:9092
     RABBITMQ_HOST: rabbitmq
-  # the pods it may call, and on which port (templates/network.yaml). Vault: deploy/data. mailpit is not in every environment
-  calls: { postgres: 5432, redis: 6379, kafka: 9092, rabbitmq: 61614, mailpit: 1025, egress: 3128 }
+  # the pods it may call, and on which port (templates/network.yaml). Vault: deploy/data. mailpit and
+  # collector are not in every environment
+  calls: { postgres: 5432, redis: 6379, kafka: 9092, rabbitmq: 61614, mailpit: 1025, collector: 4318, egress: 3128 }
   # names of the Secrets cert-manager writes (templates/certificates.yaml). Server certificate for "backend"
   tlsSecret: backend-tls
   # client certificate towards Kafka

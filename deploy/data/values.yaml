@@ -56,3 +56,13 @@ mailpit:
   resources:
     requests: { cpu: 5m, memory: 64Mi }
     limits: { memory: 64Mi }
+
+# hands metrics, logs and traces of the environment to deploy/observability, which must be in the cluster: its authority
+# signs the certificate without which this pod does not start
+collector:
+  enabled: false
+  image: grafana/alloy:v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
+  intake: https://intake.observability:8443
+  resources:
+    requests: { cpu: 50m, memory: 256Mi }
+    limits: { memory: 256Mi }

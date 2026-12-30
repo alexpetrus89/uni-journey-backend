@@ -1,0 +1,101 @@
+# Who may talk to whom, as in deploy/data/templates/network.yaml: refused unless listed. Towards the environments there is no
+# line at all: what is broken into here cannot reach them.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: nothing-by-default }
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: names }
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+          podSelector: { matchLabels: { k8s-app: kube-dns } }
+      ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]
+---
+# the collector of any environment, with its certificate
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: collectors }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: intake } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: {}
+          podSelector: { matchLabels: { app.kubernetes.io/name: collector } }
+      ports: [{ port: 8443 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: browsers }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: grafana } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: traefik } }
+      ports: [{ port: 3000 }]
+---
+# Grafana's password
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: to-vault }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: grafana } }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: {{ regexReplaceAll "^https://vault\\.([^.:/]+).*$" .Values.vault.address "${1}" }} } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: vault } }
+      ports: [{ port: 8200 }]
+---
+# Kubernetes' API, to know the nodes, and their kubelet. Neither is a pod: only the ports can be named
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: to-the-nodes }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: prometheus } }
+  policyTypes: [Egress]
+  egress:
+    - ports: [{ port: 6443 }, { port: 10250 }]
+{{- range $door := list
+    (dict "from" "intake" "to" "prometheus" "port" 9090)
+    (dict "from" "intake" "to" "loki" "port" 3100)
+    (dict "from" "intake" "to" "tempo" "port" 4318)
+    (dict "from" "tempo" "to" "prometheus" "port" 9090)
+    (dict "from" "prometheus" "to" "loki" "port" 3100)
+    (dict "from" "prometheus" "to" "tempo" "port" 3200)
+    (dict "from" "prometheus" "to" "grafana" "port" 3000)
+    (dict "from" "grafana" "to" "prometheus" "port" 9090)
+    (dict "from" "grafana" "to" "loki" "port" 3100)
+    (dict "from" "grafana" "to" "tempo" "port" 3200)
+    (dict "from" "grafana" "to" "mailpit" "port" 1025) }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: {{ $door.from }}-to-{{ $door.to }} }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: {{ $door.from }} } }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ podSelector: { matchLabels: { app.kubernetes.io/name: {{ $door.to }} } } }]
+      ports: [{ port: {{ $door.port }} }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: {{ $door.to }}-from-{{ $door.from }} }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: {{ $door.to }} } }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { app.kubernetes.io/name: {{ $door.from }} } } }]
+      ports: [{ port: {{ $door.port }} }]
+{{- end }}

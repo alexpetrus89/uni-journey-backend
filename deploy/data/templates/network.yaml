@@ -1,5 +1,7 @@
 {{- /* the namespace of Vault, from its address: https://vault.<namespace>:8200 */}}
 {{- $vault := regexFind "^[^.:/]+$" (regexReplaceAll "^https://vault\\.([^.:/]+).*$" .Values.vault.address "${1}") | required "vault.address is not https://vault.<namespace>:8200" }}
+{{- /* what the collector watches, and on which ports: pages and probes, then metrics */}}
+{{- $watched := dict "backend" (list 8081 8082) "redis" (list 6379) "kafka" (list 9092) "rabbitmq" (list 61614 15691) "edge" (list 443) }}
 # Who may talk to whom. Without rules every pod reaches every other one, and the internet: whoever broke into the page's
 # server could knock at the database. Here everything is refused, in both directions, and each line below opens one
 # door. A connection needs two: the one who calls may go out, the one who answers may let it in.
@@ -100,6 +102,42 @@ spec:
   policyTypes: [Egress]
   egress:
     - ports: [{ port: 6443 }]
+{{- if .Values.collector.enabled }}
+---
+# The collector knocks at every door and carries what it hears to the observability, which cannot enter here. Kubernetes'
+# API, where it reads the logs, is not a pod: only its port can be named
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: collector }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: collector } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { app.kubernetes.io/name: backend } } }]
+      ports: [{ port: 4318 }]
+  egress:
+    {{- range $name, $ports := $watched }}
+    - to: [{ podSelector: { matchLabels: { app.kubernetes.io/name: {{ $name }} } } }]
+      ports: [{{ range $i, $port := $ports }}{{ if $i }}, {{ end }}{ port: {{ $port }} }{{ end }}]
+    {{- end }}
+    - ports: [{ port: 6443 }]
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: {{ regexReplaceAll "^https://intake\\.([^.:/]+).*$" .Values.collector.intake "${1}" }} } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: intake } }
+      ports: [{ port: 8443 }]
+{{- range $name, $ports := $watched }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: {{ $name }}-watched }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: {{ $name }} } }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { app.kubernetes.io/name: collector } } }]
+      ports: [{{ range $i, $port := $ports }}{{ if $i }}, {{ end }}{ port: {{ $port }} }{{ end }}]
+{{- end }}
+{{- end }}
 {{- if .Values.mailpit.enabled }}
 ---
 apiVersion: networking.k8s.io/v1
