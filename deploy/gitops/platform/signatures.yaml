@@ -1,0 +1,39 @@
+# The guard at the door of an environment: a pod starts there only if every image of it passes the policies in
+# ../signatures. The API server asks this program before it accepts anything that holds an image. Only namespaces with the
+# label policy.sigstore.dev/include are asked about: Vault, Flux and the cluster's own programs come up without it.
+#
+# failurePolicy is "Fail", the chart's default: no guard, no new pods. Those already running stay.
+apiVersion: v1
+kind: Namespace
+metadata: { name: signatures }
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata: { name: policy-controller, namespace: signatures }
+spec:
+  url: oci://ghcr.io/sigstore/helm-charts/policy-controller
+  # version 0.10.8, program 0.13.1. The chart names its image by digest too
+  ref: { digest: sha256:9ff3ca6ae4a0155de4dd667f8b760e56e1bd5c8233a0321ad870a654ce022f2f }
+  interval: 24h
+  layerSelector: { mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip, operation: copy }
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata: { name: signatures, namespace: signatures }
+spec:
+  releaseName: signatures
+  interval: 10m
+  chartRef: { kind: OCIRepository, name: policy-controller }
+  values:
+    webhook:
+      # what no policy names is refused
+      configData: { no-match-policy: deny }
+      # one copy: a budget of at least one would stop every maintenance of the node
+      podDisruptionBudget: { enabled: false }
+      resources:
+        requests: { cpu: 10m, memory: 64Mi }
+        limits: { cpu: "1", memory: 256Mi }
+  install: { strategy: { name: RetryOnFailure, retryInterval: 1m } }
+  upgrade: { strategy: { name: RetryOnFailure, retryInterval: 1m } }
+  # it writes its own certificate and rules while it runs: nothing to put back
+  driftDetection: { mode: disabled }
