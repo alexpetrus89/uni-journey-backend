@@ -70,11 +70,15 @@ mine=1
 
 echo "== a Git server with the two repositories"
 gateway=$(docker network inspect k3d-unijourney --format '{{(index .IPAM.Config 0).Gateway}}')
-python3 deploy/gitops/git-server.py "$work/remotes" "$port" &
+# a certificate for this run only, trusted by git (below) and by Flux (the Secret "git-server")
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=git-server" -addext "subjectAltName=IP:127.0.0.1,IP:$gateway" \
+    -keyout "$work/git-server.key" -out "$work/git-server.crt" 2> /dev/null
+python3 deploy/gitops/git-server.py "$work/remotes" "$port" "$work/git-server.crt" "$work/git-server.key" &
 server=$!
 export GIT_CONFIG_GLOBAL="$work/gitconfig"
 git config --file "$GIT_CONFIG_GLOBAL" user.name check
 git config --file "$GIT_CONFIG_GLOBAL" user.email check@unijourney.test
+git config --file "$GIT_CONFIG_GLOBAL" "http.https://127.0.0.1:$port/.sslCAInfo" "$work/git-server.crt"
 for repository in uni-journey-backend uni-journey-frontend; do
     git init --quiet --bare "$work/remotes/alexpetrus89/$repository"
     git -C "$work/remotes/alexpetrus89/$repository" config http.receivepack true
@@ -82,7 +86,15 @@ for repository in uni-journey-backend uni-journey-frontend; do
     source=$backend; [ "$repository" = uni-journey-backend ] || source=$frontend
     cp -r "$source/deploy" "$work/$repository/"
 done
-sed -i "s|https://github.com/|http://$gateway:$port/|" "$work/uni-journey-backend/deploy/gitops/cluster/cluster.yaml"
+cluster="$work/uni-journey-backend/deploy/gitops/cluster/cluster.yaml"
+sed -i "s|^  url: https://github.com/.*|&\n  secretRef: { name: git-server }|; s|https://github.com/|https://$gateway:$port/|" "$cluster"
+cat >> "$cluster" << EOF
+---
+apiVersion: v1
+kind: Secret
+metadata: { name: git-server, namespace: flux-system }
+data: { ca.crt: $(base64 -w0 < "$work/git-server.crt") }
+EOF
 # the images of this check are built here and signed by nobody: the environments do without the guard, tried apart below
 sed -i '/policy.sigstore.dev\/include/d' "$work"/uni-journey-backend/deploy/gitops/{staging/staging,production/production,observability/observability}.yaml
 # what staging.yml does after a merge
@@ -90,7 +102,7 @@ publish() { # repository, message, images.yaml
     git -C "$work/$1" add -A
     git -C "$work/$1" commit --quiet --allow-empty -m "$2"
     echo "$3" > "$work/images.yaml"
-    (cd "$work/$1" && GH_TOKEN=none GITHUB_SERVER_URL="http://127.0.0.1:$port" GITHUB_REPOSITORY="alexpetrus89/$1" \
+    (cd "$work/$1" && GH_TOKEN=none GITHUB_SERVER_URL="https://127.0.0.1:$port" GITHUB_REPOSITORY="alexpetrus89/$1" \
         no_proxy=127.0.0.1 deploy/gitops/write-branch.sh staging "$work/images.yaml")
 }
 publish uni-journey-backend "first" "{ backend: { image: '${BACKEND_IMAGE:?}' }, edge: { image: '${EDGE_IMAGE:?}' } }" || fail "write-branch.sh"
@@ -197,7 +209,7 @@ echo "== production"
 # what a person does: the workflow "Promote to production", then the pull request it prepared
 as_github() { # repository, script, its arguments
     local repository=$1; shift
-    (cd "$work/$repository" && GH_TOKEN=none GITHUB_SERVER_URL="http://127.0.0.1:$port" GITHUB_REPOSITORY="alexpetrus89/$repository" \
+    (cd "$work/$repository" && GH_TOKEN=none GITHUB_SERVER_URL="https://127.0.0.1:$port" GITHUB_REPOSITORY="alexpetrus89/$repository" \
         no_proxy=127.0.0.1 "$@")
 }
 merge() { git -C "$work/remotes/alexpetrus89/$1" update-ref refs/heads/production refs/heads/promotion; }
