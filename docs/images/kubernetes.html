@@ -5,20 +5,20 @@ h1{position:absolute;left:30px;top:22px;margin:0;font-size:38px}h2{position:abso
 .pc{background:#e6eaee}.dk{background:#d5e8ec}.nd{background:#fff;border:3px solid #326ce5}.nd>b{color:#2457c5}
 .ns{background:#f1f4f9;border:2px dashed #7c8ca0}.ns>b{font-family:"DejaVu Sans Mono",monospace;font-size:17px}.env{background:#edf6f0;border-color:#1f7a4d}.cp{background:#e7eefc;border:2px solid #326ce5}
 .b{background:#fff;border:2px solid #8d9aa8;border-radius:9px;padding:9px 12px;display:flex;flex-direction:column;justify-content:center;z-index:2}.b b{font-size:20px}.b span{font-size:16px;line-height:1.25;color:#44515e;margin-top:3px}
-.b .d{position:absolute;right:10px;top:9px}.gre{border-color:#1f7a4d}.blu,.cpb{border-color:#2f5bd0}.ora{border-color:#b86a00}.dat{border-color:#34506e}.ext{background:#2b3642;border-color:#2b3642}.ext b{color:#fff}.ext span{color:#dbe2e9}.ext code{color:#fff}.big{background:#1f7a4d}.big b{font-size:24px;color:#fff}.big span{color:#e4f4ea}
+.b .d{position:absolute;right:10px;top:9px}.gre{border-color:#1f7a4d}.blu,.cpb{border-color:#2f5bd0}.ora{border-color:#b86a00}.dat{border-color:#34506e}.vio{border-color:#7a4fb5}.vi{background:#f5f0fb;border-color:#7a4fb5}.ext{background:#2b3642;border-color:#2b3642}.ext b{color:#fff}.ext span{color:#dbe2e9}.ext code{color:#fff}.big{background:#1f7a4d}.big b{font-size:24px;color:#fff}.big span{color:#e4f4ea}
 code{font-family:"DejaVu Sans Mono",monospace;font-size:.9em}
 .n{width:30px;height:30px;border-radius:50%;color:#fff;font-weight:700;font-size:17px;display:flex;align-items:center;justify-content:center;z-index:5;border:2px solid #fff}
 .l{font-size:16px;font-weight:700;z-index:4}.note{font-size:16px;color:#5b4a2a;line-height:1.3}.wall{background:#fff4f2;border:2px solid #b3382c;border-radius:9px;padding:10px 14px;font-size:16px;line-height:1.3;width:338px!important}
 .c{background:#fff;border:1px solid #cfd7df;border-top:6px solid;border-radius:10px;padding:12px 18px;height:262px}.c h3{margin:0 0 6px;font-size:21px}.c p{margin:0 0 7px;font-size:17px;line-height:1.3}
 .foot{left:30px;top:1530px;font-size:17px;color:#44515e}svg.o{position:absolute;left:0;top:0;z-index:3}</style><body>
 <h1>How Kubernetes is organised in UniJourney</h1>
-<h2>One cluster inside one Docker container on a PC, divided into namespaces. Follow the three colours: green, blue, orange.</h2>
+<h2>One cluster inside one Docker container on a PC, divided into namespaces. Follow the colours: green, blue, orange; in purple what watches the environments.</h2>
 <div class="f pc" style="left:350px;top:120px;width:1620px;height:1100px"><b>Windows PC</b> <i></i></div>
 <div class="f pc" style="left:14px;top:592px;width:350px;height:176px;border-radius:12px 0 0 12px;font-size:16px">on the same PC</div>
 <div class="f dk" style="left:368px;top:158px;width:1584px;height:1045px"><b>Docker Desktop</b> <i></i></div>
 <div class="f nd" style="left:386px;top:196px;width:1548px;height:990px"><b>Kubernetes node</b> <i>a single Docker container, k3d-unijourney-server-0, holding the whole cluster</i></div>
 <div class="b ext" style="left:30px;top:250px;width:250px;height:150px"><b>GitHub</b><span>tests, builds and signs the images; writes the wanted version on the branches <code>staging</code> and <code>production</code></span></div>
-<div class="b ext" style="left:30px;top:632px;width:250px;height:116px"><b>Browser</b><span>staging. or production.<br>unijourney.localhost</span></div>
+<div class="b ext" style="left:30px;top:632px;width:250px;height:116px"><b>Browser</b><span>staging, production or grafana<br>.unijourney.localhost</span></div>
 <div class="b ext" style="left:30px;top:965px;width:250px;height:110px"><b>Google and GitHub</b><span>sign-in with those accounts</span></div>
 <div class="f ns" style="left:406px;top:240px;width:330px;height:185px"><b>flux-system</b> <i></i></div>
 <div class="b blu" style="left:424px;top:285px;width:294px;height:122px"><b>Flux</b><span>reads GitHub every minute, compares it with the cluster, corrects the differences</span></div>
@@ -38,14 +38,17 @@ code{font-family:"DejaVu Sans Mono",monospace;font-size:.9em}
 <div class="b dat" style="left:1286px;top:634px;width:210px;height:78px"><svg class="d" width="22" height="24" viewBox="0 0 22 24"><path d="M2 5v14c0 2 4 4 9 4s9-2 9-4V5" fill="#fff" stroke="#34506e" stroke-width="2"/><ellipse cx="11" cy="5" rx="9" ry="3.6" fill="#cfe0f2" stroke="#34506e" stroke-width="2"/></svg><b>Redis</b><span>sessions and cache</span></div>
 <div class="b dat" style="left:1286px;top:728px;width:210px;height:78px"><svg class="d" width="22" height="24" viewBox="0 0 22 24"><path d="M2 5v14c0 2 4 4 9 4s9-2 9-4V5" fill="#fff" stroke="#34506e" stroke-width="2"/><ellipse cx="11" cy="5" rx="9" ry="3.6" fill="#cfe0f2" stroke="#34506e" stroke-width="2"/></svg><b>Kafka</b><span>the events</span></div>
 <div class="b dat" style="left:1286px;top:822px;width:210px;height:78px"><svg class="d" width="22" height="24" viewBox="0 0 22 24"><path d="M2 5v14c0 2 4 4 9 4s9-2 9-4V5" fill="#fff" stroke="#34506e" stroke-width="2"/><ellipse cx="11" cy="5" rx="9" ry="3.6" fill="#cfe0f2" stroke="#34506e" stroke-width="2"/></svg><b>RabbitMQ</b><span>live notifications</span></div>
-<div class="b aux" style="left:716px;top:945px;width:196px;height:86px"><b>mailpit</b><span>keeps the e-mails</span></div>
-<div class="b aux" style="left:992px;top:945px;width:204px;height:86px"><b>egress</b><span>the only way out to the internet</span></div>
-<div class="b ora" style="left:1286px;top:945px;width:210px;height:86px"><b>reloader</b><span>restarts who has a new certificate</span></div>
-<div class="f ns" style="left:1576px;top:490px;width:338px;height:410px"><b>platform</b> <i>for all environments</i></div>
-<div class="b ora" style="left:1594px;top:632px;width:302px;height:140px"><svg class="d" width="22" height="24" viewBox="0 0 22 24"><path d="M2 5v14c0 2 4 4 9 4s9-2 9-4V5" fill="#fff" stroke="#34506e" stroke-width="2"/><ellipse cx="11" cy="5" rx="9" ry="3.6" fill="#cfe0f2" stroke="#34506e" stroke-width="2"/></svg><b>Vault</b><span>keeps the passwords, creates short-lived database users</span></div>
-<div class="note" style="left:1594px;top:790px;width:302px">To be unsealed by hand after a restart: <code>vault.ps1 unseal</code></div>
-<div class="wall" style="left:1576px;top:925px;width:304px"><b>Closed network</b><br>In staging, production and platform only the connections written in the rules pass</div>
+<div class="b aux" style="left:716px;top:945px;width:176px;height:86px"><b>mailpit</b><span>keeps the e-mails</span></div>
+<div class="b aux" style="left:908px;top:945px;width:190px;height:86px"><b>egress</b><span>the only way out to the internet</span></div>
+<div class="b ora" style="left:1114px;top:945px;width:180px;height:86px"><b>reloader</b><span>restarts who has a new certificate</span></div>
+<div class="b vio" style="left:1310px;top:945px;width:188px;height:86px"><b>collector</b><span>gathers metrics, logs and traces</span></div>
+<div class="f ns" style="left:1576px;top:490px;width:338px;height:350px"><b>platform</b> <i>for all environments</i></div>
+<div class="b ora" style="left:1594px;top:580px;width:302px;height:140px"><svg class="d" width="22" height="24" viewBox="0 0 22 24"><path d="M2 5v14c0 2 4 4 9 4s9-2 9-4V5" fill="#fff" stroke="#34506e" stroke-width="2"/><ellipse cx="11" cy="5" rx="9" ry="3.6" fill="#cfe0f2" stroke="#34506e" stroke-width="2"/></svg><b>Vault</b><span>keeps the passwords, creates short-lived database users</span></div>
+<div class="note" style="left:1594px;top:738px;width:302px">To be unsealed by hand after a restart: <code>vault.ps1 unseal</code></div>
+<div class="wall" style="left:1576px;top:854px;width:304px"><b>Closed network</b><br>In platform, observability and the environments only the connections written in the rules pass</div>
 <div class="f ns env" style="left:696px;top:1092px;width:820px;height:84px"><b>production</b> <i>the released version (simulated on the PC)<br>The same pieces as staging, with disks, passwords, certificates and network rules of its own</i></div>
+<div class="f ns vi" style="left:1576px;top:985px;width:338px;height:191px"><b>observability</b> <i></i></div>
+<div class="b vio" style="left:1594px;top:1026px;width:302px;height:136px"><svg class="d" width="22" height="24" viewBox="0 0 22 24"><path d="M2 5v14c0 2 4 4 9 4s9-2 9-4V5" fill="#fff" stroke="#34506e" stroke-width="2"/><ellipse cx="11" cy="5" rx="9" ry="3.6" fill="#cfe0f2" stroke="#34506e" stroke-width="2"/></svg><b>Grafana and its stores</b><span>with Prometheus, Loki and Tempo: shows metrics, logs and traces of each environment, warns when something is wrong</span></div>
 <div class="n" style="left:506px;top:965px;background:#1f7a4d">2</div>
 <div class="n" style="left:1345px;top:1056px;background:#2f5bd0">E</div>
 <div class="n" style="left:303px;top:675px;background:#1f7a4d">1</div>
@@ -58,17 +61,19 @@ code{font-family:"DejaVu Sans Mono",monospace;font-size:.9em}
 <div class="n" style="left:1141px;top:331px;background:#2f5bd0">C</div>
 <div class="n" style="left:946px;top:441px;background:#2f5bd0">D</div>
 <div class="l" style="left:1420px;top:434px;color:#b86a00">certificates</div>
-<div class="l" style="left:1521px;top:674px;color:#b86a00"><span style="font-size:14px">secrets</span></div>
-<div class="c" style="left:30px;top:1245px;width:470px;border-top-color:#1f7a4d"><h3 style="color:#1f7a4d">A page opened in the browser</h3><p><b>1</b> The browser comes in on port 443 and finds <b>Traefik</b>.</p><p><b>2</b> Traefik passes it to <b>edge</b>, our nginx, of the environment named in the address.</p><p><b>3</b> edge calls the <b>frontend</b> for the pages, the <b>backend</b> for the data.</p><p><b>4</b> The backend uses database, cache and brokers.</p></div>
+<div class="l" style="left:1521px;top:622px;color:#b86a00"><span style="font-size:14px">secrets</span></div>
+<div class="c" style="left:30px;top:1245px;width:470px;border-top-color:#1f7a4d"><h3 style="color:#1f7a4d">A page opened in the browser</h3><p><b>1</b> The browser comes in on port 443 and finds <b>Traefik</b>.</p><p><b>2</b> Traefik passes it to <b>edge</b>, our nginx, of the environment named in the address (or to Grafana).</p><p><b>3</b> edge calls the <b>frontend</b> for the pages, the <b>backend</b> for the data.</p><p><b>4</b> The backend uses database, cache and brokers.</p></div>
 <div class="c" style="left:520px;top:1245px;width:470px;border-top-color:#2f5bd0"><h3 style="color:#2f5bd0">A new version arriving</h3><p><b>A</b> After a merge GitHub writes the wanted version; <b>Flux</b> goes and reads it.</p><p><b>B</b> Flux hands it to the Kubernetes API.</p><p><b>C</b> The guard checks the image's signature.</p><p><b>D</b> The new pod starts; the application's old one stops only when the new one is ready.</p><p><b>E</b> With a pull request the same images go from staging to <b>production</b>.</p></div>
-<div class="c" style="left:1010px;top:1245px;width:470px;border-top-color:#b86a00"><h3 style="color:#b86a00">Secrets and certificates</h3><p>Backend, PostgreSQL, Redis and RabbitMQ show <b>Vault</b> their own identity; each gets its own passwords only.</p><p><b>cert-manager</b> renews the certificates; <b>reloader</b> restarts who uses them.</p><p>No password is written in the project's files.</p></div>
+<div class="c" style="left:1010px;top:1245px;width:470px;border-top-color:#b86a00"><h3 style="color:#b86a00">Secrets and certificates</h3><p>Backend, PostgreSQL, Redis, RabbitMQ and Grafana show <b>Vault</b> their own identity; each gets its own passwords only.</p><p><b>cert-manager</b> renews the certificates; <b>reloader</b> restarts who uses them.</p><p>No password is written in the project's files.</p></div>
 <div class="c" style="left:1500px;top:1245px;width:470px;border-top-color:#34506e"><h3 style="color:#34506e">The words to know</h3>
-<p><b>Pod</b>: a running program. Here every box in the cluster but k3s (Flux and cert-manager are several).</p>
+<p><b>Pod</b>: a running program. Here every box in the cluster but k3s (Flux, cert-manager and Grafana are several).</p>
 <p><b>Namespace</b>: a compartment of the cluster (dashed frames).</p>
 <p><b>Deployment</b>: pods without data of their own, replaceable.</p>
 <p><b>StatefulSet</b>: pods with a disk that stays (the cylinder).</p></div>
-<div class="foot"><b>Not in the cluster yet:</b> observability (Grafana and the others), backups. The Compose stack stays for development: one of the two at a time. &nbsp; <i>State of 30 December 2026. production fills up with the first promotion.</i></div>
-<svg class="o" width="2000" height="1585"><defs><marker id="m1f7a4d" markerWidth="11" markerHeight="11" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 8 8" overflow="visible"><path d="M-6 -3L8 4L-6 11z" fill="#1f7a4d"/></marker><marker id="m2f5bd0" markerWidth="11" markerHeight="11" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 8 8" overflow="visible"><path d="M-6 -3L8 4L-6 11z" fill="#2f5bd0"/></marker><marker id="mb86a00" markerWidth="11" markerHeight="11" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 8 8" overflow="visible"><path d="M-6 -3L8 4L-6 11z" fill="#b86a00"/></marker><marker id="m6b7480" markerWidth="11" markerHeight="11" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 8 8" overflow="visible"><path d="M-6 -3L8 4L-6 11z" fill="#6b7480"/></marker></defs>
+<div class="foot"><b>Not in the cluster yet:</b> backups of the data. The Compose stack stays for development: one of the two at a time. &nbsp; <i>State of 30 December 2026. production fills up with the first promotion.</i></div>
+<svg class="o" width="2000" height="1585"><defs><marker id="m1f7a4d" markerWidth="11" markerHeight="11" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 8 8" overflow="visible"><path d="M-6 -3L8 4L-6 11z" fill="#1f7a4d"/></marker><marker id="m2f5bd0" markerWidth="11" markerHeight="11" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 8 8" overflow="visible"><path d="M-6 -3L8 4L-6 11z" fill="#2f5bd0"/></marker><marker id="mb86a00" markerWidth="11" markerHeight="11" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 8 8" overflow="visible"><path d="M-6 -3L8 4L-6 11z" fill="#b86a00"/></marker><marker id="m6b7480" markerWidth="11" markerHeight="11" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 8 8" overflow="visible"><path d="M-6 -3L8 4L-6 11z" fill="#6b7480"/></marker><marker id="m7a4fb5" markerWidth="11" markerHeight="11" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 8 8" overflow="visible"><path d="M-6 -3L8 4L-6 11z" fill="#7a4fb5"/></marker></defs>
+<polyline points="1498,988 1546,988 1546,1080 1590,1080" fill="none" stroke="#7a4fb5" stroke-width="3.5" stroke-linejoin="round"  marker-end="url(#m7a4fb5)"/>
+<polyline points="1516,1134 1590,1134" fill="none" stroke="#7a4fb5" stroke-width="3.5" stroke-linejoin="round"  marker-end="url(#m7a4fb5)"/>
 <polyline points="521,748 521,1134 692,1134" fill="none" stroke="#1f7a4d" stroke-width="3.5" stroke-linejoin="round"  marker-end="url(#m1f7a4d)"/>
 <polyline points="1400,1050 1400,1088" fill="none" stroke="#2f5bd0" stroke-width="3.5" stroke-linejoin="round"  marker-end="url(#m2f5bd0)"/>
 <polyline points="280,690 420,690" fill="none" stroke="#1f7a4d" stroke-width="3.5" stroke-linejoin="round"  marker-end="url(#m1f7a4d)"/>
@@ -80,12 +85,12 @@ code{font-family:"DejaVu Sans Mono",monospace;font-size:.9em}
 <polyline points="1240,690 1240,767 1282,767" fill="none" stroke="#1f7a4d" stroke-width="3.5" stroke-linejoin="round"  marker-end="url(#m1f7a4d)"/>
 <polyline points="1240,690 1240,861 1282,861" fill="none" stroke="#1f7a4d" stroke-width="3.5" stroke-linejoin="round"  marker-end="url(#m1f7a4d)"/>
 <polyline points="1060,748 1060,941" fill="none" stroke="#6b7480" stroke-width="3.5" stroke-linejoin="round"  marker-end="url(#m6b7480)"/>
-<polyline points="1020,748 1020,850 950,850 950,988 916,988" fill="none" stroke="#6b7480" stroke-width="3.5" stroke-linejoin="round"  marker-end="url(#m6b7480)"/>
-<polyline points="1094,1031 1094,1060 310,1060 310,1020 284,1020" fill="none" stroke="#6b7480" stroke-width="3.5" stroke-linejoin="round"  marker-end="url(#m6b7480)"/>
+<polyline points="1020,748 1020,922 804,922 804,941" fill="none" stroke="#6b7480" stroke-width="3.5" stroke-linejoin="round"  marker-end="url(#m6b7480)"/>
+<polyline points="1003,1031 1003,1060 310,1060 310,1020 284,1020" fill="none" stroke="#6b7480" stroke-width="3.5" stroke-linejoin="round"  marker-end="url(#m6b7480)"/>
 <polyline points="424,325 284,325" fill="none" stroke="#2f5bd0" stroke-width="3.5" stroke-linejoin="round"  marker-end="url(#m2f5bd0)"/>
 <polyline points="718,346 810,346" fill="none" stroke="#2f5bd0" stroke-width="3.5" stroke-linejoin="round"  marker-end="url(#m2f5bd0)"/>
 <polyline points="1108,346 1200,346" fill="none" stroke="#2f5bd0" stroke-width="3.5" stroke-linejoin="round"  marker-end="url(#m2f5bd0)"/>
 <polyline points="961,407 961,486" fill="none" stroke="#2f5bd0" stroke-width="3.5" stroke-linejoin="round"  marker-end="url(#m2f5bd0)"/>
 <polyline points="1745,407 1745,486" fill="none" stroke="#b86a00" stroke-width="3.5" stroke-linejoin="round" stroke-dasharray='8 6' marker-end="url(#mb86a00)"/>
 <polyline points="1660,407 1660,458 1400,458 1400,486" fill="none" stroke="#b86a00" stroke-width="3.5" stroke-linejoin="round" stroke-dasharray='8 6' marker-end="url(#mb86a00)"/>
-<polyline points="1516,702 1590,702" fill="none" stroke="#b86a00" stroke-width="3.5" stroke-linejoin="round"  marker-end="url(#mb86a00)"/></svg></body></html>
+<polyline points="1516,650 1590,650" fill="none" stroke="#b86a00" stroke-width="3.5" stroke-linejoin="round"  marker-end="url(#mb86a00)"/></svg></body></html>

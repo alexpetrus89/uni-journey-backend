@@ -257,7 +257,7 @@ sequenceDiagram
 - **Pull, not push**: Flux reads GitHub from inside. GitHub has no key to the cluster, so whoever took GitHub would still have to
   get past the signature guard.
 - **Built once, promoted**: `production` runs the very images that ran in `staging`, moved there by a merged pull request.
-- **Least privilege**: in `staging`, `production` and `platform` a connection that is not written in the rules is refused, both ways.
+- **Least privilege**: in the environments, `platform` and `observability` a connection that is not written in the rules is refused, both ways.
 
 Reasons, choices and commands: [runbook](runbooks/kubernetes.md). The picture is made from [`images/kubernetes.html`](images/kubernetes.html): change that,
 then redraw it with the command at its top.
