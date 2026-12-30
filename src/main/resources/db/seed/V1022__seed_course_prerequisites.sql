@@ -31,3 +31,9 @@ FROM (VALUES
 JOIN academic.degree_courses dc ON dc.name = 'INGEGNERIA GESTIONALE'
 JOIN academic.courses c ON c.degree_course_id = dc.id AND c.name = v.course
 JOIN academic.courses p ON p.degree_course_id = dc.id AND p.name = v.prerequisite;
+
+-- the ordinary admin of the seed (V1018) sees the panel, like the other ones that change nothing of the server
+INSERT INTO people.admin_permissions (admin_id, permission)
+SELECT id, 'PREREQUISITES' FROM people.admins
+WHERE id = 'adadadad-0000-4000-8000-000000000001' AND NOT super_admin
+ON CONFLICT DO NOTHING;
