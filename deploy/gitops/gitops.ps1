@@ -8,6 +8,9 @@
                   application, of the charts or of Flux itself then arrives without a command
     status        which commit runs, what is ready and what is not
     trust <name>  makes this Windows account trust the certificate of an environment's page. Once per environment
+    stop <name>   turns an environment off, to free its memory (1 GB at rest, up to 4 under load). Its data stay. It is still off after a
+                  restart of the cluster, until "start"
+    start <name>  turns it on again, at the version that Git says now
 
     The cluster must be running (deploy/cluster/cluster.ps1 up). The first time, Vault needs a person too:
     docs/runbooks/kubernetes.md, "Staging".
@@ -16,9 +19,11 @@
     .\deploy\gitops\gitops.ps1 up
 .EXAMPLE
     .\deploy\gitops\gitops.ps1 trust staging
+.EXAMPLE
+    .\deploy\gitops\gitops.ps1 stop production
 #>
 param(
-    [Parameter(Mandatory, Position = 0)][ValidateSet("up", "status", "trust")][string]$Action,
+    [Parameter(Mandatory, Position = 0)][ValidateSet("up", "status", "trust", "stop", "start")][string]$Action,
     [Parameter(Position = 1)][ValidatePattern('^([a-z][a-z0-9-]{0,30})?$')][string]$Name = "",
     [string]$Context = "k3d-unijourney"
 )
@@ -32,6 +37,22 @@ function Stop-WithMessage([string]$Message) {
 }
 
 function Invoke-Kubectl { kubectl --context $Context @args }
+
+function Get-Releases([string]$Environment) {
+    if (-not $Environment) { Stop-WithMessage "Which environment? .\deploy\gitops\gitops.ps1 $Action production" }
+    $releases = Invoke-Kubectl -n $Environment get helmreleases -o name 2>$null
+    if (-not $releases) { Stop-WithMessage "Nothing installed by Flux in ${Environment}: .\deploy\gitops\gitops.ps1 status" }
+    return $releases
+}
+
+# Flux takes back what "kubectl" changes, but leaves alone who signs with another name
+function Set-Suspended([string]$Environment, [string[]]$Releases, [bool]$Suspended) {
+    $patch = @{ spec = @{ suspend = $Suspended } } | ConvertTo-Json -Compress
+    Invoke-Kubectl -n flux-system patch kustomization.kustomize.toolkit.fluxcd.io $Environment --type=merge --field-manager=gitops -p $patch | Out-Null
+    if ($LASTEXITCODE -ne 0) { Stop-WithMessage "Flux does not know the environment $Environment." }
+    Invoke-Kubectl -n $Environment patch $Releases --type=merge --field-manager=gitops -p $patch | Out-Null
+    if ($LASTEXITCODE -ne 0) { Stop-WithMessage "The cluster refused the change." }
+}
 
 switch ($Action) {
     "up" {
@@ -55,6 +76,22 @@ switch ($Action) {
         Invoke-Kubectl get helmreleases -A
         ""
         Invoke-Kubectl get pods -A -l "app.kubernetes.io/name in (backend, edge, frontend, vault, postgres, redis, kafka, rabbitmq, mailpit)"
+    }
+    "stop" {
+        # Flux first, or it would put back what the next line stops
+        Set-Suspended $Name (Get-Releases $Name) $true
+        Invoke-Kubectl -n $Name scale "deployment,statefulset" --all --replicas=0 | Out-Null
+        if ($LASTEXITCODE -ne 0) { Stop-WithMessage "The cluster refused to stop $Name." }
+        Write-Host "✅ $Name is off, its data stay. Again on: .\deploy\gitops\gitops.ps1 start $Name"
+    }
+    "start" {
+        $releases = Get-Releases $Name
+        Set-Suspended $Name $releases $false
+        # Now, not at the next round. "force": the charts are the ones already installed, so by itself Flux would see nothing to do
+        $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+        Invoke-Kubectl -n $Name annotate $releases --overwrite "reconcile.fluxcd.io/requestedAt=$now" "reconcile.fluxcd.io/forceAt=$now" | Out-Null
+        if ($LASTEXITCODE -ne 0) { Stop-WithMessage "The cluster refused to start $Name." }
+        Write-Host "✅ $Name is starting, it takes about two minutes. Vault must be open: .\deploy\platform\vault.ps1 status"
     }
     "trust" {
         if (-not $Name) { Stop-WithMessage "Which environment? .\deploy\gitops\gitops.ps1 trust staging" }

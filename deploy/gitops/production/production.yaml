@@ -1,0 +1,86 @@
+# The production environment, simulated on this PC: the same three charts as staging, at the version that a merged pull
+# request put on the branch "production" (../promote.sh). Same images, bit by bit: what was tried is what runs.
+#
+# Its own namespace, secrets, disks, certificates and rules: it shares with staging the node, Vault's process and what
+# watches the cluster (Flux, cert-manager, the guard on the images). docs/runbooks/kubernetes.md, "Production"
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: production
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    # only signed images: ../signatures
+    policy.sigstore.dev/include: "true"
+  # deleting it would delete the databases' disks
+  annotations: { kustomize.toolkit.fluxcd.io/prune: disabled }
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata: { name: data, namespace: production }
+spec:
+  releaseName: data
+  interval: 10m
+  chart:
+    spec:
+      chart: ./deploy/data
+      sourceRef: { kind: GitRepository, name: uni-journey-backend-production, namespace: flux-system }
+      reconcileStrategy: Revision
+      valuesFiles: [./deploy/data/values.yaml]
+  values:
+    browserAuthority: { domain: production.unijourney.localhost }
+    # simulated: its people do not exist, so neither do their mailboxes
+    mailpit: { enabled: true }
+  install: { strategy: { name: RetryOnFailure, retryInterval: 1m } }
+  upgrade: { strategy: { name: RetryOnFailure, retryInterval: 1m } }
+  driftDetection: { mode: enabled }
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata: { name: backend, namespace: production }
+spec:
+  releaseName: backend
+  interval: 10m
+  chart:
+    spec:
+      chart: ./deploy/chart
+      sourceRef: { kind: GitRepository, name: uni-journey-backend-production, namespace: flux-system }
+      reconcileStrategy: Revision
+      # images.yaml: the digests, the ones staging ran
+      valuesFiles: [./deploy/chart/values.yaml, ./images.yaml]
+  values:
+    host: production.unijourney.localhost
+    gateway: { issuer: browser }
+    backend:
+      # prod: no API documentation, no details in the errors, one trace out of ten
+      profiles: prod,tls,kubernetes
+      env:
+        # What makes it a simulation, and must go away for real people. The demonstration data: the application has no
+        # page yet to create the first administrator and the degree courses, and an empty university lets nobody in
+        SPRING_FLYWAY_LOCATIONS: classpath:db/migration,classpath:db/seed
+        SPRING_FLYWAY_OUTOFORDER: "true"
+        SPRING_FLYWAY_IGNOREMIGRATIONPATTERNS: "*:future,*:missing"
+        # The e-mails: to Mailpit, which wants neither a password nor encryption
+        SPRING_MAIL_HOST: mailpit
+        SPRING_MAIL_PORT: "1025"
+        SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH: "false"
+        SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE: "false"
+        SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_REQUIRED: "false"
+  install: { strategy: { name: RetryOnFailure, retryInterval: 1m } }
+  upgrade: { strategy: { name: RetryOnFailure, retryInterval: 1m } }
+  driftDetection: { mode: enabled }
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata: { name: frontend, namespace: production }
+spec:
+  releaseName: frontend
+  interval: 10m
+  chart:
+    spec:
+      chart: ./deploy/chart
+      sourceRef: { kind: GitRepository, name: uni-journey-frontend-production, namespace: flux-system }
+      reconcileStrategy: Revision
+      valuesFiles: [./deploy/chart/values.yaml, ./images.yaml]
+  install: { strategy: { name: RetryOnFailure, retryInterval: 1m } }
+  upgrade: { strategy: { name: RetryOnFailure, retryInterval: 1m } }
+  driftDetection: { mode: enabled }
