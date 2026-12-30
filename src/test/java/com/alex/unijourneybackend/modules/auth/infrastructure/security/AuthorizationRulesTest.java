@@ -168,6 +168,7 @@ class AuthorizationRulesTest {
 
         // professor
         new Endpoint(HttpMethod.GET, "/api/v1/teaching/courses", Access.PROFESSOR),
+        new Endpoint(HttpMethod.GET, "/api/v1/teaching/duties", Access.PROFESSOR),
         new Endpoint(HttpMethod.GET, "/api/v1/teaching/appeals", Access.PROFESSOR),
         new Endpoint(HttpMethod.POST, "/api/v1/teaching/appeals", Access.PROFESSOR),
         new Endpoint(HttpMethod.GET, "/api/v1/teaching/appeals/1", Access.PROFESSOR),
@@ -196,6 +197,9 @@ class AuthorizationRulesTest {
         new Endpoint(HttpMethod.GET, "/api/v1/professors/1", Access.ADMIN),
         new Endpoint(HttpMethod.DELETE, "/api/v1/professors/1", Access.ADMIN),
         new Endpoint(HttpMethod.POST, "/api/v1/professors/invitations", Access.ADMIN),
+        new Endpoint(HttpMethod.GET, "/api/v1/professor-duties", Access.ADMIN),
+        new Endpoint(HttpMethod.POST, "/api/v1/professor-duties/1/CURRICULA/professors", Access.ADMIN),
+        new Endpoint(HttpMethod.DELETE, "/api/v1/professor-duties/1/CURRICULA/professors/2", Access.ADMIN),
         new Endpoint(HttpMethod.GET, "/api/v1/courses", Access.ADMIN),
         new Endpoint(HttpMethod.GET, "/api/v1/courses/assignable-professors", Access.ADMIN),
         new Endpoint(HttpMethod.PUT, "/api/v1/courses/1/professor", Access.ADMIN),
