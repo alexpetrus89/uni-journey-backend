@@ -128,6 +128,7 @@ erDiagram
     uuid account_id FK
     varchar register UK
     varchar status "ACTIVE, GRADUATED"
+    date enrolled_on
   }
   professors {
     uuid id PK, FK
@@ -136,6 +137,7 @@ erDiagram
   courses {
     uuid id PK
     integer cfu
+    integer semester "1, 2"
     varchar professor_code FK
   }
   examination_appeals {
@@ -198,6 +200,11 @@ stateDiagram-v2
   Booklet --> [*]
   Closed --> [*]
 ```
+
+A student can book only the appeals held **after the lectures of the course's semester**, in the year the course has in the study plan
+(`LectureCalendar`): so no exam of a later year, and none before its lectures are over. The date of the appeal counts, not that of the
+booking. The academic year of enrollment, that year and the semester (`courses.semester`, or the module's own) give the day; the
+last days of lectures are `app.exams.*`.
 
 The states are not a column: they follow from the date, the booking and two flags of the outcome (`graded`, and `accepted`,
 which means closed by the student, whichever way). Being derived, they cannot contradict the data.

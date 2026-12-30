@@ -35,6 +35,6 @@ class AppealOutcomesLinkProcessorTest {
 
     private static AppealView view(Set<AppealAction> actions) {
         return new AppealView(7L, "C1", "Analisi", "Informatica", 9, null, "P1", "Ada Lovelace", "Scritto",
-            LocalDate.of(2027, 1, 20), List.of(), actions);
+            LocalDate.of(2027, 1, 20), null, List.of(), actions);
     }
 }

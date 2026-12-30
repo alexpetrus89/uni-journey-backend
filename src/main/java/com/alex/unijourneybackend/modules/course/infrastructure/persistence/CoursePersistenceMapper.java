@@ -26,7 +26,7 @@ public class CoursePersistenceMapper {
     public CourseJpaEntity newEntity() { return new CourseJpaEntity(); }
 
     public Course toDomain(CourseJpaEntity e) {
-        return Course.restore(
+        Course course = Course.restore(
             new CourseId(e.getId().id()),
             new MiurCourseCode(e.getCode().value()),
             e.getName(),
@@ -42,8 +42,11 @@ public class CoursePersistenceMapper {
                     m.getPosition(),
                     m.getName(),
                     m.getCfu(),
-                    m.getProfessorCode() == null ? null : new ProfessorCode(m.getProfessorCode())))
+                    m.getProfessorCode() == null ? null : new ProfessorCode(m.getProfessorCode()),
+                    m.getSemester()))
                 .toList());
+        course.changeSemester(e.getSemester());
+        return course;
     }
 
     public void copyInto(Course c, CourseJpaEntity e) {
@@ -57,6 +60,7 @@ public class CoursePersistenceMapper {
         e.setType(c.getType());
         e.setCfu(c.getCfu());
         e.setYearOfStudy(c.getYearOfStudy());
+        e.setSemester(c.getSemester());
         e.setMandatoryCourse(c.isMandatoryCourse());
         e.setProfessorCode(c.getProfessorCode() == null ? null : c.getProfessorCode().value());
         copyModules(c, e);
@@ -72,6 +76,7 @@ public class CoursePersistenceMapper {
             row.setPosition(module.position());
             row.setName(module.name());
             row.setCfu(module.cfu());
+            row.setSemester(module.semester());
             row.setProfessorCode(module.professorCode() == null ? null : module.professorCode().value());
             rows.add(row);
         }

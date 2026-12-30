@@ -48,6 +48,10 @@ public class CourseJpaEntity extends VersionedJpaEntity {
     @Column(name = "year_of_study", nullable = false)
     private Integer yearOfStudy;
 
+    /** Semester of the lectures (V30), null while not known. */
+    @Column(name = "semester")
+    private Integer semester;
+
     @Column(name = "mandatory_course", nullable = false)
     private boolean mandatoryCourse;
 
@@ -79,6 +83,9 @@ public class CourseJpaEntity extends VersionedJpaEntity {
     public void setCfu(Integer cfu) { this.cfu = cfu; }
     public Integer getYearOfStudy() { return yearOfStudy; }
     public void setYearOfStudy(Integer yearOfStudy) { this.yearOfStudy = yearOfStudy; }
+    public Integer getSemester() { return semester; }
+    public void setSemester(Integer semester) { this.semester = semester; }
+
     public boolean isMandatoryCourse() { return mandatoryCourse; }
     public void setMandatoryCourse(boolean mandatoryCourse) { this.mandatoryCourse = mandatoryCourse; }
     public String getProfessorCode() { return professorCode; }

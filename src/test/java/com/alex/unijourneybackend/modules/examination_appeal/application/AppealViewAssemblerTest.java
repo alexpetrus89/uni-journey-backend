@@ -19,6 +19,9 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.alex.unijourneybackend.modules.student.domain.model.StudyPlan;
+import com.alex.unijourneybackend.modules.student.domain.model.Student;
+import com.alex.unijourneybackend.modules.examination_appeal.application.support.ExamAccess;
 import com.alex.unijourneybackend.modules.course.application.port.out.CourseRepositoryPort;
 import com.alex.unijourneybackend.modules.course.domain.model.Course;
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
@@ -56,6 +59,9 @@ class AppealViewAssemblerTest {
         Course course = mock(Course.class);
         when(course.getName()).thenReturn("Analisi 1");
         when(course.getCfu()).thenReturn(9);
+        when(course.getId()).thenReturn(COURSE_ID);
+        when(course.getYearOfStudy()).thenReturn(1);
+        when(course.teachingSemester(any())).thenReturn(2);
         when(course.getDegreeCourseId()).thenReturn(DegreeCourseId.newId());
 
         when(courses.findAllByIds(anyCollection())).thenReturn(Map.of(COURSE_ID, course));
@@ -73,7 +79,11 @@ class AppealViewAssemblerTest {
         when(accounts.findAllById(anyCollection())).thenReturn(Map.of());
         when(accounts.findAllById(List.of(professorAccount))).thenReturn(Map.of(professorAccount, professor));
 
-        assembler = new AppealViewAssembler(courses, degreeCourses, professors, students, accounts);
+        assembler = new AppealViewAssembler(courses, degreeCourses, professors, students, accounts, new ExamAccess("01-08", "06-11"));
+    }
+
+    private static Student student(LocalDate enrolledOn) {
+        return new Student(UserId.newId(), STUDENT, DegreeCourseId.newId(), new StudyPlan("ORD270", Set.of(COURSE_ID)), enrolledOn);
     }
 
     private static ExaminationAppeal appeal(Register... booked) {
@@ -83,7 +93,7 @@ class AppealViewAssemblerTest {
     /** The capacity test found one query per course and per professor here: it was the first limit of the system. */
     @Test
     void namesOfAnyNumberOfAppealsTakeOneQueryPerKind() {
-        List<AppealView> views = assembler.forStudent(List.of(appeal(), appeal(STUDENT), appeal()), STUDENT, APPEAL_DATE);
+        List<AppealView> views = assembler.forStudent(List.of(appeal(), appeal(STUDENT), appeal()), student(LocalDate.of(2025, 10, 1)), APPEAL_DATE);
 
         assertThat(views).hasSize(3).allSatisfy(view -> {
             assertThat(view.course()).isEqualTo("Analisi 1");
@@ -96,18 +106,32 @@ class AppealViewAssemblerTest {
 
     @Test
     void studentCanBookOnlyBeforeTheAppealDay() {
-        assertThat(assembler.forStudent(appeal(), STUDENT, APPEAL_DATE.minusDays(1)).actions())
+        assertThat(assembler.forStudent(appeal(), student(LocalDate.of(2025, 10, 1)), APPEAL_DATE.minusDays(1)).actions())
             .containsExactly(AppealAction.BOOK);
-        assertThat(assembler.forStudent(appeal(), STUDENT, APPEAL_DATE).actions()).isEmpty();
+        assertThat(assembler.forStudent(appeal(), student(LocalDate.of(2025, 10, 1)), APPEAL_DATE).actions()).isEmpty();
     }
 
     @Test
     void bookedStudentCanCancelUntilTheDayBeforeTheAppeal() {
-        assertThat(assembler.forStudent(appeal(STUDENT), STUDENT, APPEAL_DATE.minusDays(1)).actions())
+        assertThat(assembler.forStudent(appeal(STUDENT), student(LocalDate.of(2025, 10, 1)), APPEAL_DATE.minusDays(1)).actions())
             .containsExactly(AppealAction.CANCEL_BOOKING);
         // from the appeal day the result may be recorded: accepted or refused, no longer cancelled
-        assertThat(assembler.forStudent(appeal(STUDENT), STUDENT, APPEAL_DATE).actions()).isEmpty();
-        assertThat(assembler.forStudent(appeal(STUDENT), STUDENT, APPEAL_DATE.plusDays(1)).actions()).isEmpty();
+        assertThat(assembler.forStudent(appeal(STUDENT), student(LocalDate.of(2025, 10, 1)), APPEAL_DATE).actions()).isEmpty();
+        assertThat(assembler.forStudent(appeal(STUDENT), student(LocalDate.of(2025, 10, 1)), APPEAL_DATE.plusDays(1)).actions()).isEmpty();
+    }
+
+    @Test
+    void anExamBeforeTheEndOfItsLecturesIsShownWithoutTheBooking() {
+        Student firstYear = student(LocalDate.of(2026, 10, 1));
+
+        AppealView view = assembler.forStudent(appeal(), firstYear, APPEAL_DATE.minusDays(1));
+
+        assertThat(view.actions()).isEmpty();
+        assertThat(view.opensOn()).isEqualTo(LocalDate.of(2027, 6, 12));
+        // a booking made before the rule can still be cancelled
+        assertThat(assembler.forStudent(appeal(STUDENT), firstYear, APPEAL_DATE.minusDays(1)).actions())
+            .containsExactly(AppealAction.CANCEL_BOOKING);
+        assertThat(assembler.forStudent(appeal(), student(LocalDate.of(2025, 10, 1)), APPEAL_DATE.minusDays(1)).opensOn()).isNull();
     }
 
     @Test

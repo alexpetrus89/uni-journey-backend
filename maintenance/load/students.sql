@@ -46,8 +46,11 @@ from load_students s cross join (select crypt('UniJourney2026!', gen_salt('bf', 
 insert into study.study_plans (study_plan_id, version, ordering) select study_plan_id, 0, 'ORD270' from load_students;
 insert into study.study_plan_courses (study_plan_id, course_id)
 select s.study_plan_id, c.id from load_students s join academic.courses c using (degree_course_id);
-insert into people.students (id, account_id, register, degree_course_id, study_plan_id)
-select id, id, register, degree_course_id, study_plan_id from load_students;
+-- Enrolled so that the lectures of every course up to "year" are over: an exam opens only then
+insert into people.students (id, account_id, register, degree_course_id, study_plan_id, enrolled_on)
+select id, id, register, degree_course_id, study_plan_id,
+       make_date(extract(year from current_date - interval '8 months')::int - year, 10, 1)
+from load_students;
 
 -- What an appeal is about: a course, or each module of an integrated one
 create temp table load_subjects as

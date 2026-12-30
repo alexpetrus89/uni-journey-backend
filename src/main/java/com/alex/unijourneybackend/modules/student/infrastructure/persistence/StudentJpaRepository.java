@@ -1,5 +1,6 @@
 package com.alex.unijourneybackend.modules.student.infrastructure.persistence;
 
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -34,10 +35,10 @@ public interface StudentJpaRepository
     @Query("select s.accountId from StudentJpaEntity s where s.current = true and s.status = :status and s.degreeCourseId = :degreeCourseId")
     List<UUID> findCurrentAccountIds(@Param("degreeCourseId") UUID degreeCourseId, @Param("status") CareerStatus status);
 
-    /** Register and account of the current careers in this state with the course in their study plan. */
+    /** Register, account and enrollment of the current careers in this state with the course in their study plan. */
     @Query("""
-        select s.register.value as register, s.accountId as accountId
-        from StudentJpaEntity s join s.studyPlan p
+        select s.register.value as register, s.accountId as accountId, s.enrolledOn as enrolledOn, value(placed) as placement
+        from StudentJpaEntity s join s.studyPlan p left join p.placements placed on key(placed) = :courseId
         where s.current = true and s.status = :status and :courseId member of p.courseIds
         """)
     List<CareerAccount> findCurrentByStudyPlanCourse(@Param("courseId") UUID courseId, @Param("status") CareerStatus status);
@@ -45,6 +46,8 @@ public interface StudentJpaRepository
     interface CareerAccount {
         String getRegister();
         UUID getAccountId();
+        LocalDate getEnrolledOn();
+        Integer getPlacement();
     }
 
     List<StudentJpaEntity> findByRegister_ValueIn(Collection<String> values);

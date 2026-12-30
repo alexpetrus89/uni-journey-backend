@@ -20,6 +20,9 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
+import com.alex.unijourneybackend.modules.examination_appeal.application.support.ExamAccess;
+import com.alex.unijourneybackend.modules.course.infrastructure.persistence.CoursePersistenceMapper;
+import com.alex.unijourneybackend.modules.course.infrastructure.persistence.CoursePersistenceAdapter;
 import com.alex.unijourneybackend.modules.examination.infrastructure.persistence.ExaminationPersistenceAdapter;
 import com.alex.unijourneybackend.modules.examination.infrastructure.persistence.ExaminationPersistenceMapper;
 import com.alex.unijourneybackend.modules.examination.infrastructure.persistence.ModuleResultPersistenceAdapter;
@@ -43,7 +46,7 @@ import jakarta.persistence.EntityManager;
     "spring.flyway.locations=classpath:db/migration,classpath:db/seed"
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({ AppealAudience.class, ExaminationAppealPersistenceAdapter.class, ExaminationAppealPersistenceMapper.class,
+@Import({ AppealAudience.class, ExamAccess.class, CoursePersistenceAdapter.class, CoursePersistenceMapper.class, ExaminationAppealPersistenceAdapter.class, ExaminationAppealPersistenceMapper.class,
     ExaminationPersistenceAdapter.class, ExaminationPersistenceMapper.class, ModuleResultPersistenceAdapter.class,
     StudentPersistenceAdapter.class, StudentTypeMapper.class, StudyPlanPersistenceMapper.class })
 class AppealAudienceIntegrationTest {
@@ -68,8 +71,14 @@ class AppealAudienceIntegrationTest {
     @Autowired private AppealAudience audience;
     @Autowired private EntityManager em;
 
+    /** Everybody enrolled long ago, so that every exam is open: the other rules are tested alone. */
+    private void everyExamIsOpen() {
+        em.createNativeQuery("update people.students set enrolled_on = date '2015-10-01'").executeUpdate();
+    }
+
     @Test
     void whoHasTheCourseInTheirPlanAndHasNotPassedIt() {
+        everyExamIsOpen();
         // the plain course that most divides its students between passed and still to pass
         UUID course = (UUID) em.createNativeQuery("""
             select pc.course_id from study.study_plan_courses pc join people.students s on s.study_plan_id = pc.study_plan_id
@@ -90,6 +99,7 @@ class AppealAudienceIntegrationTest {
 
     @Test
     void whoPassedTheModuleThisAcademicYearIsNotToldOfThatModuleButIsOfTheOther() {
+        everyExamIsOpen();
         Object[] pending = (Object[]) em.createNativeQuery("""
             select r.course_id, r.module_id, s.account_id, r.academic_year,
                    (select m.id from academic.course_modules m where m.course_id = r.course_id and m.id not in
@@ -107,6 +117,26 @@ class AppealAudienceIntegrationTest {
 
         assertThat(audience.whoCanBook(appeal(course, (UUID) pending[1], date))).doesNotContain(student);
         assertThat(audience.whoCanBook(appeal(course, (UUID) pending[4], date))).contains(student);
+    }
+
+    @Test
+    void whoEnrolledTooLateForTheLecturesIsNotTold() {
+        everyExamIsOpen();
+        Object[] row = (Object[]) em.createNativeQuery("""
+            select pc.course_id, s.id, s.account_id from study.study_plan_courses pc join people.students s on s.study_plan_id = pc.study_plan_id
+            join academic.courses c on c.id = pc.course_id
+            where s.is_current and not s.deleted and s.status = 'ACTIVE' and c.year_of_study = 2
+              and not exists (select 1 from academic.examinations e where e.register = s.register and e.course_id = c.id)
+              and not exists (select 1 from academic.course_modules m where m.course_id = c.id)
+            order by s.register, c.name limit 1""").getSingleResult();
+        UserId student = new UserId((UUID) row[2]);
+        Long appeal = appeal((UUID) row[0], null, LocalDate.now().plusDays(20));
+        assertThat(audience.whoCanBook(appeal)).contains(student);
+
+        // enrolled today: a course of the second year is at least a year away
+        em.createNativeQuery("update people.students set enrolled_on = current_date where id = :id").setParameter("id", row[1]).executeUpdate();
+
+        assertThat(audience.whoCanBook(appeal)).doesNotContain(student);
     }
 
     @Test

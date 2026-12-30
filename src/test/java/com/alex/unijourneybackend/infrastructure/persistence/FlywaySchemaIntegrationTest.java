@@ -137,6 +137,22 @@ class FlywaySchemaIntegrationTest {
             """)).as("open appeals to book").isPositive();
     }
 
+    /** V1021: every course has its semester, and the students of the seed still have something to book. */
+    @Test
+    void seededCoursesHaveASemesterAndMostStudentsAnExamToBook() {
+        assertThat(scalar("select count(*) from academic.courses where semester is null")).as("courses without a semester").isZero();
+        assertThat(scalar("""
+            select count(*) from (
+                select dc.id from academic.degree_courses dc join academic.courses c on c.degree_course_id = dc.id
+                group by dc.id, c.year_of_study having count(distinct c.semester) < 2) uneven
+            """)).as("years taught in one semester only").isZero();
+        // enrolled in an earlier academic year: first-year exams are open whatever day the test runs
+        assertThat(scalar("""
+            select count(*) from people.students
+            where status = 'ACTIVE' and enrolled_on < make_date(extract(year from current_date - interval '8 months')::int, 9, 1)
+            """)).as("students past their first year").isGreaterThan(6);
+    }
+
     /** V1020: the first career closed, the second with every course of its plan in the booklet. */
     @Test
     void aSeededStudentIsOneStepFromTheSecondDegree() {

@@ -31,6 +31,10 @@ public class CourseModuleJpaEntity {
     @Column(name = "professor_code", length = ProfessorCode.LENGTH)
     private String professorCode;
 
+    /** Semester of the lectures (V30), null when it follows the course's. */
+    @Column(name = "semester")
+    private Integer semester;
+
     protected CourseModuleJpaEntity() { }
 
     public CourseModuleJpaEntity(UUID id) { this.id = id; }
@@ -42,6 +46,8 @@ public class CourseModuleJpaEntity {
     public void setName(String name) { this.name = name; }
     public Integer getCfu() { return cfu; }
     public void setCfu(Integer cfu) { this.cfu = cfu; }
+    public Integer getSemester() { return semester; }
+    public void setSemester(Integer semester) { this.semester = semester; }
     public String getProfessorCode() { return professorCode; }
     public void setProfessorCode(String professorCode) { this.professorCode = professorCode; }
 }

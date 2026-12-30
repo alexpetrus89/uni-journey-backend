@@ -1,8 +1,8 @@
 package com.alex.unijourneybackend.modules.student.application.port.out;
 
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 
@@ -52,9 +52,15 @@ public interface StudentRepositoryPort {
     /**
      * The current, active careers with the course in their study plan.
      * @param courseId The course.
-     * @return The account of each career, by register.
+     * @return One entry per career.
      */
-    Map<Register, UserId> findActiveByStudyPlanCourse(CourseId courseId);
+    List<PlannedCourse> findActiveByStudyPlanCourse(CourseId courseId);
+
+    /**
+     * A career with a given course in its study plan.
+     * @param placement year of the course in the plan when it took another course's slot, else null
+     */
+    record PlannedCourse(Register register, UserId accountId, LocalDate enrolledOn, Integer placement) {}
 
     /**
      * Retrieves all students with the given registers.

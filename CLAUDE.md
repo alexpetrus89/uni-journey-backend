@@ -277,6 +277,12 @@ career books no appeals and swaps no courses (`Student.assertActive`). The admin
 by the booklet module); a bachelor graduate starts a master with `POST /student/careers`
 (`CareerEnrollmentPolicy`). `GET /examination/booklet?register=` reads the booklet of another own career.
 
+Exam access (V30): a student sits an exam only on a day after the lectures of its semester, in the year the course has in
+the study plan, counted from the academic year of enrollment (`LectureCalendar`; last days in `app.exams.*`). `ExamAccess` is the one place that
+says it, used by the booking (`EXAM_NOT_OPEN`), the list of appeals (`opensOn`, no `book` link) and `AppealAudience`: a new condition goes in all
+three. `courses.semester` / `course_modules.semester`: a module without its own follows the course, null = second. A new seeded student needs
+an `enrolled_on` that makes those exams possible.
+
 Integrated courses (V21): a `Course` may hold `CourseModule`s (>= 2, CFU adding up to the course's), each
 with its own professor (the course's professor is the coordinator). Their appeals are per module
 (`examination_appeals.module_id`, `ExaminationAppeal.ofModule`); an accepted module grade becomes a

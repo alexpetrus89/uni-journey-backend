@@ -46,7 +46,7 @@ public class GetBookedAppealsHandler
             .orElseThrow(() -> new NoSuchElementException("Student not found: " + query.username()));
 
         Register register = Objects.requireNonNull(student.getRegister(), "Register must not be null");
-        return assembler.forStudent(appealPort.findBookedBy(register), register, LocalDate.now(clock));
+        return assembler.forStudent(appealPort.findBookedBy(register), student, LocalDate.now(clock));
     }
 
 

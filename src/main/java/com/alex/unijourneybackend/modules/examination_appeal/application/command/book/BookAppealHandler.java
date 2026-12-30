@@ -10,14 +10,18 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.alex.unijourneybackend.common.application.bus.command.CommandHandler;
 import com.alex.unijourneybackend.common.domain.exception.StateConflictException;
-import com.alex.unijourneybackend.common.events.application.port.out.DomainEventPublisher;
 import com.alex.unijourneybackend.common.domain.time.AcademicYear;
+import com.alex.unijourneybackend.common.events.application.port.out.DomainEventPublisher;
+import com.alex.unijourneybackend.modules.course.application.port.out.CourseRepositoryPort;
+import com.alex.unijourneybackend.modules.course.domain.model.Course;
 import com.alex.unijourneybackend.modules.examination.application.port.out.ExaminationRepositoryPort;
 import com.alex.unijourneybackend.modules.examination.application.port.out.ModuleResultRepositoryPort;
 import com.alex.unijourneybackend.modules.examination_appeal.application.port.out.ExaminationAppealRepositoryPort;
 import com.alex.unijourneybackend.modules.examination_appeal.application.readmodel.AppealView;
 import com.alex.unijourneybackend.modules.examination_appeal.application.readmodel.AppealViewAssembler;
 import com.alex.unijourneybackend.modules.examination_appeal.application.support.AbstractExaminationAppealApplicationService;
+import com.alex.unijourneybackend.modules.examination_appeal.application.support.ExamAccess;
+import com.alex.unijourneybackend.modules.examination_appeal.domain.exception.ExamNotOpenException;
 import com.alex.unijourneybackend.modules.examination_appeal.domain.model.ExaminationAppeal;
 import com.alex.unijourneybackend.modules.professor.application.port.out.ProfessorRepositoryPort;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
@@ -33,6 +37,8 @@ public class BookAppealHandler
     private final StudentRepositoryPort studentPort;
     private final AppealViewAssembler assembler;
     private final Clock clock;
+    private final CourseRepositoryPort coursePort;
+    private final ExamAccess access;
     private final ProfessorRepositoryPort professorPort;
     private final ModuleResultRepositoryPort moduleResultPort;
 
@@ -44,9 +50,13 @@ public class BookAppealHandler
         Clock clock,
         DomainEventPublisher publisher,
         ProfessorRepositoryPort professorPort,
-        ModuleResultRepositoryPort moduleResultPort
+        ModuleResultRepositoryPort moduleResultPort,
+        CourseRepositoryPort coursePort,
+        ExamAccess access
     ) {
         super(publisher);
+        this.coursePort = coursePort;
+        this.access = access;
         this.moduleResultPort = moduleResultPort;
         this.professorPort = professorPort;
         this.port = port;
@@ -90,13 +100,21 @@ public class BookAppealHandler
                 throw new StateConflictException("The student has already passed this module in the academic year " + year + ".");
         }
 
+        assertOpen(student, appeal);
+
         LocalDate today = LocalDate.now(clock);
         appeal.book(student.getRegister(), today);      // data futura e non già prenotato
 
-        AppealView view = assembler.forStudent(port.save(appeal), student.getRegister(), today);
+        AppealView view = assembler.forStudent(port.save(appeal), student, today);
         publishAppealBookedEvent(command.username(), student, view.course());
         return view;
     }
 
-
+    /** Not an exam of a later year, nor one whose lectures are not over on the day of the appeal. */
+    private void assertOpen(Student student, ExaminationAppeal appeal) {
+        Course course = coursePort.findById(appeal.getCourseId())
+            .orElseThrow(() -> new NoSuchElementException("Course with id '%s' not found.".formatted(appeal.getCourseId())));
+        LocalDate opensOn = access.opensOn(student, course, appeal.getModuleId());
+        if (appeal.getDate().isBefore(opensOn)) throw new ExamNotOpenException(opensOn);
+    }
 }

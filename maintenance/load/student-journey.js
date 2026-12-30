@@ -187,7 +187,8 @@ export default function () {
   const available = read('examination-appeal/available');
   read('examination-appeal/booked');
   pause();
-  const appeals = available.status === 200 ? available.json('_embedded.appeals') : null;
+  // the list also shows the exams not open to the student yet, without the link
+  const appeals = available.status === 200 ? (available.json('_embedded.appeals') || []).filter((appeal) => appeal._links && appeal._links.book) : null;
   if (appeals && appeals.length) book(appeals);
   else nothingToBook.add(1);
   read('examination-appeal/available');
