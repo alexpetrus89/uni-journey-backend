@@ -118,7 +118,7 @@ Each business capability lives under `src/main/java/com/alex/unijourneybackend/m
 (`user`, `admin`, `professor`, `student` (incl. the study plan, part of the Student aggregate),
 `mfa` (second factor of the administrators), `registration`, `account` (admin management of accounts and their profiles), `auth`, `password`
 (reset flow), `password_policy`, `degree_course`, `course`,
-`curriculum` (study plans to copy at the enrollment), `professor_duty` (duties entrusted to a professor), `prerequisite` (which exams come before which others), `examination` (booklet), `examination_appeal`, `examination_outcome`, `notification`, `audit`
+`curriculum` (study plans to copy at the enrollment), `professor_duty` (duties entrusted to a professor), `degree_change` (requests to change degree course), `prerequisite` (which exams come before which others), `examination` (booklet), `examination_appeal`, `examination_outcome`, `notification`, `audit`
 (append-only audit trail of commands and sign-ins), `privacy` (personal data export), `document` (PDF
 booklet, transcript and certificates of a career: Thymeleaf `templates/documents` + openhtmltopdf)). Every module
 follows the same four-layer split:
@@ -304,6 +304,12 @@ Professor duties (V33, module `professor_duty`): a permission on a resource, not
 degree course (`people.professor_duties`). Given and taken back by the PROFESSORS panel (`/api/v1/professor-duties`), read by the professor at
 `/api/v1/teaching/duties`. An endpoint that needs one asks `ProfessorDuties.require(username, duty, degreeCourseId)` in its handler, at every request: the URL area
 (`/api/v1/teaching/**`) only says "a professor". Removing the profile withdraws them (`ProfessorRemovalPort`). A new duty widens the CHECK in a migration.
+
+Change of degree course (V36, module `degree_change`, `/api/v1/student/degree-changes`): a student asks to move to a degree course of the same level where a
+professor other than the student holds `DEGREE_CHANGES`; one open request for each account. `DegreeChangeRequest` holds the states (draft, submitted, withdrawn; the evaluation
+and the confirmation come next: their states exist, nothing writes them). Attachments are the only uploads: PDF, JPG, PNG recognised by content (`AttachmentType`), 5 MB, five for a
+request, in `academic.degree_change_attachments`, always downloaded. A larger limit goes in `Attachment.MAX_SIZE`, `spring.servlet.multipart.*`, the CHECK, nginx's
+location of the attachments (the others stay at 1 MB) and the memory of the `edge` pod.
 
 Integrated courses (V21): a `Course` may hold `CourseModule`s (>= 2, CFU adding up to the course's), each
 with its own professor (the course's professor is the coordinator). Their appeals are per module

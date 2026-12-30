@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Set;
 
 import com.alex.unijourneybackend.modules.audit.application.readmodel.AuditEntryView;
+import com.alex.unijourneybackend.modules.degree_change.application.api.DegreeChangeHistory;
 
 /** Everything held about one account, as downloaded by its owner. */
 public record PersonalDataExport(
@@ -14,6 +15,7 @@ public record PersonalDataExport(
     Account account,
     SignIn signIn,
     Student student,
+    List<DegreeChangeHistory.Entry> degreeChanges,
     Professor professor,
     List<Notification> notifications,
     List<AuditEntryView> activity

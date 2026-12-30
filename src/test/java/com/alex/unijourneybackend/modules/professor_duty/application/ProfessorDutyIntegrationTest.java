@@ -72,6 +72,7 @@ class ProfessorDutyIntegrationTest {
 
     @BeforeEach
     void theAccountOfTheProfessor() {
+        jdbc.update("delete from people.professor_duties");   // those of the seed
         AccountSummary account = new AccountSummary(professorId(), USERNAME, "Ada", "Neri", LocalDate.of(1970, 1, 1), 56, "X", null,
             "Via Roma 1", "Bari", "Italia", "70100", Set.of(RoleType.PROFESSOR));
         when(accounts.findByUsername(USERNAME)).thenReturn(Optional.of(account));

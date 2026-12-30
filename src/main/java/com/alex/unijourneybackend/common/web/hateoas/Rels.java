@@ -10,10 +10,12 @@ package com.alex.unijourneybackend.common.web.hateoas;
  *   self, outcomes, booklet, replace, careers,     GET
  *   first/prev/next/last, document-*
  *   book, accept, resolve, create-appeal, unlock,  POST
- *   unblock, enroll, graduate, entrust
+ *   unblock, enroll, graduate, entrust,
+ *   request-change, submit, attach,
+ *   withdraw-request
  *   record, swap, update-contact, set-password,
  *   update-permissions, assign-professor,          PUT
- *   add-prerequisite
+ *   add-prerequisite, edit
  *   cancel-booking, delete, unassign-professor,    DELETE
  *   remove-prerequisite, withdraw
  * </pre>
@@ -84,6 +86,17 @@ public final class Rels {
 
     /** Student starts a new career (a master after the bachelor). POST /student/careers, body EnrollRequest. */
     public static final String ENROLL = "enroll";
+
+    /** Student writes a request to change degree course. POST /student/degree-changes, body DegreeChangeForm. */
+    public static final String REQUEST_CHANGE = "request-change";
+    /** Student changes a draft. PUT, same body. */
+    public static final String EDIT = "edit";
+    /** Student submits a draft. POST, no body. */
+    public static final String SUBMIT = "submit";
+    /** Student adds a file to a draft. POST, multipart, part {@code file}. */
+    public static final String ATTACH = "attach";
+    /** Student withdraws a request already submitted. POST, no body. */
+    public static final String WITHDRAW_REQUEST = "withdraw-request";
 
     /** Admin: award the degree of the student's current career. POST /students/{id}/graduation, body GraduationRequest. */
     public static final String GRADUATE = "graduate";

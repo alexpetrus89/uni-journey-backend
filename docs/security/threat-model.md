@@ -120,6 +120,25 @@ sequenceDiagram
   Note over B,D: every step audited, refusals included
 ```
 
+### `degree-change`: requests and their attachments
+
+```mermaid
+sequenceDiagram
+  actor S as Student
+  participant N as nginx
+  participant B as Backend
+  participant D as PostgreSQL
+  S->>B: draft: destination, reasons, notes
+  B->>D: same level? somebody else evaluates there? none open yet?
+  S->>N: a file, one at a time
+  N->>B: 6 MB at most, four at a time
+  B->>B: first bytes and name: PDF, JPG or PNG?
+  B->>D: a row, never a file under an address
+  S->>B: submit
+  B->>D: from here on it no longer changes
+  Note over S,D: downloads are always saved, never opened in the page
+```
+
 ### `administration`: the administrators' area
 
 ```mermaid

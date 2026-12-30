@@ -165,6 +165,11 @@ class AuthorizationRulesTest {
         new Endpoint(HttpMethod.GET, "/api/v1/study-plan", Access.STUDENT),
         new Endpoint(HttpMethod.GET, "/api/v1/study-plan/courses", Access.STUDENT),
         new Endpoint(HttpMethod.PUT, "/api/v1/study-plan/swap", Access.STUDENT),
+        new Endpoint(HttpMethod.GET, "/api/v1/student/degree-changes", Access.STUDENT),
+        new Endpoint(HttpMethod.POST, "/api/v1/student/degree-changes", Access.STUDENT),
+        new Endpoint(HttpMethod.POST, "/api/v1/student/degree-changes/1/submission", Access.STUDENT),
+        new Endpoint(HttpMethod.POST, "/api/v1/student/degree-changes/1/attachments", Access.STUDENT),
+        new Endpoint(HttpMethod.GET, "/api/v1/student/degree-changes/1/attachments/2", Access.STUDENT),
 
         // professor
         new Endpoint(HttpMethod.GET, "/api/v1/teaching/courses", Access.PROFESSOR),

@@ -141,6 +141,18 @@ try {
         docker compose -f $composeFile exec -T postgres psql -q -v ON_ERROR_STOP=1 -U postgres -d uni_journey
     Assert-LastExitCode "The elective slot of the student"
 
+    # two requests to change degree course: a draft for the operations that write, a closed one with a file to download,
+    # which no operation can delete
+    $draft = "5107a000-0000-4000-8000-000000000002"; $closed = "5107a000-0000-4000-8000-000000000003"; $file = "5107a000-0000-4000-8000-000000000004"
+    "insert into academic.degree_change_requests (id, account_id, register, origin_id, destination_id, motivation, status, created_at, updated_at, submitted_at, closed_at)
+     select v.id::uuid, s.account_id, s.register, s.degree_course_id, d.id, 'scan', v.status, now(), now(), v.closed, v.closed
+     from people.students s, academic.degree_courses d, (values ('$draft', 'DRAFT', null), ('$closed', 'WITHDRAWN', now())) v(id, status, closed)
+     where s.register = '100001' and d.name = 'INGEGNERIA INFORMATICA MAGISTRALE';
+     insert into academic.degree_change_attachments (id, request_id, file_name, type, size, uploaded_at, content)
+     values ('$file', '$closed', 'scan.pdf', 'PDF', 5, now(), '%PDF-')" |
+        docker compose -f $composeFile exec -T postgres psql -q -v ON_ERROR_STOP=1 -U postgres -d uni_journey
+    Assert-LastExitCode "The student's requests to change degree course"
+
     $roles = [ordered]@{
         student   = @{
             Username = "brant.bjork@unijourney.test"
@@ -151,6 +163,12 @@ try {
                     "/api/v1/examination-appeal/{id}/booking#id"  = Get-Id $account "examination-appeal/available" "appeals"
                     "/api/v1/examination-outcome/{id}#id"         = $outcome
                     "/api/v1/examination-outcome/{id}/resolve#id" = $outcome
+                    "/api/v1/student/degree-changes/{id}#id"             = $draft
+                    "/api/v1/student/degree-changes/{id}/submission#id"  = $draft
+                    "/api/v1/student/degree-changes/{id}/withdrawal#id"  = $draft
+                    "/api/v1/student/degree-changes/{id}/attachments#id" = $draft
+                    "/api/v1/student/degree-changes/{id}/attachments/{attachmentId}#id" = $closed
+                    attachmentId = $file
                     outcomeId = $outcome; slotId = $slot; register = "100001"; type = "transcript"; lang = "it"
                     degreeCourse = "INGEGNERIA GESTIONALE MAGISTRALE"; degreeCourseName = "INGEGNERIA GESTIONALE"
                     replacing = "lean production"; replacingDegreeCourse = "INGEGNERIA GESTIONALE MAGISTRALE"

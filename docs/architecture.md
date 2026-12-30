@@ -117,6 +117,9 @@ erDiagram
   professors |o--o{ courses : "teaches"
   professors ||--o{ professor_duties : "entrusted with"
   degree_courses ||--o{ professor_duties : "looked after through"
+  students ||..o{ degree_change_requests : "asks to leave through"
+  degree_courses ||--o{ degree_change_requests : "asked for in"
+  degree_change_requests ||--o{ degree_change_attachments : "comes with"
   courses ||--o{ course_modules : "may be split into"
   courses ||--o{ course_prerequisites : "waits for"
   courses ||--o{ examination_appeals : "examined in"
@@ -200,6 +203,17 @@ erDiagram
     varchar course_name_snapshot
     varchar recognized_from "exams of another career"
   }
+  degree_change_requests {
+    uuid id PK
+    uuid account_id FK
+    varchar register "the career to leave"
+    varchar status
+  }
+  degree_change_attachments {
+    uuid id PK
+    varchar type "PDF, JPEG, PNG"
+    bytea content
+  }
   module_results {
     uuid id PK
     varchar register "no foreign key"
@@ -216,6 +230,8 @@ erDiagram
   limited to a group of courses (`curriculum_slot_options`, `study_plan_slot_options`); the degree needs every slot filled.
 - A **duty** (`professor_duties`) lets a professor do something for one degree course: build its curricula, or evaluate who asks to move
   to it. It is a permission on a resource, not a role, given by the administrators and read again at every request.
+- A **request to change degree course** (`degree_change_requests`) is a draft until the student submits it, then it no longer changes. One open
+  request for each account (a partial unique index). The files are rows too, so that they live and die with the request.
 - An outcome refers to a **booking** (appeal and register together), so nobody is graded without one.
 - The booklet (`examinations`) copies names and grade, and holds the register without a foreign key (the dotted line): it is
   a historical record, and must not change when a course does.
