@@ -177,6 +177,36 @@ history stays true. Flyway does not go back: see "Rollback" in [RELEASING](../RE
 `deploy/gitops/check.sh` does all this in CI with a Git server of its own: installs from nothing, publishes a version while
 somebody uses the page, publishes one that does not start, repairs it, changes something by hand.
 
+### Only signed images
+
+Everything above trusts a branch: who managed to write on `staging` could name any image and have it run next to the data. So the
+environment has a guard of its own. Before accepting anything that holds an image, Kubernetes asks **policy-controller**, a program
+of the Sigstore project (*admission control*), which refuses:
+
+- an image of ours without the signature of the workflow `staging.yml`, on the working branch, of its own repository;
+- an image that `deploy/gitops/signatures` does not name;
+- an image without a digest: what was checked could not be told from what runs.
+
+The signature is the one [RELEASING](../RELEASING.md) explains: no key to keep, a certificate good for ten minutes that says **which
+workflow** asked for it, and a public register. A laptop with the password of the registry can publish an image, not sign it.
+
+| Choice | Why | Not chosen |
+|---|---|---|
+| policy-controller | Made for these signatures, and the one GitHub documents for its own | Kyverno: checks this and much more, and weighs more. Kubernetes' own policies cannot read a signature |
+| The identity of the workflow, whole | Another workflow or another branch of the same repository is not enough | "Anything of this account" |
+| The others' images by name | Few of them sign, each in its own way; the charts fix their digest | Copies signed by us: we would vouch for bytes we have not checked |
+| Without the guard, nothing starts (`Fail`) | A guard that can be put out by stopping it is no guard | `Ignore` |
+| Only the environments ask it | Vault, Flux and the guard itself must be able to start without it | The whole cluster |
+
+**The price.** To check, the guard needs the internet, for the authorities it trusts and for the signature. Without it nothing new
+is installed, while what is there goes on, and starts again after a restart of the PC, because its pods were accepted already.
+
+**The limit.** The rules arrive from the same branch: who can write on it can also remove them, or rename an image already listed. The guard
+stops a registry broken into and an image swapped, not who has the repository: against that there are the review of the
+merges and GitHub's own second factor.
+
+A new image from outside: its line in `deploy/gitops/signatures/signatures.yaml`; `deploy/gitops/check.sh` fails without it.
+
 ### The certificate of the page
 
 A public authority certifies only public names, so the environment has one of its own for the browser, apart from the
@@ -277,6 +307,8 @@ Windows gets half of the PC's memory unless `%USERPROFILE%\.wslconfig` says othe
 | Port 80 or 443 already in use | Another program has it: `Get-NetTCPConnection -LocalPort 80,443 -State Listen` |
 | "is not ready after 5 minutes" | The script lists pods and warnings. The first start downloads about 400 MB: on a slow line, run `up` again |
 | Pods at `ImagePullBackOff` in staging | The image cannot be downloaded: `kubectl -n staging describe pod <pod>` says why. If access is denied, the package is private: on GitHub, *Package settings > Change visibility* |
+| "admission webhook "policy.sigstore.dev" denied the request" | It says why. "no matching policies": the image is not listed ("Only signed images"). "failed policy: ours-...": not signed by its workflow, or no internet to check it, and then it tries again by itself |
+| "failed calling webhook "policy.sigstore.dev"" | The guard does not answer: `kubectl -n signatures get pods`. It starts only with the internet |
 | A merge does not arrive | `gitops.ps1 status`. If the commit there is old, look at the workflow `Staging` on GitHub; if it is the right one, `kubectl -n staging describe helmrelease backend` |
 | Google or GitHub refuse to sign in from staging | Their consoles must know the address `https://staging.unijourney.localhost/login/oauth2/code/google` (or `github`). Google accepts public names and `localhost` only |
 | Pods at `Init:0/1` | Vault is sealed: `vault.ps1 status`, then `unseal`. Otherwise `kubectl logs <pod> -c secrets` |

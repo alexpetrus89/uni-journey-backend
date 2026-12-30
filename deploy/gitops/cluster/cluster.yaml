@@ -41,6 +41,17 @@ spec:
   interval: 10m
   prune: true
 ---
+# Apart from "platform": policies are a kind of object that the guard brings, so they are refused until it is there
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata: { name: signatures, namespace: flux-system }
+spec:
+  sourceRef: { kind: GitRepository, name: uni-journey-backend }
+  path: ./deploy/gitops/signatures
+  interval: 10m
+  retryInterval: 30s
+  prune: true
+---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata: { name: staging, namespace: flux-system }

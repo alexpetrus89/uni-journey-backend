@@ -4,6 +4,7 @@
 #   - a commit on the branch "staging" arrives without a command, and nobody using the page notices;
 #   - a version that does not start leaves the old one at work, and the next commit repairs it;
 #   - a change made by hand is put back;
+#   - an environment takes only images signed by our workflow, or listed (tried on those really published);
 #   - the authority that browsers are asked to trust is good for our names only.
 #
 #   BACKEND_IMAGE=... EDGE_IMAGE=... FRONTEND_IMAGE=... deploy/gitops/check.sh <folder of uni-journey-frontend>
@@ -26,14 +27,17 @@ cleanup() {
         # Flux first, or it would put back what the next lines remove. Its objects wait for it before they go: with
         # Flux away nobody would answer. Whole names: k3s has a kind "helmcharts" too
         k -n flux-system delete deployment --all > /dev/null || true
-        for kind in {gitrepositories,helmcharts}.source.toolkit.fluxcd.io kustomizations.kustomize.toolkit.fluxcd.io helmreleases.helm.toolkit.fluxcd.io; do
+        for kind in {gitrepositories,helmcharts,ocirepositories}.source.toolkit.fluxcd.io kustomizations.kustomize.toolkit.fluxcd.io helmreleases.helm.toolkit.fluxcd.io; do
             k get "$kind" -A -o jsonpath='{range .items[*]}{.metadata.namespace} {.metadata.name}{"\n"}{end}' 2> /dev/null |
                 while read -r namespace name; do
                     k -n "$namespace" patch "$kind" "$name" --type=merge -p '{"metadata":{"finalizers":null}}' > /dev/null
                 done || true
         done
         k delete namespace flux-system --ignore-not-found --wait=false > /dev/null || true
-        k delete namespace staging platform --ignore-not-found --wait=false > /dev/null || true
+        # the guard's own rules before the guard, or the API server would keep asking a program that is not there
+        k delete validatingwebhookconfiguration policy.sigstore.dev validating.clusterimagepolicy.sigstore.dev --ignore-not-found > /dev/null || true
+        k delete mutatingwebhookconfiguration policy.sigstore.dev defaulting.clusterimagepolicy.sigstore.dev --ignore-not-found > /dev/null || true
+        k delete namespace staging platform signatures signed-check --ignore-not-found --wait=false > /dev/null || true
         k delete clusterrolebinding platform-vault-token-review --ignore-not-found > /dev/null || true
     fi
     rm -rf "$work"
@@ -53,7 +57,7 @@ eventually() { # seconds, command
     until "$@"; do [ "$SECONDS" -lt "$deadline" ] || return 1; sleep 2; done
 }
 
-for namespace in flux-system staging platform; do
+for namespace in flux-system staging platform signatures; do
     [ -z "$(k get namespace "$namespace" --ignore-not-found -o name)" ] || { echo "The cluster already has $namespace: not touched."; exit 1; }
 done
 mine=1
@@ -73,6 +77,8 @@ for repository in uni-journey-backend uni-journey-frontend; do
     cp -r "$source/deploy" "$work/$repository/"
 done
 sed -i "s|https://github.com/|http://$gateway:$port/|" "$work/uni-journey-backend/deploy/gitops/cluster/cluster.yaml"
+# the images of this check are built here and signed by nobody: staging does without the guard, tried apart below
+sed -i '/policy.sigstore.dev\/include/d' "$work/uni-journey-backend/deploy/gitops/staging/staging.yaml"
 # what staging.yml does after a merge
 publish() { # repository, message, images.yaml
     git -C "$work/$1" add -A
@@ -93,7 +99,7 @@ VAULT_TOKEN=$(sed -n 's/^Root token: //p' "$work/init.log")
 export VAULT_TOKEN
 vault environment staging || fail "vault.ps1 environment"
 released() { # everything Flux installs is in place and ready
-    k get helmrelease -A -o json | jq -e '(.items | length) == 4 and ([.items[]
+    k get helmrelease -A -o json | jq -e '(.items | length) == 5 and ([.items[]
         | (.status.observedGeneration == .metadata.generation) and any(.status.conditions[]?; .type == "Ready" and .status == "True")] | all)' > /dev/null
 }
 eventually 600 released || fail "not everything is ready after 10 minutes"
@@ -116,6 +122,32 @@ eventually 30 mail_arrives || fail "the e-mail did not reach Mailpit"
 answer=$(post auth/login '{"username":"dave.gahan@unijourney.test","password":"UniJourney2026!"}')
 [ "$answer" = 200 ] || fail "sign-in answers $answer"
 echo "OK: installed from Git, page, sign-in, e-mail"
+
+echo "== only signed images"
+k create namespace signed-check > /dev/null
+k label namespace signed-check policy.sigstore.dev/include=true > /dev/null
+# asks, and starts nothing
+admitted() { k -n signed-check run try --image="$1" --dry-run=server > "$work/admission" 2>&1; }
+refused() { # image, words of the refusal
+    if admitted "$1"; then fail "$1 was let in"; fi
+    grep -q "$2" "$work/admission" || { cat "$work/admission"; fail "$1 was refused for another reason"; }
+}
+published() { curl -fsS --retry 3 "https://raw.githubusercontent.com/alexpetrus89/$1/staging/images.yaml" | sed -n 's/^ *image: //p'; }
+ours="$(published uni-journey-backend) $(published uni-journey-frontend)"
+[ "$(wc -w <<< "$ours")" = 3 ] || fail "three published images expected: $ours"
+theirs=$(sed -n 's/^ *image: \([^ "]*@sha256:[0-9a-f]*\).*/\1/p' deploy/data/values.yaml deploy/platform/values.yaml | sort -u)
+[ -n "$theirs" ] || fail "no image found in the charts"
+for image in $ours $theirs; do
+    # the first time, the guard is still fetching the authorities it trusts
+    eventually 60 admitted "$image" || { cat "$work/admission"; fail "$image should be let in"; }
+done
+# in our repository, but the signature is on the whole and not on this part: for the guard, an image signed by nobody
+backend_image=$(published uni-journey-backend | head -1)
+part=$(docker buildx imagetools inspect --raw "$backend_image" | jq -r '.manifests[0].digest')
+refused "${backend_image%@*}@$part" "failed policy: ours-backend"
+refused "busybox@$part" "no matching policies"
+refused "${backend_image%@*}:latest" "must be an image digest"
+echo "OK: $(wc -w <<< "$ours $theirs") images let in; unsigned, unknown, without digest: refused"
 
 echo "== a commit arrives by itself"
 # the same image under another name is, for Kubernetes, another version

@@ -1,0 +1,58 @@
+# Whose images may start in an environment. An image must satisfy every policy that names it, and be named by one.
+#
+# Ours: signed by the workflow staging.yml of their own repository, on the working branch. The signature is the one that
+# actions/attest leaves next to the image: a certificate of Sigstore's authority, good for ten minutes, that says which
+# workflow asked for it, and an entry in the public register that says when. No key of ours exists that could be stolen.
+apiVersion: policy.sigstore.dev/v1beta1
+kind: ClusterImagePolicy
+metadata: { name: ours-backend }
+spec:
+  images:
+    - glob: ghcr.io/alexpetrus89/uni-journey-backend@*
+    - glob: ghcr.io/alexpetrus89/uni-journey-nginx@*
+  authorities:
+    - name: staging-workflow
+      signatureFormat: bundle
+      keyless:
+        url: https://fulcio.sigstore.dev
+        identities:
+          - issuer: https://token.actions.githubusercontent.com
+            subject: https://github.com/alexpetrus89/uni-journey-backend/.github/workflows/staging.yml@refs/heads/uni-journey-backend-v2
+      ctlog: { url: https://rekor.sigstore.dev }
+      attestations:
+        - { name: provenance, predicateType: https://slsa.dev/provenance/v1 }
+---
+apiVersion: policy.sigstore.dev/v1beta1
+kind: ClusterImagePolicy
+metadata: { name: ours-frontend }
+spec:
+  images:
+    - glob: ghcr.io/alexpetrus89/uni-journey-frontend@*
+  authorities:
+    - name: staging-workflow
+      signatureFormat: bundle
+      keyless:
+        url: https://fulcio.sigstore.dev
+        identities:
+          - issuer: https://token.actions.githubusercontent.com
+            subject: https://github.com/alexpetrus89/uni-journey-frontend/.github/workflows/staging.yml@refs/heads/uni-journey-frontend-v2
+      ctlog: { url: https://rekor.sigstore.dev }
+      attestations:
+        - { name: provenance, predicateType: https://slsa.dev/provenance/v1 }
+---
+# Theirs: few of these projects sign, each in its own way. They pass by name, and the charts fix their bytes by digest.
+# deploy/gitops/check.sh compares this list with the images of the charts
+apiVersion: policy.sigstore.dev/v1beta1
+kind: ClusterImagePolicy
+metadata: { name: third-party }
+spec:
+  images:
+    - glob: index.docker.io/hashicorp/vault@*
+    - glob: index.docker.io/library/postgres@*
+    - glob: index.docker.io/library/redis@*
+    - glob: index.docker.io/library/rabbitmq@*
+    - glob: index.docker.io/apache/kafka@*
+    - glob: index.docker.io/stakater/reloader@*
+    - glob: index.docker.io/axllent/mailpit@*
+  authorities:
+    - static: { action: pass }

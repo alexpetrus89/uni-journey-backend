@@ -567,6 +567,26 @@ threats:
     controls: Images signed by the release workflow; the script starts by digest and only after checking the signature
     proof: [maintenance/release/verify-image.ps1, .github/workflows/release.yml]
     asvs: []
+  - id: RELEASE-S2
+    flow: release
+    stride: S
+    threat: Who gets the password of the registry, or swaps an image in it, has their program run in the cluster
+    response: mitigate
+    risk: [6, 1]
+    controls: The cluster refuses an image that is not signed by our workflow on the working branch, is not listed or has no digest
+    proof: [deploy/gitops/signatures/signatures.yaml, deploy/gitops/check.sh]
+    asvs: []
+  - id: RELEASE-T2
+    flow: release
+    stride: T
+    threat: Who can write on the branch "staging" changes what runs in the cluster, and the rules on the images with it
+    response: accept
+    risk: [6, 1]
+    reason: >-
+      Only the owner of the repository and one job of staging.yml can write there. The branch reaches
+      the demonstration data of one PC. To be looked at again when production has a branch of its own
+    expires: 2027-12-31
+    asvs: []
   - id: RELEASE-T1
     flow: release
     stride: T
