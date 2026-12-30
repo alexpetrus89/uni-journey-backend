@@ -77,7 +77,7 @@ After every restart of the Vault container, unseal it again (`start.ps1` tells y
 ## Documentation
 
 **Understand it**
-- [Architecture](docs/architecture.md): who uses UniJourney, what it is made of, its data, the life of an exam, the journey of an event
+- [Architecture](docs/architecture.md): who uses UniJourney, what it is made of, its data, the life of an exam, the journey of an event, the cluster
 - [Threat model](docs/security/threat-model.md) and [written security decisions](docs/security/decisions.md)
 - [Why the database repeats some rules](docs/decisions/db-integrity-constraints.md)
 
