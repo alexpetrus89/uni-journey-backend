@@ -583,8 +583,9 @@ threats:
     response: accept
     risk: [6, 1]
     reason: >-
-      Only the owner of the repository and one job of staging.yml can write there. The branch reaches
-      the demonstration data of one PC. To be looked at again when production has a branch of its own
+      Only the owner of the repository and two jobs, of staging.yml and promote.yml, can write there. The branch reaches
+      the demonstration data of one PC. Production follows a branch of its own, changed by a pull request, but shares
+      with staging the cluster, and so Vault, Flux and the rules on the images. A real one needs its own cluster
     expires: 2027-12-31
     asvs: []
   - id: RELEASE-T1
