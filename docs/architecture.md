@@ -111,6 +111,7 @@ erDiagram
   degree_courses ||--o{ courses : "offers"
   professors |o--o{ courses : "teaches"
   courses ||--o{ course_modules : "may be split into"
+  courses ||--o{ course_prerequisites : "waits for"
   courses ||--o{ examination_appeals : "examined in"
   course_modules |o--o{ examination_appeals : "examined in"
   examination_appeals ||--o{ examination_appeal_registers : "collects"
@@ -139,6 +140,10 @@ erDiagram
     integer cfu
     integer semester "1, 2"
     varchar professor_code FK
+  }
+  course_prerequisites {
+    uuid course_id PK, FK "the exam that waits"
+    uuid prerequisite_id PK, FK "the one that comes first"
   }
   examination_appeals {
     bigint examination_appeal_id PK
@@ -205,6 +210,11 @@ A student can book only the appeals held **after the lectures of the course's se
 (`LectureCalendar`): so no exam of a later year, and none before its lectures are over. The date of the appeal counts, not that of the
 booking. The academic year of enrollment, that year and the semester (`courses.semester`, or the module's own) give the day; the
 last days of lectures are `app.exams.*`.
+
+The **prerequisites** of the exam must be in the booklet too (`course_prerequisites`, changed by an administrator). One that is not in the
+student's plan is not asked for. A new prerequisite does not touch the bookings already made. The prerequisites of a degree course are a directed graph
+and must stay **without cycles**, or some exams could never be taken: `PrerequisiteGraph` refuses the edge that closes one, holding a
+lock on the degree course, because two administrators adding opposite edges at once would each see a correct graph.
 
 The states are not a column: they follow from the date, the booking and two flags of the outcome (`graded`, and `accepted`,
 which means closed by the student, whichever way). Being derived, they cannot contradict the data.

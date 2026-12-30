@@ -2,6 +2,7 @@ package com.alex.unijourneybackend.modules.examination_appeal.application.comman
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 
@@ -21,7 +22,9 @@ import com.alex.unijourneybackend.modules.examination_appeal.application.readmod
 import com.alex.unijourneybackend.modules.examination_appeal.application.readmodel.AppealViewAssembler;
 import com.alex.unijourneybackend.modules.examination_appeal.application.support.AbstractExaminationAppealApplicationService;
 import com.alex.unijourneybackend.modules.examination_appeal.application.support.ExamAccess;
+import com.alex.unijourneybackend.modules.examination_appeal.application.support.MissingPrerequisites;
 import com.alex.unijourneybackend.modules.examination_appeal.domain.exception.ExamNotOpenException;
+import com.alex.unijourneybackend.modules.examination_appeal.domain.exception.PrerequisitesMissingException;
 import com.alex.unijourneybackend.modules.examination_appeal.domain.model.ExaminationAppeal;
 import com.alex.unijourneybackend.modules.professor.application.port.out.ProfessorRepositoryPort;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
@@ -39,6 +42,7 @@ public class BookAppealHandler
     private final Clock clock;
     private final CourseRepositoryPort coursePort;
     private final ExamAccess access;
+    private final MissingPrerequisites prerequisites;
     private final ProfessorRepositoryPort professorPort;
     private final ModuleResultRepositoryPort moduleResultPort;
 
@@ -52,9 +56,11 @@ public class BookAppealHandler
         ProfessorRepositoryPort professorPort,
         ModuleResultRepositoryPort moduleResultPort,
         CourseRepositoryPort coursePort,
-        ExamAccess access
+        ExamAccess access,
+        MissingPrerequisites prerequisites
     ) {
         super(publisher);
+        this.prerequisites = prerequisites;
         this.coursePort = coursePort;
         this.access = access;
         this.moduleResultPort = moduleResultPort;
@@ -101,6 +107,8 @@ public class BookAppealHandler
         }
 
         assertOpen(student, appeal);
+        List<String> missing = prerequisites.of(student, List.of(appeal.getCourseId())).getOrDefault(appeal.getCourseId(), List.of());
+        if (!missing.isEmpty()) throw new PrerequisitesMissingException(missing);
 
         LocalDate today = LocalDate.now(clock);
         appeal.book(student.getRegister(), today);      // data futura e non già prenotato

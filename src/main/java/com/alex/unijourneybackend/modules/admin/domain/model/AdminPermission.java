@@ -10,6 +10,8 @@ public enum AdminPermission {
     STUDENTS,
     /** Professors: list, removal, and the courses each one teaches. */
     PROFESSORS,
+    /** Which exams come before which others, in each degree course. */
+    PREREQUISITES,
     /** New students and professors, professor invitations. */
     ACCOUNT_CREATION,
     /** Accounts: detail, locked accounts, unlock, password, profiles (not the ADMIN one). */

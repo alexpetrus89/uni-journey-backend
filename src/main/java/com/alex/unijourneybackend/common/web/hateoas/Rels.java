@@ -12,8 +12,10 @@ package com.alex.unijourneybackend.common.web.hateoas;
  *   book, accept, resolve, create-appeal, unlock,  POST
  *   unblock, enroll, graduate
  *   record, swap, update-contact, set-password,
- *   update-permissions, assign-professor           PUT
- *   cancel-booking, delete, unassign-professor     DELETE
+ *   update-permissions, assign-professor,          PUT
+ *   add-prerequisite
+ *   cancel-booking, delete, unassign-professor,    DELETE
+ *   remove-prerequisite
  * </pre>
  */
 public final class Rels {
@@ -60,6 +62,10 @@ public final class Rels {
     public static final String ASSIGN_PROFESSOR = "assign-professor";
     /** Admin: leave a course or a module without a professor (only when it has one). DELETE, same address. */
     public static final String UNASSIGN_PROFESSOR = "unassign-professor";
+    /** Admin: the exam of a course waits for that of this candidate. PUT /prerequisites/{courseId}/{prerequisiteId}, no body. */
+    public static final String ADD_PREREQUISITE = "add-prerequisite";
+    /** Admin: it no longer does. DELETE, same address. */
+    public static final String REMOVE_PREREQUISITE = "remove-prerequisite";
     /** Admin: lift the block on an IP (failed sign-ins). POST /auth/blocked-ips/{ip}/unblock, no body. */
     public static final String UNBLOCK = "unblock";
 

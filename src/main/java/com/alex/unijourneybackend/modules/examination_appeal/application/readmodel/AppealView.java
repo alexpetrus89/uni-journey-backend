@@ -9,6 +9,7 @@ import java.util.Set;
  *
  * @param module   the module examined when the course is integrated, null otherwise
  * @param opensOn  for a student who cannot sit this exam yet, the first day they can; null otherwise
+ * @param missingPrerequisites for a student, the names of the courses to pass before this exam; empty when none
  * @param students booked students, filled only for the professor who manages the appeal
  * @param actions  what the viewer may do now (see {@link AppealAction})
  */
@@ -24,11 +25,13 @@ public record AppealView(
     String description,
     LocalDate date,
     LocalDate opensOn,
+    List<String> missingPrerequisites,
     List<Student> students,
     Set<AppealAction> actions
 ) {
 
     public AppealView {
+        missingPrerequisites = missingPrerequisites == null ? List.of() : List.copyOf(missingPrerequisites);
         students = students == null ? List.of() : List.copyOf(students);
         actions = actions == null ? Set.of() : Set.copyOf(actions);
     }

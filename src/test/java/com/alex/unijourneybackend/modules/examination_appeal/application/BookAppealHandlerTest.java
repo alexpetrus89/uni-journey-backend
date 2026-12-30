@@ -36,7 +36,9 @@ import com.alex.unijourneybackend.modules.examination_appeal.application.port.ou
 import com.alex.unijourneybackend.modules.examination_appeal.application.readmodel.AppealView;
 import com.alex.unijourneybackend.modules.examination_appeal.application.readmodel.AppealViewAssembler;
 import com.alex.unijourneybackend.modules.examination_appeal.application.support.ExamAccess;
+import com.alex.unijourneybackend.modules.examination_appeal.application.support.MissingPrerequisites;
 import com.alex.unijourneybackend.modules.examination_appeal.domain.exception.ExamNotOpenException;
+import com.alex.unijourneybackend.modules.examination_appeal.domain.exception.PrerequisitesMissingException;
 import com.alex.unijourneybackend.modules.examination_appeal.domain.model.ExaminationAppeal;
 import com.alex.unijourneybackend.modules.professor.application.port.out.ProfessorRepositoryPort;
 import com.alex.unijourneybackend.modules.professor.domain.valueobject.ProfessorCode;
@@ -60,6 +62,7 @@ class BookAppealHandlerTest {
     private final StudentRepositoryPort students = mock(StudentRepositoryPort.class);
     private final CourseRepositoryPort courses = mock(CourseRepositoryPort.class);
     private final AppealViewAssembler assembler = mock(AppealViewAssembler.class);
+    private final MissingPrerequisites prerequisites = mock(MissingPrerequisites.class);
     private BookAppealHandler handler;
 
     @BeforeEach
@@ -74,7 +77,7 @@ class BookAppealHandlerTest {
         when(assembler.forStudent(any(ExaminationAppeal.class), any(), any())).thenReturn(view);
         handler = new BookAppealHandler(appeals, mock(ExaminationRepositoryPort.class), students, assembler,
             Clock.fixed(TODAY.atStartOfDay().toInstant(ZoneOffset.UTC), ZoneOffset.UTC), mock(DomainEventPublisher.class),
-            professors, moduleResults, courses, new ExamAccess("01-08", "06-11"));
+            professors, moduleResults, courses, new ExamAccess("01-08", "06-11"), prerequisites);
     }
 
     @Test
@@ -125,6 +128,18 @@ class BookAppealHandlerTest {
 
         appeal(course, second.id(), LocalDate.of(2027, 1, 20));
         assertThatThrownBy(() -> handler.handle(new BookAppealCommand(USERNAME, 1L))).isInstanceOf(ExamNotOpenException.class);
+    }
+
+    @Test
+    void anExamWhosePrerequisitesAreNotPassedIsRefusedAndSaysWhich() {
+        Course course = course(1, 1);
+        ExaminationAppeal appeal = appeal(course, null, LocalDate.of(2027, 1, 20));
+        enrolled(course, Map.of());
+        when(prerequisites.of(any(), any())).thenReturn(Map.of(course.getId(), List.of("chimica", "geometria")));
+
+        assertThatThrownBy(() -> handler.handle(new BookAppealCommand(USERNAME, 1L)))
+            .isInstanceOf(PrerequisitesMissingException.class).hasMessageContaining("chimica, geometria");
+        assertThat(appeal.hasBookings()).isFalse();
     }
 
     private void assertRefused(Course course, LocalDate date, String opensOn) {

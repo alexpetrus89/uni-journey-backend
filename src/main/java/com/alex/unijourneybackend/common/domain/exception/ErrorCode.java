@@ -16,6 +16,8 @@ public enum ErrorCode {
 
     // 422
     BUSINESS_RULE_VIOLATION(ErrorCategory.BUSINESS_RULE, "Business rule violated"),
+    /** The prerequisite would close a cycle, or is taught after the course. */
+    PREREQUISITE_NOT_ALLOWED(ErrorCategory.BUSINESS_RULE, "Prerequisite not allowed"),
     MANDATORY_COURSE(ErrorCategory.BUSINESS_RULE, "Mandatory course cannot be replaced"),
 
     // 401 / 403
@@ -59,6 +61,8 @@ public enum ErrorCode {
     LAST_PROFILE(ErrorCategory.CONFLICT, "The last profile of an account cannot be removed"),
     /** Booking an exam whose lectures are not over yet in the student's plan. */
     EXAM_NOT_OPEN(ErrorCategory.CONFLICT, "Exam not open to this student yet"),
+    /** Booking an exam before passing its prerequisites. */
+    PREREQUISITES_MISSING(ErrorCategory.CONFLICT, "Prerequisites not passed yet"),
     CONFLICT_OF_INTEREST(ErrorCategory.CONFLICT, "Conflict of interest"),
     ACCOUNT_EXISTS(ErrorCategory.CONFLICT, "Account already exists"),
 

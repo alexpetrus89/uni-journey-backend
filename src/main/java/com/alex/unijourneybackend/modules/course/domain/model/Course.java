@@ -139,6 +139,11 @@ public final class Course {
         return semester != null ? semester : LAST_SEMESTER;
     }
 
+    /** The semester in which all the lectures are over: of an integrated course, those of its last module. */
+    public int lastSemester() {
+        return modules.stream().mapToInt(module -> teachingSemester(module.id())).max().orElseGet(() -> teachingSemester(null));
+    }
+
     // ----- integrated courses
     public boolean isIntegrated() { return !modules.isEmpty(); }
 

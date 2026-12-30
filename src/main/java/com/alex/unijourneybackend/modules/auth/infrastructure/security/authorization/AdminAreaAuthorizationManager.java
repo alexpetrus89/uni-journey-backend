@@ -63,6 +63,7 @@ public class AdminAreaAuthorizationManager {
         Rule.of(null, "/api/v1/students/**", AdminPermission.STUDENTS),
         Rule.of(null, "/api/v1/professors/**", AdminPermission.PROFESSORS),
         Rule.of(null, "/api/v1/courses/**", AdminPermission.PROFESSORS),
+        Rule.of(null, "/api/v1/prerequisites/**", AdminPermission.PREREQUISITES),
         Rule.of(null, "/api/v1/accounts/**", AdminPermission.ACCOUNTS),
         Rule.of(null, "/api/v1/auth/blocked-ips/**", AdminPermission.BLOCKED_IPS),
         Rule.of(null, "/api/v1/audit-events/**", AdminPermission.AUDIT_LOG),

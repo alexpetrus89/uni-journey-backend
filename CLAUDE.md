@@ -118,7 +118,7 @@ Each business capability lives under `src/main/java/com/alex/unijourneybackend/m
 (`user`, `admin`, `professor`, `student` (incl. the study plan, part of the Student aggregate),
 `mfa` (second factor of the administrators), `registration`, `account` (admin management of accounts and their profiles), `auth`, `password`
 (reset flow), `password_policy`, `degree_course`, `course`,
-`examination` (booklet), `examination_appeal`, `examination_outcome`, `notification`, `audit`
+`prerequisite` (which exams come before which others), `examination` (booklet), `examination_appeal`, `examination_outcome`, `notification`, `audit`
 (append-only audit trail of commands and sign-ins), `privacy` (personal data export), `document` (PDF
 booklet, transcript and certificates of a career: Thymeleaf `templates/documents` + openhtmltopdf)). Every module
 follows the same four-layer split:
@@ -280,8 +280,14 @@ by the booklet module); a bachelor graduate starts a master with `POST /student/
 Exam access (V30): a student sits an exam only on a day after the lectures of its semester, in the year the course has in
 the study plan, counted from the academic year of enrollment (`LectureCalendar`; last days in `app.exams.*`). `ExamAccess` is the one place that
 says it, used by the booking (`EXAM_NOT_OPEN`), the list of appeals (`opensOn`, no `book` link) and `AppealAudience`: a new condition goes in all
-three. `courses.semester` / `course_modules.semester`: a module without its own follows the course, null = second. A new seeded student needs
+three, as `MissingPrerequisites` does. `courses.semester` / `course_modules.semester`: a module without its own follows the course, null = second. A new seeded student needs
 an `enrolled_on` that makes those exams possible.
+
+Prerequisites (V31, module `prerequisite`, panel and permission `PREREQUISITES`, `/api/v1/prerequisites`): the exam of a course is booked only with its
+prerequisites in the booklet (`PREREQUISITES_MISSING`; names in `missingPrerequisites`), those of the student's plan only; bookings already made stay.
+`PrerequisiteGraph` (one per degree course) refuses cycles and courses taught later; a change that adds an edge takes the lock of
+the degree course first. The page offers the `candidates` the backend sends. A new `AdminPermission` widens
+the CHECK of `people.admin_permissions` in a migration, and needs a rule in `AdminAreaAuthorizationManager`.
 
 Integrated courses (V21): a `Course` may hold `CourseModule`s (>= 2, CFU adding up to the course's), each
 with its own professor (the course's professor is the coordinator). Their appeals are per module
