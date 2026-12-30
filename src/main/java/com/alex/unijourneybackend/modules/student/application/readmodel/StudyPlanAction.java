@@ -5,5 +5,7 @@ public enum StudyPlanAction {
     /** A course of the plan that can be replaced (not mandatory). */
     REPLACE,
     /** A candidate that can take the place of the course being replaced (same CFU, not in the plan). */
-    SWAP_IN
+    SWAP_IN,
+    /** A course that can fill the elective slot being looked at. */
+    CHOOSE
 }

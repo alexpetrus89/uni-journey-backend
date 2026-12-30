@@ -38,6 +38,11 @@ public final class Rels {
     public static final String REPLACE = "replace";
     /** Student: swap the replaced course with this candidate. PUT /study-plan/swap, body SwapCoursesRequest. */
     public static final String SWAP = "swap";
+    /**
+     * Student: on a slot of the plan, the courses that can fill it (GET; change the degreeCourse parameter to browse another
+     * degree course); on one of those courses, the choice itself: PUT /study-plan/slots/{id}, body ChooseElectiveRequest.
+     */
+    public static final String CHOOSE = "choose";
     /** Professor schedules an appeal for this course. POST /teaching/appeals, body CreateAppealRequest. */
     public static final String CREATE_APPEAL = "create-appeal";
     /** Student booklet. GET. */

@@ -111,10 +111,10 @@ public class Student implements HasDomainEvents {
         if (!isActive()) throw new StateConflictException("This career is closed: the degree has already been awarded.");
     }
 
-    /** Every course of the study plan has been passed, so the degree can be awarded. */
+    /** Every course of the study plan has been passed and no elective is still to choose, so the degree can be awarded. */
     public boolean hasPassedWholePlan(Set<CourseId> passedCourseIds) {
         Objects.requireNonNull(passedCourseIds, "passedCourseIds must not be null");
-        return !studyPlan.getCourseIds().isEmpty() && passedCourseIds.containsAll(studyPlan.getCourseIds());
+        return !studyPlan.getCourseIds().isEmpty() && studyPlan.isComplete() && passedCourseIds.containsAll(studyPlan.getCourseIds());
     }
 
     /** The degree can be awarded now: active career with every course of the plan passed. */
@@ -127,7 +127,7 @@ public class Student implements HasDomainEvents {
         Objects.requireNonNull(graduation, "graduation must not be null");
         assertActive();
         if (!hasPassedWholePlan(passedCourseIds))
-            throw new StateConflictException("The degree can be awarded only when every course of the study plan has been passed.");
+            throw new StateConflictException("The degree can be awarded only when every elective is chosen and every course of the study plan has been passed.");
         if (graduation.date().isBefore(enrolledOn))
             throw new IllegalArgumentException("The graduation date cannot precede the enrollment.");
         this.status = CareerStatus.GRADUATED;
@@ -148,10 +148,10 @@ public class Student implements HasDomainEvents {
      * A removed student profile added again: the register stays (it is referenced by the exam
      * history), degree course and study plan start over.
      */
-    public void reenroll(DegreeCourseId degreeCourseId, String ordering, Set<CourseId> courseIds) {
+    public void reenroll(DegreeCourseId degreeCourseId, StudyPlan freshPlan) {
         assertActive();
         changeDegreeCourse(degreeCourseId);
-        studyPlan.reset(ordering, courseIds);
+        studyPlan.startOver(freshPlan);
     }
 
     public void changeStudyPlanOrdering(String ordering) { studyPlan.changeOrdering(ordering); }
@@ -176,6 +176,9 @@ public class Student implements HasDomainEvents {
         Objects.requireNonNull(courseAdded, "Added course name cannot be null");
         assertActive();
 
+        if (studyPlan.getCurriculum().isPresent())
+            throw new StateConflictException("This study plan follows a curriculum: only its elective courses can be changed, each in its own place.");
+
         if (!studyPlan.containsCourse(courseToRemove))
             throw new IllegalArgumentException("Course to remove does not belong to the study plan.");
 
@@ -185,6 +188,19 @@ public class Student implements HasDomainEvents {
         studyPlan.replaceCourse(courseToRemove, courseToAdd, yearOfStudy);
 
         registerEvent(StudyPlanUpdatedEvent.create(UUID.randomUUID(), username, id.toString(), courseRemoved, courseAdded));
+    }
+
+    /**
+     * Fills an elective slot of the plan, or changes the course in it.
+     *
+     * @param courseReplaced name of the course now in the slot, null when it is empty
+     * @param username       the account's username, the recipient of the notification about a replaced course
+     */
+    public void chooseElective(UUID slotId, CourseId course, int cfu, String courseChosen, String courseReplaced, String username) {
+        assertActive();
+        studyPlan.choose(slotId, course, cfu);
+        if (courseReplaced != null)
+            registerEvent(StudyPlanUpdatedEvent.create(UUID.randomUUID(), username, id.toString(), courseReplaced, courseChosen));
     }
 
     // =========================

@@ -44,6 +44,7 @@ select s.id, h.hash, true, false, date '2090-01-01', 0
 from load_students s cross join (select crypt('UniJourney2026!', gen_salt('bf', 10)) as hash offset 0) h;
 
 insert into study.study_plans (study_plan_id, version, ordering) select study_plan_id, 0, 'ORD270' from load_students;
+-- Without a curriculum: every course of the degree course, those of its other curricula too, so a few more than 180 or 120 CFU
 insert into study.study_plan_courses (study_plan_id, course_id)
 select s.study_plan_id, c.id from load_students s join academic.courses c using (degree_course_id);
 -- Enrolled so that the lectures of every course up to "year" are over: an exam opens only then

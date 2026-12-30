@@ -69,6 +69,9 @@ public record RegisterStudentCommand(
     @NotBlank(message = "Degree course is required")
     String degreeCourse,
 
+    // null: the first curriculum of the degree course, if it has any
+    String curriculum,
+
     @NotBlank(message = "ordering is required")
     String ordering
 ) implements Command<RegistrationResult>, PasswordCarrier, Audited {

@@ -62,7 +62,7 @@ class RegistrationHandlersTest {
 
     private static final RegistrationData DATA = new RegistrationData("mario.rossi@example.com", "Mario", "Rossi",
         LocalDate.of(1980, 5, 15), "RSSMRA80E15H501Z", "Via Roma 1", "Milano", "IT", "20121", "+39021234567",
-        RoleType.STUDENT, "INGEGNERIA INFORMATICA", "ORD270", null);
+        RoleType.STUDENT, "INGEGNERIA INFORMATICA", "Automazione", "ORD270", null);
 
     @Test
     void aNewPersonGetsTheActivationLinkAndOnlyTheTokenHashIsStored(CapturedOutput output) {
@@ -175,7 +175,7 @@ class RegistrationHandlersTest {
 
     private static RegistrationData professor() {
         return new RegistrationData(DATA.username(), DATA.firstName(), DATA.lastName(), DATA.dob(), DATA.taxCode(), DATA.street(),
-            DATA.city(), DATA.country(), DATA.zip(), DATA.phone(), RoleType.PROFESSOR, null, null, "ABCD-EFGH-JKMN");
+            DATA.city(), DATA.country(), DATA.zip(), DATA.phone(), RoleType.PROFESSOR, null, null, null, "ABCD-EFGH-JKMN");
     }
 
     private static PendingRegistration pending(Instant expiresAt) {

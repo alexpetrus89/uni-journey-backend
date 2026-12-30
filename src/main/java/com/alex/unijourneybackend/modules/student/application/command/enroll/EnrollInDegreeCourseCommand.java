@@ -18,6 +18,9 @@ public record EnrollInDegreeCourseCommand(
     String username,
     @NotBlank(message = "Degree course is required")
     String degreeCourseName,
+
+    // null: the first curriculum of the degree course, if it has any
+    String curriculum,
     @NotBlank(message = "ordering is required")
     String ordering
 ) implements Command<CareerView>, Audited {

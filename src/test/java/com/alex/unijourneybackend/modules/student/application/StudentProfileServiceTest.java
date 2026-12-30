@@ -25,6 +25,10 @@ import com.alex.unijourneybackend.common.domain.pagination.PageResult;
 import com.alex.unijourneybackend.modules.course.application.port.out.CourseRepositoryPort;
 import com.alex.unijourneybackend.modules.course.domain.model.Course;
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
+import com.alex.unijourneybackend.modules.curriculum.application.api.CurriculumCatalog;
+import com.alex.unijourneybackend.modules.curriculum.domain.model.Curriculum.ElectiveSlot;
+import com.alex.unijourneybackend.modules.curriculum.domain.model.Curriculum.PlannedCourse;
+import com.alex.unijourneybackend.modules.curriculum.domain.model.Curriculum;
 import com.alex.unijourneybackend.modules.degree_course.application.port.out.DegreeCourseRepositoryPort;
 import com.alex.unijourneybackend.modules.degree_course.domain.enums.DegreeType;
 import com.alex.unijourneybackend.modules.degree_course.domain.model.DegreeCourse;
@@ -59,13 +63,14 @@ class StudentProfileServiceTest {
     private final StudentRepositoryPort students = mock(StudentRepositoryPort.class);
     private final DegreeCourseRepositoryPort degreeCourses = mock(DegreeCourseRepositoryPort.class);
     private final CourseRepositoryPort courses = mock(CourseRepositoryPort.class);
+    private final CurriculumCatalog curricula = mock(CurriculumCatalog.class);
     private final ProfessorRepositoryPort professors = mock(ProfessorRepositoryPort.class);
     private final RegisterGenerator registers = mock(RegisterGenerator.class);
     private final AccountManagement accounts = mock(AccountManagement.class);
     private final User account = mock(User.class);
 
     private final StudentProfileService service = new StudentProfileService(
-        students, degreeCourses, courses, professors, new StudentFactory(java.time.Clock.systemDefaultZone()), registers, accounts,
+        students, degreeCourses, courses, curricula, professors, new StudentFactory(java.time.Clock.systemDefaultZone()), registers, accounts,
         new CareerViewAssembler(degreeCourses, courses, register -> Set.of()));
 
     @BeforeEach
@@ -82,7 +87,7 @@ class StudentProfileServiceTest {
 
     @Test
     void addsTheProfileWithTheInitialPlanAndGrantsTheRole() {
-        User result = service.addProfile(ACCOUNT, DEGREE, "ORD270");
+        User result = service.addProfile(ACCOUNT, DEGREE, null, "ORD270");
 
         assertThat(result).isSameAs(account);
         ArgumentCaptor<Student> created = ArgumentCaptor.forClass(Student.class);
@@ -93,10 +98,27 @@ class StudentProfileServiceTest {
     }
 
     @Test
+    void withACurriculumThePlanIsACopyOfIt() {
+        Curriculum chosen = new Curriculum(DEGREE_ID, "Automazione", null, List.of(new PlannedCourse(OTHER, 2)),
+            List.of(new ElectiveSlot(3, 1, 6, Set.of(TAUGHT))));
+        when(curricula.choose(DEGREE_ID, "Automazione")).thenReturn(Optional.of(chosen));
+
+        StudyPlan plan = service.enroll(ACCOUNT, DEGREE, "Automazione", "ORD270").getStudyPlan();
+
+        assertThat(plan.getCurriculum()).contains("Automazione");
+        assertThat(plan.getCourseIds()).containsExactly(OTHER);
+        assertThat(plan.placementOf(OTHER)).contains(2);
+        assertThat(plan.getSlots()).singleElement().satisfies(slot -> {
+            assertThat(slot.isEmpty()).isTrue();
+            assertThat(slot.options()).containsExactly(TAUGHT);
+        });
+    }
+
+    @Test
     void anAccountThatIsAlreadyAStudentGetsProfileExists() {
         when(students.findById(ACCOUNT)).thenReturn(Optional.of(student()));
 
-        assertThatThrownBy(() -> service.addProfile(ACCOUNT, DEGREE, "ORD270")).isInstanceOf(ProfileExistsException.class);
+        assertThatThrownBy(() -> service.addProfile(ACCOUNT, DEGREE, null, "ORD270")).isInstanceOf(ProfileExistsException.class);
         verify(accounts, never()).grantRole(any(), any());
     }
 
@@ -109,7 +131,7 @@ class StudentProfileServiceTest {
         when(taught.isTaughtBy(OWN_CODE)).thenReturn(true);
         when(courses.findByProfessorCode(OWN_CODE)).thenReturn(new PageResult<>(List.of(taught), 1));
 
-        assertThatThrownBy(() -> service.addProfile(ACCOUNT, DEGREE, "ORD270"))
+        assertThatThrownBy(() -> service.addProfile(ACCOUNT, DEGREE, null, "ORD270"))
             .isInstanceOf(ConflictOfInterestException.class)
             .hasMessageContaining("Fisica");
         verify(students, never()).create(any());
@@ -121,7 +143,7 @@ class StudentProfileServiceTest {
         when(students.restoreRemoved(ACCOUNT)).thenReturn(true);
         when(students.findById(ACCOUNT)).thenReturn(Optional.empty()).thenReturn(Optional.of(removed));
 
-        service.addProfile(ACCOUNT, DEGREE, "ORD509");
+        service.addProfile(ACCOUNT, DEGREE, null, "ORD509");
 
         verify(students, never()).create(any());
         verify(students).save(removed);
@@ -160,7 +182,7 @@ class StudentProfileServiceTest {
             DegreeCourse.restore(DEGREE_ID, "INGEGNERIA INFORMATICA MAGISTRALE", DegreeType.MASTER, 2)));
         when(students.findCareers(ACCOUNT)).thenReturn(List.of(bachelor));
 
-        Student master = service.enrollInNewCareer(ACCOUNT, "INGEGNERIA INFORMATICA MAGISTRALE", "ORD270");
+        Student master = service.enrollInNewCareer(ACCOUNT, "INGEGNERIA INFORMATICA MAGISTRALE", null, "ORD270");
 
         verify(students).create(master);
         assertThat(master.getId()).isEqualTo(ACCOUNT);
@@ -179,7 +201,7 @@ class StudentProfileServiceTest {
             DegreeCourse.restore(DEGREE_ID, "INGEGNERIA INFORMATICA MAGISTRALE", DegreeType.MASTER, 2)));
         when(students.findCareers(ACCOUNT)).thenReturn(List.of(bachelor));
 
-        assertThatThrownBy(() -> service.enrollInNewCareer(ACCOUNT, "INGEGNERIA INFORMATICA MAGISTRALE", "ORD270"))
+        assertThatThrownBy(() -> service.enrollInNewCareer(ACCOUNT, "INGEGNERIA INFORMATICA MAGISTRALE", null, "ORD270"))
             .isInstanceOf(StateConflictException.class);
         verify(students, never()).create(any());
     }

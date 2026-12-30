@@ -21,6 +21,7 @@ public record AddAccountProfileCommand(
     @NotNull UserId accountId,
     @NotNull RoleType role,
     String degreeCourseName,
+    String curriculum,
     String ordering
 ) implements Command<AccountView>, Audited {
 

@@ -101,19 +101,19 @@ class AccountControllerTest {
         mvc.perform(post("/api/v1/accounts/{id}/profiles/ADMIN", ID).principal(ADMIN))
             .andExpect(status().isCreated());
 
-        verify(commandBus).dispatch(new AddAccountProfileCommand("admin@example.com", ID, RoleType.PROFESSOR, null, null));
-        verify(commandBus).dispatch(new AddAccountProfileCommand("admin@example.com", ID, RoleType.ADMIN, null, null));
+        verify(commandBus).dispatch(new AddAccountProfileCommand("admin@example.com", ID, RoleType.PROFESSOR, null, null, null));
+        verify(commandBus).dispatch(new AddAccountProfileCommand("admin@example.com", ID, RoleType.ADMIN, null, null, null));
     }
 
     @Test
     void aStudentProfileTakesDegreeCourseAndOrdering() throws Exception {
         mvc.perform(post("/api/v1/accounts/{id}/profiles/STUDENT", ID).principal(ADMIN)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"degreeCourseName\":\"INGEGNERIA INFORMATICA\",\"ordering\":\"ORD270\"}"))
+                .content("{\"degreeCourseName\":\"INGEGNERIA INFORMATICA\",\"curriculum\":\"Automazione\",\"ordering\":\"ORD270\"}"))
             .andExpect(status().isCreated());
 
         verify(commandBus).dispatch(new AddAccountProfileCommand(
-            "admin@example.com", ID, RoleType.STUDENT, "INGEGNERIA INFORMATICA", "ORD270"));
+            "admin@example.com", ID, RoleType.STUDENT, "INGEGNERIA INFORMATICA", "Automazione", "ORD270"));
     }
 
     @Test

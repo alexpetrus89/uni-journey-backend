@@ -44,7 +44,7 @@ class RegistrationControllerTest {
     private static final String BODY = """
         {"username":"Mario.Rossi@example.com","firstName":"Mario","lastName":"Rossi","dob":"1980-05-15",
          "taxCode":"rssmra80e15h501z","street":"Via Roma 1","city":"Milano","country":"IT","zip":"20121",
-         "phone":"+39021234567","role":"STUDENT","degreeCourse":"INGEGNERIA INFORMATICA","ordering":"ORD270"}
+         "phone":"+39021234567","role":"STUDENT","degreeCourse":"INGEGNERIA INFORMATICA","curriculum":" Automazione ","ordering":"ORD270"}
         """;
 
     private final CommandBus commandBus = mock(CommandBus.class);
@@ -73,6 +73,7 @@ class RegistrationControllerTest {
         assertThat(data.username()).isEqualTo("mario.rossi@example.com");
         assertThat(data.taxCode()).isEqualTo("RSSMRA80E15H501Z");
         assertThat(data.role()).isEqualTo(RoleType.STUDENT);
+        assertThat(data.curriculum()).isEqualTo("Automazione");
         assertThat(data.invitationCode()).isNull();
     }
 
@@ -111,6 +112,7 @@ class RegistrationControllerTest {
         assertThat(student.username()).isEqualTo("mario.rossi@example.com");
         assertThat(student.password()).isEqualTo("Secret!Passw0rd");
         assertThat(student.degreeCourse()).isEqualTo("INGEGNERIA INFORMATICA");
+        assertThat(student.curriculum()).isEqualTo("Automazione");
     }
 
     @Test
@@ -131,6 +133,6 @@ class RegistrationControllerTest {
     private static RegistrationData data(RoleType role, String invitationCode) {
         return new RegistrationData("mario.rossi@example.com", "Mario", "Rossi", LocalDate.of(1980, 5, 15),
             "RSSMRA80E15H501Z", "Via Roma 1", "Milano", "IT", "20121", "+39021234567", role,
-            role == RoleType.STUDENT ? "INGEGNERIA INFORMATICA" : null, role == RoleType.STUDENT ? "ORD270" : null, invitationCode);
+            role == RoleType.STUDENT ? "INGEGNERIA INFORMATICA" : null, role == RoleType.STUDENT ? "Automazione" : null, role == RoleType.STUDENT ? "ORD270" : null, invitationCode);
     }
 }

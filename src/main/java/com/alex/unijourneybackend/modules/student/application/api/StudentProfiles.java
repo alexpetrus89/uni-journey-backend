@@ -13,10 +13,12 @@ public interface StudentProfiles {
 
     /**
      * Creates the student profile and its study plan, exactly like the student registration.
-     * 409 PROFILE_EXISTS if the account is already a student, 409 CONFLICT_OF_INTEREST if the
+     *
+     * @param curriculum the one the plan copies; null: the first of the degree course, if it has any
+     * @throws RuntimeException 409 PROFILE_EXISTS if the account is already a student, 409 CONFLICT_OF_INTEREST if the
      * initial plan contains a course the same person teaches.
      */
-    User addProfile(UserId accountId, String degreeCourseName, String ordering);
+    User addProfile(UserId accountId, String degreeCourseName, String curriculum, String ordering);
 
     /** Removes the student profile: 409 LAST_PROFILE if it is the only profile of the account. */
     User removeProfile(UserId accountId);

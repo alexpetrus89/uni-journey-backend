@@ -82,24 +82,46 @@ class FlywaySchemaIntegrationTest {
     }
 
     @Test
-    void everySeededDegreeCourseAddsUpToItsCfu() {
-        @SuppressWarnings("unchecked")
-        List<Object[]> unbalanced = em.createNativeQuery("""
-            select dc.name, c.year_of_study, sum(c.cfu)
-            from academic.degree_courses dc
-            join academic.courses c on c.degree_course_id = dc.id
-            group by dc.name, c.year_of_study
-            having sum(c.cfu) not between 54 and 66
-            """).getResultList();
-        Number wrongTotals = (Number) em.createNativeQuery("""
-            select count(*) from academic.degree_courses dc
-            where (select coalesce(sum(cfu), 0) from academic.courses where degree_course_id = dc.id)
-                  <> case dc.graduation_class when 'BACHELOR' then 180 else 120 end
-            """).getSingleResult();
+    void everySeededStudyPlanAddsUpToItsCfu() {
+        // what a new student gets: a curriculum with its elective slots or, without curricula, the whole degree course
+        String plans = """
+            with plan (degree, name, year, cfu) as (
+                select dc.id, cu.name, coalesce(cc.year_of_study, c.year_of_study), c.cfu
+                from academic.curricula cu
+                join academic.degree_courses dc on dc.id = cu.degree_course_id
+                join academic.curriculum_courses cc on cc.curriculum_id = cu.id
+                join academic.courses c on c.id = cc.course_id
+                union all
+                select cu.degree_course_id, cu.name, s.year_of_study, s.cfu
+                from academic.curricula cu join academic.curriculum_slots s on s.curriculum_id = cu.id
+                union all
+                select c.degree_course_id, '', c.year_of_study, c.cfu
+                from academic.courses c
+                where not exists (select 1 from academic.curricula cu where cu.degree_course_id = c.degree_course_id))
+            """;
 
         // about 60 a year: the Politecnico di Bari plans (V1015) spread them e.g. 57/60/63
-        assertThat(unbalanced).as("degree course years far from 60 CFU").isEmpty();
-        assertThat(wrongTotals.longValue()).as("bachelors with 180 CFU, masters with 120").isZero();
+        assertThat(em.createNativeQuery(plans + "select degree, name, year from plan group by degree, name, year having sum(cfu) not between 54 and 66")
+            .getResultList()).as("years far from 60 CFU").isEmpty();
+        assertThat(em.createNativeQuery(plans + """
+            select dc.name, p.name, sum(p.cfu) from plan p join academic.degree_courses dc on dc.id = p.degree
+            group by dc.name, dc.graduation_class, p.name
+            having sum(p.cfu) <> case dc.graduation_class when 'BACHELOR' then 180 else 120 end""")
+            .getResultList()).as("bachelors with 180 CFU, masters with 120").isEmpty();
+        assertThat(scalar("select count(*) from academic.curricula")).isEqualTo(10);
+    }
+
+    @Test
+    void everyGroupOfASeededCurriculumOffersAChoiceOfTheRightCfu() {
+        assertThat(scalar("""
+            select count(*) from academic.curriculum_slot_options o
+            join academic.curriculum_slots s on s.id = o.slot_id
+            join academic.courses c on c.id = o.course_id
+            where c.cfu <> s.cfu""")).as("options that cannot fill their slot").isZero();
+        assertThat(scalar("""
+            select count(*) from (
+                select 1 from academic.curriculum_slot_options group by slot_id having count(*) < 2) alone"""))
+            .as("groups with nothing to choose").isZero();
     }
 
     @Test

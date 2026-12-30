@@ -69,6 +69,10 @@ public record PublicRegistrationRequest(
     @Size(max = 100, message = "Degree course is too long")
     String degreeCourse,
 
+    // Students only; null: the first curriculum of the degree course, if it has any.
+    @Size(max = 100, message = "Curriculum must be at most {max} characters")
+    String curriculum,
+
     // Students only.
     @Size(max = 20, message = "Ordering is too long")
     String ordering,

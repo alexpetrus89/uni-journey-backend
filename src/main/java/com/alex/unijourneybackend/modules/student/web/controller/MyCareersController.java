@@ -57,7 +57,7 @@ public class MyCareersController {
 
     @PostMapping
     public ResponseEntity<CareerModel> enroll(@Valid @RequestBody EnrollRequest request, Principal principal) {
-        CareerView career = commandBus.dispatch(new EnrollInDegreeCourseCommand(principal.getName(), request.degreeCourseName(), request.ordering()));
+        CareerView career = commandBus.dispatch(new EnrollInDegreeCourseCommand(principal.getName(), request.degreeCourseName(), request.curriculum(), request.ordering()));
         CareerModel model = new CareerModel(career, true);
         model.add(linkTo(methodOn(MyCareersController.class).getMyCareers(null)).withRel(Rels.CAREERS));
         return ResponseEntity.status(HttpStatus.CREATED).body(model);

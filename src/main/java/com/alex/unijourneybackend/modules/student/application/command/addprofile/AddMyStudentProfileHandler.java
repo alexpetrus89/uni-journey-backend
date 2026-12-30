@@ -26,6 +26,7 @@ public class AddMyStudentProfileHandler implements CommandHandler<AddMyStudentPr
         User account = profiles.addProfile(
             accounts.requireByUsername(command.username()).id(),
             command.degreeCourseName(),
+            command.curriculum(),
             command.ordering());
         return AccountRolesView.of(account);
     }

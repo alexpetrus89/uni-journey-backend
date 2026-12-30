@@ -80,6 +80,7 @@ public record RegistrationRequest(
 
     // Obbligatorio solo per role = STUDENT (vedi StudentDataRequired).
     String degreeCourse,
+    String curriculum,
 
     // Obbligatorio solo per role = STUDENT (vedi StudentDataRequired).
     String ordering,

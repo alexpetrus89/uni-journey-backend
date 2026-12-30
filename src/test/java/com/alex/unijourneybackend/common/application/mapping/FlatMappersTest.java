@@ -53,7 +53,7 @@ class FlatMappersTest {
 
     private static final RegistrationRequest REQUEST = new RegistrationRequest(
         "user@example.com", "pw-1", "pw-2", "First", "Last", DOB, "TAXCODE", "Street", "City",
-        "IT", "00100", "+39000", RoleType.STUDENT, "DEGREE", "ORD270", "INVITE");
+        "IT", "00100", "+39000", RoleType.STUDENT, "DEGREE", "CURRICULUM", "ORD270", "INVITE");
 
     private static final StaffAccountRequest STAFF_REQUEST = new StaffAccountRequest(
         "user@example.com", "First", "Last", DOB, "TAXCODE", "Street", "City", "IT", "00100", "+39000");
@@ -66,9 +66,9 @@ class FlatMappersTest {
     void registrationRequestToTheStudentAndInvitedProfessorCommands() {
         var student = new StudentRegistrationMapperImpl().toCommand(REQUEST);
         assertThat(student).extracting("username", "password", "confirm", "firstName", "lastName", "dob", "taxCode",
-                "street", "city", "country", "zip", "phone", "degreeCourse", "ordering")
+                "street", "city", "country", "zip", "phone", "degreeCourse", "curriculum", "ordering")
             .containsExactly("user@example.com", "pw-1", "pw-2", "First", "Last", DOB, "TAXCODE",
-                "Street", "City", "IT", "00100", "+39000", "DEGREE", "ORD270");
+                "Street", "City", "IT", "00100", "+39000", "DEGREE", "CURRICULUM", "ORD270");
 
         var invited = new ProfessorRegistrationMapperImpl().toInvitedCommand(REQUEST);
         assertThat(invited.invitationCode()).isEqualTo("INVITE");
@@ -131,7 +131,7 @@ class FlatMappersTest {
         when(degree.getName()).thenReturn("INGEGNERIA");
         when(degree.getGraduationClass()).thenReturn(DegreeType.MASTER);
         when(degree.getDuration()).thenReturn(2);
-        StudyPlanView plan = new StudyPlanView("ORD270", List.of());
+        StudyPlanView plan = new StudyPlanView("ORD270", null, List.of(), List.of());
         StudentMapperImpl mapper = new StudentMapperImpl();
 
         StudentView view = mapper.toResponse(student, ACCOUNT, degree, plan, null, Set.of());

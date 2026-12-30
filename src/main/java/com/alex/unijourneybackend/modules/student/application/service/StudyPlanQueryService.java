@@ -13,6 +13,7 @@ import com.alex.unijourneybackend.modules.course.application.port.out.CourseRepo
 import com.alex.unijourneybackend.modules.course.domain.model.Course;
 import com.alex.unijourneybackend.modules.degree_course.application.port.out.DegreeCourseRepositoryPort;
 import com.alex.unijourneybackend.modules.degree_course.domain.model.DegreeCourse;
+import com.alex.unijourneybackend.modules.student.application.port.out.PassedCoursesPort;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 import com.alex.unijourneybackend.modules.student.application.query.getavailablecourses.GetAvailableCoursesQuery;
@@ -28,24 +29,29 @@ public class StudyPlanQueryService {
     private final DegreeCourseRepositoryPort degreeCoursePort;
     private final StudentRepositoryPort studentPort;
     private final StudyPlanViewAssembler assembler;
+    private final PassedCoursesPort passedCourses;
 
     public StudyPlanQueryService(
         CourseRepositoryPort coursePort,
         DegreeCourseRepositoryPort degreeCoursePort,
         StudentRepositoryPort studentPort,
-        StudyPlanViewAssembler assembler
+        StudyPlanViewAssembler assembler,
+        PassedCoursesPort passedCourses
     ) {
         this.coursePort = coursePort;
         this.degreeCoursePort = degreeCoursePort;
         this.studentPort = studentPort;
         this.assembler = assembler;
+        this.passedCourses = passedCourses;
     }
 
     @Transactional(readOnly = true)
     public StudyPlanView getStudyPlan(GetStudyPlanQuery query) {
         Student student = findStudent(query.username());
         // a closed career's plan is history: nothing can be replaced any more
-        return student.isActive() ? assembler.forStudent(student.getStudyPlan()) : assembler.plain(student.getStudyPlan());
+        return student.isActive()
+            ? assembler.forStudent(student.getStudyPlan(), passedCourses.passedCourseIds(student.getRegister()))
+            : assembler.plain(student.getStudyPlan());
     }
 
     /** Non-mandatory courses not yet in the plan; SWAP_IN only for those with the CFU of the replaced course. */
