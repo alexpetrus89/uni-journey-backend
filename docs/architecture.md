@@ -113,6 +113,8 @@ erDiagram
   degree_courses ||--o{ curricula : "may offer"
   curricula }o--o{ courses : "asks for"
   curricula ||--o{ curriculum_slots : "leaves to choose"
+  curricula |o..o| curriculum_drafts : "rewritten by"
+  degree_courses ||--o{ curriculum_drafts : "being written for"
   degree_courses ||--o{ courses : "offers"
   professors |o--o{ courses : "teaches"
   professors ||--o{ professor_duties : "entrusted with"
@@ -167,6 +169,11 @@ erDiagram
     integer year_of_study
     integer cfu
   }
+  curriculum_drafts {
+    uuid id PK "that of the curriculum, no foreign key"
+    jsonb content "courses and slots"
+    bigint version
+  }
   professor_duties {
     varchar duty PK "CURRICULA, DEGREE_CHANGES"
     uuid degree_course_id PK, FK
@@ -210,6 +217,8 @@ erDiagram
 - A **curriculum** is a template: enrolling copies its courses and its elective slots into the study plan, which then belongs to the
   student. No key goes from the plan to the curriculum, so changing one never changes who is already enrolled. A slot is a free choice or
   limited to a group of courses (`curriculum_slot_options`, `study_plan_slot_options`); the degree needs every slot filled.
+- A **draft** (`curriculum_drafts`) is a curriculum being written, new or not. It may break the rules, so it stays apart from what is offered:
+  publishing checks the rules (`CurriculumRules`) and replaces the curriculum in one transaction.
 - A **duty** (`professor_duties`) lets a professor do something for one degree course: build its curricula, or evaluate who asks to move
   to it. It is a permission on a resource, not a role, given by the administrators and read again at every request.
 - An outcome refers to a **booking** (appeal and register together), so nobody is graded without one.

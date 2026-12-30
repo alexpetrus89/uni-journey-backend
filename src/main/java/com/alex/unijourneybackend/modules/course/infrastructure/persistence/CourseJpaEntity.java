@@ -11,6 +11,7 @@ import com.alex.unijourneybackend.modules.course.domain.model.Course;
 import com.alex.unijourneybackend.modules.course.infrastructure.persistence.embeddable.CourseIdEmbeddable;
 import com.alex.unijourneybackend.modules.course.infrastructure.persistence.embeddable.MiurCourseCodeEmbeddable;
 import com.alex.unijourneybackend.modules.professor.domain.valueobject.ProfessorCode;
+import com.alex.unijourneybackend.modules.course.domain.enums.CourseActivity;
 import com.alex.unijourneybackend.modules.course.domain.enums.CourseType;
 
 import jakarta.persistence.CascadeType;
@@ -41,6 +42,10 @@ public class CourseJpaEntity extends VersionedJpaEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "type", nullable = false)
     private CourseType type;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "activity", nullable = false)
+    private CourseActivity activity;
 
     @Column(name = "cfu", nullable = false)
     private Integer cfu;
@@ -79,6 +84,8 @@ public class CourseJpaEntity extends VersionedJpaEntity {
     public void setName(String name) { this.name = name; }
     public CourseType getType() { return type; }
     public void setType(CourseType type) { this.type = type; }
+    public CourseActivity getActivity() { return activity; }
+    public void setActivity(CourseActivity activity) { this.activity = activity; }
     public Integer getCfu() { return cfu; }
     public void setCfu(Integer cfu) { this.cfu = cfu; }
     public Integer getYearOfStudy() { return yearOfStudy; }

@@ -8,14 +8,16 @@ package com.alex.unijourneybackend.common.web.hateoas;
  * The HTTP method is fixed per relation:
  * <pre>
  *   self, outcomes, booklet, replace, careers,     GET
+ *   draft
  *   first/prev/next/last, document-*
  *   book, accept, resolve, create-appeal, unlock,  POST
- *   unblock, enroll, graduate, entrust
+ *   unblock, enroll, graduate, entrust,
+ *   create-draft, revise, publish
  *   record, swap, update-contact, set-password,
  *   update-permissions, assign-professor,          PUT
- *   add-prerequisite
+ *   add-prerequisite, save, retire
  *   cancel-booking, delete, unassign-professor,    DELETE
- *   remove-prerequisite, withdraw
+ *   remove-prerequisite, withdraw, offer
  * </pre>
  */
 public final class Rels {
@@ -75,6 +77,20 @@ public final class Rels {
     public static final String ENTRUST = "entrust";
     /** Admin: take it back from this professor. DELETE. */
     public static final String WITHDRAW = "withdraw";
+    /** Professor: start a curriculum. POST /teaching/curricula/drafts, body {"degreeCourse", "name", "description", "copyOf"}. */
+    public static final String CREATE_DRAFT = "create-draft";
+    /** Professor: the draft of this curriculum, made from what is published if there is none. POST, no body. */
+    public static final String REVISE = "revise";
+    /** Professor: the draft. GET. */
+    public static final String DRAFT = "draft";
+    /** Professor: save the draft, complete or not. PUT, body SaveDraftRequest. */
+    public static final String SAVE = "save";
+    /** Professor: offer what the draft says (only when every rule is respected). POST, body {"version"}. */
+    public static final String PUBLISH = "publish";
+    /** Professor: no longer offer this curriculum (never the last one). PUT, no body. */
+    public static final String RETIRE = "retire";
+    /** Professor: offer it again. DELETE, same address. */
+    public static final String OFFER = "offer";
     /** Admin: lift the block on an IP (failed sign-ins). POST /auth/blocked-ips/{ip}/unblock, no body. */
     public static final String UNBLOCK = "unblock";
 

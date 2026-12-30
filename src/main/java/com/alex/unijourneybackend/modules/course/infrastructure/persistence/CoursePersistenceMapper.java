@@ -46,6 +46,7 @@ public class CoursePersistenceMapper {
                     m.getSemester()))
                 .toList());
         course.changeSemester(e.getSemester());
+        course.changeActivity(e.getActivity());
         return course;
     }
 
@@ -58,6 +59,7 @@ public class CoursePersistenceMapper {
         }
         e.setName(c.getName());
         e.setType(c.getType());
+        e.setActivity(c.getActivity());
         e.setCfu(c.getCfu());
         e.setYearOfStudy(c.getYearOfStudy());
         e.setSemester(c.getSemester());

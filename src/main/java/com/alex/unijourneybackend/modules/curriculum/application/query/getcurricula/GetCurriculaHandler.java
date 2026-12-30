@@ -19,6 +19,7 @@ import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
 import com.alex.unijourneybackend.modules.curriculum.application.port.out.CurriculumRepositoryPort;
 import com.alex.unijourneybackend.modules.curriculum.application.readmodel.CurriculumView;
 import com.alex.unijourneybackend.modules.curriculum.domain.model.Curriculum;
+import com.alex.unijourneybackend.modules.curriculum.domain.model.PublishedCurriculum;
 import com.alex.unijourneybackend.modules.degree_course.application.port.out.DegreeCourseRepositoryPort;
 import com.alex.unijourneybackend.modules.degree_course.domain.model.DegreeCourse;
 
@@ -45,7 +46,10 @@ public class GetCurriculaHandler implements QueryHandler<GetCurriculaQuery, List
     public List<CurriculumView> handle(GetCurriculaQuery query) {
         DegreeCourse degreeCourse = degreeCourses.findByName(Objects.requireNonNull(query.degreeCourse()))
             .orElseThrow(() -> new NoSuchElementException("Degree course not found: " + query.degreeCourse()));
-        List<Curriculum> curricula = port.findByDegreeCourse(degreeCourse.getId());
+        List<Curriculum> curricula = port.findByDegreeCourse(degreeCourse.getId()).stream()
+            .filter(PublishedCurriculum::isOffered)
+            .map(PublishedCurriculum::curriculum)
+            .toList();
 
         Set<CourseId> ids = new HashSet<>();
         curricula.forEach(curriculum -> Stream.concat(

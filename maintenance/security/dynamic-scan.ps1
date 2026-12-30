@@ -162,7 +162,9 @@ try {
             Examples = {
                 param($account)
                 # two different ones: the operation on "id" may delete it
-                @{ id = Get-Id $account "teaching/appeals" "appeals" 1; appealId = Get-Id $account "teaching/appeals" "appeals"; register = "100001"; degreeCourse = "INGEGNERIA GESTIONALE"; degreeCourseName = "INGEGNERIA GESTIONALE" }
+                # (the draft and the duty that opens it are in the seed, V1024)
+                @{ "/api/v1/teaching/curricula/{id}/draft#id" = "77777777-0000-4000-8000-000000000001"
+                   id = Get-Id $account "teaching/appeals" "appeals" 1; appealId = Get-Id $account "teaching/appeals" "appeals"; register = "100001"; degreeCourse = "INGEGNERIA GESTIONALE"; degreeCourseName = "INGEGNERIA GESTIONALE" }
             }
         }
     }

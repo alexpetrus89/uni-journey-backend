@@ -295,7 +295,13 @@ registration, the student profile and `POST /student/careers`), the plan keeps o
 degree course, as before V32. A plan with a curriculum changes only through its slots (`/study-plan/slots/{id}`, rel `choose`; who can
 fill one: `ElectiveCourses`), a plan without one through `/study-plan/swap`. The degree needs every slot filled (`StudyPlan.isComplete`), and the CFU of a plan are
 its courses' plus `openCfu()`. `mandatory_course` means mandatory for the whole degree course: a course of one curriculum only is `false`.
-Curricula are written by migrations; the seeded ones (V1023, all 180 or 120 CFU, checked by `FlywaySchemaIntegrationTest`) come from the regolamenti.
+The seeded ones (V1023, all 180 or 120 CFU, checked by `FlywaySchemaIntegrationTest`) come from the regolamenti.
+
+Writing the curricula (V35, `CurriculumDesk`, `/api/v1/teaching/curricula`): the professor with the duty `CURRICULA` works on a draft (`academic.curriculum_drafts`,
+jsonb, same id as the curriculum it is or will be, saved whole on top of a `version`) that may be incomplete; publishing checks `CurriculumRules` and replaces the rows of
+`academic.curricula` under a lock on the degree course. A new rule goes in `CurriculumRules` with its `RuleCheck.Rule`, and its text in the frontend. The name is fixed once
+published (plans and pending registrations hold it). A withdrawn curriculum is not offered, but honoured by name for 48 hours (`PublishedCurriculum.GRACE`);
+the last one stays. `courses.activity` tells internship and final exam from the taught courses: never go by the name.
 
 Professor duties (V33, module `professor_duty`): a permission on a resource, not a role: a professor holds a `Duty` (`CURRICULA`, `DEGREE_CHANGES`) for one
 degree course (`people.professor_duties`). Given and taken back by the PROFESSORS panel (`/api/v1/professor-duties`), read by the professor at
