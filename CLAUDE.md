@@ -118,7 +118,7 @@ Each business capability lives under `src/main/java/com/alex/unijourneybackend/m
 (`user`, `admin`, `professor`, `student` (incl. the study plan, part of the Student aggregate),
 `mfa` (second factor of the administrators), `registration`, `account` (admin management of accounts and their profiles), `auth`, `password`
 (reset flow), `password_policy`, `degree_course`, `course`,
-`curriculum` (study plans to copy at the enrollment), `prerequisite` (which exams come before which others), `examination` (booklet), `examination_appeal`, `examination_outcome`, `notification`, `audit`
+`curriculum` (study plans to copy at the enrollment), `professor_duty` (duties entrusted to a professor), `prerequisite` (which exams come before which others), `examination` (booklet), `examination_appeal`, `examination_outcome`, `notification`, `audit`
 (append-only audit trail of commands and sign-ins), `privacy` (personal data export), `document` (PDF
 booklet, transcript and certificates of a career: Thymeleaf `templates/documents` + openhtmltopdf)). Every module
 follows the same four-layer split:
@@ -299,6 +299,11 @@ degree course, as before V32. A plan with a curriculum changes only through its 
 fill one: `ElectiveCourses`), a plan without one through `/study-plan/swap`. The degree needs every slot filled (`StudyPlan.isComplete`), and the CFU of a plan are
 its courses' plus `openCfu()`. `mandatory_course` means mandatory for the whole degree course: a course of one curriculum only is `false`.
 Curricula are written by migrations; the seeded ones (V1023, all 180 or 120 CFU, checked by `FlywaySchemaIntegrationTest`) come from the regolamenti.
+
+Professor duties (V33, module `professor_duty`): a permission on a resource, not a role: a professor holds a `Duty` (`CURRICULA`, `DEGREE_CHANGES`) for one
+degree course (`people.professor_duties`). Given and taken back by the PROFESSORS panel (`/api/v1/professor-duties`), read by the professor at
+`/api/v1/teaching/duties`. An endpoint that needs one asks `ProfessorDuties.require(username, duty, degreeCourseId)` in its handler, at every request: the URL area
+(`/api/v1/teaching/**`) only says "a professor". Removing the profile withdraws them (`ProfessorRemovalPort`). A new duty widens the CHECK in a migration.
 
 Integrated courses (V21): a `Course` may hold `CourseModule`s (>= 2, CFU adding up to the course's), each
 with its own professor (the course's professor is the coordinator). Their appeals are per module

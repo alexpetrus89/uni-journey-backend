@@ -44,6 +44,7 @@
                     "/api/v1/prerequisites/**",
                     "/api/v1/students/**",
                     "/api/v1/professors/**",
+                    "/api/v1/professor-duties/**",
                     "/api/v1/system/**"
                 ],
                 "studentUrls": [

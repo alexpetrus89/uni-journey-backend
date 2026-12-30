@@ -11,6 +11,7 @@ import com.alex.unijourneybackend.common.domain.exception.DataAccessServiceExcep
 import com.alex.unijourneybackend.common.domain.exception.ProfileExistsException;
 import com.alex.unijourneybackend.modules.professor.application.api.ProfessorProfileSummary;
 import com.alex.unijourneybackend.modules.professor.application.api.ProfessorProfiles;
+import com.alex.unijourneybackend.modules.professor.application.port.out.ProfessorRemovalPort;
 import com.alex.unijourneybackend.modules.professor.application.port.out.ProfessorRepositoryPort;
 import com.alex.unijourneybackend.modules.professor.domain.model.Professor;
 import com.alex.unijourneybackend.modules.professor.domain.service.ProfessorCodeGenerator;
@@ -33,11 +34,18 @@ public class ProfessorProfileService implements ProfessorProfiles {
     private final ProfessorRepositoryPort port;
     private final ProfessorCodeGenerator generator;
     private final AccountManagement accounts;
+    private final ProfessorRemovalPort removal;
 
-    public ProfessorProfileService(ProfessorRepositoryPort port, ProfessorCodeGenerator generator, AccountManagement accounts) {
+    public ProfessorProfileService(
+        ProfessorRepositoryPort port,
+        ProfessorCodeGenerator generator,
+        AccountManagement accounts,
+        ProfessorRemovalPort removal
+    ) {
         this.port = port;
         this.generator = generator;
         this.accounts = accounts;
+        this.removal = removal;
     }
 
     @Override
@@ -73,6 +81,7 @@ public class ProfessorProfileService implements ProfessorProfiles {
         Professor professor = require(accountId);
         User account = accounts.revokeRole(accountId, RoleType.PROFESSOR);   // LAST_PROFILE
         port.delete(professor);
+        removal.professorRemoved(accountId);
         return account;
     }
 
@@ -82,6 +91,7 @@ public class ProfessorProfileService implements ProfessorProfiles {
         Professor professor = require(accountId);
         RoleRevocation revocation = accounts.revokeRoleOrClose(accountId, RoleType.PROFESSOR);
         port.delete(professor);
+        removal.professorRemoved(accountId);
         return revocation;
     }
 
