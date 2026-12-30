@@ -54,6 +54,7 @@ Which role opens which address: `src/main/resources/path/paths-by-role-mappings.
 | Others' personal data | nothing | name and register of who booked their appeals | with the panel for it |
 | Grades | own: reads, accepts or refuses | own appeals: records | reads |
 | Study plan | own: reads, swaps free courses | nothing | reads |
+| Curricula | reads those offered | with the duty for the degree course: writes, publishes, withdraws | gives the duty |
 | Passwords and codes | changes, never reads | changes, never reads | starts a reset, never reads nor chooses |
 | Audit trail | own actions, in the data export | own actions, in the data export | reads, with the panel for it |
 
