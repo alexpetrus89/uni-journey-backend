@@ -37,7 +37,7 @@ public interface StudentJpaRepository
 
     /** Register, account and enrollment of the current careers in this state with the course in their study plan. */
     @Query("""
-        select s.register.value as register, s.accountId as accountId, s.enrolledOn as enrolledOn, value(placed) as placement
+        select s.register.value as register, s.accountId as accountId, s.enrolledOn as enrolledOn, s.entryYear as entryYear, value(placed) as placement
         from StudentJpaEntity s join s.studyPlan p left join p.placements placed on key(placed) = :courseId
         where s.current = true and s.status = :status and :courseId member of p.courseIds
         """)
@@ -47,6 +47,7 @@ public interface StudentJpaRepository
         String getRegister();
         UUID getAccountId();
         LocalDate getEnrolledOn();
+        int getEntryYear();
         Integer getPlacement();
     }
 

@@ -68,8 +68,8 @@ class GetCareerDocumentHandlerTest {
         accounts, students, degreeCourses, courses, examinations, booklet, renderer, clock);
 
     private final Student bachelor = Student.restore(CareerId.newId(), ACCOUNT, new Register("100011"), BACHELOR,
-        new StudyPlan("ORD270", Set.of()), LocalDate.of(2021, 10, 1), CareerStatus.GRADUATED,
-        new Graduation(LocalDate.of(2024, 7, 15), 110, true));
+        new StudyPlan("ORD270", Set.of()), LocalDate.of(2021, 10, 1), 1, CareerStatus.GRADUATED,
+        new Graduation(LocalDate.of(2024, 7, 15), 110, true), null);
     private final Student master = new Student(ACCOUNT, new Register("100012"), MASTER,
         new StudyPlan("ORD270", Set.of()), LocalDate.of(2024, 10, 1));
 

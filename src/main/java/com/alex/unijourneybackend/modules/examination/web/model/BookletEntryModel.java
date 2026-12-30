@@ -21,6 +21,7 @@ public class BookletEntryModel extends RepresentationModel<BookletEntryModel> {
     private final boolean withHonors;
     private final LocalDate date;
     private final String degreeCourseName;
+    private final String recognizedFrom;
     private final List<BookletEntryView.ModuleEntry> modules;
 
     public BookletEntryModel(BookletEntryView view) {
@@ -30,6 +31,7 @@ public class BookletEntryModel extends RepresentationModel<BookletEntryModel> {
         this.withHonors = view.withHonors();
         this.date = view.date();
         this.degreeCourseName = view.degreeCourseName();
+        this.recognizedFrom = view.recognizedFrom();
         this.modules = view.modules();
     }
 
@@ -39,6 +41,9 @@ public class BookletEntryModel extends RepresentationModel<BookletEntryModel> {
     public boolean isWithHonors() { return withHonors; }
     public LocalDate getDate() { return date; }
     public String getDegreeCourseName() { return degreeCourseName; }
+    /** The exams of a previous career the entry was recognised from. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public String getRecognizedFrom() { return recognizedFrom; }
     /** For an integrated course, the modules whose grades made up the entry. */
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
     public List<BookletEntryView.ModuleEntry> getModules() { return modules; }

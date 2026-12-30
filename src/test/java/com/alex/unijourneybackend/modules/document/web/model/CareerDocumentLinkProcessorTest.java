@@ -18,7 +18,7 @@ class CareerDocumentLinkProcessorTest {
 
     private static CareerView career(String status) {
         return new CareerView("c1", "100011", null, status, true, LocalDate.of(2023, 10, 2),
-            null, null, false, null, null);
+            null, null, null, false, null, null);
     }
 
     @Test

@@ -32,6 +32,9 @@ import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
  */
 public class Student implements HasDomainEvents {
 
+    /** Longest course of study in years: nobody can start from a later year. */
+    public static final int MAX_ENTRY_YEAR = 6;
+
     private static final String REGISTER_NULL_MESSAGE = "register must not be null";
     private static final String DEGREE_COURSE_ID_NULL_MESSAGE = "degreeCourseId must not be null";
     private static final String STUDY_PLAN_NULL_MESSAGE = "studyPlan must not be null";
@@ -41,6 +44,8 @@ public class Student implements HasDomainEvents {
     private final LocalDate enrolledOn;
     private CareerStatus status;
     private Graduation graduation;
+    private final LocalDate transferredOn;
+    private final int entryYear;
     private Register register;
     private DegreeCourseId degreeCourseId;
     private final StudyPlan studyPlan;
@@ -53,7 +58,7 @@ public class Student implements HasDomainEvents {
 
     /** New active career of the account {@code accountId}, enrolled on {@code enrolledOn}. */
     public Student(UserId accountId, Register register, DegreeCourseId degreeCourseId, StudyPlan studyPlan, LocalDate enrolledOn) {
-        this(CareerId.newId(), accountId, register, degreeCourseId, studyPlan, enrolledOn, CareerStatus.ACTIVE, null);
+        this(CareerId.newId(), accountId, register, degreeCourseId, studyPlan, enrolledOn, 1, CareerStatus.ACTIVE, null, null);
     }
 
     private Student(
@@ -63,8 +68,10 @@ public class Student implements HasDomainEvents {
         DegreeCourseId degreeCourseId,
         StudyPlan studyPlan,
         LocalDate enrolledOn,
+        int entryYear,
         CareerStatus status,
-        Graduation graduation
+        Graduation graduation,
+        LocalDate transferredOn
     ) {
         this.careerId = Objects.requireNonNull(careerId, "careerId must not be null");
         this.id = Objects.requireNonNull(accountId, "accountId must not be null");
@@ -75,7 +82,13 @@ public class Student implements HasDomainEvents {
         this.status = Objects.requireNonNull(status, "status must not be null");
         if ((status == CareerStatus.GRADUATED) != (graduation != null))
             throw new IllegalArgumentException("A career has a graduation if and only if it is GRADUATED");
+        if ((status == CareerStatus.TRANSFERRED) != (transferredOn != null))
+            throw new IllegalArgumentException("A career has a transfer date if and only if it is TRANSFERRED");
+        if (entryYear < 1 || entryYear > MAX_ENTRY_YEAR)
+            throw new IllegalArgumentException("entryYear must be between 1 and " + MAX_ENTRY_YEAR);
         this.graduation = graduation;
+        this.transferredOn = transferredOn;
+        this.entryYear = entryYear;
     }
 
     /** Reconstruction from persistence. */
@@ -86,18 +99,29 @@ public class Student implements HasDomainEvents {
         DegreeCourseId degreeCourseId,
         StudyPlan studyPlan,
         LocalDate enrolledOn,
+        int entryYear,
         CareerStatus status,
-        Graduation graduation
+        Graduation graduation,
+        LocalDate transferredOn
     ) {
-        return new Student(careerId, accountId, register, degreeCourseId, studyPlan, enrolledOn, status, graduation);
+        return new Student(careerId, accountId, register, degreeCourseId, studyPlan, enrolledOn, entryYear, status, graduation, transferredOn);
     }
 
     /** The id of the account this profile belongs to. */
     public UserId getId() { return id; }
     public CareerId getCareerId() { return careerId; }
     public LocalDate getEnrolledOn() { return enrolledOn; }
+    /** Year of course the career started from: 1, or later after a change of degree course. */
+    public int getEntryYear() { return entryYear; }
+    /**
+     * The day from which the years of course are counted: the enrollment or, for who started from a later
+     * year, the same day as many years before.
+     */
+    public LocalDate getYearsCountedFrom() { return enrolledOn.minusYears(entryYear - 1L); }
     public CareerStatus getStatus() { return status; }
     public Optional<Graduation> getGraduation() { return Optional.ofNullable(graduation); }
+    /** When the student left for another degree course, empty for the other careers. */
+    public Optional<LocalDate> getTransferredOn() { return Optional.ofNullable(transferredOn); }
     public Register getRegister() { return register; }
 
     // =========================
@@ -108,7 +132,9 @@ public class Student implements HasDomainEvents {
     public boolean isActive() { return status == CareerStatus.ACTIVE; }
 
     public void assertActive() {
-        if (!isActive()) throw new StateConflictException("This career is closed: the degree has already been awarded.");
+        if (!isActive()) throw new StateConflictException(status == CareerStatus.TRANSFERRED
+            ? "This career is closed: the student moved to another degree course."
+            : "This career is closed: the degree has already been awarded.");
     }
 
     /** Every course of the study plan has been passed and no elective is still to choose, so the degree can be awarded. */

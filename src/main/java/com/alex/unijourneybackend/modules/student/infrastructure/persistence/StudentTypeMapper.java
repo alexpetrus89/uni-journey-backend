@@ -33,8 +33,10 @@ public class StudentTypeMapper {
             new DegreeCourseId(entity.getDegreeCourseId()),
             studyPlanMapper.toDomain(entity.getStudyPlan()),
             entity.getEnrolledOn(),
+            entity.getEntryYear(),
             entity.getStatus(),
-            graduation);
+            graduation,
+            entity.getTransferredOn());
     }
 
     public void copyInto(Student student, StudentJpaEntity entity) {
@@ -42,8 +44,10 @@ public class StudentTypeMapper {
             entity.setId(student.getCareerId().id());
             entity.setAccountId(student.getId().id());
             entity.setEnrolledOn(student.getEnrolledOn());
+            entity.setEntryYear(student.getEntryYear());
         }
         entity.setStatus(student.getStatus());
+        entity.setTransferredOn(student.getTransferredOn().orElse(null));
         Graduation graduation = student.getGraduation().orElse(null);
         entity.setGraduatedOn(graduation == null ? null : graduation.date());
         entity.setFinalGrade(graduation == null ? null : graduation.finalGrade());

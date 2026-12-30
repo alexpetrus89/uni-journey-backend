@@ -7,6 +7,7 @@ import java.util.Comparator;
 
 import java.time.LocalDate;
 import java.util.Objects;
+import java.util.Optional;
 
 import com.alex.unijourneybackend.common.domain.guard.Guard;
 import com.alex.unijourneybackend.modules.course.domain.model.Course;
@@ -19,6 +20,7 @@ public final class Examination {
     public static final int MIN_GRADE = 18;
     public static final int MAX_GRADE = 30;
     public static final int COURSE_NAME_SNAPSHOT_MAX_LENGTH = 255;
+    public static final int RECOGNIZED_FROM_MAX_LENGTH = 1000;
 
     private final ExaminationId id;
     private final CourseId courseId;
@@ -29,6 +31,7 @@ public final class Examination {
     private int grade;
     private boolean withHonors;
     private final LocalDate date;
+    private final String recognizedFrom;         // esami di un'altra carriera da cui deriva, null se sostenuto qui
 
     private Examination(
         ExaminationId id,
@@ -39,7 +42,8 @@ public final class Examination {
         String studentLastName,
         int grade,
         boolean withHonors,
-        LocalDate date
+        LocalDate date,
+        String recognizedFrom
     ) {
         this.id = id;
         this.courseId = courseId;
@@ -50,6 +54,7 @@ public final class Examination {
         this.grade = grade;
         this.withHonors = withHonors;
         this.date = date;
+        this.recognizedFrom = recognizedFrom;
     }
 
     /**
@@ -65,7 +70,7 @@ public final class Examination {
         Objects.requireNonNull(date, "date must not be null");
         validateGrade(grade, withHonors);
         return new Examination(ExaminationId.newId(), course.getId(), course.getName(), register,
-            studentFirstName, studentLastName, grade, withHonors, date);
+            studentFirstName, studentLastName, grade, withHonors, date, null);
     }
 
     /**
@@ -101,9 +106,10 @@ public final class Examination {
         String studentLastName,
         int grade,
         boolean withHonors,
-        LocalDate date
+        LocalDate date,
+        String recognizedFrom
     ) {
-        return new Examination(id, courseId, courseNameSnapshot, register, studentFirstName, studentLastName, grade, withHonors, date);
+        return new Examination(id, courseId, courseNameSnapshot, register, studentFirstName, studentLastName, grade, withHonors, date, recognizedFrom);
     }
 
     /** Correzione di una voce già registrata: voto e lode cambiano sempre insieme. */
@@ -127,6 +133,8 @@ public final class Examination {
     public int getGrade() { return grade; }
     public boolean isWithHonors() { return withHonors; }
     public LocalDate getDate() { return date; }
+    /** The exams of the career left that this entry was recognised from; empty for an exam passed in this career. */
+    public Optional<String> getRecognizedFrom() { return Optional.ofNullable(recognizedFrom); }
 
     @Override public boolean equals(Object o) { return this == o || (o instanceof Examination e && id.equals(e.id)); }
     @Override public int hashCode() { return id.hashCode(); }

@@ -24,6 +24,7 @@ import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.Degre
 import com.alex.unijourneybackend.modules.student.domain.enums.CareerStatus;
 import com.alex.unijourneybackend.modules.student.domain.model.StudyPlan;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
+import com.alex.unijourneybackend.modules.student.domain.valueobject.CareerId;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Graduation;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
 import com.alex.unijourneybackend.modules.user.application.api.AccountDirectory;
@@ -102,6 +103,27 @@ class StudentCareerPersistenceIntegrationTest {
         // the admin list still has one row per student
         assertThat(adapter.findAll(com.alex.unijourneybackend.common.domain.pagination.PageQuery.unpaged()).content())
             .filteredOn(s -> s.getId().equals(LUCA)).hasSize(1);
+    }
+
+    @Test
+    void aCareerClosedByAChangeOfDegreeCourseAndTheOneThatStartsFromTheSecondYear() {
+        CourseId course = new CourseId(firstCourseOf(adapter.findById(LUCA).orElseThrow().getDegreeCourseId().id()));
+        em.createNativeQuery("update people.students set status = 'TRANSFERRED', transferred_on = :day where account_id = :account")
+            .setParameter("day", LocalDate.now()).setParameter("account", LUCA.id()).executeUpdate();
+        em.clear();
+        Student left = adapter.findById(LUCA).orElseThrow();
+        assertThat(left.getStatus()).isEqualTo(CareerStatus.TRANSFERRED);
+        assertThat(left.getTransferredOn()).contains(LocalDate.now());
+
+        Student next = Student.restore(CareerId.newId(), LUCA, new Register("199002"), left.getDegreeCourseId(),
+            new StudyPlan("ORD270", Set.of(course)), LocalDate.now(), 2, CareerStatus.ACTIVE, null, null);
+        adapter.create(next);
+        em.clear();
+
+        assertThat(adapter.findById(LUCA).orElseThrow().getEntryYear()).isEqualTo(2);
+        assertThat(adapter.findActiveByStudyPlanCourse(course))
+            .filteredOn(planned -> planned.accountId().equals(LUCA)).singleElement()
+            .extracting(planned -> planned.yearsCountedFrom()).isEqualTo(LocalDate.now().minusYears(1));
     }
 
     private UUID firstCourseOf(UUID degreeCourse) {

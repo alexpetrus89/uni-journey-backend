@@ -69,6 +69,21 @@ class OpenHtmlToPdfDocumentRendererTest {
         assertThat(text).contains("2026/2027", "fuori corso", "durata legale di 3 anni", "4° anno");
     }
 
+    @Test
+    void writesWhereARecognisedExamComesFrom() throws IOException {
+        String text = text(renderer.render(DocumentFixtures.document(DocumentType.BOOKLET, false), Locale.ITALIAN));
+
+        assertThat(text).containsOnlyOnce("Convalidato da").contains("Convalidato da Analisi matematica (100009)");
+    }
+
+    @Test
+    void writesThatTheCareerEndedWithAChangeOfDegreeCourse() throws IOException {
+        assertThat(text(renderer.render(DocumentFixtures.document(DocumentType.TRANSCRIPT, "TRANSFERRED"), Locale.ITALIAN)))
+            .contains("La carriera si è chiusa il 03/11/2026 per cambio di corso di studio");
+        assertThat(text(renderer.render(DocumentFixtures.document(DocumentType.BOOKLET, "TRANSFERRED"), Locale.ENGLISH)))
+            .contains("Closed by a change of degree course");
+    }
+
     private static String text(byte[] pdf) throws IOException {
         assertThat(new String(pdf, 0, 5)).isEqualTo("%PDF-");
         try (PDDocument document = Loader.loadPDF(pdf)) {

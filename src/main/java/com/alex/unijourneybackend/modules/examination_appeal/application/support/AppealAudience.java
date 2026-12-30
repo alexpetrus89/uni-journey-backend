@@ -74,7 +74,7 @@ public class AppealAudience {
         Set<Register> waiting = prerequisites.studentsWaitingFor(appeal.getCourseId());
         return students.findActiveByStudyPlanCourse(appeal.getCourseId()).stream()
             .filter(student -> !appeal.getDate().isBefore(
-                access.opensOn(student.enrolledOn(), student.placement(), course, appeal.getModuleId())))
+                access.opensOn(student.yearsCountedFrom(), student.placement(), course, appeal.getModuleId())))
             .filter(student -> !waiting.contains(student.register()))
             .filter(student -> !passed.contains(student.register()))
             .filter(student -> !modulePassed.contains(student.register()))

@@ -6,6 +6,7 @@ import java.util.List;
 /**
  * One entry of the student's booklet (a passed examination). Read-only.
  *
+ * @param recognizedFrom the exams of a previous career it was recognised from, null for an exam passed in this one
  * @param modules for an integrated course, the modules whose grades made up the entry; else empty
  */
 public record BookletEntryView(
@@ -15,6 +16,7 @@ public record BookletEntryView(
     boolean withHonors,
     LocalDate date,
     String degreeCourseName,
+    String recognizedFrom,
     List<ModuleEntry> modules
 ) {
 
@@ -23,7 +25,7 @@ public record BookletEntryView(
     }
 
     public BookletEntryView(String courseName, Integer courseCfu, Integer grade, boolean withHonors, LocalDate date, String degreeCourseName) {
-        this(courseName, courseCfu, grade, withHonors, date, degreeCourseName, List.of());
+        this(courseName, courseCfu, grade, withHonors, date, degreeCourseName, null, List.of());
     }
 
     /** A passed module of an integrated course. */
