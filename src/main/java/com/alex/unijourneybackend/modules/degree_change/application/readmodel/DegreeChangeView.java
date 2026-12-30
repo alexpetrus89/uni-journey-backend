@@ -37,8 +37,9 @@ public record DegreeChangeView(
      *
      * @param note      the reasons of a refusal, a comment on an acceptance or null
      * @param entryYear null for a refusal
+     * @param confirmBy until when the student can confirm, null unless the request waits for that
      */
-    public record Evaluation(Instant at, String note, Integer entryYear, List<Recognized> recognized) {
+    public record Evaluation(Instant at, String note, Integer entryYear, Instant confirmBy, List<Recognized> recognized) {
         public Evaluation {
             recognized = List.copyOf(recognized);
         }

@@ -71,7 +71,7 @@ class StudentProfileServiceTest {
 
     private final StudentProfileService service = new StudentProfileService(
         students, degreeCourses, courses, curricula, professors, new StudentFactory(java.time.Clock.systemDefaultZone()), registers, accounts,
-        new CareerViewAssembler(degreeCourses, courses, register -> Set.of()));
+        new CareerViewAssembler(degreeCourses, courses, register -> Set.of()), java.time.Clock.systemDefaultZone());
 
     @BeforeEach
     void setUp() {

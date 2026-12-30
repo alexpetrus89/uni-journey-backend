@@ -44,7 +44,7 @@ public class Student implements HasDomainEvents {
     private final LocalDate enrolledOn;
     private CareerStatus status;
     private Graduation graduation;
-    private final LocalDate transferredOn;
+    private LocalDate transferredOn;
     private final int entryYear;
     private Register register;
     private DegreeCourseId degreeCourseId;
@@ -89,6 +89,13 @@ public class Student implements HasDomainEvents {
         this.graduation = graduation;
         this.transferredOn = transferredOn;
         this.entryYear = entryYear;
+    }
+
+    /** New active career of a student who comes from another degree course: it may start from a later year. */
+    public static Student transferredIn(
+        UserId accountId, Register register, DegreeCourseId degreeCourseId, StudyPlan studyPlan, LocalDate enrolledOn, int entryYear
+    ) {
+        return new Student(CareerId.newId(), accountId, register, degreeCourseId, studyPlan, enrolledOn, entryYear, CareerStatus.ACTIVE, null, null);
     }
 
     /** Reconstruction from persistence. */
@@ -158,6 +165,14 @@ public class Student implements HasDomainEvents {
             throw new IllegalArgumentException("The graduation date cannot precede the enrollment.");
         this.status = CareerStatus.GRADUATED;
         this.graduation = graduation;
+    }
+
+    /** Closes the career because the student moves to another degree course. */
+    public void transferOut(LocalDate date) {
+        Objects.requireNonNull(date, "date must not be null");
+        assertActive();
+        this.status = CareerStatus.TRANSFERRED;
+        this.transferredOn = date;
     }
     public DegreeCourseId getDegreeCourseId() { return degreeCourseId; }
     public StudyPlan getStudyPlan() { return studyPlan; }

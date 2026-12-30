@@ -250,6 +250,7 @@ erDiagram
 - A **request to change degree course** (`degree_change_requests`) is a draft until the student submits it, then it no longer changes. One open
   request for each account (a partial unique index). The files are rows too, so that they live and die with the request.
   An accepted one names the exams that are recognised and the courses they count for; the grade is computed from the booklet when it is shown.
+  Confirming it closes the career and opens another in one transaction; the recognised exams become rows of the new booklet.
 - An outcome refers to a **booking** (appeal and register together), so nobody is graded without one.
 - The booklet (`examinations`) copies names and grade, and holds the register without a foreign key (the dotted line): it is
   a historical record, and must not change when a course does.

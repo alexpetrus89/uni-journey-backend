@@ -57,6 +57,13 @@ public interface StudentJpaRepository
     @Query(value = "select count(*) > 0 from people.students where register = :register", nativeQuery = true)
     boolean existsByRegisterIncludingRemoved(@Param("register") String register);
 
+    /** Shared lock: after waiting for who was closing the career, the condition is checked again and the row is not found. */
+    @Query(value = "select id from people.students where register = :register and status = 'ACTIVE' and not deleted for share", nativeQuery = true)
+    Optional<UUID> shareOpenCareer(@Param("register") String register);
+
+    @Query(value = "select id from people.students where register = :register for update", nativeQuery = true)
+    Optional<UUID> lockCareer(@Param("register") String register);
+
     /** Revives the removed (soft-deleted) careers of an account, invisible to JPA queries. */
     @Modifying(flushAutomatically = true)
     @Query(value = "update people.students set deleted = false where account_id = :accountId and deleted = true", nativeQuery = true)

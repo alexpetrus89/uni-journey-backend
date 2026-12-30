@@ -86,7 +86,7 @@ class DegreeChangeRequestTest {
         assertThat(request.getClosedAt()).isEmpty();
         assertThat(request.getEvaluation()).contains(new Evaluation(professor, NOW.plusSeconds(5), "Welcome", 2, recognitions));
         assertThatThrownBy(() -> request.reject(professor, "No", NOW)).as("one answer").isInstanceOf(StateConflictException.class);
-        assertThat(request.actions()).containsExactly(Action.WITHDRAW);
+        assertThat(request.actions()).containsExactlyInAnyOrder(Action.CONFIRM, Action.WITHDRAW);
         request.withdraw(NOW.plusSeconds(9));
         assertThat(request.getClosedAt()).contains(NOW.plusSeconds(9));
     }
@@ -177,6 +177,23 @@ class DegreeChangeRequestTest {
         assertThat(Attachment.received("a.pdf", largest, NOW).size()).isEqualTo(Attachment.MAX_SIZE);
         byte[] larger = new byte[Attachment.MAX_SIZE + 1];
         assertThatThrownBy(() -> Attachment.received("a.pdf", larger, NOW)).isInstanceOf(AttachmentRejectedException.class);
+    }
+
+    @Test
+    void anAcceptedRequestIsConfirmedWithinThirtyDays() {
+        DegreeChangeRequest request = DegreeChangeRequest.draft(UserId.newId(), new Register("100001"), DegreeCourseId.newId(), form("Because"), NOW);
+        assertThatThrownBy(() -> request.confirm(NOW)).as("a draft").isInstanceOf(StateConflictException.class);
+        request.submit(NOW);
+        assertThat(request.getConfirmBy()).isEmpty();
+        request.accept(UserId.newId(), 1, null, List.of(), NOW);
+        Instant end = NOW.plus(DegreeChangeRequest.CONFIRMATION_TIME);
+        assertThat(request.getConfirmBy()).contains(end);
+        assertThatThrownBy(() -> request.confirm(end)).as("too late").isInstanceOf(StateConflictException.class);
+
+        request.confirm(end.minusSeconds(1));
+        assertThat(request.getStatus()).isEqualTo(DegreeChangeStatus.CONFIRMED);
+        assertThat(request.getClosedAt()).contains(end.minusSeconds(1));
+        assertThat(request.actions()).isEmpty();
     }
 
     private static Attachment file() {

@@ -1,12 +1,19 @@
 package com.alex.unijourneybackend.modules.student.infrastructure.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,10 +22,16 @@ import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabas
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
+import com.alex.unijourneybackend.common.domain.exception.StateConflictException;
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
 import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.DegreeCourseId;
 import com.alex.unijourneybackend.modules.student.domain.enums.CareerStatus;
@@ -67,6 +80,47 @@ class StudentCareerPersistenceIntegrationTest {
 
     @Autowired
     private EntityManager em;
+
+    @Autowired
+    private PlatformTransactionManager transactions;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    /** Two real transactions: who books keeps the career open, who closes it waits, and who comes after finds it closed. */
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void aCareerIsNotClosedUnderABookingNorBookedWhileItCloses() throws Exception {
+        Register register = new Register("100003");
+        TransactionTemplate transaction = new TransactionTemplate(transactions);
+        CountDownLatch closing = new CountDownLatch(1);
+        try (ExecutorService other = Executors.newSingleThreadExecutor()) {
+            Future<?> booking = transaction.execute(status -> {
+                adapter.lockForClosing(register);
+                jdbc.update("update people.students set status = 'TRANSFERRED', transferred_on = current_date where register = '100003'");
+                Future<?> late = other.submit(() -> transaction.executeWithoutResult(inner -> {
+                    closing.countDown();
+                    adapter.requireOpen(register);
+                }));
+                await(closing);
+                assertThatThrownBy(() -> late.get(500, TimeUnit.MILLISECONDS)).as("waits").isInstanceOf(TimeoutException.class);
+                return late;
+            });
+            assertThatThrownBy(() -> booking.get(10, TimeUnit.SECONDS)).cause().isInstanceOf(StateConflictException.class);
+        } finally {
+            jdbc.update("update people.students set status = 'ACTIVE', transferred_on = null where register = '100003'");
+        }
+        transaction.executeWithoutResult(status -> adapter.requireOpen(register));
+    }
+
+    private static void await(CountDownLatch latch) {
+        try {
+            assertThat(latch.await(10, TimeUnit.SECONDS)).isTrue();
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(interrupted);
+        }
+    }
 
     @Test
     void existingStudentsAreOneActiveCurrentCareerKeyedByTheirAccount() {

@@ -18,7 +18,7 @@ profile) publishes the limits of every field.
 | Page of a list | 100 rows |
 | Requests in progress; sign-ins | 40; 8 ([error budget](../runbooks/error-budget.md#overload)) |
 | Requests from one address | 20 a second; 60 sign-ins and 10 registrations or resets a minute (`docker/nginx/nginx.conf`) |
-| Request to change degree course | one open for each student; reasons and notes 2000 characters each |
+| Request to change degree course | one open for each student; reasons and notes 2000 characters each; once accepted, 30 days to confirm it (`DegreeChangeRequest.CONFIRMATION_TIME`) |
 | Attachments | five for a request, 5 MB each, PDF, JPG or PNG, in the draft only |
 | Uploads | 4 at once, 30 a minute from one address |
 | Wrong passwords, codes, PINs | [sign-in](../runbooks/sign-in.md), [second factor](../runbooks/second-factor.md) |
@@ -71,7 +71,7 @@ Which role opens which address: `src/main/resources/path/paths-by-role-mappings.
 | Others' personal data | nothing | name and register of who booked their appeals | with the panel for it |
 | Grades | own: reads, accepts or refuses | own appeals: records | reads |
 | Study plan | own: reads, swaps free courses | nothing | reads |
-| Requests to change degree course, attachments | own: writes, submits, withdraws | with the duty for the destination: reads those submitted, with the exams passed; accepts or rejects, never their own | gives the duty |
+| Requests to change degree course, attachments | own: writes, submits, withdraws, confirms once accepted | with the duty for the destination: reads those submitted, with the exams passed; accepts or rejects, never their own | gives the duty |
 | Curricula | reads those offered | with the duty for the degree course: writes, publishes, withdraws | gives the duty |
 | Passwords and codes | changes, never reads | changes, never reads | starts a reset, never reads nor chooses |
 | Audit trail | own actions, in the data export | own actions, in the data export | reads, with the panel for it |

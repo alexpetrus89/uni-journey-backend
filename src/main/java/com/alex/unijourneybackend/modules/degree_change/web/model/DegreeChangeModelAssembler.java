@@ -26,6 +26,7 @@ public class DegreeChangeModelAssembler implements RepresentationModelAssembler<
             case DELETE -> linkTo(methodOn(MyDegreeChangesController.class).delete(view.id(), null)).withRel(Rels.DELETE);
             case SUBMIT -> linkTo(methodOn(MyDegreeChangesController.class).submit(view.id(), null)).withRel(Rels.SUBMIT);
             case ATTACH -> linkTo(methodOn(MyDegreeChangesController.class).attach(view.id(), null, null)).withRel(Rels.ATTACH);
+            case CONFIRM -> linkTo(methodOn(MyDegreeChangesController.class).confirm(view.id(), null)).withRel(Rels.CONFIRM);
             case WITHDRAW -> linkTo(methodOn(MyDegreeChangesController.class).withdraw(view.id(), null)).withRel(Rels.WITHDRAW_REQUEST);
         }));
         return model;

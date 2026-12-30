@@ -74,6 +74,24 @@ public final class Examination {
     }
 
     /**
+     * A course that counts as passed because of exams of another career of the same student.
+     *
+     * @param recognizedFrom names of those exams, cut to {@link #RECOGNIZED_FROM_MAX_LENGTH} characters
+     */
+    public static Examination recognized(
+        Course course, Register register, String studentFirstName, String studentLastName,
+        int grade, boolean withHonors, LocalDate date, String recognizedFrom
+    ) {
+        Guard.isTrue(recognizedFrom != null && !recognizedFrom.isBlank(), "A recognised exam names the ones it comes from");
+        Examination entry = of(course, register, studentFirstName, studentLastName, grade, withHonors, date);
+        String origin = recognizedFrom.length() <= RECOGNIZED_FROM_MAX_LENGTH
+            ? recognizedFrom
+            : recognizedFrom.substring(0, RECOGNIZED_FROM_MAX_LENGTH - 1) + "…";
+        return new Examination(entry.id, entry.courseId, entry.courseNameSnapshot, register,
+            studentFirstName, studentLastName, grade, withHonors, date, origin);
+    }
+
+    /**
      * Records an integrated course from the results of its modules (one per module, same student):
      * grade = CFU-weighted mean rounded half up, honours only when every module has them, date
      * of the last module. See {@link IntegratedExamProgress#record}.

@@ -8,8 +8,7 @@ package com.alex.unijourneybackend.modules.degree_change.domain.enums;
  *                |-> REJECTED
  *                \-> WITHDRAWN
  * </pre>
- * This version writes the first two and WITHDRAWN; it already knows the others, so that it can read the requests of
- * the next one after a way back.
+ * An accepted request expires when the student does not confirm it in time.
  */
 public enum DegreeChangeStatus {
 

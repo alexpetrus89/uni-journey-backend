@@ -43,6 +43,9 @@ public interface DegreeChangeRepositoryPort {
 
     byte[] contentOf(UUID attachment);
 
+    /** Closes the accepted requests evaluated before then, which their students did not confirm. @return how many */
+    int expireAcceptedBefore(Instant cutoff, Instant now);
+
     /** @return how many attachments of requests closed before then were deleted */
     int deleteAttachmentsClosedBefore(Instant cutoff);
 

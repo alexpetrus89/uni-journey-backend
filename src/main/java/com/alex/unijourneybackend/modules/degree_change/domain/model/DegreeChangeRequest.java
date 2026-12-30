@@ -1,5 +1,6 @@
 package com.alex.unijourneybackend.modules.degree_change.domain.model;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -29,6 +30,8 @@ public class DegreeChangeRequest {
 
     public static final int TEXT_MAX_LENGTH = 2000;
     public static final int MAX_ATTACHMENTS = 5;
+    /** How long an accepted request waits for the student: the grades and the study plan it was evaluated on do not wait for ever. */
+    public static final Duration CONFIRMATION_TIME = Duration.ofDays(30);
 
     /** What the student fills in. */
     public record Form(DegreeCourseId destination, String curriculum, String motivation, String notes) {
@@ -51,7 +54,7 @@ public class DegreeChangeRequest {
         }
     }
 
-    public enum Action { EDIT, DELETE, SUBMIT, ATTACH, WITHDRAW }
+    public enum Action { EDIT, DELETE, SUBMIT, ATTACH, CONFIRM, WITHDRAW }
 
     private final UUID id;
     private final UserId account;
@@ -134,6 +137,16 @@ public class DegreeChangeRequest {
         this.updatedAt = now;
     }
 
+    /** The student moves: from now on the request is history. */
+    public void confirm(Instant now) {
+        require(Action.CONFIRM);
+        if (!now.isBefore(getConfirmBy().orElseThrow()))
+            throw new StateConflictException("The time to confirm this request is over.");
+        this.status = DegreeChangeStatus.CONFIRMED;
+        this.closedAt = now;
+        this.updatedAt = now;
+    }
+
     /** The professor accepts: the student will decide whether to move, knowing what is recognised. */
     public void accept(UserId professor, int entryYear, String note, List<Recognition> recognitions, Instant now) {
         evaluate(DegreeChangeStatus.ACCEPTED, new Evaluation(professor, now, Form.trimmed(note), entryYear, recognitions));
@@ -168,7 +181,8 @@ public class DegreeChangeRequest {
     public Set<Action> actions() {
         return switch (status) {
             case DRAFT -> EnumSet.of(Action.EDIT, Action.DELETE, Action.SUBMIT, Action.ATTACH);
-            case SUBMITTED, ACCEPTED -> EnumSet.of(Action.WITHDRAW);   // after an acceptance: the student gives up the change
+            case SUBMITTED -> EnumSet.of(Action.WITHDRAW);
+            case ACCEPTED -> EnumSet.of(Action.CONFIRM, Action.WITHDRAW);
             default -> EnumSet.noneOf(Action.class);
         };
     }
@@ -201,5 +215,9 @@ public class DegreeChangeRequest {
     public Optional<Instant> getClosedAt() { return Optional.ofNullable(closedAt); }
     /** The professor's answer, once there is one. */
     public Optional<Evaluation> getEvaluation() { return Optional.ofNullable(evaluation); }
+    /** Until when an accepted request can be confirmed, empty in the other states. */
+    public Optional<Instant> getConfirmBy() {
+        return status == DegreeChangeStatus.ACCEPTED ? Optional.of(evaluation.at().plus(CONFIRMATION_TIME)) : Optional.empty();
+    }
     public List<Attachment> getAttachments() { return List.copyOf(attachments); }
 }
