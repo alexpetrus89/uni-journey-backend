@@ -20,12 +20,16 @@ profile) publishes the limits of every field.
 | Requests from one address | 20 a second; 60 sign-ins and 10 registrations or resets a minute (`docker/nginx/nginx.conf`) |
 | Request to change degree course | one open for each student; reasons and notes 2000 characters each; once accepted, 30 days to confirm it (`DegreeChangeRequest.CONFIRMATION_TIME`) |
 | Attachments | five for a request, 5 MB each, PDF, JPG or PNG, in the draft only |
+| Logo of the university | one, 256 KB, 1024 pixels a side, PNG or JPG |
+| Notices of the university | 50 kept, 300 characters for each language |
 | Uploads | 4 at once, 30 a minute from one address |
 | Wrong passwords, codes, PINs | [sign-in](../runbooks/sign-in.md), [second factor](../runbooks/second-factor.md) |
 
 ## Files from outside (5.1)
 
-Only one place takes them: the attachments of a request to change degree course.
+Two places take them: the attachments of a request to change degree course, and the logo of the university.
+
+The attachments:
 
 - **What is accepted**: PDF (`.pdf`), JPEG (`.jpg`, `.jpeg`), PNG (`.png`). The first bytes of the content decide, and the extension must
   agree; the type declared by the browser is ignored. No archives, no documents with macros.
@@ -36,6 +40,13 @@ Only one place takes them: the attachments of a request to change degree course.
   course, as long as they are. They are saved, never shown inside our pages.
 - **No antivirus**: a risk accepted with a date (`CHANGE-T3`). Whoever opens an attachment treats it as any file received by e-mail.
 - **How long**: a year after the request is closed (`app.privacy.degree-change-retention`), like the drafts nobody touches.
+
+The logo, sent by an administrator with the panel of the profile and shown to everybody, in the pages and in the certificates:
+
+- **What is accepted**: PNG and JPEG, decided by the content (`Logo`). No SVG: it is a document that may hold scripts.
+- **It is opened when it arrives**, after its size and its sides: a small file can unfold into gigabytes of pixels, and a broken one would
+  stop every certificate. The browser receives it with the type we found, and `nosniff`.
+- **Where it is**: in the database, one row. A new one replaces it.
 
 ## Ways to sign in (6.1.3)
 
@@ -73,6 +84,7 @@ Which role opens which address: `src/main/resources/path/paths-by-role-mappings.
 | Study plan | own: reads, swaps free courses | nothing | reads |
 | Requests to change degree course, attachments | own: writes, submits, withdraws, confirms once accepted | with the duty for the destination: reads those submitted, with the exams passed; accepts or rejects, never their own | gives the duty |
 | Curricula | reads those offered | with the duty for the degree course: writes, publishes, withdraws | gives the duty |
+| Profile of the university, notices | reads | reads | changes, with the panel for it |
 | Passwords and codes | changes, never reads | changes, never reads | starts a reset, never reads nor chooses |
 | Audit trail | own actions, in the data export | own actions, in the data export | reads, with the panel for it |
 
@@ -82,7 +94,7 @@ Which role opens which address: `src/main/resources/path/paths-by-role-mappings.
 |---|---|---|
 | **Secret** | passwords, keys, codes, sessions, second factors | hashed, or encrypted with a key kept elsewhere; never in a log, in an address or in an answer |
 | **Personal** | name, tax code, address, phone, birth date, career, grades | TLS everywhere; masked in the logs; `no-store` in the browser; copies that leave the machine encrypted; two years after the account is closed they are removed (exam records stay, by law) |
-| **Public** | degree courses, courses, password rules | integrity only: may be cached |
+| **Public** | degree courses, courses, password rules, profile and notices of the university | integrity only: may be cached |
 
 ## Keys and algorithms (11.1)
 

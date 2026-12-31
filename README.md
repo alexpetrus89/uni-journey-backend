@@ -16,6 +16,8 @@ The frontend (Angular) lives in `uni-journey-frontend`.
   TLS inside the stack too, data-driven role authorization
   ([`paths-by-role-mappings.json`](src/main/resources/path/paths-by-role-mappings.json), deny by
   default), audit trail, secrets and dynamic DB credentials from HashiCorp Vault.
+- **One installation, one university:** name, logo, colour, contacts, notices and language of the e-mails are data, changed by an
+  administrator (*System → University profile*), and reach pages, e-mails and PDF documents.
 - **Operations:** Prometheus metrics, Loki logs (via Alloy), Tempo traces, Grafana dashboards and
   alerts, Postgres backups restorable to any point in time (pgBackRest), load tests, a local Kubernetes cluster
   updated from Git.

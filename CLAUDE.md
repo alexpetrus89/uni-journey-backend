@@ -118,7 +118,7 @@ Each business capability lives under `src/main/java/com/alex/unijourneybackend/m
 (`user`, `admin`, `professor`, `student` (incl. the study plan, part of the Student aggregate),
 `mfa` (second factor of the administrators), `registration`, `account` (admin management of accounts and their profiles), `auth`, `password`
 (reset flow), `password_policy`, `degree_course`, `course`,
-`curriculum` (study plans to copy at the enrollment), `professor_duty` (duties entrusted to a professor), `degree_change` (requests to change degree course), `credit_recognition` (exams of a career that count in another; credits already earned of a second master), `prerequisite` (which exams come before which others), `examination` (booklet), `examination_appeal`, `examination_outcome`, `notification`, `audit`
+`curriculum` (study plans to copy at the enrollment), `institution` (the university this installation serves, notices), `professor_duty` (duties entrusted to a professor), `degree_change` (requests to change degree course), `credit_recognition` (exams of a career that count in another; credits already earned of a second master), `prerequisite` (which exams come before which others), `examination` (booklet), `examination_appeal`, `examination_outcome`, `notification`, `audit`
 (append-only audit trail of commands and sign-ins), `privacy` (personal data export), `document` (PDF
 booklet, transcript and certificates of a career: Thymeleaf `templates/documents` + openhtmltopdf)). Every module
 follows the same four-layer split:
@@ -338,6 +338,12 @@ honours only if every module has them. A module still pending after 31 August ha
 `GET /examination/booklet/partials` lists the courses in progress. Dev seed V1015 rebuilds four
 degree courses on the Politecnico di Bari 2025/26 plans (one curriculum each, the first of V1023).
 
+The university (V41, module `institution`, panel and permission `INSTITUTION`): one installation serves one university, so `academic.institution` holds one row and no
+table refers to it. Its name, contacts, colour, logo and language are asked to `InstitutionDirectory` (`application/api`), never written in a page, a template or a message: "UniJourney" is
+the name of the application, not of the university. Public `GET /api/v1/institution`, `/institution/logo`, `/institution/notices` (those of today); admin `/api/v1/institution-settings`.
+The profile is cached (`institution`, 5 minutes, evicted by a change). The colour must reach 4.5:1 with white (`BrandColor`); the logo is a PNG or JPG opened when it arrives (`Logo`),
+never an SVG. The frontend makes its palette from the colour (`brand-palette.ts`). A previous version cannot read a new `AdminPermission`: no seed grants one in the release that adds it.
+
 ### Persistence & config
 
 - Schema: Flyway is the only source of truth. `db/migration/` holds schema migrations (all
@@ -364,7 +370,8 @@ degree courses on the Politecnico di Bari 2025/26 plans (one curriculum each, th
 - E-mails: Thymeleaf templates, never text in Java. `templates/mail/html/<name>.html` (shared
   `html/layout.html`: layout + button fragment, inline styles) and `templates/mail/text/<name>.txt`,
   sent together as multipart/alternative; every sentence and subject is in `mail/messages.properties`
-  (MessageFormat everywhere: write a quote as `''`). One composer: `infrastructure/email/MailComposer`
+  and `messages_it.properties` (same keys, `MailLanguageTest`; MessageFormat everywhere: write a quote as `''`); the language is that of the university
+  (`MailComposer.locale()`), and header, footer, colour and sender's name are its profile's. One composer: `infrastructure/email/MailComposer`
   (dedicated engine in `MailTemplateConfig`, not the MVC view layer), `MailDelivery` sends.
   With the `dev` profile every e-mail goes to Mailpit (`docker/mailpit`, UI http://localhost:8025),
   never to a real mailbox; the SMTP account from Vault is used by the other profiles only.
