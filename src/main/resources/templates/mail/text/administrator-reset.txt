@@ -6,5 +6,4 @@
 
 [(#{mail.administrator-reset.expiry(${hours})})]
 
---
-[(#{mail.footer})]
+[# th:insert="~{text/footer}" /]

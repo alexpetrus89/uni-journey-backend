@@ -15,6 +15,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import com.alex.unijourneybackend.modules.document.domain.enums.DocumentType;
+import com.alex.unijourneybackend.modules.institution.InstitutionFixtures;
+import com.alex.unijourneybackend.modules.institution.application.api.InstitutionLogo;
+import com.alex.unijourneybackend.modules.institution.domain.model.Language;
 
 /**
  * Renders every document with the real templates and messages, in both languages, and reads the
@@ -27,8 +30,13 @@ class OpenHtmlToPdfDocumentRendererTest {
     private final OpenHtmlToPdfDocumentRenderer renderer = renderer();
 
     private static OpenHtmlToPdfDocumentRenderer renderer() {
+        return renderer(null);
+    }
+
+    private static OpenHtmlToPdfDocumentRenderer renderer(InstitutionLogo logo) {
         DocumentTemplateConfig config = new DocumentTemplateConfig();
-        return new OpenHtmlToPdfDocumentRenderer(config.documentTemplateEngine(config.documentMessageSource()));
+        return new OpenHtmlToPdfDocumentRenderer(config.documentTemplateEngine(config.documentMessageSource()),
+            InstitutionFixtures.directory(Language.IT, logo));
     }
 
     @ParameterizedTest
@@ -51,8 +59,23 @@ class OpenHtmlToPdfDocumentRendererTest {
     void writesTheBookletInItalianWithGradesAndAverages() throws IOException {
         String text = text(renderer.render(DocumentFixtures.document(DocumentType.BOOKLET, false), Locale.ITALIAN));
 
-        assertThat(text).contains("LIBRETTO UNIVERSITARIO", "Università UniJourney", "Programmazione", "30 e lode",
+        assertThat(text).contains("LIBRETTO UNIVERSITARIO", "Università del Levante", "+39 080 111 1111", "Programmazione", "30 e lode",
             "Fisica & laboratorio <base>", "Media ponderata", "27,64", "Pagina 1 di 1");
+    }
+
+    @Test
+    void drawsTheLogoAndTheColourOfTheUniversity() throws IOException {
+        OpenHtmlToPdfDocumentRenderer withLogo = renderer(new InstitutionLogo("image/png", InstitutionFixtures.image("png", 1000, 100)));
+
+        byte[] pdf = withLogo.render(DocumentFixtures.document(DocumentType.TRANSCRIPT, false), Locale.ENGLISH);
+
+        Files.createDirectories(PREVIEW);
+        Files.write(PREVIEW.resolve("transcript-logo.pdf"), pdf);
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            assertThat(document.getPage(0).getResources().getXObjectNames()).isNotEmpty();
+        }
+        assertThat(text(pdf)).contains("Levante University");
+        assertThat(withLogo.html(DocumentFixtures.document(DocumentType.TRANSCRIPT, false), Locale.ENGLISH)).contains("color: #7a1f3d;");
     }
 
     @Test

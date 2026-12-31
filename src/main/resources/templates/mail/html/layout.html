@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--/* Shared layout of every HTML e-mail: inline styles only, which is what mail clients render. */-->
-<html lang="en" xmlns:th="http://www.thymeleaf.org" th:fragment="layout(content)">
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:fragment="layout(content)" th:lang="${#locale.language}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -10,11 +10,16 @@
 <body style="margin:0;padding:0;background-color:#f3f4f6;">
   <div style="width:100%;padding:24px 12px;box-sizing:border-box;background-color:#f3f4f6;">
     <div style="width:100%;max-width:600px;margin:0 auto;background-color:#ffffff;border-radius:8px;font-family:Arial,Helvetica,sans-serif;color:#1f2937;">
-      <div style="padding:20px 32px;background-color:#1d4ed8;border-radius:8px 8px 0 0;color:#ffffff;font-size:20px;font-weight:bold;"
-           th:text="#{mail.brand}">UniJourney</div>
+      <div style="padding:20px 32px;border-radius:8px 8px 0 0;color:#ffffff;font-size:20px;font-weight:bold;"
+           th:styleappend="${'background-color:' + institution.color()}" th:text="${institution.shortName()}">UniJourney</div>
       <div style="padding:32px;font-size:15px;line-height:1.6;" th:insert="${content}">content</div>
-      <div style="padding:16px 32px;border-top:1px solid #e5e7eb;color:#6b7280;font-size:12px;line-height:1.5;"
-           th:text="#{mail.footer}">footer</div>
+      <div style="padding:16px 32px;border-top:1px solid #e5e7eb;color:#6b7280;font-size:12px;line-height:1.5;">
+        <div th:text="#{mail.footer}">footer</div>
+        <div style="margin-top:8px;"><strong th:text="${institution.nameIn(#locale)}">University</strong><span
+          th:if="${institution.address() != null}" th:text="${' - ' + institution.address()}">address</span><span
+          th:if="${institution.phone() != null}" th:text="${' - ' + institution.phone()}">phone</span><span
+          th:if="${institution.email() != null}" th:text="${' - ' + institution.email()}">e-mail</span></div>
+      </div>
     </div>
   </div>
 </body>
@@ -24,8 +29,9 @@
 <th:block th:fragment="button(url, label)">
   <div style="margin:24px 0;">
     <a th:href="${url}" th:text="${label}" target="_blank"
-       style="display:inline-block;padding:12px 24px;background-color:#1d4ed8;color:#ffffff;font-weight:bold;text-decoration:none;border-radius:6px;">label</a>
+       style="display:inline-block;padding:12px 24px;color:#ffffff;font-weight:bold;text-decoration:none;border-radius:6px;"
+       th:styleappend="${'background-color:' + institution.color()}">label</a>
   </div>
   <p style="font-size:13px;color:#6b7280;margin:0 0 4px;" th:text="#{mail.link.fallback}">fallback</p>
-  <p style="font-size:13px;margin:0 0 16px;word-break:break-all;"><a th:href="${url}" th:text="${url}" style="color:#1d4ed8;">url</a></p>
+  <p style="font-size:13px;margin:0 0 16px;word-break:break-all;"><a th:href="${url}" th:text="${url}" th:style="${'color:' + institution.color()}">url</a></p>
 </th:block>

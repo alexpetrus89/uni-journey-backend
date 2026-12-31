@@ -6,5 +6,4 @@
 
 [(#{mail.registration-activation.expiry(${hours})})]
 
---
-[(#{mail.footer})]
+[# th:insert="~{text/footer}" /]

@@ -14,12 +14,14 @@ package com.alex.unijourneybackend.common.web.hateoas;
  *   unblock, enroll, graduate, entrust,
  *   request-change, submit, attach,
  *   withdraw-request, create-draft, revise, publish,
- *   approve, reject
+ *   approve, reject, add-notice
  *   record, swap, update-contact, set-password,
  *   update-permissions, assign-professor,          PUT
- *   add-prerequisite, edit, save, retire
+ *   add-prerequisite, edit, save, retire,
+ *   change-logo
  *   cancel-booking, delete, unassign-professor,    DELETE
- *   remove-prerequisite, withdraw, offer
+ *   remove-prerequisite, withdraw, offer,
+ *   remove-logo
  * </pre>
  */
 public final class Rels {
@@ -93,6 +95,12 @@ public final class Rels {
     public static final String RETIRE = "retire";
     /** Professor: offer it again. DELETE, same address. */
     public static final String OFFER = "offer";
+    /** Admin: the logo of the university. PUT /institution-settings/logo, the body is the PNG or JPG image. */
+    public static final String CHANGE_LOGO = "change-logo";
+    /** Admin: without a logo again (only when there is one). DELETE, same address. */
+    public static final String REMOVE_LOGO = "remove-logo";
+    /** Admin: a new notice on the pages. POST /institution-settings/notices. */
+    public static final String ADD_NOTICE = "add-notice";
     /** Admin: lift the block on an IP (failed sign-ins). POST /auth/blocked-ips/{ip}/unblock, no body. */
     public static final String UNBLOCK = "unblock";
 
@@ -105,7 +113,7 @@ public final class Rels {
 
     /** Student writes a request to change degree course. POST /student/degree-changes, body DegreeChangeForm. */
     public static final String REQUEST_CHANGE = "request-change";
-    /** Student changes a draft. PUT, same body. */
+    /** Student changes a draft, an administrator the profile of the university or a notice. PUT, body as the one read. */
     public static final String EDIT = "edit";
     /** Student submits a draft. POST, no body. */
     public static final String SUBMIT = "submit";

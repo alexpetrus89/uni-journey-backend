@@ -4,5 +4,4 @@
 
 [(#{mail.registration-tax-code-in-use.action})]
 
---
-[(#{mail.footer})]
+[# th:insert="~{text/footer}" /]

@@ -3,6 +3,7 @@ package com.alex.unijourneybackend.modules.document.infrastructure.pdf;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.Base64;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -16,6 +17,8 @@ import org.thymeleaf.context.Context;
 
 import com.alex.unijourneybackend.modules.document.application.port.out.DocumentRendererPort;
 import com.alex.unijourneybackend.modules.document.application.readmodel.CareerDocument;
+import com.alex.unijourneybackend.modules.institution.application.api.InstitutionDirectory;
+import com.alex.unijourneybackend.modules.institution.application.api.InstitutionLogo;
 import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
 
 /**
@@ -27,9 +30,11 @@ import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
 public class OpenHtmlToPdfDocumentRenderer implements DocumentRendererPort {
 
     private final ITemplateEngine engine;
+    private final InstitutionDirectory institutions;
 
-    public OpenHtmlToPdfDocumentRenderer(@Qualifier("documentTemplateEngine") ITemplateEngine engine) {
+    public OpenHtmlToPdfDocumentRenderer(@Qualifier("documentTemplateEngine") ITemplateEngine engine, InstitutionDirectory institutions) {
         this.engine = engine;
+        this.institutions = institutions;
     }
 
     @Override
@@ -41,8 +46,15 @@ public class OpenHtmlToPdfDocumentRenderer implements DocumentRendererPort {
     public String html(CareerDocument document, Locale locale) {
         Objects.requireNonNull(document, "document must not be null");
         Context context = new Context(Objects.requireNonNull(locale, "locale must not be null"),
-            Map.of("doc", document, "career", document.career(), "holder", document.holder(), "grades", document.grades()));
+            Map.of("doc", document, "career", document.career(), "holder", document.holder(), "grades", document.grades(),
+                "institution", institutions.current()));
+        institutions.logo().ifPresent(logo -> context.setVariable("logo", dataUri(logo)));
         return engine.process(document.type().slug(), context);
+    }
+
+    /** The logo inside the page itself: making a document never opens a connection. */
+    private static String dataUri(InstitutionLogo logo) {
+        return "data:" + logo.mediaType() + ";base64," + Base64.getEncoder().encodeToString(logo.content());
     }
 
     private static byte[] toPdf(String html) {

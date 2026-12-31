@@ -13,6 +13,9 @@ import com.alex.unijourneybackend.infrastructure.notification.email.SmtpNotifica
 import com.icegreen.greenmail.junit5.GreenMailExtension;
 import com.icegreen.greenmail.util.ServerSetupTest;
 
+import com.alex.unijourneybackend.modules.institution.InstitutionFixtures;
+import com.alex.unijourneybackend.modules.institution.domain.model.Language;
+
 import jakarta.mail.Multipart;
 import jakarta.mail.Part;
 import jakarta.mail.internet.MimeMessage;
@@ -27,7 +30,7 @@ class MailDeliveryGreenMailTest {
         JavaMailSenderImpl sender = new JavaMailSenderImpl();
         sender.setHost("localhost");
         sender.setPort(smtp.getSmtp().getPort());
-        return new MailDelivery(sender, "noreply@uni.example");
+        return new MailDelivery(sender, "noreply@uni.example", InstitutionFixtures.directory(Language.EN));
     }
 
     @Test
@@ -41,7 +44,7 @@ class MailDeliveryGreenMailTest {
         assertThat(received).hasSize(1);
         MimeMessage message = received[0];
         assertThat(message.getSubject()).isEqualTo("Password reset - UniJourney");
-        assertThat(message.getFrom()[0].toString()).isEqualTo("noreply@uni.example");
+        assertThat(message.getFrom()[0].toString()).isEqualTo("UniLevante <noreply@uni.example>");
         assertThat(message.getAllRecipients()[0].toString()).isEqualTo("mario.rossi@example.com");
 
         Map<String, String> parts = new LinkedHashMap<>();
