@@ -305,7 +305,7 @@ jsonb, same id as the curriculum it is or will be, saved whole on top of a `vers
 published (plans and pending registrations hold it). A withdrawn curriculum is not offered, but honoured by name for 48 hours (`PublishedCurriculum.GRACE`);
 the last one stays. `courses.activity` tells internship and final exam from the taught courses: never go by the name.
 
-Professor duties (V33, module `professor_duty`): a permission on a resource, not a role: a professor holds a `Duty` (`CURRICULA`, `DEGREE_CHANGES`) for one
+Professor duties (V33, module `professor_duty`): a permission on a resource, not a role: a professor holds a `Duty` (`CURRICULA`, `DEGREE_CHANGES`, `CREDIT_RECOGNITIONS`) for one
 degree course (`people.professor_duties`). Given and taken back by the PROFESSORS panel (`/api/v1/professor-duties`), read by the professor at
 `/api/v1/teaching/duties`. An endpoint that needs one asks `ProfessorDuties.require(username, duty, degreeCourseId)` in its handler, at every request: the URL area
 (`/api/v1/teaching/**`) only says "a professor". Removing the profile withdraws them (`ProfessorRemovalPort`). A new duty widens the CHECK in a migration. The queries leave out the duties

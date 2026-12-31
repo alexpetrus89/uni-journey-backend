@@ -182,7 +182,7 @@ erDiagram
     bigint version
   }
   professor_duties {
-    varchar duty PK "CURRICULA, DEGREE_CHANGES"
+    varchar duty PK "CURRICULA, DEGREE_CHANGES, CREDIT_RECOGNITIONS"
     uuid degree_course_id PK, FK
     uuid professor_id PK, FK
   }
