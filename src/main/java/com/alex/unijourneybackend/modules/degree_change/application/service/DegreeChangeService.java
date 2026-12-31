@@ -87,12 +87,13 @@ public class DegreeChangeService implements DegreeChangeHistory {
         return new MyDegreeChanges(views.of(mine), mayAsk);
     }
 
-    /** Where the student may ask to go: the same level, another degree course, and somebody there who evaluates. */
+    /** Where the student may ask to go: the same level, a degree they are not taking nor hold already, and somebody there who evaluates. */
     public List<DestinationView> destinations(String username) {
         Student career = activeCareer(accountOf(username));
         DegreeType level = degreeCourse(career.getDegreeCourseId()).getGraduationClass();
+        List<Student> careers = students.findCareers(career.getId());
         return degreeCourses.findAll(PageQuery.unpaged()).content().stream()
-            .filter(candidate -> isDestination(career, level, candidate))
+            .filter(candidate -> isDestination(career, careers, level, candidate))
             .sorted(Comparator.comparing(candidate -> candidate.getName()))
             .map(candidate -> new DestinationView(candidate.getId().id(), candidate.getName()))
             .toList();
@@ -191,16 +192,17 @@ public class DegreeChangeService implements DegreeChangeHistory {
 
     private void checkDestination(Student career, Form form) {
         DegreeCourse destination = degreeCourse(form.destination());
-        if (!isDestination(career, degreeCourse(career.getDegreeCourseId()).getGraduationClass(), destination))
+        if (!isDestination(career, students.findCareers(career.getId()), degreeCourse(career.getDegreeCourseId()).getGraduationClass(), destination))
             throw new StateConflictException("It is not possible to ask for this degree course.");
         Optional<Curriculum> curriculum = curricula.choose(destination.getId(), form.curriculum());
         if (curriculum.isPresent() && form.curriculum() == null)
             throw new DomainValidationException("This degree course has curricula: choose one.");
     }
 
-    private boolean isDestination(Student career, DegreeType level, DegreeCourse candidate) {
+    private boolean isDestination(Student career, List<Student> careers, DegreeType level, DegreeCourse candidate) {
         return candidate.getGraduationClass() == level
             && !candidate.getId().equals(career.getDegreeCourseId())
+            && careers.stream().noneMatch(past -> past.hasGraduatedFrom(candidate.getId()))
             // nobody evaluates their own request
             && duties.professorsOf(Duty.DEGREE_CHANGES, candidate.getId()).stream().anyMatch(professor -> !professor.equals(career.getId()));
     }

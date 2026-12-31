@@ -138,6 +138,11 @@ public class Student implements HasDomainEvents {
     /** The career is open: the student can book appeals and change the study plan. */
     public boolean isActive() { return status == CareerStatus.ACTIVE; }
 
+    /** This career ended with the degree of this degree course: nobody takes the same degree twice. */
+    public boolean hasGraduatedFrom(DegreeCourseId degreeCourse) {
+        return status == CareerStatus.GRADUATED && degreeCourseId.equals(degreeCourse);
+    }
+
     public void assertActive() {
         if (!isActive()) throw new StateConflictException(status == CareerStatus.TRANSFERRED
             ? "This career is closed: the student moved to another degree course."
