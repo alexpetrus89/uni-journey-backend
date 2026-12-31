@@ -39,4 +39,14 @@ public record RecognizedCourse(CourseId course, String name, int cfu, List<Passe
     public int examCfu() {
         return exams.stream().mapToInt(PassedExam::cfu).sum();
     }
+
+    /** Where it comes from: an integrated exam is named once when all its modules are here. */
+    public List<String> origins() {
+        return exams.stream().map(exam -> isWhole(exam) ? exam.name() : exam.label()).distinct().toList();
+    }
+
+    private boolean isWhole(PassedExam exam) {
+        return exam.module() == null
+            || exams.stream().filter(other -> other.examination().equals(exam.examination())).count() == exam.module().count();
+    }
 }

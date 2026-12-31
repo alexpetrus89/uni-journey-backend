@@ -11,7 +11,6 @@ import com.alex.unijourneybackend.modules.credit_recognition.application.port.ou
 import com.alex.unijourneybackend.modules.credit_recognition.application.readmodel.CreditRecognitionView;
 import com.alex.unijourneybackend.modules.credit_recognition.domain.model.CreditEvaluation;
 import com.alex.unijourneybackend.modules.credit_recognition.domain.model.CreditRecognition;
-import com.alex.unijourneybackend.modules.credit_recognition.domain.model.PassedExam;
 import com.alex.unijourneybackend.modules.credit_recognition.domain.model.RecognizedCourse;
 import com.alex.unijourneybackend.modules.degree_course.application.port.out.DegreeCourseRepositoryPort;
 import com.alex.unijourneybackend.modules.professor_duty.application.api.ProfessorDuties;
@@ -75,7 +74,7 @@ public class CreditRecognitionService implements CreditRecognitionHistory {
             : recognition.recognized(credits.examsBefore(file.getAccount(), file.getRegister()), evaluation.recognitions());
         return new CreditRecognitionView.Evaluation(evaluation.at(), evaluation.note(), recognized.stream()
             .map(found -> new CreditRecognitionView.Recognized(found.name(), found.cfu(), found.grade(), found.honors(),
-                found.exams().stream().map(PassedExam::name).toList()))
+                found.origins()))
             .toList());
     }
 }

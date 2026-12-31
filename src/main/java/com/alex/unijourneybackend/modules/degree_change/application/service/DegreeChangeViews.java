@@ -11,7 +11,6 @@ import com.alex.unijourneybackend.modules.degree_change.application.readmodel.De
 import com.alex.unijourneybackend.modules.degree_change.domain.model.DegreeChangeRequest;
 import com.alex.unijourneybackend.modules.degree_change.domain.model.Evaluation;
 import com.alex.unijourneybackend.modules.credit_recognition.application.api.ExamRecognition;
-import com.alex.unijourneybackend.modules.credit_recognition.domain.model.PassedExam;
 import com.alex.unijourneybackend.modules.credit_recognition.domain.model.RecognizedCourse;
 import com.alex.unijourneybackend.modules.degree_course.application.port.out.DegreeCourseRepositoryPort;
 import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.DegreeCourseId;
@@ -61,7 +60,7 @@ public class DegreeChangeViews {
             request.getConfirmBy().orElse(null),
             recognized(request, evaluation).stream()
                 .map(found -> new DegreeChangeView.Recognized(found.name(), found.cfu(), found.grade(), found.honors(),
-                    found.exams().stream().map(PassedExam::name).toList()))
+                    found.origins()))
                 .toList());
     }
 

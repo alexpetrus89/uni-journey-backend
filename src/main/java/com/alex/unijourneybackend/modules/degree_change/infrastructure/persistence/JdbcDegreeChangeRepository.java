@@ -122,7 +122,9 @@ public class JdbcDegreeChangeRepository implements DegreeChangeRepositoryPort {
                 .addValue("course", recognition.course().id())))
             .toArray(MapSqlParameterSource[]::new);
         DataAccessGuard.run(SAVE_ERROR, () -> jdbc.batchUpdate("""
-            INSERT INTO academic.degree_change_recognitions (request_id, examination_id, course_id) VALUES (:request, :exam, :course)
+            INSERT INTO academic.degree_change_recognitions (request_id, examination_id, module_result_id, course_id)
+            SELECT :request, coalesce(module.examination_id, chosen.id), module.id, :course
+            FROM (SELECT CAST(:exam AS uuid) AS id) chosen LEFT JOIN academic.module_results module ON module.id = chosen.id
             """, rows));
     }
 
@@ -213,10 +215,10 @@ public class JdbcDegreeChangeRepository implements DegreeChangeRepositoryPort {
 
     private List<Recognition> recognitions(UUID request) {
         Map<CourseId, Set<UUID>> exams = new LinkedHashMap<>();
-        jdbc.query("SELECT course_id, examination_id FROM academic.degree_change_recognitions WHERE request_id = :request ORDER BY course_id",
+        jdbc.query("SELECT course_id, coalesce(module_result_id, examination_id) AS exam FROM academic.degree_change_recognitions WHERE request_id = :request ORDER BY course_id",
             Map.of(REQUEST, request), row -> {
                 exams.computeIfAbsent(new CourseId(row.getObject("course_id", UUID.class)), course -> new HashSet<>())
-                    .add(row.getObject("examination_id", UUID.class));
+                    .add(row.getObject("exam", UUID.class));
             });
         return exams.entrySet().stream().map(entry -> new Recognition(entry.getKey(), entry.getValue())).toList();
     }
