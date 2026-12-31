@@ -35,7 +35,8 @@ public record Institution(
     public static final int WEBSITE_MAX_LENGTH = 200;
 
     private static final Pattern PHONE = Pattern.compile("\\+?[0-9][0-9 ()./-]{3,}[0-9]");
-    private static final Pattern EMAIL = Pattern.compile("[^\\s@<>\"]+@[^\\s@<>\"]+\\.[^\\s@<>\"]+");
+    /** The parts of the domain cannot hold the dot that separates them: one way only to read an address, so no slow input. */
+    private static final Pattern EMAIL = Pattern.compile("[^\\s@<>\"]+@[^\\s@<>\".]+(\\.[^\\s@<>\".]+)+");
 
     public Institution {
         name = text(name, "name", NAME_MAX_LENGTH);

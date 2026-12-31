@@ -67,6 +67,18 @@ class InstitutionTest {
         assertThatThrownBy(() -> with("Ateneo", phone, null)).isInstanceOf(DomainValidationException.class);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = { "segreteria", "segreteria@levante", "@levante.test", "a@levante..test", "a@.test", "a@b@levante.test", "<a@levante.test>" })
+    void theEmailIsAnAddress(String email) {
+        assertThatThrownBy(() -> withEmail(email)).isInstanceOf(DomainValidationException.class);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "segreteria@levante.test", "segreteria.studenti@studenti.uni.levante.test" })
+    void anOrdinaryEmailIsAccepted(String email) {
+        assertThat(withEmail(email).email()).isEqualTo(email);
+    }
+
     @Test
     void theContentDecidesWhatTheLogoIs() {
         assertThat(Logo.received(InstitutionFixtures.image("png", 200, 60)).mediaType()).isEqualTo("image/png");
@@ -107,5 +119,9 @@ class InstitutionTest {
 
     private static Institution with(String name, String phone, String website) {
         return new Institution(name, null, "Ateneo", new BrandColor("#000000"), null, phone, null, website, Language.IT);
+    }
+
+    private static Institution withEmail(String email) {
+        return new Institution("Ateneo", null, "Ateneo", new BrandColor("#000000"), null, null, email, null, Language.IT);
     }
 }
