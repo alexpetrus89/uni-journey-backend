@@ -310,8 +310,8 @@ degree course (`people.professor_duties`). Given and taken back by the PROFESSOR
 `/api/v1/teaching/duties`. An endpoint that needs one asks `ProfessorDuties.require(username, duty, degreeCourseId)` in its handler, at every request: the URL area
 (`/api/v1/teaching/**`) only says "a professor". Removing the profile withdraws them (`ProfessorRemovalPort`). A new duty widens the CHECK in a migration.
 
-Change of degree course (V36, V37, module `degree_change`, `/api/v1/student/degree-changes`): a student asks to move to a degree course of the same level where a
-professor other than the student holds `DEGREE_CHANGES`; one open request for each account. `DegreeChangeRequest` holds the states. The professor evaluates at `/api/v1/teaching/degree-changes` (`DegreeChangeDesk`; without
+Change of degree course (V36, V37, module `degree_change`, `/api/v1/student/degree-changes`): a student asks to move to a degree course of the same level, whose
+degree they do not hold yet (`Student.hasGraduatedFrom`), where a professor other than the student holds `DEGREE_CHANGES`; one open request for each account. `DegreeChangeRequest` holds the states. The professor evaluates at `/api/v1/teaching/degree-changes` (`DegreeChangeDesk`; without
 the duty, or for one's own request, 404). `RecognitionRules` says which exams can count for which courses of the plan asked for (`TAUGHT` only, each exam once, CFU at least
 those of the course, grade = mean weighted by CFU); the electives are chosen after the change.
 The student confirms within 30 days (`CONFIRMATION_TIME`; an hourly job expires the others), and `DegreeChangeMove` does it all in one transaction: career left TRANSFERRED, its bookings

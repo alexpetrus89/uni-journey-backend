@@ -50,8 +50,7 @@ public final class CareerEnrollmentPolicy {
             .anyMatch(career -> career.getKey().getStatus() == CareerStatus.GRADUATED && career.getValue() == DegreeType.BACHELOR);
         if (!bachelorCompleted)
             return Optional.of("Enrolling in a master degree course requires a bachelor degree.");
-        if (target != null && careers.keySet().stream().anyMatch(career ->
-            career.getStatus() == CareerStatus.GRADUATED && career.getDegreeCourseId().equals(target)))
+        if (target != null && careers.keySet().stream().anyMatch(career -> career.hasGraduatedFrom(target)))
             return Optional.of("The student has already been enrolled in this degree course.");
         return Optional.empty();
     }

@@ -174,6 +174,56 @@ class DegreeChangeIntegrationTest {
     }
 
     @Test
+    void aDegreeAlreadyHeldIsNotAmongTheDestinations() {
+        pastCareer("GRADUATED");
+        assertThat(service.destinations(USERNAME)).isEmpty();
+        assertThatThrownBy(() -> service.draft(USERNAME, form(gestionale, "Industriale"))).isInstanceOf(StateConflictException.class);
+    }
+
+    @Test
+    void aStudentMayAskToGoBackToADegreeCourseTheyLeft() {
+        pastCareer("TRANSFERRED");
+        assertThat(service.destinations(USERNAME)).extracting(DestinationView::name).containsExactly("INGEGNERIA GESTIONALE");
+    }
+
+    /** A request written before the check existed. */
+    @Test
+    void aRequestForADegreeAlreadyHeldCanOnlyBeRejectedAndAnAcceptedOneIsNotConfirmed() {
+        UUID id = submitted();
+        pastCareer("GRADUATED");
+        assertThat(desk.sheet(EVALUATOR, id)).satisfies(sheet -> {
+            assertThat(sheet.mayAccept()).isFalse();
+            assertThat(sheet.mayReject()).isTrue();
+        });
+        List<Recognition> none = List.of();
+        assertThatThrownBy(() -> desk.accept(EVALUATOR, id, 1, null, none)).isInstanceOf(StateConflictException.class);
+
+        jdbc.update("delete from people.students where register = '900001'");
+        entityManager.clear();
+        desk.accept(EVALUATOR, id, 1, null, none);
+        decideOnTheLastGrade();
+        pastCareer("GRADUATED");
+        assertThatThrownBy(() -> move.confirm(USERNAME, id)).isInstanceOf(StateConflictException.class).hasMessageContaining("already holds");
+    }
+
+    /** V1026: somebody evaluates everywhere, and Nadia Greco has exams to bring along and no grade waiting. */
+    @Test
+    void theSeedHasAStudentWhoCanChangeAndAProfessorForEveryDegreeCourse() {
+        assertThat(jdbc.queryForList("""
+            select name from academic.degree_courses d where not exists
+                (select 1 from people.professor_duties p where p.degree_course_id = d.id and p.duty = 'DEGREE_CHANGES')
+            """, String.class)).isEmpty();
+        UserId nadia = new UserId(UUID.fromString("77777777-0000-4000-8000-000000000017"));
+        Student career = students.findById(nadia).orElseThrow();
+        assertThat(career.isActive()).isTrue();
+        assertThat(career.getStudyPlan().getCurriculum()).contains("Sistemi e Applicazioni Informatiche");
+        assertThat(booklet.findByRegister(career.getRegister())).hasSize(6)
+            .allSatisfy(exam -> assertThat(career.hasCourseInStudyPlan(exam.getCourseId())).isTrue());
+        assertThat(jdbc.queryForObject("select count(*) from academic.examination_outcomes where register = '100017' and accepted is not true",
+            Integer.class)).isZero();
+    }
+
+    @Test
     void theCurriculumIsChosenWhereThereAreCurricula() {
         assertThatThrownBy(() -> service.draft(USERNAME, form(gestionale, null))).isInstanceOf(DomainValidationException.class);
         assertThatThrownBy(() -> service.draft(USERNAME, form(gestionale, "Alchimia"))).isInstanceOf(NoSuchElementException.class);
@@ -469,6 +519,21 @@ class DegreeChangeIntegrationTest {
         submitted();
         assertThatThrownBy(() -> jdbc.update("update academic.degree_change_requests set status = 'ACCEPTED'"))
             .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    /** A closed career of Luca's in INGEGNERIA GESTIONALE. */
+    private void pastCareer(String status) {
+        entityManager.flush();
+        UUID plan = UUID.randomUUID();
+        jdbc.update("insert into study.study_plans (study_plan_id, version, ordering) values (?, 0, 'ORD270')", plan);
+        boolean graduated = "GRADUATED".equals(status);
+        jdbc.update("""
+            insert into people.students (id, account_id, register, degree_course_id, study_plan_id, status, is_current, enrolled_on,
+                                         graduated_on, final_grade, final_honors, transferred_on)
+            values (?, ?, '900001', ?, ?, ?, false, '2020-10-01', ?::date, ?, false, ?::date)
+            """, UUID.randomUUID(), LUCA.id(), gestionale.id(), plan, status,
+            graduated ? "2023-10-15" : null, graduated ? 100 : null, graduated ? null : "2021-10-15");
+        entityManager.clear();
     }
 
     private UUID accepted() {

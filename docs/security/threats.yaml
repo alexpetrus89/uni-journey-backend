@@ -335,7 +335,7 @@ threats:
     threat: A student asks for a degree course they may not enter, or that they would evaluate themselves
     response: mitigate
     risk: [6, 1]
-    controls: Only the same level, only where somebody else is entrusted; checked when writing and again when submitting
+    controls: Only the same level, never a degree already held, only where somebody else is entrusted; checked when writing and again when submitting
     proof:
       - DegreeChangeIntegrationTest.onlyDegreeCoursesOfTheSameLevelWhereSomebodyElseEvaluates
       - DegreeChangeIntegrationTest.aDestinationWithoutAProfessorAnyMoreIsNotSubmitted

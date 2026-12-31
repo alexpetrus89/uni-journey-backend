@@ -110,6 +110,7 @@ public class DegreeChangeDesk {
     public EvaluationSheet accept(String professor, UUID id, int entryYear, String note, List<Recognition> recognitions) {
         DegreeChangeRequest request = visible(professor, requests.findForUpdate(id));
         if (!isCareerOpen(request)) throw new StateConflictException("The career of the request is over: it can only be rejected.");
+        if (isDegreeHeld(request)) throw new StateConflictException("The student already holds this degree: the request can only be rejected.");
         Plan plan = planOf(request)
             .orElseThrow(() -> new StateConflictException("The curriculum of the request is no longer offered: it can only be rejected."));
         RecognitionRules.apply(plan.courses(), views.passedExams(request.getRegister()), recognitions);
@@ -175,7 +176,7 @@ public class DegreeChangeDesk {
                 .toList(),
             plan.map(Plan::lastYear).orElse(1),
             RecognitionRules.entryThresholds(levelOf(request.getForm().destination())),
-            plan.isPresent() && isCareerOpen(request),
+            plan.isPresent() && isCareerOpen(request) && !isDegreeHeld(request),
             true);
     }
 
@@ -218,6 +219,11 @@ public class DegreeChangeDesk {
             .filter(Student::isActive)
             .filter(career -> career.getRegister().equals(request.getRegister()))
             .isPresent();
+    }
+
+    private boolean isDegreeHeld(DegreeChangeRequest request) {
+        return students.findCareers(request.getAccount()).stream()
+            .anyMatch(career -> career.hasGraduatedFrom(request.getForm().destination()));
     }
 
     private RequestToEvaluate row(DegreeChangeRequest request, AccountSummary student) {
