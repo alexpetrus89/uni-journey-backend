@@ -174,6 +174,8 @@ public class StudentProfileService implements StudentProfiles, CareerTransfers {
     @Override
     @Transactional
     public Student start(UserId account, DegreeCourseId destination, String curriculum, String ordering, int entryYear) {
+        if (port.findCareers(account).stream().anyMatch(career -> career.hasGraduatedFrom(destination)))
+            throw new StateConflictException("The student already holds the degree of this degree course.");
         StudyPlan plan = initialPlan(destination, curriculum, ordering);
         checkConflictOfInterest(account, plan.getCourseIds());
         return port.create(Student.transferredIn(account, generateUniqueRegister(), destination, plan, LocalDate.now(clock), entryYear));

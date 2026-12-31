@@ -130,7 +130,7 @@ sequenceDiagram
   participant B as Backend
   participant D as PostgreSQL
   S->>B: draft: destination, reasons, notes
-  B->>D: same level? somebody else evaluates there? none open yet?
+  B->>D: same level? degree not held yet? somebody else evaluates there? none open yet?
   S->>N: a file, one at a time
   N->>B: 6 MB at most, four at a time
   B->>B: first bytes and name: PDF, JPG or PNG?
