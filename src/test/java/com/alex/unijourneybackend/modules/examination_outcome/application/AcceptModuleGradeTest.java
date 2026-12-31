@@ -119,6 +119,7 @@ class AcceptModuleGradeTest {
         assertThat(first.partial().missingModules()).extracting(m -> m.name()).containsExactly("tecnologia dei materiali");
         assertThat(first.partial().validUntil()).isEqualTo(LocalDate.of(2027, 8, 31));
         verify(examinations, never()).save(any());
+        verify(students).requireOpen(REGISTER);
 
         GradeAcceptanceView second = handler.handle(new AcceptGradeCommand(USERNAME, outcomeFor(2, materials, SECOND_DAY, 25)));
 

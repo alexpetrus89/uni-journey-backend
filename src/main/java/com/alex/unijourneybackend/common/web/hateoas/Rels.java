@@ -115,9 +115,12 @@ public final class Rels {
     public static final String WITHDRAW_REQUEST = "withdraw-request";
     /** POST: the student moves to the new degree course */
     public static final String CONFIRM = "confirm";
-    /** Professor accepts it, with the exams that are recognised. POST /teaching/degree-changes/{id}/acceptance, body AcceptanceRequest. */
+    /**
+     * Professor accepts it, with the exams that are recognised. POST /teaching/degree-changes/{id}/acceptance, body AcceptanceRequest;
+     * for the credits already earned, /teaching/credit-recognitions/{id}/recognition, body RecognizeCreditsRequest.
+     */
     public static final String APPROVE = "approve";
-    /** Professor rejects it. POST /teaching/degree-changes/{id}/rejection, body {"reasons": "..."}. */
+    /** Professor rejects it. POST /teaching/degree-changes/{id}/rejection or /teaching/credit-recognitions/{id}/rejection, body {"reasons": "..."}. */
     public static final String REJECT = "reject";
 
     /** Admin: award the degree of the student's current career. POST /students/{id}/graduation, body GraduationRequest. */

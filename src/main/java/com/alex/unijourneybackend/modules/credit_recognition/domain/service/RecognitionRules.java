@@ -22,6 +22,11 @@ public final class RecognitionRules {
 
     private RecognitionRules() {}
 
+    /** Some course of the plan has been passed already, whatever its CFU: there is something to evaluate. */
+    public static boolean haveInCommon(List<PlanCourse> plan, List<PassedExam> exams) {
+        return plan.stream().anyMatch(course -> exams.stream().anyMatch(exam -> isSame(exam, course)));
+    }
+
     /** The exams of the same course, or with its name, and CFU enough: what the professor would choose anyway. */
     public static List<Recognition> propose(List<PlanCourse> plan, List<PassedExam> exams) {
         List<Recognition> proposals = new ArrayList<>();

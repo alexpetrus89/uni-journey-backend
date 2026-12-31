@@ -74,6 +74,7 @@ public class DeletedAccountAnonymizer {
         jdbc.update("DELETE FROM auth.federated_identities WHERE user_id IN (:ids)", params);
         jdbc.update("DELETE FROM auth.second_factors WHERE account_id IN (:ids)", params);   // recovery codes, passkeys: cascade
         jdbc.update("DELETE FROM academic.degree_change_requests WHERE account_id IN (:ids)", params);   // free texts and files
+        jdbc.update("DELETE FROM academic.credit_recognitions WHERE account_id IN (:ids)", params);   // what the professor wrote
         jdbc.update("""
             UPDATE auth.credentials
             SET password = '!', enabled = false, locked = true, failed_login_attempts = 0, last_failed_login = NULL

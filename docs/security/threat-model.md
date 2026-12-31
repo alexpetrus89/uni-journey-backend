@@ -144,6 +144,9 @@ sequenceDiagram
   Note over S,D: downloads are always saved, never opened in the page
 ```
 
+The credits already earned of who enrols in a second master follow the same path without a request: the enrollment opens the file, the
+professor answers under the same checks, and what is recognised enters the booklet at once.
+
 ### `administration`: the administrators' area
 
 ```mermaid

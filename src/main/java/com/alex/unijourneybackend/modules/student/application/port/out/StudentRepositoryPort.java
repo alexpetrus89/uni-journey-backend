@@ -91,7 +91,8 @@ public interface StudentRepositoryPort {
     void requireOpen(Register register);
 
     /**
-     * Takes a career for itself until the end of the transaction, before closing it: waits for who is in {@link #requireOpen}.
+     * Takes a career for itself until the end of the transaction, before closing it or writing recognised exams in its
+     * booklet: waits for who is in {@link #requireOpen}.
      */
     void lockForClosing(Register register);
 

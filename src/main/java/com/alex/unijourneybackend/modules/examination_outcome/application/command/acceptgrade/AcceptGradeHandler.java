@@ -87,6 +87,9 @@ public class AcceptGradeHandler
             .orElseThrow(() -> new NoSuchElementException("Student with username '%s' not found.".formatted(command.username())));
         Register register = Objects.requireNonNull(student.getRegister(), "Student register must not be null");
 
+        // the same course may be entering the booklet now, recognised from another career
+        studentPort.requireOpen(register);
+
         ExaminationOutcome outcome = outcomePort
             .findById(Objects.requireNonNull(command.outcomeId(), "outcomeId must not be null"))
             .orElseThrow(() -> new NoSuchElementException("Examination outcome with id '%s' not found.".formatted(command.outcomeId())));

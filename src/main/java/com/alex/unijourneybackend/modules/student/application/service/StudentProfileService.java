@@ -26,6 +26,7 @@ import com.alex.unijourneybackend.modules.student.application.api.StudentProfile
 import com.alex.unijourneybackend.modules.student.application.api.StudentProfiles;
 import com.alex.unijourneybackend.modules.student.application.api.CareerTransfers;
 import com.alex.unijourneybackend.modules.student.application.factory.StudentFactory;
+import com.alex.unijourneybackend.modules.student.application.port.out.EnrollmentPort;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.application.readmodel.CareerViewAssembler;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
@@ -58,6 +59,7 @@ public class StudentProfileService implements StudentProfiles, CareerTransfers {
     private final RegisterGenerator generator;
     private final AccountManagement accounts;
     private final CareerViewAssembler careers;
+    private final EnrollmentPort enrollments;
     private final Clock clock;
 
     public StudentProfileService(
@@ -70,6 +72,7 @@ public class StudentProfileService implements StudentProfiles, CareerTransfers {
         RegisterGenerator generator,
         AccountManagement accounts,
         CareerViewAssembler careers,
+        EnrollmentPort enrollments,
         Clock clock
     ) {
         this.port = port;
@@ -81,6 +84,7 @@ public class StudentProfileService implements StudentProfiles, CareerTransfers {
         this.generator = generator;
         this.accounts = accounts;
         this.careers = careers;
+        this.enrollments = enrollments;
         this.clock = clock;
     }
 
@@ -111,7 +115,8 @@ public class StudentProfileService implements StudentProfiles, CareerTransfers {
 
         checkConflictOfInterest(accountId, plan.getCourseIds());
 
-        if (port.restoreRemoved(accountId)) {
+        boolean again = port.restoreRemoved(accountId);
+        if (again) {
             Student student = port.findById(accountId)
                 .orElseThrow(() -> new IllegalStateException("Restored student profile not found: " + accountId));
             if (student.isActive()) {
@@ -124,7 +129,9 @@ public class StudentProfileService implements StudentProfiles, CareerTransfers {
         }
 
         Student student = factory.create(accountId, degreeCourseId, plan, generateUniqueRegister());
-        return port.create(Objects.requireNonNull(student, "Created student cannot be null"));
+        Student created = port.create(Objects.requireNonNull(student, "Created student cannot be null"));
+        if (again) enrollments.enrolledAgain(created);
+        return created;
     }
 
     /**
@@ -147,7 +154,9 @@ public class StudentProfileService implements StudentProfiles, CareerTransfers {
         checkConflictOfInterest(accountId, plan.getCourseIds());
 
         Student student = factory.create(accountId, degreeCourseId, plan, generateUniqueRegister());
-        return port.create(Objects.requireNonNull(student, "Created student cannot be null"));
+        Student created = port.create(Objects.requireNonNull(student, "Created student cannot be null"));
+        enrollments.enrolledAgain(created);
+        return created;
     }
 
     @Override

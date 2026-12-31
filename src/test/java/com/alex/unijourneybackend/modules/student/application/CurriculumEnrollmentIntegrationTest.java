@@ -44,6 +44,7 @@ import com.alex.unijourneybackend.modules.curriculum.infrastructure.persistence.
 import com.alex.unijourneybackend.modules.degree_course.infrastructure.persistence.DegreeCoursePersistenceAdapter;
 import com.alex.unijourneybackend.modules.degree_course.infrastructure.persistence.DegreeCoursePersistenceMapper;
 import com.alex.unijourneybackend.modules.professor.application.port.out.ProfessorRepositoryPort;
+import com.alex.unijourneybackend.modules.student.application.port.out.EnrollmentPort;
 import com.alex.unijourneybackend.modules.student.application.command.chooseelective.ChooseElectiveCommand;
 import com.alex.unijourneybackend.modules.student.application.command.chooseelective.ChooseElectiveHandler;
 import com.alex.unijourneybackend.modules.student.application.factory.StudentFactory;
@@ -104,6 +105,7 @@ class CurriculumEnrollmentIntegrationTest {
         Clock clock() { return Clock.systemDefaultZone(); }
     }
 
+    @MockitoBean private EnrollmentPort enrollments;
     @MockitoBean private AccountDirectory accounts;
     @MockitoBean private AccountManagement accountManagement;
     @MockitoBean private ProfessorRepositoryPort professors;

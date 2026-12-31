@@ -75,6 +75,13 @@ class RecognitionRulesTest {
         assertThat(RecognitionRules.propose(List.of(renamed), List.of(taken))).containsExactly(match(renamed, taken));
     }
 
+    @Test
+    void anExamOfTheSameNameIsInCommonEvenWithFewerCfu() {
+        assertThat(RecognitionRules.haveInCommon(List.of(PHYSICS, course("geometria e algebra", 12)), EXAMS)).isTrue();
+        assertThat(RecognitionRules.haveInCommon(List.of(PHYSICS), EXAMS)).as("only something like it").isFalse();
+        assertThat(RecognitionRules.haveInCommon(PLAN, List.of())).isFalse();
+    }
+
     private static void refused(String reason, Recognition... recognitions) {
         List<Recognition> all = List.of(recognitions);
         assertThatThrownBy(() -> RecognitionRules.apply(PLAN, EXAMS, all)).isInstanceOf(DomainValidationException.class).hasMessageContaining(reason);
