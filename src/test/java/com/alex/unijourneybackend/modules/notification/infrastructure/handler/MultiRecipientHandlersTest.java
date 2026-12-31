@@ -21,6 +21,7 @@ import com.alex.unijourneybackend.common.events.application.dto.DomainEventEnvel
 import com.alex.unijourneybackend.common.events.domain.model.DomainEvent;
 import com.alex.unijourneybackend.modules.course.domain.event.CourseProfessorChangedEvent;
 import com.alex.unijourneybackend.modules.course.domain.event.CourseProfessorChangedEvent.Role;
+import com.alex.unijourneybackend.modules.credit_recognition.domain.event.CreditRecognitionOpenedEvent;
 import com.alex.unijourneybackend.modules.degree_change.domain.event.DegreeChangeSubmittedEvent;
 import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.DegreeCourseId;
 import com.alex.unijourneybackend.modules.examination_appeal.application.support.AppealAudience;
@@ -94,6 +95,19 @@ class MultiRecipientHandlersTest {
             .handle(envelope(DegreeChangeSubmittedEvent.create(anna.id(), destination.id(), "Gestionale", Instant.EPOCH)));
 
         assertThat(created).extracting(c -> c.recipient().username()).containsExactly("bruno@example.com");
+    }
+
+    @Test
+    void theCreditsAlreadyEarnedAreToldToTheStudentAndToWhoEvaluates() {
+        DegreeCourseId degreeCourse = new DegreeCourseId(UUID.randomUUID());
+        ProfessorDuties duties = mock(ProfessorDuties.class);
+        // Anna is the student, even if she holds the duty
+        when(duties.professorsOf(Duty.CREDIT_RECOGNITIONS, degreeCourse)).thenReturn(List.of(anna, bruno));
+
+        new CreditRecognitionOpenedEventHandler(mapper, this::create, duties, users)
+            .handle(envelope(CreditRecognitionOpenedEvent.create(anna.id(), degreeCourse.id(), "Gestionale", Instant.EPOCH)));
+
+        assertThat(created).extracting(c -> c.recipient().username()).containsExactlyInAnyOrder("anna@example.com", "bruno@example.com");
     }
 
     private CourseProfessorChangedEventHandler handler() {

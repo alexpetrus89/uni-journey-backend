@@ -1,10 +1,12 @@
 package com.alex.unijourneybackend.modules.professor_duty.infrastructure.persistence;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -28,8 +30,12 @@ public class JdbcProfessorDutyRepository implements ProfessorDutyRepositoryPort 
     private static final String DEGREE_COURSE = "degreeCourse";
     private static final String DUTY = "duty";
     private static final String PROFESSOR = "professor";
-    /** The removed profiles stay in the table. */
-    private static final String HELD = "people.professor_duties d JOIN people.professors p ON p.id = d.professor_id AND NOT p.deleted ";
+    /**
+     * The removed profiles stay in the table. A duty this version does not know was given by a later one, before going back to this:
+     * left out, or no list with it could be read.
+     */
+    private static final String HELD = "people.professor_duties d JOIN people.professors p ON p.id = d.professor_id AND NOT p.deleted AND d.duty IN ("
+        + Arrays.stream(Duty.values()).map(duty -> "'" + duty.name() + "'").collect(Collectors.joining(", ")) + ") ";
 
     private final NamedParameterJdbcTemplate jdbc;
 

@@ -7,7 +7,7 @@ import com.alex.unijourneybackend.common.application.audit.AuditTarget;
 import com.alex.unijourneybackend.common.application.audit.Audited;
 import com.alex.unijourneybackend.common.application.bus.command.Command;
 import com.alex.unijourneybackend.modules.degree_change.application.readmodel.EvaluationSheet;
-import com.alex.unijourneybackend.modules.degree_change.domain.model.Recognition;
+import com.alex.unijourneybackend.modules.credit_recognition.domain.model.Recognition;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;

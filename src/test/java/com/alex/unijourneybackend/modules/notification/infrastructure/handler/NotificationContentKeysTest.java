@@ -21,6 +21,8 @@ import com.alex.unijourneybackend.infrastructure.email.MailTestSupport;
 import com.alex.unijourneybackend.infrastructure.notification.email.TemplateNotificationContentRenderer;
 import com.alex.unijourneybackend.modules.course.domain.event.CourseProfessorChangedEvent;
 import com.alex.unijourneybackend.modules.course.domain.event.CourseProfessorChangedEvent.Role;
+import com.alex.unijourneybackend.modules.credit_recognition.domain.event.CreditRecognitionEvaluatedEvent;
+import com.alex.unijourneybackend.modules.credit_recognition.domain.event.CreditRecognitionOpenedEvent;
 import com.alex.unijourneybackend.modules.degree_change.domain.event.DegreeChangeEvaluatedEvent;
 import com.alex.unijourneybackend.modules.degree_change.domain.event.DegreeChangeSubmittedEvent;
 import com.alex.unijourneybackend.modules.examination_appeal.domain.event.ExamAppealBookedEvent;
@@ -100,6 +102,20 @@ class NotificationContentKeysTest {
             DegreeChangeEvaluatedEvent.create("s@example.com", "Gestionale", false, "Too few CFU", Instant.EPOCH));
         assertThat(text(rejected)).startsWith("Your request to move to Gestionale has been rejected.");
         assertThat(rejected.details()).isEqualTo("Too few CFU");
+    }
+
+    @Test
+    void theCreditsAlreadyEarnedSpeakToTheProfessorAndToTheStudent() {
+        CreditRecognitionOpenedEvent opened = CreditRecognitionOpenedEvent.create(UUID.randomUUID(), UUID.randomUUID(), "Gestionale", Instant.EPOCH);
+        assertThat(text(CreditRecognitionOpenedEventHandler.contentFor(opened, true))).startsWith("You have already passed exams that are in Gestionale");
+        assertThat(text(CreditRecognitionOpenedEventHandler.contentFor(opened, false))).startsWith("A student enrolled in Gestionale has already passed");
+        assertThat(text(CreditRecognitionEvaluatedEventHandler.contentFor(
+            CreditRecognitionEvaluatedEvent.create("s@example.com", "Gestionale", true, null, Instant.EPOCH))))
+            .isEqualTo("Exams you had already passed now count in Gestionale: you find them in your booklet.");
+        NotificationContent rejected = CreditRecognitionEvaluatedEventHandler.contentFor(
+            CreditRecognitionEvaluatedEvent.create("s@example.com", "Gestionale", false, "Another programme", Instant.EPOCH));
+        assertThat(text(rejected)).startsWith("None of the exams you had already passed counts in Gestionale.");
+        assertThat(rejected.details()).isEqualTo("Another programme");
     }
 
     @Test

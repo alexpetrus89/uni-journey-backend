@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 
+import com.alex.unijourneybackend.modules.credit_recognition.domain.model.Recognition;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 
 /**

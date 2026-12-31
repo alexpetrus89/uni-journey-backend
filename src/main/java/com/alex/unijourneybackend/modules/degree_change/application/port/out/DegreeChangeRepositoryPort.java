@@ -8,7 +8,7 @@ import java.util.UUID;
 
 import com.alex.unijourneybackend.modules.degree_change.domain.model.Attachment;
 import com.alex.unijourneybackend.modules.degree_change.domain.model.DegreeChangeRequest;
-import com.alex.unijourneybackend.modules.degree_change.domain.model.Recognition;
+import com.alex.unijourneybackend.modules.credit_recognition.domain.model.Recognition;
 import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.DegreeCourseId;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 

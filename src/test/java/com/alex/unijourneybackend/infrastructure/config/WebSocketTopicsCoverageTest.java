@@ -8,6 +8,8 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 import com.alex.unijourneybackend.modules.course.domain.event.CourseProfessorChangedEvent;
+import com.alex.unijourneybackend.modules.credit_recognition.domain.event.CreditRecognitionEvaluatedEvent;
+import com.alex.unijourneybackend.modules.credit_recognition.domain.event.CreditRecognitionOpenedEvent;
 import com.alex.unijourneybackend.modules.degree_change.domain.event.DegreeChangeEvaluatedEvent;
 import com.alex.unijourneybackend.modules.degree_change.domain.event.DegreeChangeSubmittedEvent;
 import com.alex.unijourneybackend.modules.examination_appeal.domain.event.ExamAppealBookedEvent;
@@ -41,6 +43,7 @@ class WebSocketTopicsCoverageTest {
             ExamAppealScheduledEvent.EVENT_TYPE, ExamAppealBookedEvent.EVENT_TYPE, ExamAppealBookingCancelledEvent.EVENT_TYPE,
             ExamOutcomeEvent.EVENT_TYPE, ExamOutcomeResolvedEvent.EVENT_TYPE, ExamOutcomeAcceptedEvent.EVENT_TYPE,
             DegreeChangeSubmittedEvent.EVENT_TYPE, DegreeChangeEvaluatedEvent.EVENT_TYPE,
+            CreditRecognitionOpenedEvent.EVENT_TYPE, CreditRecognitionEvaluatedEvent.EVENT_TYPE,
             CourseProfessorChangedEvent.EVENT_TYPE, FacultyNewsEvent.EVENT_TYPE, "STUDY_PLAN_UPDATED", "PASSWORD_RESET", "USER_REGISTERED");
     }
 

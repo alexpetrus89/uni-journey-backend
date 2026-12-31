@@ -30,7 +30,7 @@ import com.alex.unijourneybackend.modules.degree_change.domain.model.Attachment;
 import com.alex.unijourneybackend.modules.degree_change.domain.model.DegreeChangeRequest;
 import com.alex.unijourneybackend.modules.degree_change.domain.model.DegreeChangeRequest.Form;
 import com.alex.unijourneybackend.modules.degree_change.domain.model.Evaluation;
-import com.alex.unijourneybackend.modules.degree_change.domain.model.Recognition;
+import com.alex.unijourneybackend.modules.credit_recognition.domain.model.Recognition;
 import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.DegreeCourseId;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;

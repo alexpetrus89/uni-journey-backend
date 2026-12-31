@@ -17,6 +17,7 @@ import com.alex.unijourneybackend.common.domain.exception.StateConflictException
 import com.alex.unijourneybackend.common.domain.guard.Guard;
 import com.alex.unijourneybackend.modules.degree_change.domain.enums.DegreeChangeStatus;
 import com.alex.unijourneybackend.modules.degree_change.domain.exception.AttachmentRejectedException;
+import com.alex.unijourneybackend.modules.credit_recognition.domain.model.Recognition;
 import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.DegreeCourseId;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
