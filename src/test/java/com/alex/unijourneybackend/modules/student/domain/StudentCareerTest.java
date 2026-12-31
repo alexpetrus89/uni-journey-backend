@@ -160,6 +160,19 @@ class StudentCareerTest {
         assertThatThrownBy(() -> restored(BACHELOR, 0, CareerStatus.ACTIVE, null)).isInstanceOf(IllegalArgumentException.class);
     }
 
+    @Test
+    void whoMovesLeavesAClosedCareerAndStartsAnOpenOne() {
+        Student left = career(BACHELOR);
+        left.transferOut(ENROLLED.plusMonths(4));
+        assertThat(left.getStatus()).isEqualTo(CareerStatus.TRANSFERRED);
+        assertThat(left.getTransferredOn()).contains(ENROLLED.plusMonths(4));
+        assertThatThrownBy(() -> left.transferOut(ENROLLED.plusMonths(5))).isInstanceOf(StateConflictException.class);
+
+        Student started = Student.transferredIn(ACCOUNT, new Register("100009"), MASTER, new StudyPlan("ORD270", Set.of(ANALISI)), ENROLLED.plusMonths(4), 2);
+        assertThat(started.isActive()).isTrue();
+        assertThat(started.getYearsCountedFrom()).isEqualTo(ENROLLED.plusMonths(4).minusYears(1));
+    }
+
     private static Student transferred(DegreeCourseId degreeCourse) {
         return restored(degreeCourse, 1, CareerStatus.TRANSFERRED, ENROLLED.plusMonths(4));
     }

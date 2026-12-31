@@ -11,6 +11,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.alex.unijourneybackend.common.domain.exception.StateConflictException;
 import com.alex.unijourneybackend.common.domain.pagination.PageQuery;
 import com.alex.unijourneybackend.common.domain.pagination.PageResult;
 import com.alex.unijourneybackend.common.infrastructure.persistence.DataAccessGuard;
@@ -135,6 +136,19 @@ public class StudentPersistenceAdapter implements StudentRepositoryPort {
                 mapper.copyInto(student, entity); // il piano si sincronizza con diff in place
                 repository.saveAndFlush(entity);
             });
+    }
+
+    @Override
+    @Transactional
+    public void requireOpen(Register register) {
+        boolean open = DataAccessGuard.call(FIND_ERROR, () -> repository.shareOpenCareer(register.value()).isPresent());
+        if (!open) throw new StateConflictException("This career is closed.");
+    }
+
+    @Override
+    @Transactional
+    public void lockForClosing(Register register) {
+        DataAccessGuard.run(FIND_ERROR, () -> repository.lockCareer(register.value()));
     }
 
     @Override

@@ -113,6 +113,8 @@ public final class Rels {
     public static final String ATTACH = "attach";
     /** Student withdraws a request already submitted, or gives up one that was accepted. POST, no body. */
     public static final String WITHDRAW_REQUEST = "withdraw-request";
+    /** POST: the student moves to the new degree course */
+    public static final String CONFIRM = "confirm";
     /** Professor accepts it, with the exams that are recognised. POST /teaching/degree-changes/{id}/acceptance, body AcceptanceRequest. */
     public static final String APPROVE = "approve";
     /** Professor rejects it. POST /teaching/degree-changes/{id}/rejection, body {"reasons": "..."}. */

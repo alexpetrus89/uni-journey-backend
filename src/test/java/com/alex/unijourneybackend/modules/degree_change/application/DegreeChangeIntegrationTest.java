@@ -35,6 +35,25 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import org.mockito.ArgumentCaptor;
+import jakarta.persistence.EntityManager;
+import com.alex.unijourneybackend.modules.degree_change.application.service.DegreeChangeMove;
+import com.alex.unijourneybackend.modules.degree_change.infrastructure.scheduling.DegreeChangeExpiryScheduler;
+import com.alex.unijourneybackend.modules.examination.application.port.out.ExaminationRepositoryPort;
+import com.alex.unijourneybackend.modules.examination_appeal.application.service.AppealBookingService;
+import com.alex.unijourneybackend.modules.examination_appeal.infrastructure.persistence.ExaminationAppealPersistenceAdapter;
+import com.alex.unijourneybackend.modules.examination_appeal.infrastructure.persistence.ExaminationAppealPersistenceMapper;
+import com.alex.unijourneybackend.modules.examination_outcome.application.service.PendingGradesService;
+import com.alex.unijourneybackend.modules.examination_outcome.infrastructure.persistence.ExaminationOutcomePersistenceAdapter;
+import com.alex.unijourneybackend.modules.examination_outcome.infrastructure.persistence.ExaminationOutcomePersistenceMapper;
+import com.alex.unijourneybackend.modules.professor.application.port.out.ProfessorRepositoryPort;
+import com.alex.unijourneybackend.modules.student.application.factory.StudentFactory;
+import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
+import com.alex.unijourneybackend.modules.student.application.readmodel.CareerViewAssembler;
+import com.alex.unijourneybackend.modules.student.application.service.StudentProfileService;
+import com.alex.unijourneybackend.modules.student.domain.enums.CareerStatus;
+import com.alex.unijourneybackend.modules.student.domain.model.Student;
+import com.alex.unijourneybackend.modules.student.infrastructure.generator.RegisterGeneratorImpl;
+import com.alex.unijourneybackend.modules.user.application.api.AccountManagement;
 import com.alex.unijourneybackend.common.events.application.port.out.DomainEventPublisher;
 import com.alex.unijourneybackend.common.events.domain.model.DomainEvent;
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
@@ -84,7 +103,9 @@ import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
     "spring.flyway.locations=classpath:db/migration,classpath:db/seed"
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({ DegreeChangeService.class, DegreeChangeDesk.class, DegreeChangeViews.class, CoursePersistenceAdapter.class, CoursePersistenceMapper.class,
+@Import({ DegreeChangeService.class, DegreeChangeDesk.class, DegreeChangeMove.class, StudentProfileService.class, StudentFactory.class,
+    RegisterGeneratorImpl.class, AppealBookingService.class, ExaminationAppealPersistenceAdapter.class, ExaminationAppealPersistenceMapper.class,
+    PendingGradesService.class, ExaminationOutcomePersistenceAdapter.class, ExaminationOutcomePersistenceMapper.class, DegreeChangeViews.class, CoursePersistenceAdapter.class, CoursePersistenceMapper.class,
     ExaminationPersistenceAdapter.class, ExaminationPersistenceMapper.class, JdbcDegreeChangeRepository.class, StudentPersistenceAdapter.class, StudentTypeMapper.class,
     StudyPlanPersistenceMapper.class, DegreeCoursePersistenceAdapter.class, DegreeCoursePersistenceMapper.class,
     CurriculumCatalogService.class, JdbcCurriculumRepository.class })
@@ -113,10 +134,17 @@ class DegreeChangeIntegrationTest {
     @Autowired private DegreeChangeService service;
     @Autowired private DegreeChangeRepositoryPort repository;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private EntityManager entityManager;
     @MockitoBean private AccountDirectory accounts;
     @MockitoBean private ProfessorDuties duties;
     @MockitoBean private DomainEventPublisher events;
+    @MockitoBean private ProfessorRepositoryPort professors;
+    @MockitoBean private AccountManagement profiles;
+    @MockitoBean private CareerViewAssembler careerViews;
     @Autowired private DegreeChangeDesk desk;
+    @Autowired private DegreeChangeMove move;
+    @Autowired private StudentRepositoryPort students;
+    @Autowired private ExaminationRepositoryPort booklet;
 
     private DegreeCourseId gestionale;
     private DegreeCourseId master;
@@ -361,10 +389,107 @@ class DegreeChangeIntegrationTest {
     }
 
     @Test
+    void whoConfirmsStartsTheNewCareerWithTheRecognisedExams() {
+        Student before = students.findById(LUCA).orElseThrow();
+        UUID id = accepted();
+        decideOnTheLastGrade();
+        long appeal = bookedAppeal();
+
+        assertThat(move.confirm(USERNAME, id).status()).isEqualTo(DegreeChangeStatus.CONFIRMED);
+        entityManager.clear();
+
+        Student now = students.findById(LUCA).orElseThrow();
+        assertThat(now.isActive()).isTrue();
+        assertThat(now.getDegreeCourseId()).isEqualTo(gestionale);
+        assertThat(now.getEntryYear()).isEqualTo(2);
+        assertThat(now.getRegister()).isNotEqualTo(before.getRegister());
+        assertThat(now.getStudyPlan().getCurriculum()).contains("Industriale");
+        assertThat(now.getStudyPlan().getOrdering()).isEqualTo(before.getStudyPlan().getOrdering());
+        assertThat(booklet.findByRegister(now.getRegister())).singleElement().satisfies(exam -> {
+            assertThat(exam.getCourseNameSnapshot()).isEqualTo("tecnologia meccanica e dei materiali");
+            assertThat(exam.getGrade()).isEqualTo(25);
+            assertThat(exam.getRecognizedFrom().orElseThrow().split(", ")).containsExactlyInAnyOrder("analisi matematica", "elettrotecnica");
+        });
+
+        assertThat(students.findCareers(LUCA)).filteredOn(career -> career.getRegister().equals(before.getRegister())).singleElement()
+            .satisfies(left -> assertThat(left.getStatus()).isEqualTo(CareerStatus.TRANSFERRED));
+        assertThat(booklet.findByRegister(before.getRegister())).as("the old booklet stays as it was").hasSizeGreaterThanOrEqualTo(10);
+        assertThat(jdbc.queryForObject("select count(*) from academic.examination_appeal_registers where examination_appeal_id = ?", Integer.class, appeal))
+            .as("the booking").isZero();
+        assertThat(service.mine(USERNAME)).satisfies(mine -> {
+            assertThat(mine.mayAsk()).isTrue();
+            assertThat(mine.requests().getFirst().evaluation().recognized()).as("still told").hasSize(1);
+        });
+        assertThatThrownBy(() -> move.confirm(USERNAME, id)).as("once").isInstanceOf(StateConflictException.class);
+    }
+
+    @Test
+    void nobodyMovesWithAGradeStillToAcceptNorForSomebodyElse() {
+        UUID id = accepted();
+        assertThatThrownBy(() -> move.confirm(STRANGER, id)).isInstanceOf(NoSuchElementException.class);
+        // the seed leaves Luca a grade to accept or refuse
+        assertThatThrownBy(() -> move.confirm(USERNAME, id)).isInstanceOf(StateConflictException.class).hasMessageContaining("grade to accept");
+    }
+
+    @Test
+    void aPlanChangedSinceTheEvaluationStopsTheMove() {
+        UUID id = accepted();
+        decideOnTheLastGrade();
+        jdbc.update("update academic.degree_change_requests set curriculum = 'Alchimia' where id = ?", id);
+        assertThatThrownBy(() -> move.confirm(USERNAME, id)).isInstanceOf(StateConflictException.class).hasMessageContaining("study plan");
+    }
+
+    @Test
+    void aRecognisedCourseNoLongerInThePlanStopsTheMove() {
+        UUID id = accepted();
+        decideOnTheLastGrade();
+        jdbc.update("delete from academic.curriculum_courses where course_id = (select course_id from academic.degree_change_recognitions limit 1)");
+        assertThatThrownBy(() -> move.confirm(USERNAME, id)).isInstanceOf(StateConflictException.class).hasMessageContaining("study plan");
+    }
+
+    @Test
+    void anAcceptedRequestExpiresWhenNobodyConfirmsIt() {
+        UUID id = accepted();
+        DegreeChangeExpiryScheduler scheduler = new DegreeChangeExpiryScheduler(repository, Clock.systemUTC());
+        scheduler.expire();
+        assertThat(service.mine(USERNAME).requests().getFirst().evaluation().confirmBy()).isNotNull();
+
+        jdbc.update("update academic.degree_change_requests set evaluated_at = now() - interval '30 days' where id = ?", id);
+        assertThatThrownBy(() -> move.confirm(USERNAME, id)).as("before the job runs").isInstanceOf(StateConflictException.class);
+        scheduler.expire();
+        assertThat(service.mine(USERNAME)).satisfies(mine -> {
+            assertThat(mine.requests().getFirst().status()).isEqualTo(DegreeChangeStatus.EXPIRED);
+            assertThat(mine.requests().getFirst().closedAt()).isNotNull();
+            assertThat(mine.mayAsk()).isTrue();
+        });
+    }
+
+    @Test
     void theDatabaseRefusesAnAcceptanceWithoutAnEvaluation() {
         submitted();
         assertThatThrownBy(() -> jdbc.update("update academic.degree_change_requests set status = 'ACCEPTED'"))
             .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    private UUID accepted() {
+        UUID id = submitted();
+        desk.accept(EVALUATOR, id, 2, null, List.of(
+            recognition(desk.sheet(EVALUATOR, id), "tecnologia meccanica e dei materiali", "analisi matematica", "elettrotecnica")));
+        return id;
+    }
+
+    private void decideOnTheLastGrade() {
+        jdbc.update("update academic.examination_outcomes set accepted = true where register = '100003'");
+    }
+
+    /** An appeal of next month with the student's booking. */
+    private long bookedAppeal() {
+        long appeal = jdbc.queryForObject("""
+            insert into academic.examination_appeals (course_id, date, professor_unique_code)
+            select id, current_date + 30, (select professor_code from people.professors limit 1) from academic.courses where name = 'calcolo numerico' limit 1
+            returning examination_appeal_id""", Long.class);
+        jdbc.update("insert into academic.examination_appeal_registers values (?, '100003')", appeal);
+        return appeal;
     }
 
     private UUID submitted() {

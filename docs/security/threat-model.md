@@ -139,6 +139,8 @@ sequenceDiagram
   B->>D: from here on it no longer changes
   P->>B: accept with the recognised exams, or reject
   B->>D: duty held now? not their own? exams of that student, each once, enough CFU?
+  S->>B: confirm, within 30 days
+  B->>D: one transaction: old career closed, its bookings cancelled, new career with the recognised exams
   Note over S,D: downloads are always saved, never opened in the page
 ```
 

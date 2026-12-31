@@ -155,7 +155,7 @@ threats:
     risk: [6, 1]
     controls: Optimistic locking and transactions; the load tests compare the bookings confirmed with those saved
     proof: [DataAccessGuardTest, maintenance/load/load-test.ps1]
-    asvs: [2.3.3, 15.4.2]
+    asvs: [2.3.3, 2.3.4]
   - id: EXAMS-R1
     flow: exams
     stride: R
@@ -216,11 +216,14 @@ threats:
   - id: CHANGE-S1
     flow: degree-change
     stride: S
-    threat: A student writes, submits or withdraws a request in the name of another
+    threat: A student writes, submits, withdraws or confirms a request in the name of another
     response: mitigate
     risk: [4, 1]
     controls: The account comes from the session; a request of somebody else is not found, whatever is asked of it
-    proof: [DegreeChangeIntegrationTest.somebodyElsesRequestDoesNotExist, AuthorizationRulesTest]
+    proof:
+      - DegreeChangeIntegrationTest.somebodyElsesRequestDoesNotExist
+      - DegreeChangeIntegrationTest.nobodyMovesWithAGradeStillToAcceptNorForSomebodyElse
+      - AuthorizationRulesTest
     asvs: [8.2.2]
   - id: CHANGE-T1
     flow: degree-change
@@ -273,10 +276,24 @@ threats:
       - DegreeChangeIntegrationTest.anAcceptanceReachesTheStudentWithTheRecognisedExams
       - DegreeChangeIntegrationTest.theDatabaseRefusesAnAcceptanceWithoutAnEvaluation
     asvs: [2.3.2, 2.2.2]
+  - id: CHANGE-T5
+    flow: degree-change
+    stride: T
+    threat: A move done halfway or twice leaves a student with two careers, with none, or booked for exams of the one left
+    response: mitigate
+    risk: [6, 1]
+    controls: >-
+      One transaction for the whole move, on a request locked and confirmed once; the career is locked before it is closed, so a booking
+      either is seen and cancelled or finds it closed; the database keeps one active career for each account
+    proof:
+      - DegreeChangeIntegrationTest.whoConfirmsStartsTheNewCareerWithTheRecognisedExams
+      - DegreeChangeIntegrationTest.aPlanChangedSinceTheEvaluationStopsTheMove
+      - StudentCareerPersistenceIntegrationTest.aCareerIsNotClosedUnderABookingNorBookedWhileItCloses
+    asvs: [2.3.3, 2.3.4]
   - id: CHANGE-R1
     flow: degree-change
     stride: R
-    threat: A student denies having submitted or withdrawn a request, or a professor having evaluated it
+    threat: A student denies having submitted, withdrawn or confirmed a request, or a professor having evaluated it
     response: mitigate
     risk: [3, 1]
     controls: Every command on a request is audited, refused ones too

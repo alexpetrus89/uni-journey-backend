@@ -84,6 +84,18 @@ public interface StudentRepositoryPort {
     void save(Student student);
 
     /**
+     * Keeps a career open until the end of the transaction: whoever adds something to a career (a booking) asks here first, so that
+     * it cannot be closed meanwhile. Many can do so together.
+     * @throws com.alex.unijourneybackend.common.domain.exception.StateConflictException if the career is closed
+     */
+    void requireOpen(Register register);
+
+    /**
+     * Takes a career for itself until the end of the transaction, before closing it: waits for who is in {@link #requireOpen}.
+     */
+    void lockForClosing(Register register);
+
+    /**
      * Removes a student profile (soft delete: the register stays in the exam history).
      * @param student The profile to remove.
      */

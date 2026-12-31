@@ -91,10 +91,16 @@ public class DegreeChangeViews {
     }
 
     private DegreeChangeView.Evaluation evaluation(DegreeChangeRequest request, Evaluation evaluation) {
-        return new DegreeChangeView.Evaluation(evaluation.at(), evaluation.note(), evaluation.entryYear(), recognized(request, evaluation));
+        return new DegreeChangeView.Evaluation(evaluation.at(), evaluation.note(), evaluation.entryYear(),
+            request.getConfirmBy().orElse(null),
+            recognized(request, evaluation).stream()
+                .map(found -> new DegreeChangeView.Recognized(found.name(), found.cfu(), found.grade(), found.honors(),
+                    found.exams().stream().map(PassedExam::name).toList()))
+                .toList());
     }
 
-    private List<DegreeChangeView.Recognized> recognized(DegreeChangeRequest request, Evaluation evaluation) {
+    /** The courses that count as passed there, with the grades the booklet has now. */
+    List<RecognizedCourse> recognized(DegreeChangeRequest request, Evaluation evaluation) {
         if (evaluation.recognitions().isEmpty()) return List.of();
         Map<UUID, PassedExam> exams = passedExams(request.getRegister()).stream()
             .collect(Collectors.toMap(PassedExam::id, Function.identity()));
@@ -107,8 +113,6 @@ public class DegreeChangeViews {
                     recognition.exams().stream().map(exams::get).toList());
             })
             .sorted(Comparator.comparing(RecognizedCourse::name))
-            .map(found -> new DegreeChangeView.Recognized(found.name(), found.cfu(), found.grade(), found.honors(),
-                found.exams().stream().map(PassedExam::name).toList()))
             .toList();
     }
 }

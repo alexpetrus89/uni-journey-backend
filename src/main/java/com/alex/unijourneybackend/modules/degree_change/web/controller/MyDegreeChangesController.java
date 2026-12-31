@@ -28,6 +28,7 @@ import com.alex.unijourneybackend.common.application.bus.command.CommandBus;
 import com.alex.unijourneybackend.common.application.bus.query.QueryBus;
 import com.alex.unijourneybackend.common.web.hateoas.Rels;
 import com.alex.unijourneybackend.modules.degree_change.application.command.attach.AttachDegreeChangeFileCommand;
+import com.alex.unijourneybackend.modules.degree_change.application.command.confirm.ConfirmDegreeChangeCommand;
 import com.alex.unijourneybackend.modules.degree_change.application.command.delete.DeleteDegreeChangeCommand;
 import com.alex.unijourneybackend.modules.degree_change.application.command.detach.DetachDegreeChangeFileCommand;
 import com.alex.unijourneybackend.modules.degree_change.application.command.draft.DraftDegreeChangeCommand;
@@ -99,6 +100,12 @@ public class MyDegreeChangesController {
     @PostMapping("/{id}/submission")
     public ResponseEntity<DegreeChangeModel> submit(@PathVariable UUID id, Principal principal) {
         return ResponseEntity.ok(assembler.toModel(commandBus.dispatch(new SubmitDegreeChangeCommand(principal.getName(), id))));
+    }
+
+    /** Closes the career of the request and starts the new one. */
+    @PostMapping("/{id}/confirmation")
+    public ResponseEntity<DegreeChangeModel> confirm(@PathVariable UUID id, Principal principal) {
+        return ResponseEntity.ok(assembler.toModel(commandBus.dispatch(new ConfirmDegreeChangeCommand(principal.getName(), id))));
     }
 
     @PostMapping("/{id}/withdrawal")

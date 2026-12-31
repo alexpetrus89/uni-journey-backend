@@ -1,5 +1,7 @@
 package com.alex.unijourneybackend.modules.student.application.service;
 
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Objects;
@@ -22,6 +24,7 @@ import com.alex.unijourneybackend.modules.professor.application.port.out.Profess
 import com.alex.unijourneybackend.modules.professor.domain.valueobject.ProfessorCode;
 import com.alex.unijourneybackend.modules.student.application.api.StudentProfileSummary;
 import com.alex.unijourneybackend.modules.student.application.api.StudentProfiles;
+import com.alex.unijourneybackend.modules.student.application.api.CareerTransfers;
 import com.alex.unijourneybackend.modules.student.application.factory.StudentFactory;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.application.readmodel.CareerViewAssembler;
@@ -42,7 +45,7 @@ import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
  * and the account's STUDENT role change together.
  */
 @Service
-public class StudentProfileService implements StudentProfiles {
+public class StudentProfileService implements StudentProfiles, CareerTransfers {
 
     private static final int MAX_STUDENT_REGISTER_GENERATION_ATTEMPTS = 5;
 
@@ -55,6 +58,7 @@ public class StudentProfileService implements StudentProfiles {
     private final RegisterGenerator generator;
     private final AccountManagement accounts;
     private final CareerViewAssembler careers;
+    private final Clock clock;
 
     public StudentProfileService(
         StudentRepositoryPort port,
@@ -65,7 +69,8 @@ public class StudentProfileService implements StudentProfiles {
         StudentFactory factory,
         RegisterGenerator generator,
         AccountManagement accounts,
-        CareerViewAssembler careers
+        CareerViewAssembler careers,
+        Clock clock
     ) {
         this.port = port;
         this.degreeCoursePort = degreeCoursePort;
@@ -76,6 +81,7 @@ public class StudentProfileService implements StudentProfiles {
         this.generator = generator;
         this.accounts = accounts;
         this.careers = careers;
+        this.clock = clock;
     }
 
     @Override
@@ -142,6 +148,26 @@ public class StudentProfileService implements StudentProfiles {
 
         Student student = factory.create(accountId, degreeCourseId, plan, generateUniqueRegister());
         return port.create(Objects.requireNonNull(student, "Created student cannot be null"));
+    }
+
+    @Override
+    @Transactional
+    public Student close(UserId account, Register register) {
+        port.lockForClosing(register);
+        Student career = port.findById(account)
+            .filter(current -> current.getRegister().equals(register))
+            .orElseThrow(() -> new StateConflictException("This career is closed."));
+        career.transferOut(LocalDate.now(clock));
+        port.save(career);
+        return career;
+    }
+
+    @Override
+    @Transactional
+    public Student start(UserId account, DegreeCourseId destination, String curriculum, String ordering, int entryYear) {
+        StudyPlan plan = initialPlan(destination, curriculum, ordering);
+        checkConflictOfInterest(account, plan.getCourseIds());
+        return port.create(Student.transferredIn(account, generateUniqueRegister(), destination, plan, LocalDate.now(clock), entryYear));
     }
 
     /** A copy of the chosen curriculum; in a degree course without curricula, all its courses. */

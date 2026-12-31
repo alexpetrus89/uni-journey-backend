@@ -271,8 +271,7 @@ course), each with its own register, study plan and booklet; `account_id` points
 `is_current` marks the career the account works with (the active one, else the last closed one).
 `Student.getId()` stays the account id, `getCareerId()` tells the careers apart, and
 `StudentRepositoryPort.findById/findByUsername` return the current career, so the other modules keep
-working by register. A career is ACTIVE, GRADUATED (date, final grade /110, honours) or TRANSFERRED (V34: left for another degree course, date;
-no version writes it yet); a closed
+working by register. A career is ACTIVE, GRADUATED (date, final grade /110, honours) or TRANSFERRED (V34: left for another degree course, date); a closed
 career books no appeals and swaps no courses (`Student.assertActive`). The admin awards the degree
 (`POST /students/{id}/graduation`, every plan course in the booklet, `PassedCoursesPort` implemented
 by the booklet module); a bachelor graduate starts a master with `POST /student/careers`
@@ -312,10 +311,12 @@ degree course (`people.professor_duties`). Given and taken back by the PROFESSOR
 (`/api/v1/teaching/**`) only says "a professor". Removing the profile withdraws them (`ProfessorRemovalPort`). A new duty widens the CHECK in a migration.
 
 Change of degree course (V36, V37, module `degree_change`, `/api/v1/student/degree-changes`): a student asks to move to a degree course of the same level where a
-professor other than the student holds `DEGREE_CHANGES`; one open request for each account. `DegreeChangeRequest` holds the states (the
-confirmation comes next: `CONFIRMED` and `EXPIRED` exist, nothing writes them). The professor evaluates at `/api/v1/teaching/degree-changes` (`DegreeChangeDesk`; without
+professor other than the student holds `DEGREE_CHANGES`; one open request for each account. `DegreeChangeRequest` holds the states. The professor evaluates at `/api/v1/teaching/degree-changes` (`DegreeChangeDesk`; without
 the duty, or for one's own request, 404). `RecognitionRules` says which exams can count for which courses of the plan asked for (`TAUGHT` only, each exam once, CFU at least
-those of the course, grade = mean weighted by CFU); the electives are chosen after the change. Attachments are the only uploads: PDF, JPG, PNG recognised by content (`AttachmentType`), 5 MB, five for a
+those of the course, grade = mean weighted by CFU); the electives are chosen after the change.
+The student confirms within 30 days (`CONFIRMATION_TIME`; an hourly job expires the others), and `DegreeChangeMove` does it all in one transaction: career left TRANSFERRED, its bookings
+cancelled, new career, recognised exams in its booklet; refused with a grade still to accept or when the plan evaluated has changed. Who adds something to an open career
+(a booking) calls `StudentRepositoryPort.requireOpen` first, as `BookAppealHandler`: a shared lock against the exclusive one of who closes it. Attachments are the only uploads: PDF, JPG, PNG recognised by content (`AttachmentType`), 5 MB, five for a
 request, in `academic.degree_change_attachments`, always downloaded. A larger limit goes in `Attachment.MAX_SIZE`, `spring.servlet.multipart.*`, the CHECK, nginx's
 location of the attachments (the others stay at 1 MB) and the memory of the `edge` pod.
 

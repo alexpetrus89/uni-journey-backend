@@ -18,4 +18,12 @@ public interface CourseBookingsPort {
      */
     int cancelOpenBookings(Student student, String username, Course course);
 
+    /**
+     * Cancels every booking of a career that is about to be left, for the appeals still cancellable.
+     *
+     * @param username the student's account username (recipient of the notifications)
+     * @return the number of cancelled bookings
+     */
+    int cancelAllOpenBookings(Student career, String username);
+
 }

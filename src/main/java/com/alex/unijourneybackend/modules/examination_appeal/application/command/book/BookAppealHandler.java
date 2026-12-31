@@ -80,6 +80,7 @@ public class BookAppealHandler
         Student student = studentPort.findByUsername(Objects.requireNonNull(command.username(), "username must not be null"))
             .orElseThrow(() -> new NoSuchElementException("Student with username '%s' not found.".formatted(command.username())));
         student.assertActive();   // a closed career books nothing
+        studentPort.requireOpen(student.getRegister());   // nor one that is being closed now: a change of degree course cancels the bookings it finds
 
 
         ExaminationAppeal appeal = port

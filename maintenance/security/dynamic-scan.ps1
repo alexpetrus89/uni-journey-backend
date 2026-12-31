@@ -180,6 +180,7 @@ try {
                     "/api/v1/student/degree-changes/{id}#id"             = $draft
                     "/api/v1/student/degree-changes/{id}/submission#id"  = $draft
                     "/api/v1/student/degree-changes/{id}/withdrawal#id"  = $draft
+                    "/api/v1/student/degree-changes/{id}/confirmation#id" = $draft
                     "/api/v1/student/degree-changes/{id}/attachments#id" = $draft
                     "/api/v1/student/degree-changes/{id}/attachments/{attachmentId}#id" = $closed
                     attachmentId = $file

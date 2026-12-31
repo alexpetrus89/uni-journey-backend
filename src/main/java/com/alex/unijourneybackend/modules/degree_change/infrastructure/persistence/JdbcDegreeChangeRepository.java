@@ -165,6 +165,15 @@ public class JdbcDegreeChangeRepository implements DegreeChangeRepositoryPort {
 
     @Override
     @Transactional
+    public int expireAcceptedBefore(Instant cutoff, Instant now) {
+        return DataAccessGuard.call(SAVE_ERROR, () -> jdbc.update("""
+            UPDATE academic.degree_change_requests SET status = 'EXPIRED', closed_at = :now, updated_at = :now
+            WHERE status = 'ACCEPTED' AND evaluated_at <= :cutoff
+            """, Map.of(CUTOFF, timestamp(cutoff), "now", timestamp(now))));
+    }
+
+    @Override
+    @Transactional
     public int deleteAttachmentsClosedBefore(Instant cutoff) {
         return DataAccessGuard.call(SAVE_ERROR, () -> jdbc.update("""
             DELETE FROM academic.degree_change_attachments a USING academic.degree_change_requests r
