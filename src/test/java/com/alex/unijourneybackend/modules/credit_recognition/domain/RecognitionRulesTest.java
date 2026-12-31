@@ -1,4 +1,4 @@
-package com.alex.unijourneybackend.modules.degree_change.domain;
+package com.alex.unijourneybackend.modules.credit_recognition.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -13,15 +13,16 @@ import org.junit.jupiter.api.Test;
 import com.alex.unijourneybackend.common.domain.exception.DomainValidationException;
 import com.alex.unijourneybackend.modules.course.domain.enums.CourseType;
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
-import com.alex.unijourneybackend.modules.degree_change.domain.model.PassedExam;
-import com.alex.unijourneybackend.modules.degree_change.domain.model.PlanCourse;
-import com.alex.unijourneybackend.modules.degree_change.domain.model.Recognition;
-import com.alex.unijourneybackend.modules.degree_change.domain.model.RecognizedCourse;
-import com.alex.unijourneybackend.modules.degree_change.domain.service.RecognitionRules;
-import com.alex.unijourneybackend.modules.degree_course.domain.enums.DegreeType;
+import com.alex.unijourneybackend.modules.credit_recognition.domain.model.PassedExam;
+import com.alex.unijourneybackend.modules.credit_recognition.domain.model.PlanCourse;
+import com.alex.unijourneybackend.modules.credit_recognition.domain.model.Recognition;
+import com.alex.unijourneybackend.modules.credit_recognition.domain.model.RecognizedCourse;
+import com.alex.unijourneybackend.modules.credit_recognition.domain.service.RecognitionRules;
+import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
 
 class RecognitionRulesTest {
 
+    private static final Register CAREER = new Register("100001");
     private static final PlanCourse GEOMETRY = course("geometria ed algebra", 6);
     private static final PlanCourse PHYSICS = course("fisica", 12);
     private static final PassedExam ALGEBRA = exam("Geometria e  algebra", 6, 24, false);
@@ -68,9 +69,10 @@ class RecognitionRulesTest {
     }
 
     @Test
-    void onlyABachelorHasThresholdsForTheYear() {
-        assertThat(RecognitionRules.entryThresholds(DegreeType.BACHELOR)).containsEntry(2, 18).containsEntry(3, 42);
-        assertThat(RecognitionRules.entryThresholds(DegreeType.MASTER)).isEmpty();
+    void theVeryCourseIsProposedWhateverItsNameWas() {
+        PlanCourse renamed = course("fisica applicata", 6);
+        PassedExam taken = new PassedExam(UUID.randomUUID(), renamed.id(), CAREER, "fisica", CourseType.FISICA, 6, 28, false, LocalDate.of(2026, 6, 1));
+        assertThat(RecognitionRules.propose(List.of(renamed), List.of(taken))).containsExactly(match(renamed, taken));
     }
 
     private static void refused(String reason, Recognition... recognitions) {
@@ -87,6 +89,6 @@ class RecognitionRulesTest {
     }
 
     private static PassedExam exam(String name, int cfu, int grade, boolean honors) {
-        return new PassedExam(UUID.randomUUID(), name, CourseType.FISICA, cfu, grade, honors, LocalDate.of(2026, 6, cfu));
+        return new PassedExam(UUID.randomUUID(), CourseId.newId(), CAREER, name, CourseType.FISICA, cfu, grade, honors, LocalDate.of(2026, 6, cfu));
     }
 }

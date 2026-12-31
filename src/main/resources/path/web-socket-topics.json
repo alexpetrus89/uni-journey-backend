@@ -19,7 +19,9 @@
                 "EXAM_OUTCOME_RESOLVED": "/topic/exam-outcome-resolved",
                 "EXAMINATION_ACCEPTED": "/topic/examination-accepted",
                 "DEGREE_CHANGE_SUBMITTED": "/topic/degree-change-submitted",
-                "DEGREE_CHANGE_EVALUATED": "/topic/degree-change-evaluated"
+                "DEGREE_CHANGE_EVALUATED": "/topic/degree-change-evaluated",
+                "CREDIT_RECOGNITION_OPENED": "/topic/credit-recognition-opened",
+                "CREDIT_RECOGNITION_EVALUATED": "/topic/credit-recognition-evaluated"
             }
         }
     }
