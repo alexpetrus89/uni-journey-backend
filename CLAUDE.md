@@ -118,7 +118,7 @@ Each business capability lives under `src/main/java/com/alex/unijourneybackend/m
 (`user`, `admin`, `professor`, `student` (incl. the study plan, part of the Student aggregate),
 `mfa` (second factor of the administrators), `registration`, `account` (admin management of accounts and their profiles), `auth`, `password`
 (reset flow), `password_policy`, `degree_course`, `course`,
-`curriculum` (study plans to copy at the enrollment), `professor_duty` (duties entrusted to a professor), `degree_change` (requests to change degree course), `prerequisite` (which exams come before which others), `examination` (booklet), `examination_appeal`, `examination_outcome`, `notification`, `audit`
+`curriculum` (study plans to copy at the enrollment), `professor_duty` (duties entrusted to a professor), `degree_change` (requests to change degree course), `credit_recognition` (exams of a career that count in another), `prerequisite` (which exams come before which others), `examination` (booklet), `examination_appeal`, `examination_outcome`, `notification`, `audit`
 (append-only audit trail of commands and sign-ins), `privacy` (personal data export), `document` (PDF
 booklet, transcript and certificates of a career: Thymeleaf `templates/documents` + openhtmltopdf)). Every module
 follows the same four-layer split:
@@ -308,11 +308,12 @@ the last one stays. `courses.activity` tells internship and final exam from the 
 Professor duties (V33, module `professor_duty`): a permission on a resource, not a role: a professor holds a `Duty` (`CURRICULA`, `DEGREE_CHANGES`) for one
 degree course (`people.professor_duties`). Given and taken back by the PROFESSORS panel (`/api/v1/professor-duties`), read by the professor at
 `/api/v1/teaching/duties`. An endpoint that needs one asks `ProfessorDuties.require(username, duty, degreeCourseId)` in its handler, at every request: the URL area
-(`/api/v1/teaching/**`) only says "a professor". Removing the profile withdraws them (`ProfessorRemovalPort`). A new duty widens the CHECK in a migration.
+(`/api/v1/teaching/**`) only says "a professor". Removing the profile withdraws them (`ProfessorRemovalPort`). A new duty widens the CHECK in a migration. The queries leave out the duties
+this version does not know, which a later one may have given.
 
 Change of degree course (V36, V37, module `degree_change`, `/api/v1/student/degree-changes`): a student asks to move to a degree course of the same level where a
 professor other than the student holds `DEGREE_CHANGES`; one open request for each account. `DegreeChangeRequest` holds the states. The professor evaluates at `/api/v1/teaching/degree-changes` (`DegreeChangeDesk`; without
-the duty, or for one's own request, 404). `RecognitionRules` says which exams can count for which courses of the plan asked for (`TAUGHT` only, each exam once, CFU at least
+the duty, or for one's own request, 404). `RecognitionRules` (module `credit_recognition`) says which exams can count for which courses of the plan asked for (`TAUGHT` only, each exam once, CFU at least
 those of the course, grade = mean weighted by CFU); the electives are chosen after the change.
 The student confirms within 30 days (`CONFIRMATION_TIME`; an hourly job expires the others), and `DegreeChangeMove` does it all in one transaction: career left TRANSFERRED, its bookings
 cancelled, new career, recognised exams in its booklet; refused with a grade still to accept or when the plan evaluated has changed. Who adds something to an open career

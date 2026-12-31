@@ -36,6 +36,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import org.mockito.ArgumentCaptor;
 import jakarta.persistence.EntityManager;
+import com.alex.unijourneybackend.modules.credit_recognition.application.service.ExamRecognitionService;
 import com.alex.unijourneybackend.modules.degree_change.application.service.DegreeChangeMove;
 import com.alex.unijourneybackend.modules.degree_change.infrastructure.scheduling.DegreeChangeExpiryScheduler;
 import com.alex.unijourneybackend.modules.examination.application.port.out.ExaminationRepositoryPort;
@@ -65,7 +66,7 @@ import com.alex.unijourneybackend.modules.degree_change.application.readmodel.Ev
 import com.alex.unijourneybackend.modules.degree_change.application.service.DegreeChangeDesk;
 import com.alex.unijourneybackend.modules.degree_change.domain.event.DegreeChangeEvaluatedEvent;
 import com.alex.unijourneybackend.modules.degree_change.domain.event.DegreeChangeSubmittedEvent;
-import com.alex.unijourneybackend.modules.degree_change.domain.model.Recognition;
+import com.alex.unijourneybackend.modules.credit_recognition.domain.model.Recognition;
 import com.alex.unijourneybackend.common.domain.exception.DomainValidationException;
 import com.alex.unijourneybackend.common.domain.exception.StateConflictException;
 import com.alex.unijourneybackend.modules.curriculum.application.service.CurriculumCatalogService;
@@ -105,7 +106,7 @@ import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({ DegreeChangeService.class, DegreeChangeDesk.class, DegreeChangeMove.class, StudentProfileService.class, StudentFactory.class,
     RegisterGeneratorImpl.class, AppealBookingService.class, ExaminationAppealPersistenceAdapter.class, ExaminationAppealPersistenceMapper.class,
-    PendingGradesService.class, ExaminationOutcomePersistenceAdapter.class, ExaminationOutcomePersistenceMapper.class, DegreeChangeViews.class, CoursePersistenceAdapter.class, CoursePersistenceMapper.class,
+    PendingGradesService.class, ExaminationOutcomePersistenceAdapter.class, ExaminationOutcomePersistenceMapper.class, DegreeChangeViews.class, ExamRecognitionService.class, CoursePersistenceAdapter.class, CoursePersistenceMapper.class,
     ExaminationPersistenceAdapter.class, ExaminationPersistenceMapper.class, JdbcDegreeChangeRepository.class, StudentPersistenceAdapter.class, StudentTypeMapper.class,
     StudyPlanPersistenceMapper.class, DegreeCoursePersistenceAdapter.class, DegreeCoursePersistenceMapper.class,
     CurriculumCatalogService.class, JdbcCurriculumRepository.class })

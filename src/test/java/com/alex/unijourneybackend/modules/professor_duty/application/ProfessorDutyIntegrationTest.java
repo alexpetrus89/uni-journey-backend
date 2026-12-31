@@ -79,6 +79,18 @@ class ProfessorDutyIntegrationTest {
         when(accounts.findAllById(any())).thenReturn(Map.of(account.id(), account));
     }
 
+    /** The rows of a later version stay when this one comes back. */
+    @Test
+    void aDutyOfALaterVersionIsLeftOut() {
+        DegreeCourseId degreeCourse = new DegreeCourseId(jdbc.queryForObject("select id from academic.degree_courses where name = ?", UUID.class, DEGREE));
+        duties.entrust(degreeCourse, Duty.CURRICULA, PROFESSOR);
+        jdbc.execute("alter table people.professor_duties drop constraint ck_professor_duties_duty");
+        jdbc.update("insert into people.professor_duties select degree_course_id, 'SOMETHING_NEW', professor_id from people.professor_duties");
+
+        assertThat(duties.ofProfessor(USERNAME)).singleElement().satisfies(held -> assertThat(held.duty()).isEqualTo(Duty.CURRICULA));
+        assertThat(duties.ofDegreeCourse(DEGREE)).hasSize(Duty.values().length);
+    }
+
     @Test
     void aDutyHoldsForItsDegreeCourseOnly() {
         DegreeCourseId degree = degreeCourse(DEGREE);

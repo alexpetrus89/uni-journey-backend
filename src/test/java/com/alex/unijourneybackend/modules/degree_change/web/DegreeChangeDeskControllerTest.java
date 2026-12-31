@@ -42,7 +42,7 @@ import com.alex.unijourneybackend.modules.degree_change.application.readmodel.Ev
 import com.alex.unijourneybackend.modules.degree_change.application.readmodel.RequestToEvaluate;
 import com.alex.unijourneybackend.modules.degree_change.domain.enums.DegreeChangeStatus;
 import com.alex.unijourneybackend.modules.degree_change.domain.model.DegreeChangeRequest.Action;
-import com.alex.unijourneybackend.modules.degree_change.domain.model.Recognition;
+import com.alex.unijourneybackend.modules.credit_recognition.domain.model.Recognition;
 import com.alex.unijourneybackend.modules.degree_change.web.controller.DegreeChangeDeskController;
 import com.alex.unijourneybackend.modules.degree_change.web.model.DegreeChangeDeskAssembler;
 

@@ -1,4 +1,4 @@
-package com.alex.unijourneybackend.modules.degree_change.domain.model;
+package com.alex.unijourneybackend.modules.credit_recognition.domain.model;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;

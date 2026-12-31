@@ -6,7 +6,7 @@ import java.util.UUID;
 
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
 import com.alex.unijourneybackend.modules.degree_change.domain.model.DegreeChangeRequest;
-import com.alex.unijourneybackend.modules.degree_change.domain.model.Recognition;
+import com.alex.unijourneybackend.modules.credit_recognition.domain.model.Recognition;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;

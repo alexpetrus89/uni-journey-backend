@@ -32,10 +32,12 @@ import com.alex.unijourneybackend.modules.degree_change.domain.enums.DegreeChang
 import com.alex.unijourneybackend.modules.degree_change.domain.event.DegreeChangeEvaluatedEvent;
 import com.alex.unijourneybackend.modules.degree_change.domain.model.Attachment;
 import com.alex.unijourneybackend.modules.degree_change.domain.model.DegreeChangeRequest;
-import com.alex.unijourneybackend.modules.degree_change.domain.model.PassedExam;
-import com.alex.unijourneybackend.modules.degree_change.domain.model.PlanCourse;
-import com.alex.unijourneybackend.modules.degree_change.domain.model.Recognition;
-import com.alex.unijourneybackend.modules.degree_change.domain.service.RecognitionRules;
+import com.alex.unijourneybackend.modules.credit_recognition.application.api.ExamRecognition;
+import com.alex.unijourneybackend.modules.credit_recognition.domain.model.PassedExam;
+import com.alex.unijourneybackend.modules.credit_recognition.domain.model.PlanCourse;
+import com.alex.unijourneybackend.modules.credit_recognition.domain.model.Recognition;
+import com.alex.unijourneybackend.modules.credit_recognition.domain.service.RecognitionRules;
+import com.alex.unijourneybackend.modules.degree_change.domain.service.EntryYear;
 import com.alex.unijourneybackend.modules.degree_course.application.port.out.DegreeCourseRepositoryPort;
 import com.alex.unijourneybackend.modules.degree_course.domain.enums.DegreeType;
 import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.DegreeCourseId;
@@ -60,6 +62,7 @@ public class DegreeChangeDesk {
 
     private final DegreeChangeRepositoryPort requests;
     private final DegreeChangeViews views;
+    private final ExamRecognition recognition;
     private final ProfessorDuties duties;
     private final AccountDirectory accounts;
     private final StudentRepositoryPort students;
@@ -72,6 +75,7 @@ public class DegreeChangeDesk {
     public DegreeChangeDesk(
         DegreeChangeRepositoryPort requests,
         DegreeChangeViews views,
+        ExamRecognition recognition,
         ProfessorDuties duties,
         AccountDirectory accounts,
         StudentRepositoryPort students,
@@ -83,6 +87,7 @@ public class DegreeChangeDesk {
     ) {
         this.requests = requests;
         this.views = views;
+        this.recognition = recognition;
         this.duties = duties;
         this.accounts = accounts;
         this.students = students;
@@ -112,7 +117,7 @@ public class DegreeChangeDesk {
         if (!isCareerOpen(request)) throw new StateConflictException("The career of the request is over: it can only be rejected.");
         Plan plan = planOf(request)
             .orElseThrow(() -> new StateConflictException("The curriculum of the request is no longer offered: it can only be rejected."));
-        RecognitionRules.apply(plan.courses(), views.passedExams(request.getRegister()), recognitions);
+        RecognitionRules.apply(plan.courses(), recognition.passedExams(request.getRegister()), recognitions);
         if (entryYear < 1 || entryYear > plan.lastYear())
             throw new DomainValidationException("The year must be between 1 and %d.".formatted(plan.lastYear()));
 
@@ -157,7 +162,7 @@ public class DegreeChangeDesk {
         RequestToEvaluate row = row(request, accounts.findById(request.getAccount()).orElse(null));
         if (!request.awaitsEvaluation()) return new EvaluationSheet(row, List.of(), List.of(), 1, Map.of(), false, false);
 
-        List<PassedExam> exams = views.passedExams(request.getRegister());
+        List<PassedExam> exams = recognition.passedExams(request.getRegister());
         Optional<Plan> plan = planOf(request);
         List<PlanCourse> planned = plan.map(Plan::courses).orElse(List.of());
         Map<CourseId, Set<UUID>> proposed = RecognitionRules.propose(planned, exams).stream()
@@ -174,7 +179,7 @@ public class DegreeChangeDesk {
                     course.yearOfStudy(), proposed.getOrDefault(course.id(), Set.of())))
                 .toList(),
             plan.map(Plan::lastYear).orElse(1),
-            RecognitionRules.entryThresholds(levelOf(request.getForm().destination())),
+            EntryYear.thresholds(levelOf(request.getForm().destination())),
             plan.isPresent() && isCareerOpen(request),
             true);
     }
@@ -198,7 +203,7 @@ public class DegreeChangeDesk {
             .filter(course -> course.yearOfStudy() != null)
             .collect(Collectors.toMap(course -> course.courseId(), course -> course.yearOfStudy()));
         List<Course> all = curriculum
-            .map(chosen -> List.copyOf(views.byId(chosen.courses().stream().map(course -> course.courseId())).values()))
+            .map(chosen -> List.copyOf(courses.findAllByIds(chosen.courses().stream().map(course -> course.courseId()).collect(Collectors.toSet())).values()))
             .orElseGet(() -> courses.findByDegreeCourseId(PageQuery.unpaged(), destination).content());
         Set<Integer> allYears = new HashSet<>(Set.of(1));
         curriculum.ifPresent(chosen -> chosen.slots().forEach(slot -> allYears.add(slot.yearOfStudy())));

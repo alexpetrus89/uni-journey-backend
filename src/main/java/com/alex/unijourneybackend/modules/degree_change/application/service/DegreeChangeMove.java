@@ -2,25 +2,19 @@ package com.alex.unijourneybackend.modules.degree_change.application.service;
 
 import java.time.Clock;
 import java.util.List;
-import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.alex.unijourneybackend.common.domain.exception.StateConflictException;
-import com.alex.unijourneybackend.modules.course.domain.model.Course;
-import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
 import com.alex.unijourneybackend.modules.degree_change.application.port.out.DegreeChangeRepositoryPort;
 import com.alex.unijourneybackend.modules.degree_change.application.readmodel.DegreeChangeView;
 import com.alex.unijourneybackend.modules.degree_change.domain.model.DegreeChangeRequest;
 import com.alex.unijourneybackend.modules.degree_change.domain.model.Evaluation;
-import com.alex.unijourneybackend.modules.degree_change.domain.model.PassedExam;
-import com.alex.unijourneybackend.modules.degree_change.domain.model.RecognizedCourse;
-import com.alex.unijourneybackend.modules.examination.application.port.out.ExaminationRepositoryPort;
-import com.alex.unijourneybackend.modules.examination.domain.model.Examination;
+import com.alex.unijourneybackend.modules.credit_recognition.application.api.ExamRecognition;
+import com.alex.unijourneybackend.modules.credit_recognition.domain.model.RecognizedCourse;
 import com.alex.unijourneybackend.modules.examination_outcome.application.api.PendingGrades;
 import com.alex.unijourneybackend.modules.student.application.api.CareerTransfers;
 import com.alex.unijourneybackend.modules.student.application.port.out.CourseBookingsPort;
@@ -41,7 +35,7 @@ public class DegreeChangeMove {
     private final CareerTransfers careers;
     private final CourseBookingsPort bookings;
     private final PendingGrades grades;
-    private final ExaminationRepositoryPort booklet;
+    private final ExamRecognition recognition;
     private final Clock clock;
 
     public DegreeChangeMove(
@@ -51,7 +45,7 @@ public class DegreeChangeMove {
         CareerTransfers careers,
         CourseBookingsPort bookings,
         PendingGrades grades,
-        ExaminationRepositoryPort booklet,
+        ExamRecognition recognition,
         Clock clock
     ) {
         this.requests = requests;
@@ -60,7 +54,7 @@ public class DegreeChangeMove {
         this.careers = careers;
         this.bookings = bookings;
         this.grades = grades;
-        this.booklet = booklet;
+        this.recognition = recognition;
         this.clock = clock;
     }
 
@@ -82,7 +76,7 @@ public class DegreeChangeMove {
         List<RecognizedCourse> recognized = views.recognized(request, evaluation);
         Student started = start(request, evaluation, left);
         if (!recognized.stream().allMatch(course -> started.hasCourseInStudyPlan(course.course()))) throw planChanged();
-        record(recognized, started, account);
+        recognition.record(recognized, started.getRegister(), account);
 
         requests.update(request);
         return views.of(request);
@@ -99,15 +93,6 @@ public class DegreeChangeMove {
         // the degree course got its curricula after the request: which one is for the student to say
         if (curriculum == null && started.getStudyPlan().getCurriculum().isPresent()) throw planChanged();
         return started;
-    }
-
-    private void record(List<RecognizedCourse> recognized, Student started, AccountSummary account) {
-        Map<CourseId, Course> courses = views.byId(recognized.stream().map(RecognizedCourse::course));
-        for (RecognizedCourse found : recognized) {
-            String origin = found.exams().stream().map(PassedExam::name).collect(Collectors.joining(", "));
-            booklet.save(Examination.recognized(courses.get(found.course()), started.getRegister(),
-                account.firstName(), account.lastName(), found.grade(), found.honors(), found.date(), origin));
-        }
     }
 
     /** What the professor evaluated is no longer what the student would find. */
