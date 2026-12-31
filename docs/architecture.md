@@ -124,10 +124,12 @@ erDiagram
   degree_change_requests ||--o{ degree_change_attachments : "comes with"
   degree_change_requests ||--o{ degree_change_recognitions : "accepted with"
   examinations ||--o{ degree_change_recognitions : "counts in"
+  module_results |o--o{ degree_change_recognitions : "counts alone in"
   courses ||--o{ degree_change_recognitions : "counted as passed by"
   students ||..o| credit_recognitions : "opened by enrolling in"
   credit_recognitions ||--o{ credit_recognition_exams : "answered with"
   examinations ||--o{ credit_recognition_exams : "counts in"
+  module_results |o--o{ credit_recognition_exams : "counts alone in"
   courses ||--o{ credit_recognition_exams : "counted as passed by"
   courses ||--o{ course_modules : "may be split into"
   courses ||--o{ course_prerequisites : "waits for"
@@ -229,9 +231,10 @@ erDiagram
     bytea content
   }
   degree_change_recognitions {
-    uuid request_id PK, FK
-    uuid examination_id PK, FK "used once in a request"
-    uuid course_id FK "of the plan asked for"
+    uuid request_id UK, FK
+    uuid examination_id UK, FK
+    uuid module_result_id UK, FK "null: the whole exam"
+    uuid course_id UK, FK "of the plan asked for"
   }
   credit_recognitions {
     uuid id PK
@@ -240,9 +243,10 @@ erDiagram
     varchar status "OPEN, RECOGNIZED, REJECTED"
   }
   credit_recognition_exams {
-    uuid recognition_id PK, FK
-    uuid examination_id PK, FK "of another master"
-    uuid course_id FK "of the new plan"
+    uuid recognition_id UK, FK
+    uuid examination_id UK, FK "of another master"
+    uuid module_result_id UK, FK "null: the whole exam"
+    uuid course_id UK, FK "of the new plan"
   }
   module_results {
     uuid id PK
@@ -265,6 +269,7 @@ erDiagram
 - A **request to change degree course** (`degree_change_requests`) is a draft until the student submits it, then it no longer changes. One open
   request for each account (a partial unique index). The files are rows too, so that they live and die with the request.
   An accepted one names the exams that are recognised and the courses they count for; the grade is computed from the booklet when it is shown.
+  An integrated exam is recognised module by module, and a large exam may count for several courses, as long as it has CFU for all of them.
   Confirming it closes the career and opens another in one transaction; the recognised exams become rows of the new booklet.
 - A file on the **credits already earned** (`credit_recognitions`) opens by itself, in the transaction of the enrollment, when somebody who
   has a master enrols in another with exams they have already passed. A professor with the duty answers once: the recognised exams become rows

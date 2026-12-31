@@ -7,7 +7,7 @@ import java.util.UUID;
 import com.alex.unijourneybackend.common.domain.guard.Guard;
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
 
-/** The professor's decision for one course of the new plan: it counts as passed thanks to these exams. */
+/** The professor's decision for one course of the new plan: it counts as passed thanks to these {@link PassedExam}s, exams or modules. */
 public record Recognition(CourseId course, Set<UUID> exams) {
 
     public Recognition {

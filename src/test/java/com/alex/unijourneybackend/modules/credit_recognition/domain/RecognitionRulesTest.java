@@ -55,15 +55,61 @@ class RecognitionRulesTest {
     @Test
     void whatCannotBeMatched() {
         refused("at least 12 CFU", match(PHYSICS, MECHANICS));
-        refused("used for two courses", match(GEOMETRY, MECHANICS), match(PHYSICS, MECHANICS, FIELDS));
+        refused("must be the only one", match(GEOMETRY, MECHANICS), match(PHYSICS, MECHANICS, FIELDS));
         refused("recognised twice", match(GEOMETRY, ALGEBRA), match(GEOMETRY, MECHANICS));
         refused("not in the study plan", match(course("chimica", 6), ALGEBRA));
         refused("cannot be recognised", match(GEOMETRY, exam("somebody else's", 6, 30, false)));
     }
 
     @Test
+    void anExamOfManyCfuCountsForSeveralCoursesWhileItHasCfuForThem() {
+        PassedExam analysis = exam("analisi matematica", 12, 26, false);
+        PlanCourse first = course("analisi matematica 1", 6);
+        PlanCourse second = course("analisi matematica 2", 6);
+        PlanCourse third = course("complementi di analisi", 6);
+        List<PlanCourse> plan = List.of(first, second, third);
+
+        assertThat(RecognitionRules.propose(plan, List.of(analysis))).containsExactly(match(first, analysis), match(second, analysis));
+        assertThat(RecognitionRules.apply(plan, List.of(analysis), List.of(match(first, analysis), match(second, analysis))))
+            .extracting(RecognizedCourse::grade).containsExactly(26, 26);
+        List<Recognition> tooMany = List.of(match(first, analysis), match(second, analysis), match(third, analysis));
+        assertThatThrownBy(() -> RecognitionRules.apply(plan, List.of(analysis), tooMany))
+            .isInstanceOf(DomainValidationException.class).hasMessageContaining("12 CFU, too few for courses of 18");
+    }
+
+    @Test
+    void theModulesOfAnIntegratedExamCountOneByOneWithTheirGrades() {
+        UUID entry = UUID.randomUUID();
+        PassedExam one = module(entry, "analisi matematica", "analisi 1", 1, 25);
+        PassedExam two = module(entry, "analisi matematica", "analisi 2", 2, 27);
+        List<PassedExam> exams = List.of(two, one);
+        PlanCourse first = course("Analisi matematica 1", 6);
+        PlanCourse second = course("Analisi matematica II", 6);
+        PlanCourse whole = course("analisi matematica", 12);
+
+        List<Recognition> separate = RecognitionRules.propose(List.of(first, second), exams);
+        assertThat(separate).containsExactly(match(first, one), match(second, two));
+        assertThat(RecognitionRules.apply(List.of(first, second), exams, separate)).extracting(RecognizedCourse::grade).containsExactly(25, 27);
+        assertThat(RecognitionRules.propose(List.of(whole), exams)).containsExactly(match(whole, one, two));
+        assertThat(RecognitionRules.apply(List.of(whole), exams, List.of(match(whole, one, two)))).singleElement().satisfies(course -> {
+            assertThat(course.grade()).isEqualTo(26);
+            assertThat(course.origins()).as("named once when it is all there").containsExactly("analisi matematica");
+        });
+        assertThat(new RecognizedCourse(first.id(), first.name(), 6, List.of(one)).origins()).containsExactly("analisi matematica (analisi 1)");
+        assertThat(RecognitionRules.propose(List.of(course("analisi matematica 3", 6)), exams)).isEmpty();
+        assertThat(RecognitionRules.haveInCommon(List.of(second), exams)).as("one module is enough").isTrue();
+    }
+
+    @Test
+    void aCourseWithTheNameOfAModuleIsTheSame() {
+        PassedExam marketing = module(UUID.randomUUID(), "marketing e customer analytics", "marketing", 1, 28);
+        PlanCourse course = course("Marketing", 6);
+        assertThat(RecognitionRules.propose(List.of(course), List.of(marketing))).containsExactly(match(course, marketing));
+    }
+
+    @Test
     void theSameNameIsProposedWhenTheCfuAreEnough() {
-        assertThat(RecognitionRules.propose(PLAN, EXAMS)).containsExactly(match(GEOMETRY, ALGEBRA));
+        assertThat(RecognitionRules.propose(PLAN, EXAMS)).containsExactly(match(GEOMETRY, ALGEBRA), match(PHYSICS, MECHANICS, FIELDS));
         assertThat(RecognitionRules.propose(List.of(course("geometria e algebra", 9)), EXAMS)).isEmpty();
         assertThat(RecognitionRules.propose(List.of(GEOMETRY, course("Geometria e algebra", 6)), EXAMS)).as("an exam counts once").hasSize(1);
     }
@@ -71,14 +117,15 @@ class RecognitionRulesTest {
     @Test
     void theVeryCourseIsProposedWhateverItsNameWas() {
         PlanCourse renamed = course("fisica applicata", 6);
-        PassedExam taken = new PassedExam(UUID.randomUUID(), renamed.id(), CAREER, "fisica", CourseType.FISICA, 6, 28, false, LocalDate.of(2026, 6, 1));
+        PassedExam taken = new PassedExam(UUID.randomUUID(), UUID.randomUUID(), renamed.id(), CAREER, "fisica", null, CourseType.FISICA, 6, 28, false, LocalDate.of(2026, 6, 1));
         assertThat(RecognitionRules.propose(List.of(renamed), List.of(taken))).containsExactly(match(renamed, taken));
     }
 
     @Test
     void anExamOfTheSameNameIsInCommonEvenWithFewerCfu() {
         assertThat(RecognitionRules.haveInCommon(List.of(PHYSICS, course("geometria e algebra", 12)), EXAMS)).isTrue();
-        assertThat(RecognitionRules.haveInCommon(List.of(PHYSICS), EXAMS)).as("only something like it").isFalse();
+        assertThat(RecognitionRules.haveInCommon(List.of(PHYSICS), EXAMS)).as("its parts").isTrue();
+        assertThat(RecognitionRules.haveInCommon(List.of(course("fisica 3", 6), course("fisica tecnica", 6)), EXAMS)).as("only something like it").isFalse();
         assertThat(RecognitionRules.haveInCommon(PLAN, List.of())).isFalse();
     }
 
@@ -96,6 +143,12 @@ class RecognitionRulesTest {
     }
 
     private static PassedExam exam(String name, int cfu, int grade, boolean honors) {
-        return new PassedExam(UUID.randomUUID(), CourseId.newId(), CAREER, name, CourseType.FISICA, cfu, grade, honors, LocalDate.of(2026, 6, cfu));
+        UUID id = UUID.randomUUID();
+        return new PassedExam(id, id, CourseId.newId(), CAREER, name, null, CourseType.FISICA, cfu, grade, honors, LocalDate.of(2026, 6, cfu));
+    }
+
+    private static PassedExam module(UUID entry, String name, String module, int position, int grade) {
+        return new PassedExam(UUID.randomUUID(), entry, CourseId.newId(), CAREER, name, new PassedExam.Module(module, position, 2),
+            CourseType.MATEMATICA, 6, grade, false, LocalDate.of(2026, 6, position));
     }
 }

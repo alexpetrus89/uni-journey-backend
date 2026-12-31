@@ -2,6 +2,7 @@ package com.alex.unijourneybackend.modules.degree_change.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.verify;
@@ -64,6 +65,7 @@ import com.alex.unijourneybackend.modules.course.infrastructure.persistence.Cour
 import com.alex.unijourneybackend.modules.course.infrastructure.persistence.CoursePersistenceMapper;
 import com.alex.unijourneybackend.modules.examination.infrastructure.persistence.ExaminationPersistenceAdapter;
 import com.alex.unijourneybackend.modules.examination.infrastructure.persistence.ExaminationPersistenceMapper;
+import com.alex.unijourneybackend.modules.examination.infrastructure.persistence.ModuleResultPersistenceAdapter;
 import com.alex.unijourneybackend.modules.degree_change.application.readmodel.EvaluationSheet;
 import com.alex.unijourneybackend.modules.degree_change.application.service.DegreeChangeDesk;
 import com.alex.unijourneybackend.modules.degree_change.domain.event.DegreeChangeEvaluatedEvent;
@@ -109,7 +111,7 @@ import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 @Import({ DegreeChangeService.class, DegreeChangeDesk.class, DegreeChangeMove.class, StudentProfileService.class, StudentFactory.class,
     RegisterGeneratorImpl.class, AppealBookingService.class, ExaminationAppealPersistenceAdapter.class, ExaminationAppealPersistenceMapper.class,
     PendingGradesService.class, ExaminationOutcomePersistenceAdapter.class, ExaminationOutcomePersistenceMapper.class, DegreeChangeViews.class, ExamRecognitionService.class, CoursePersistenceAdapter.class, CoursePersistenceMapper.class,
-    ExaminationPersistenceAdapter.class, ExaminationPersistenceMapper.class, JdbcDegreeChangeRepository.class, StudentPersistenceAdapter.class, StudentTypeMapper.class,
+    ExaminationPersistenceAdapter.class, ExaminationPersistenceMapper.class, ModuleResultPersistenceAdapter.class, JdbcDegreeChangeRepository.class, StudentPersistenceAdapter.class, StudentTypeMapper.class,
     StudyPlanPersistenceMapper.class, DegreeCoursePersistenceAdapter.class, DegreeCoursePersistenceMapper.class,
     CurriculumCatalogService.class, JdbcCurriculumRepository.class })
 class DegreeChangeIntegrationTest {
@@ -340,7 +342,9 @@ class DegreeChangeIntegrationTest {
         UUID id = submitted();
         EvaluationSheet sheet = desk.sheet(EVALUATOR, id);
 
-        assertThat(sheet.exams()).hasSize(10).allSatisfy(exam -> assertThat(exam.cfu()).isPositive());
+        assertThat(sheet.exams()).extracting(EvaluationSheet.Exam::name).as("an integrated exam is there with its modules").doesNotHaveDuplicates()
+            .contains("chimica", "fisica generale (modulo A)", "fisica generale (modulo B)").doesNotContain("fisica generale");
+        assertThat(sheet.exams()).allSatisfy(exam -> assertThat(exam.cfu()).isPositive());
         assertThat(sheet.plan()).as("without the internship and the final exam").hasSize(19);
         assertThat(sheet.plan().stream().filter(course -> !course.proposed().isEmpty()).map(EvaluationSheet.Course::name))
             .containsExactlyInAnyOrder("analisi matematica", "chimica", "economia ed organizzazione aziendale", "fisica generale",
@@ -478,6 +482,58 @@ class DegreeChangeIntegrationTest {
         verifyNoInteractions(enrollments);
     }
 
+    /** Mathematics and physics are one exam of two modules in the career left, two courses of 6 CFU each in the new one. */
+    @Test
+    void theModulesOfAnIntegratedExamBecomeTheSeparateCoursesOfTheNewPlan() {
+        UserId nadia = new UserId(UUID.fromString("77777777-0000-4000-8000-000000000017"));
+        String username = "nadia.greco@unijourney.test";
+        account(nadia, username);
+        DegreeCourseId aerospace = degreeCourse("INGEGNERIA AEROSPAZIALE");
+        when(duties.professorsOf(Duty.DEGREE_CHANGES, aerospace)).thenReturn(List.of(PROFESSOR));
+        when(duties.isEntrusted(EVALUATOR, Duty.DEGREE_CHANGES, aerospace)).thenReturn(true);
+        UUID id = service.draft(username, form(aerospace, null)).id();
+        service.submit(username, id);
+
+        EvaluationSheet sheet = desk.sheet(EVALUATOR, id);
+        assertThat(sheet.exams()).extracting(EvaluationSheet.Exam::name).contains("analisi matematica (analisi 1)", "fisica generale (modulo B)")
+            .doesNotContain("analisi matematica", "fisica generale");
+        List<Recognition> proposed = sheet.plan().stream().filter(course -> !course.proposed().isEmpty())
+            .map(course -> new Recognition(new CourseId(course.id()), course.proposed())).toList();
+        desk.accept(EVALUATOR, id, 2, null, proposed);
+        entityManager.flush();
+        assertThat(jdbc.queryForObject("""
+            select count(*) from academic.degree_change_recognitions r join academic.module_results m on m.id = r.module_result_id
+            where r.request_id = ? and m.examination_id = r.examination_id""", Integer.class, id)).isEqualTo(4);
+
+        move.confirm(username, id);
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(booklet.findByRegister(students.findById(nadia).orElseThrow().getRegister()))
+            .extracting(exam -> exam.getCourseNameSnapshot(), exam -> exam.getGrade(), exam -> exam.getRecognizedFrom().orElseThrow())
+            .containsExactlyInAnyOrder(
+                tuple("analisi matematica 1", 25, "analisi matematica (analisi 1)"),
+                tuple("analisi matematica 2", 27, "analisi matematica (analisi 2)"),
+                tuple("fisica generale 1", 26, "fisica generale (modulo A)"),
+                tuple("fisica generale 2", 28, "fisica generale (modulo B)"));
+    }
+
+    /** V37 to V39 kept the whole exam only. */
+    @Test
+    void aDecisionMadeBeforeTheModulesCountedOneByOneStillNamesTheWholeExam() {
+        UUID id = accepted();
+        entityManager.flush();
+        assertThat(jdbc.update("""
+            delete from academic.degree_change_recognitions a using academic.degree_change_recognitions b
+            where a.examination_id = b.examination_id and a.module_result_id > b.module_result_id""")).isEqualTo(1);
+        jdbc.update("update academic.degree_change_recognitions set module_result_id = null");
+
+        assertThat(service.mine(USERNAME).requests().getFirst().evaluation().recognized()).singleElement().satisfies(found -> {
+            assertThat(found.grade()).isEqualTo(25);
+            assertThat(found.exams()).containsExactlyInAnyOrder("analisi matematica", "elettrotecnica");
+        });
+    }
+
     @Test
     void nobodyMovesWithAGradeStillToAcceptNorForSomebodyElse() {
         UUID id = accepted();
@@ -571,7 +627,7 @@ class DegreeChangeIntegrationTest {
     private static Recognition recognition(EvaluationSheet sheet, String course, String... exams) {
         return new Recognition(
             sheet.plan().stream().filter(candidate -> candidate.name().equals(course)).map(found -> new CourseId(found.id())).findFirst().orElseThrow(),
-            sheet.exams().stream().filter(exam -> List.of(exams).contains(exam.name())).map(EvaluationSheet.Exam::id).collect(Collectors.toSet()));
+            sheet.exams().stream().filter(exam -> List.of(exams).contains(exam.name().replaceAll(" \\(.*", ""))).map(EvaluationSheet.Exam::id).collect(Collectors.toSet()));
     }
 
     private List<DomainEvent> published() {

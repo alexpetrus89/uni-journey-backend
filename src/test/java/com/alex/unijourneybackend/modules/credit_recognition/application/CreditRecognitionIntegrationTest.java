@@ -65,6 +65,7 @@ import com.alex.unijourneybackend.modules.examination.application.port.out.Exami
 import com.alex.unijourneybackend.modules.examination.application.service.PassedCoursesService;
 import com.alex.unijourneybackend.modules.examination.infrastructure.persistence.ExaminationPersistenceAdapter;
 import com.alex.unijourneybackend.modules.examination.infrastructure.persistence.ExaminationPersistenceMapper;
+import com.alex.unijourneybackend.modules.examination.infrastructure.persistence.ModuleResultPersistenceAdapter;
 import com.alex.unijourneybackend.modules.examination_appeal.application.service.AppealBookingService;
 import com.alex.unijourneybackend.modules.examination_appeal.infrastructure.persistence.ExaminationAppealPersistenceAdapter;
 import com.alex.unijourneybackend.modules.examination_appeal.infrastructure.persistence.ExaminationAppealPersistenceMapper;
@@ -106,7 +107,7 @@ import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
     StudentProfileService.class, StudentFactory.class, RegisterGeneratorImpl.class, AppealBookingService.class,
     ExaminationAppealPersistenceAdapter.class, ExaminationAppealPersistenceMapper.class, PendingGradesService.class,
     ExaminationOutcomePersistenceAdapter.class, ExaminationOutcomePersistenceMapper.class, CoursePersistenceAdapter.class,
-    CoursePersistenceMapper.class, ExaminationPersistenceAdapter.class, ExaminationPersistenceMapper.class, StudentPersistenceAdapter.class,
+    CoursePersistenceMapper.class, ExaminationPersistenceAdapter.class, ExaminationPersistenceMapper.class, ModuleResultPersistenceAdapter.class, StudentPersistenceAdapter.class,
     StudentTypeMapper.class, StudyPlanPersistenceMapper.class, DegreeCoursePersistenceAdapter.class, DegreeCoursePersistenceMapper.class,
     CareerViewAssembler.class, CurriculumCatalogService.class, JdbcCurriculumRepository.class })
 @ComponentScan(basePackageClasses = CreditRecognitionDesk.class, useDefaultFilters = false,
@@ -235,6 +236,39 @@ class CreditRecognitionIntegrationTest {
 
         UUID id = id();
         assertThatThrownBy(() -> desk.reject(EVALUATOR, id, "No")).as("one answer").isInstanceOf(StateConflictException.class);
+    }
+
+    /** The exam in common had two modules: the new plan asks for what is in one of them. */
+    @Test
+    void aModuleOfAnIntegratedExamCountsAloneWithItsGrade() {
+        UUID passed = course(SIGNALS, degreeCourse("INGEGNERIA DELLE TELECOMUNICAZIONI MAGISTRALE")).id();
+        module(passed, 1, "filtri", 3, 22);
+        UUID radar = module(passed, 2, "segnali radar", 6, 27);
+        jdbc.update("update academic.courses set name = 'segnali radar', cfu = 6 where id = ?", course(SIGNALS, electronics).id());
+
+        Student career = enroll(ELECTRONICS, null);
+        assertThat(sheet().plan()).filteredOn(course -> course.name().equals("segnali radar")).singleElement()
+            .satisfies(course -> assertThat(course.proposed()).containsExactly(radar));
+        desk.recognize(EVALUATOR, id(), null, List.of(match(sheet(), "segnali radar", SIGNALS + " (segnali radar)")));
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(booklet.findByRegister(career.getRegister())).singleElement().satisfies(exam -> {
+            assertThat(exam.getGrade()).isEqualTo(27);
+            assertThat(exam.getRecognizedFrom()).contains(SIGNALS + " (segnali radar)");
+        });
+        assertThat(jdbc.queryForObject("select module_result_id from academic.credit_recognition_exams", UUID.class)).isEqualTo(radar);
+    }
+
+    /** With the result of who passed the course. */
+    private UUID module(UUID course, int position, String name, int cfu, int grade) {
+        UUID module = UUID.randomUUID();
+        jdbc.update("insert into academic.course_modules (id, course_id, position, name, cfu) values (?, ?, ?, ?, ?)", module, course, position, name, cfu);
+        return jdbc.queryForObject("""
+            insert into academic.module_results (id, register, course_id, module_id, module_name_snapshot, cfu, grade, with_honors, result_date,
+                                                 academic_year, examination_id)
+            select gen_random_uuid(), register, course_id, ?, ?, ?, ?, false, examination_date, extract(year from examination_date), id
+            from academic.examinations where course_id = ? and register = '100019' returning id""", UUID.class, module, name, cfu, grade, course);
     }
 
     @Test

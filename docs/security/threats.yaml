@@ -271,9 +271,10 @@ threats:
     controls: >-
       The exams come from the booklet of the career to leave (for a second master, of the other masters of the same person, only where they
       were taken) and are checked again when the answer is given; the grade is computed here and
-      never received; one answer for each request, and the database keeps an exam once
+      never received; one answer for each request; an exam counts for several courses only while it has CFU for all of them
     proof:
       - RecognitionRulesTest.whatCannotBeMatched
+      - RecognitionRulesTest.anExamOfManyCfuCountsForSeveralCoursesWhileItHasCfuForThem
       - DegreeChangeIntegrationTest.anAcceptanceReachesTheStudentWithTheRecognisedExams
       - DegreeChangeIntegrationTest.theDatabaseRefusesAnAcceptanceWithoutAnEvaluation
       - CreditRecognitionIntegrationTest.theProfessorSeesTheExamsOfTheMasterOnlyAndTheOneProposed

@@ -96,7 +96,9 @@ public class JdbcCreditRecognitionRepository implements CreditRecognitionReposit
                     .addValue("evaluator", answer.evaluator().id())
                     .addValue("note", answer.note()));
             jdbc.batchUpdate("""
-                INSERT INTO academic.credit_recognition_exams (recognition_id, examination_id, course_id) VALUES (:id, :exam, :course)
+                INSERT INTO academic.credit_recognition_exams (recognition_id, examination_id, module_result_id, course_id)
+                SELECT :id, coalesce(module.examination_id, chosen.id), module.id, :course
+                FROM (SELECT CAST(:exam AS uuid) AS id) chosen LEFT JOIN academic.module_results module ON module.id = chosen.id
                 """, answer.recognitions().stream()
                     .flatMap(decision -> decision.exams().stream().map(exam -> new MapSqlParameterSource(ID, file.getId())
                         .addValue("exam", exam)
@@ -125,10 +127,10 @@ public class JdbcCreditRecognitionRepository implements CreditRecognitionReposit
 
     private List<Recognition> recognitions(UUID file) {
         Map<CourseId, Set<UUID>> exams = new LinkedHashMap<>();
-        jdbc.query("SELECT course_id, examination_id FROM academic.credit_recognition_exams WHERE recognition_id = :id ORDER BY course_id",
+        jdbc.query("SELECT course_id, coalesce(module_result_id, examination_id) AS exam FROM academic.credit_recognition_exams WHERE recognition_id = :id ORDER BY course_id",
             Map.of(ID, file), row -> {
                 exams.computeIfAbsent(new CourseId(row.getObject("course_id", UUID.class)), course -> new HashSet<>())
-                    .add(row.getObject("examination_id", UUID.class));
+                    .add(row.getObject("exam", UUID.class));
             });
         return exams.entrySet().stream().map(entry -> new Recognition(entry.getKey(), entry.getValue())).toList();
     }

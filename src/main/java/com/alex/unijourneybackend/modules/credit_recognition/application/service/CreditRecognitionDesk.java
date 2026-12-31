@@ -173,8 +173,8 @@ public class CreditRecognitionDesk {
         return new CreditSheet(
             row,
             exams.stream()
-                .sorted(Comparator.comparing(PassedExam::name))
-                .map(exam -> new CreditSheet.Exam(exam.id(), exam.name(), origins.getOrDefault(exam.register(), ""), name(exam.subject()),
+                .sorted(PassedExam.byName())
+                .map(exam -> new CreditSheet.Exam(exam.id(), exam.label(), origins.getOrDefault(exam.register(), ""), name(exam.subject()),
                     exam.cfu(), exam.grade(), exam.honors(), exam.date()))
                 .toList(),
             plan.courses().stream()

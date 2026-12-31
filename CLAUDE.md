@@ -313,8 +313,9 @@ this version does not know, which a later one may have given.
 
 Change of degree course (V36, V37, module `degree_change`, `/api/v1/student/degree-changes`): a student asks to move to a degree course of the same level, whose
 degree they do not hold yet (`Student.hasGraduatedFrom`), where a professor other than the student holds `DEGREE_CHANGES`; one open request for each account. `DegreeChangeRequest` holds the states. The professor evaluates at `/api/v1/teaching/degree-changes` (`DegreeChangeDesk`; without
-the duty, or for one's own request, 404). `RecognitionRules` (module `credit_recognition`) says which exams can count for which courses of the plan asked for (`TAUGHT` only, each exam once, CFU at least
-those of the course, grade = mean weighted by CFU); the electives are chosen after the change.
+the duty, or for one's own request, 404). `RecognitionRules` (module `credit_recognition`) says which exams can count for which courses of the plan asked for (`TAUGHT` only, no CFU twice, CFU at least
+those of the course, grade = mean weighted by CFU). What is matched is a `PassedExam`: a booklet entry or, for an integrated exam, one of its modules (`ModuleResult`, own grade and CFU; V40
+`module_result_id`), and one exam alone may cover several courses within its CFU (the frontend's `freeExams` repeats that count); the electives are chosen after the change.
 The student confirms within 30 days (`CONFIRMATION_TIME`; an hourly job expires the others), and `DegreeChangeMove` does it all in one transaction: career left TRANSFERRED, its bookings
 cancelled, new career, recognised exams in its booklet; refused with a grade still to accept or when the plan evaluated has changed. Who adds something to an open career
 (a booking) calls `StudentRepositoryPort.requireOpen` first, as `BookAppealHandler`: a shared lock against the exclusive one of who closes it. Attachments are the only uploads: PDF, JPG, PNG recognised by content (`AttachmentType`), 5 MB, five for a
@@ -322,7 +323,7 @@ request, in `academic.degree_change_attachments`, always downloaded. A larger li
 location of the attachments (the others stay at 1 MB) and the memory of the `edge` pod.
 
 Credits already earned (V38, V39, module `credit_recognition`): enrolling in a second master (`StudentProfileService` calls `EnrollmentPort`, implemented by `CreditRecognitionOpening`; not
-for a change of degree course) opens a file when a course of the plan, or an elective its slots list, was passed in another master (same course or same name, whatever its CFU). Only exams of the same level, `TAUGHT`,
+for a change of degree course) opens a file when a course of the plan, or an elective its slots list, was passed in another master (same course, same name or a part of it, whatever its CFU). Only exams of the same level, `TAUGHT`,
 where they were taken (`EarnedCredits`). The file opens also when nobody holds `CREDIT_RECOGNITIONS` for the degree course, and waits. The professor answers once at `/api/v1/teaching/credit-recognitions` (`CreditRecognitionDesk`): what
 is recognised enters the booklet at once, an elective fills its slot (`ElectivePlaces`), open bookings of the course are cancelled, a grade still to accept comes first. Who writes the booklet of an open career calls
 `requireOpen` first (`AcceptGradeHandler`). Seeded case: `marta.leone@unijourney.test` (V1027), who enrols in INGEGNERIA ELETTRONICA MAGISTRALE.

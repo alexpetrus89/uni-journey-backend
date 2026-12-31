@@ -171,9 +171,9 @@ public class DegreeChangeDesk {
         return new EvaluationSheet(
             row,
             exams.stream()
-                .sorted(Comparator.comparing(PassedExam::name))
+                .sorted(PassedExam.byName())
                 .map(exam -> new EvaluationSheet.Exam(
-                    exam.id(), exam.name(), name(exam.subject()), exam.cfu(), exam.grade(), exam.honors(), exam.date()))
+                    exam.id(), exam.label(), name(exam.subject()), exam.cfu(), exam.grade(), exam.honors(), exam.date()))
                 .toList(),
             planned.stream()
                 .map(course -> new EvaluationSheet.Course(course.id().id(), course.name(), name(course.subject()), course.cfu(),
