@@ -50,6 +50,7 @@
                 "studentUrls": [
                     "/api/v1/student/careers",
                     "/api/v1/student/careers/*/documents/*",
+                    "/api/v1/student/credit-recognitions",
                     "/api/v1/student/degree-changes",
                     "/api/v1/student/degree-changes/**",
                     "/api/v1/study-plan/**",

@@ -118,7 +118,7 @@ Each business capability lives under `src/main/java/com/alex/unijourneybackend/m
 (`user`, `admin`, `professor`, `student` (incl. the study plan, part of the Student aggregate),
 `mfa` (second factor of the administrators), `registration`, `account` (admin management of accounts and their profiles), `auth`, `password`
 (reset flow), `password_policy`, `degree_course`, `course`,
-`curriculum` (study plans to copy at the enrollment), `professor_duty` (duties entrusted to a professor), `degree_change` (requests to change degree course), `credit_recognition` (exams of a career that count in another), `prerequisite` (which exams come before which others), `examination` (booklet), `examination_appeal`, `examination_outcome`, `notification`, `audit`
+`curriculum` (study plans to copy at the enrollment), `professor_duty` (duties entrusted to a professor), `degree_change` (requests to change degree course), `credit_recognition` (exams of a career that count in another; credits already earned of a second master), `prerequisite` (which exams come before which others), `examination` (booklet), `examination_appeal`, `examination_outcome`, `notification`, `audit`
 (append-only audit trail of commands and sign-ins), `privacy` (personal data export), `document` (PDF
 booklet, transcript and certificates of a career: Thymeleaf `templates/documents` + openhtmltopdf)). Every module
 follows the same four-layer split:
@@ -320,6 +320,12 @@ cancelled, new career, recognised exams in its booklet; refused with a grade sti
 (a booking) calls `StudentRepositoryPort.requireOpen` first, as `BookAppealHandler`: a shared lock against the exclusive one of who closes it. Attachments are the only uploads: PDF, JPG, PNG recognised by content (`AttachmentType`), 5 MB, five for a
 request, in `academic.degree_change_attachments`, always downloaded. A larger limit goes in `Attachment.MAX_SIZE`, `spring.servlet.multipart.*`, the CHECK, nginx's
 location of the attachments (the others stay at 1 MB) and the memory of the `edge` pod.
+
+Credits already earned (V38, V39, module `credit_recognition`): enrolling in a second master (`StudentProfileService` calls `EnrollmentPort`, implemented by `CreditRecognitionOpening`; not
+for a change of degree course) opens a file when a course of the plan, or an elective its slots list, was passed in another master (same course or same name, whatever its CFU). Only exams of the same level, `TAUGHT`,
+where they were taken (`EarnedCredits`). The file opens also when nobody holds `CREDIT_RECOGNITIONS` for the degree course, and waits. The professor answers once at `/api/v1/teaching/credit-recognitions` (`CreditRecognitionDesk`): what
+is recognised enters the booklet at once, an elective fills its slot (`ElectivePlaces`), open bookings of the course are cancelled, a grade still to accept comes first. Who writes the booklet of an open career calls
+`requireOpen` first (`AcceptGradeHandler`). Seeded case: `marta.leone@unijourney.test` (V1027), who enrols in INGEGNERIA ELETTRONICA MAGISTRALE.
 
 Integrated courses (V21): a `Course` may hold `CourseModule`s (>= 2, CFU adding up to the course's), each
 with its own professor (the course's professor is the coordinator). Their appeals are per module

@@ -40,7 +40,15 @@ public class ExamRecognitionService implements ExamRecognition {
 
     @Override
     public List<PassedExam> passedExams(Register register) {
-        List<Examination> entries = booklet.findByRegister(register);
+        return exams(register, booklet.findByRegister(register));
+    }
+
+    /** Only those taken in that career: one recognised there is found where it comes from, or it would count twice. */
+    List<PassedExam> examsTaken(Register register) {
+        return exams(register, booklet.findByRegister(register).stream().filter(entry -> entry.getRecognizedFrom().isEmpty()).toList());
+    }
+
+    private List<PassedExam> exams(Register register, List<Examination> entries) {
         Map<CourseId, Course> byId = byId(entries.stream().map(entry -> entry.getCourseId()));
         return entries.stream()
             .filter(entry -> entry.getCourseId() != null && byId.containsKey(entry.getCourseId()))

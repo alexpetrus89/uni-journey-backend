@@ -167,6 +167,16 @@ try {
         docker compose -f $composeFile exec -T postgres psql -q -v ON_ERROR_STOP=1 -U postgres -d uni_journey
     Assert-LastExitCode "The request in front of the professor"
 
+    # and the credits already earned of a student enrolled in a second master (V1027)
+    $credits = "5107a000-0000-4000-8000-000000000007"
+    "insert into people.professor_duties (degree_course_id, duty, professor_id)
+     select d.id, 'CREDIT_RECOGNITIONS', p.id from academic.degree_courses d, people.professors p
+     where d.name = 'INGEGNERIA DELLE TELECOMUNICAZIONI MAGISTRALE' and p.professor_code = 'ME42NB18';
+     insert into academic.credit_recognitions (id, account_id, register, degree_course_id, status, opened_at)
+     select '$credits', account_id, register, degree_course_id, 'OPEN', now() from people.students where register = '100019'" |
+        docker compose -f $composeFile exec -T postgres psql -q -v ON_ERROR_STOP=1 -U postgres -d uni_journey
+    Assert-LastExitCode "The credits already earned in front of the professor"
+
     $roles = [ordered]@{
         student   = @{
             Username = "brant.bjork@unijourney.test"
@@ -201,6 +211,9 @@ try {
                    "/api/v1/teaching/degree-changes/{id}/acceptance#id" = $submitted
                    "/api/v1/teaching/degree-changes/{id}/rejection#id" = $submitted
                    "/api/v1/teaching/degree-changes/{id}/attachments/{attachmentId}#id" = $submitted
+                   "/api/v1/teaching/credit-recognitions/{id}#id" = $credits
+                   "/api/v1/teaching/credit-recognitions/{id}/recognition#id" = $credits
+                   "/api/v1/teaching/credit-recognitions/{id}/rejection#id" = $credits
                    attachmentId = $evidence
                    id = Get-Id $account "teaching/appeals" "appeals" 1; appealId = Get-Id $account "teaching/appeals" "appeals"; register = "100001"; degreeCourse = "INGEGNERIA GESTIONALE"; degreeCourseName = "INGEGNERIA GESTIONALE" }
             }

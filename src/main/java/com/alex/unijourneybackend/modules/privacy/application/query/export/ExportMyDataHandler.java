@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.alex.unijourneybackend.common.application.bus.query.QueryHandler;
 import com.alex.unijourneybackend.modules.audit.application.api.AuditHistory;
+import com.alex.unijourneybackend.modules.credit_recognition.application.api.CreditRecognitionHistory;
 import com.alex.unijourneybackend.modules.degree_change.application.api.DegreeChangeHistory;
 import com.alex.unijourneybackend.modules.examination.application.port.out.ExaminationRepositoryPort;
 import com.alex.unijourneybackend.modules.notification.application.port.out.NotificationRepositoryPort;
@@ -35,6 +36,7 @@ public class ExportMyDataHandler implements QueryHandler<ExportMyDataQuery, Pers
     private final ProfessorProfiles professors;
     private final ExaminationRepositoryPort examinations;
     private final DegreeChangeHistory degreeChanges;
+    private final CreditRecognitionHistory creditRecognitions;
     private final NotificationRepositoryPort notifications;
     private final AuditHistory audit;
     private final Clock clock;
@@ -46,10 +48,11 @@ public class ExportMyDataHandler implements QueryHandler<ExportMyDataQuery, Pers
         ProfessorProfiles professors,
         ExaminationRepositoryPort examinations,
         DegreeChangeHistory degreeChanges,
+        CreditRecognitionHistory creditRecognitions,
         NotificationRepositoryPort notifications,
         AuditHistory audit
     ) {
-        this(accounts, students, professors, examinations, degreeChanges, notifications, audit, Clock.systemUTC());
+        this(accounts, students, professors, examinations, degreeChanges, creditRecognitions, notifications, audit, Clock.systemUTC());
     }
 
     ExportMyDataHandler(
@@ -58,6 +61,7 @@ public class ExportMyDataHandler implements QueryHandler<ExportMyDataQuery, Pers
         ProfessorProfiles professors,
         ExaminationRepositoryPort examinations,
         DegreeChangeHistory degreeChanges,
+        CreditRecognitionHistory creditRecognitions,
         NotificationRepositoryPort notifications,
         AuditHistory audit,
         Clock clock
@@ -67,6 +71,7 @@ public class ExportMyDataHandler implements QueryHandler<ExportMyDataQuery, Pers
         this.professors = professors;
         this.examinations = examinations;
         this.degreeChanges = degreeChanges;
+        this.creditRecognitions = creditRecognitions;
         this.notifications = notifications;
         this.audit = audit;
         this.clock = clock;
@@ -102,6 +107,7 @@ public class ExportMyDataHandler implements QueryHandler<ExportMyDataQuery, Pers
             signIn,
             student,
             degreeChanges.ofAccount(account.id()),
+            creditRecognitions.ofAccount(account.id()),
             professor,
             notifications.findAllByUserId(account.id()).stream()
                 .map(n -> new PersonalDataExport.Notification(n.getType(), n.getMessage(), n.getCreatedAt(), n.isRead()))

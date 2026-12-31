@@ -125,6 +125,10 @@ erDiagram
   degree_change_requests ||--o{ degree_change_recognitions : "accepted with"
   examinations ||--o{ degree_change_recognitions : "counts in"
   courses ||--o{ degree_change_recognitions : "counted as passed by"
+  students ||..o| credit_recognitions : "opened by enrolling in"
+  credit_recognitions ||--o{ credit_recognition_exams : "answered with"
+  examinations ||--o{ credit_recognition_exams : "counts in"
+  courses ||--o{ credit_recognition_exams : "counted as passed by"
   courses ||--o{ course_modules : "may be split into"
   courses ||--o{ course_prerequisites : "waits for"
   courses ||--o{ examination_appeals : "examined in"
@@ -229,6 +233,17 @@ erDiagram
     uuid examination_id PK, FK "used once in a request"
     uuid course_id FK "of the plan asked for"
   }
+  credit_recognitions {
+    uuid id PK
+    uuid account_id FK
+    varchar register UK "the new career"
+    varchar status "OPEN, RECOGNIZED, REJECTED"
+  }
+  credit_recognition_exams {
+    uuid recognition_id PK, FK
+    uuid examination_id PK, FK "of another master"
+    uuid course_id FK "of the new plan"
+  }
   module_results {
     uuid id PK
     varchar register "no foreign key"
@@ -251,6 +266,9 @@ erDiagram
   request for each account (a partial unique index). The files are rows too, so that they live and die with the request.
   An accepted one names the exams that are recognised and the courses they count for; the grade is computed from the booklet when it is shown.
   Confirming it closes the career and opens another in one transaction; the recognised exams become rows of the new booklet.
+- A file on the **credits already earned** (`credit_recognitions`) opens by itself, in the transaction of the enrollment, when somebody who
+  has a master enrols in another with exams they have already passed. A professor with the duty answers once: the recognised exams become rows
+  of the new booklet at once, with no confirmation, because the career has already started and nothing is lost.
 - An outcome refers to a **booking** (appeal and register together), so nobody is graded without one.
 - The booklet (`examinations`) copies names and grade, and holds the register without a foreign key (the dotted line): it is
   a historical record, and must not change when a course does.

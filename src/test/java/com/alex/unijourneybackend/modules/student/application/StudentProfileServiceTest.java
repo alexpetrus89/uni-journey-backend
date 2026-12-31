@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
@@ -38,6 +39,7 @@ import com.alex.unijourneybackend.modules.professor.domain.model.Professor;
 import com.alex.unijourneybackend.modules.professor.domain.valueobject.ProfessorCode;
 import com.alex.unijourneybackend.modules.student.application.factory.StudentFactory;
 import com.alex.unijourneybackend.modules.student.application.readmodel.CareerViewAssembler;
+import com.alex.unijourneybackend.modules.student.application.port.out.EnrollmentPort;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.application.service.StudentProfileService;
 import com.alex.unijourneybackend.modules.student.domain.model.StudyPlan;
@@ -67,11 +69,12 @@ class StudentProfileServiceTest {
     private final ProfessorRepositoryPort professors = mock(ProfessorRepositoryPort.class);
     private final RegisterGenerator registers = mock(RegisterGenerator.class);
     private final AccountManagement accounts = mock(AccountManagement.class);
+    private final EnrollmentPort enrollments = mock(EnrollmentPort.class);
     private final User account = mock(User.class);
 
     private final StudentProfileService service = new StudentProfileService(
         students, degreeCourses, courses, curricula, professors, new StudentFactory(java.time.Clock.systemDefaultZone()), registers, accounts,
-        new CareerViewAssembler(degreeCourses, courses, register -> Set.of()), java.time.Clock.systemDefaultZone());
+        new CareerViewAssembler(degreeCourses, courses, register -> Set.of()), enrollments, java.time.Clock.systemDefaultZone());
 
     @BeforeEach
     void setUp() {
@@ -91,6 +94,7 @@ class StudentProfileServiceTest {
 
         assertThat(result).isSameAs(account);
         ArgumentCaptor<Student> created = ArgumentCaptor.forClass(Student.class);
+        verifyNoInteractions(enrollments);
         verify(students).create(created.capture());
         assertThat(created.getValue().getId()).isEqualTo(ACCOUNT);
         assertThat(created.getValue().getRegister()).isEqualTo(new Register("100123"));
@@ -183,6 +187,7 @@ class StudentProfileServiceTest {
         when(students.findCareers(ACCOUNT)).thenReturn(List.of(bachelor));
 
         Student master = service.enrollInNewCareer(ACCOUNT, "INGEGNERIA INFORMATICA MAGISTRALE", null, "ORD270");
+        verify(enrollments).enrolledAgain(master);
 
         verify(students).create(master);
         assertThat(master.getId()).isEqualTo(ACCOUNT);

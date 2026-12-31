@@ -212,7 +212,7 @@ threats:
       - CurriculumDeskIntegrationTest.aRevisionReplacesTheCurriculumAndNotTheStudyPlans
     asvs: [8.2.2, 8.3.2]
 
-  # ---------------------------------------------------------------- degree-change: requests and their attachments
+  # ---------------------------------------------------------------- degree-change: requests and their attachments, and the credits already earned of a second master
   - id: CHANGE-S1
     flow: degree-change
     stride: S
@@ -269,12 +269,15 @@ threats:
     response: mitigate
     risk: [6, 1]
     controls: >-
-      The exams come from the booklet of the career to leave and are checked again when the answer is given; the grade is computed here and
+      The exams come from the booklet of the career to leave (for a second master, of the other masters of the same person, only where they
+      were taken) and are checked again when the answer is given; the grade is computed here and
       never received; one answer for each request, and the database keeps an exam once
     proof:
       - RecognitionRulesTest.whatCannotBeMatched
       - DegreeChangeIntegrationTest.anAcceptanceReachesTheStudentWithTheRecognisedExams
       - DegreeChangeIntegrationTest.theDatabaseRefusesAnAcceptanceWithoutAnEvaluation
+      - CreditRecognitionIntegrationTest.theProfessorSeesTheExamsOfTheMasterOnlyAndTheOneProposed
+      - CreditRecognitionIntegrationTest.whatIsRecognisedEntersTheBookletWithItsGrade
     asvs: [2.3.2, 2.2.2]
   - id: CHANGE-T5
     flow: degree-change
@@ -289,6 +292,20 @@ threats:
       - DegreeChangeIntegrationTest.whoConfirmsStartsTheNewCareerWithTheRecognisedExams
       - DegreeChangeIntegrationTest.aPlanChangedSinceTheEvaluationStopsTheMove
       - StudentCareerPersistenceIntegrationTest.aCareerIsNotClosedUnderABookingNorBookedWhileItCloses
+    asvs: [2.3.3, 2.3.4]
+  - id: CHANGE-T6
+    flow: degree-change
+    stride: T
+    threat: Credits recognised for a second master while the same exam is booked or graded put the course in the booklet twice, or lose a grade
+    response: mitigate
+    risk: [4, 1]
+    controls: >-
+      The career is locked while its credits are recognised, and who books or accepts a grade waits and looks at the booklet afterwards; open bookings
+      of the course are cancelled, a grade still to accept comes first
+    proof:
+      - CreditRecognitionIntegrationTest.whatIsRecognisedEntersTheBookletWithItsGrade
+      - CreditRecognitionIntegrationTest.aGradeStillToAcceptForTheCourseComesFirst
+      - AcceptModuleGradeTest.theFirstModuleIsAModuleResultAndTheSecondRecordsTheCourse
     asvs: [2.3.3, 2.3.4]
   - id: CHANGE-R1
     flow: degree-change
@@ -350,6 +367,7 @@ threats:
     controls: The duty is read from the database at every call; one's own request does not exist on that side, and the request refuses it too
     proof:
       - DegreeChangeIntegrationTest.withoutTheDutyOrBeforeItIsSubmittedARequestDoesNotExist
+      - CreditRecognitionIntegrationTest.withoutTheDutyOrForOneselfTheFileDoesNotExist
       - DegreeChangeRequestTest.nobodyEvaluatesTheirOwnRequest
     asvs: [8.2.2, 8.3.1]
 

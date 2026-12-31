@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.nio.charset.StandardCharsets;
@@ -48,6 +49,7 @@ import com.alex.unijourneybackend.modules.examination_outcome.infrastructure.per
 import com.alex.unijourneybackend.modules.examination_outcome.infrastructure.persistence.ExaminationOutcomePersistenceMapper;
 import com.alex.unijourneybackend.modules.professor.application.port.out.ProfessorRepositoryPort;
 import com.alex.unijourneybackend.modules.student.application.factory.StudentFactory;
+import com.alex.unijourneybackend.modules.student.application.port.out.EnrollmentPort;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.application.readmodel.CareerViewAssembler;
 import com.alex.unijourneybackend.modules.student.application.service.StudentProfileService;
@@ -142,6 +144,7 @@ class DegreeChangeIntegrationTest {
     @MockitoBean private ProfessorRepositoryPort professors;
     @MockitoBean private AccountManagement profiles;
     @MockitoBean private CareerViewAssembler careerViews;
+    @MockitoBean private EnrollmentPort enrollments;
     @Autowired private DegreeChangeDesk desk;
     @Autowired private DegreeChangeMove move;
     @Autowired private StudentRepositoryPort students;
@@ -422,6 +425,7 @@ class DegreeChangeIntegrationTest {
             assertThat(mine.requests().getFirst().evaluation().recognized()).as("still told").hasSize(1);
         });
         assertThatThrownBy(() -> move.confirm(USERNAME, id)).as("once").isInstanceOf(StateConflictException.class);
+        verifyNoInteractions(enrollments);
     }
 
     @Test
