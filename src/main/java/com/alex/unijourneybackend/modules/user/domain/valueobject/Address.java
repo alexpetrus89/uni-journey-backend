@@ -5,9 +5,9 @@ import com.alex.unijourneybackend.common.domain.guard.Guard;
 public record Address(String street, String city, String country, String zipCode) {
 
     public static final String ITALY = "IT";
-    /** Postcodes differ from country to country (letters, spaces, hyphens): only the Italian one has a known form. */
-    public static final String POSTCODE_REGEX = "(?=.{3,10}$)[A-Za-z0-9]++([ -][A-Za-z0-9]++)*+";
-    public static final String POSTCODE_MESSAGE = "The postcode must have 3 to 10 letters or digits";
+    /** Postcodes differ from country to country (letters, spaces, hyphens), but all have a digit: only the Italian one has a known form. */
+    public static final String POSTCODE_REGEX = "(?=.{3,10}$)(?=.*[0-9])[A-Za-z0-9]++([ -][A-Za-z0-9]++)*+";
+    public static final String POSTCODE_MESSAGE = "The postcode must have 3 to 10 letters or digits, one digit at least";
 
     public static final int STREET_MAX_LENGTH = 100;
     public static final int CITY_MAX_LENGTH = 50;

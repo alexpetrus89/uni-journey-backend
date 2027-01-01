@@ -63,7 +63,7 @@ class PersonalIdTest {
     }
 
     @ParameterizedTest
-    @CsvSource({ "IT,70126,true", "IT,7012,false", "IT,SW1A 1AA,false", "GB,SW1A 1AA,true", "NL,3511 AW,true", "PT,1000-205,true", "GB,--,false", "GB,A  B,false" })
+    @CsvSource({ "NL,contact,false", "IT,70126,true", "IT,7012,false", "IT,SW1A 1AA,false", "GB,SW1A 1AA,true", "NL,3511 AW,true", "PT,1000-205,true", "GB,--,false", "GB,A  B,false" })
     void eachCountryHasItsPostcodes(String country, String postcode, boolean valid) {
         if (valid) assertThat(new Address("Street 1", "City", country, postcode).zipCode()).isEqualTo(postcode);
         else assertThatThrownBy(() -> new Address("Street 1", "City", country, postcode)).isInstanceOf(DomainValidationException.class);
