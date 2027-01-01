@@ -5,6 +5,8 @@ import java.time.Month;
 import java.time.MonthDay;
 import java.util.Objects;
 
+import com.alex.unijourneybackend.common.domain.exception.DomainValidationException;
+
 /**
  * An academic year, from 1 September to 31 August: {@code 2026/2027} starts on 1 September 2026.
  * <p>
@@ -16,7 +18,14 @@ import java.util.Objects;
  */
 public record AcademicYear(int startYear) implements Comparable<AcademicYear> {
 
+    private static final int LAST_YEAR = 9998;
+
     private static volatile Month firstMonth = Month.SEPTEMBER;
+
+    /** A year may come from a request: beyond these limits the years counted from it would overflow. */
+    public AcademicYear {
+        if (startYear < 1 || startYear > LAST_YEAR) throw new DomainValidationException("The academic year is not valid.");
+    }
 
     /** Only at the start of the application. */
     public static void beginIn(Month month) { firstMonth = Objects.requireNonNull(month, "month must not be null"); }
@@ -55,7 +64,4 @@ public record AcademicYear(int startYear) implements Comparable<AcademicYear> {
 
     @Override
     public String toString() { return startYear + "/" + (startYear + 1); }
-
-
 }
-
