@@ -19,6 +19,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.alex.unijourneybackend.modules.regulation.RegulationFixtures;
 import com.alex.unijourneybackend.modules.student.domain.model.StudyPlan;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 import com.alex.unijourneybackend.modules.examination_appeal.application.support.ExamAccess;
@@ -81,7 +82,7 @@ class AppealViewAssemblerTest {
         when(accounts.findAllById(anyCollection())).thenReturn(Map.of());
         when(accounts.findAllById(List.of(professorAccount))).thenReturn(Map.of(professorAccount, professor));
 
-        assembler = new AppealViewAssembler(courses, degreeCourses, professors, students, accounts, new ExamAccess("01-08", "06-11"), prerequisites);
+        assembler = new AppealViewAssembler(courses, degreeCourses, professors, students, accounts, new ExamAccess(RegulationFixtures.directory(RegulationFixtures.initial())), prerequisites);
     }
 
     private static Student student(LocalDate enrolledOn) {

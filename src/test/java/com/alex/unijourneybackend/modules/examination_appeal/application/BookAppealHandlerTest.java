@@ -42,6 +42,7 @@ import com.alex.unijourneybackend.modules.examination_appeal.domain.exception.Pr
 import com.alex.unijourneybackend.modules.examination_appeal.domain.model.ExaminationAppeal;
 import com.alex.unijourneybackend.modules.professor.application.port.out.ProfessorRepositoryPort;
 import com.alex.unijourneybackend.modules.professor.domain.valueobject.ProfessorCode;
+import com.alex.unijourneybackend.modules.regulation.RegulationFixtures;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 import com.alex.unijourneybackend.modules.student.domain.model.StudyPlan;
@@ -77,7 +78,7 @@ class BookAppealHandlerTest {
         when(assembler.forStudent(any(ExaminationAppeal.class), any(), any())).thenReturn(view);
         handler = new BookAppealHandler(appeals, mock(ExaminationRepositoryPort.class), students, assembler,
             Clock.fixed(TODAY.atStartOfDay().toInstant(ZoneOffset.UTC), ZoneOffset.UTC), mock(DomainEventPublisher.class),
-            professors, moduleResults, courses, new ExamAccess("01-08", "06-11"), prerequisites);
+            professors, moduleResults, courses, new ExamAccess(RegulationFixtures.directory(RegulationFixtures.initial())), prerequisites);
     }
 
     @Test

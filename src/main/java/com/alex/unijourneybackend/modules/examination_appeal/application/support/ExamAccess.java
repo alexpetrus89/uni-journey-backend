@@ -1,29 +1,25 @@
 package com.alex.unijourneybackend.modules.examination_appeal.application.support;
 
 import java.time.LocalDate;
-import java.time.MonthDay;
 import java.util.Objects;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import com.alex.unijourneybackend.modules.course.domain.model.Course;
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseModuleId;
 import com.alex.unijourneybackend.modules.examination_appeal.domain.service.LectureCalendar;
+import com.alex.unijourneybackend.modules.regulation.application.api.RegulationDirectory;
+import com.alex.unijourneybackend.modules.regulation.domain.model.Regulation;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 
 /** From when a student can sit the exam of a course: the one rule behind booking, lists and notifications. */
 @Component
 public class ExamAccess {
 
-    private final LectureCalendar calendar;
+    private final RegulationDirectory regulations;
 
-    /** The days are written {@code MM-dd}. */
-    public ExamAccess(
-        @Value("${app.exams.first-semester-lectures-end}") String firstSemesterEnd,
-        @Value("${app.exams.second-semester-lectures-end}") String secondSemesterEnd
-    ) {
-        this.calendar = new LectureCalendar(MonthDay.parse("--" + firstSemesterEnd), MonthDay.parse("--" + secondSemesterEnd));
+    public ExamAccess(RegulationDirectory regulations) {
+        this.regulations = regulations;
     }
 
     /** @param moduleId the module examined, null for a course examined as a whole */
@@ -38,6 +34,9 @@ public class ExamAccess {
     public LocalDate opensOn(LocalDate yearsCountedFrom, Integer placement, Course course, CourseModuleId moduleId) {
         Objects.requireNonNull(yearsCountedFrom, "yearsCountedFrom must not be null");
         int year = placement != null ? placement : course.getYearOfStudy();
-        return calendar.examsOpenOn(yearsCountedFrom, year, course.teachingSemester(moduleId));
+        // the calendar belongs to the year of the lectures: it is the same for everybody who follows them
+        Regulation regulation = regulations.inForceIn(LectureCalendar.yearTaught(yearsCountedFrom, year));
+        return new LectureCalendar(regulation.firstSemesterEnd(), regulation.secondSemesterEnd())
+            .examsOpenOn(yearsCountedFrom, year, course.teachingSemester(moduleId));
     }
 }

@@ -139,6 +139,19 @@ class IntegratedExamTest {
             assertThatThrownBy(() -> progress.record(STUDENT, "A", "B", next)).isInstanceOf(StateConflictException.class);
         }
 
+        /** Mechanics counts for two years: in the second one only that is left to lapse, and the course is complete with materials. */
+        @Test
+        void aModuleThatCountsForTwoYearsWaitsForTheOther() {
+            AcademicYear second = new AcademicYear(2027);
+            ModuleResult june = ModuleResult.of(course, mechanics.id(), STUDENT, 27, false, LocalDate.of(2027, 6, 20), second);
+            ModuleResult september = ModuleResult.of(course, materials.id(), STUDENT, 25, false, LocalDate.of(2027, 9, 15));
+
+            assertThat(june.validUntil()).isEqualTo(LocalDate.of(2028, 8, 31));
+            assertThat(june.hasLapsed(LocalDate.of(2027, 9, 1))).isFalse();
+            assertThat(june.isValidIn(new AcademicYear(2028))).isFalse();
+            assertThat(IntegratedExamProgress.of(course, List.of(june, september)).isCompleteIn(second)).isTrue();
+        }
+
         @Test
         void aRecordedModuleDoesNotCountAgain() {
             LocalDate day = LocalDate.of(2027, 1, 15);

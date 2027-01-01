@@ -14,6 +14,8 @@ public enum AdminPermission {
     PREREQUISITES,
     /** Name, logo, contacts, colour and language of the university, and the notices on its pages. */
     INSTITUTION,
+    /** The thresholds of the teaching regulations, year by year. */
+    REGULATIONS,
     /** New students and professors, professor invitations. */
     ACCOUNT_CREATION,
     /** Accounts: detail, locked accounts, unlock, password, profiles (not the ADMIN one). */

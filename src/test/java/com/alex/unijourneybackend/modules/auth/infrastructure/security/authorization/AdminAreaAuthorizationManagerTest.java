@@ -57,6 +57,8 @@ class AdminAreaAuthorizationManagerTest {
         "POST,   /api/v1/professor-duties/" + OTHER_ID + "/CURRICULA/professors, PROFESSORS",
         "DELETE, /api/v1/professor-duties/" + OTHER_ID + "/CURRICULA/professors/GF31KL07, PROFESSORS",
         "GET,    /api/v1/institution-settings,                        INSTITUTION",
+        "GET,    /api/v1/regulations,                                 REGULATIONS",
+        "PUT,    /api/v1/regulations/2028,                            REGULATIONS",
         "PUT,    /api/v1/institution-settings/logo,                   INSTITUTION",
         "DELETE, /api/v1/institution-settings/notices/" + OTHER_ID + ", INSTITUTION",
         "GET,    /api/v1/prerequisites,                               PREREQUISITES",

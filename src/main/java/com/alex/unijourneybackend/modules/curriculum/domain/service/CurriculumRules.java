@@ -17,31 +17,36 @@ import com.alex.unijourneybackend.modules.curriculum.domain.model.Curriculum.Ele
 import com.alex.unijourneybackend.modules.curriculum.domain.model.Curriculum.PlannedCourse;
 import com.alex.unijourneybackend.modules.curriculum.domain.model.RuleCheck;
 import com.alex.unijourneybackend.modules.curriculum.domain.model.RuleCheck.Rule;
-import com.alex.unijourneybackend.modules.degree_course.domain.enums.DegreeType;
 import com.alex.unijourneybackend.modules.degree_course.domain.model.DegreeCourse;
+import com.alex.unijourneybackend.modules.regulation.domain.model.Regulation;
 
 /**
- * What a curriculum must respect to be offered. CFU of the degree and of a year: DM 270/2004, art. 5 and 7. Free choices
- * and number of exams: DM 16 March 2007, art. 3 and 4 (the free choices count as one exam). The tolerance around
- * the 60 CFU of a year is ours: the regolamenti of the Politecnico di Bari go from 54 to 66.
+ * What a curriculum must respect to be offered. CFU of the degree and of a year: D.M. 270/2004, art. 5 and 7. Free choices
+ * and number of exams (the free choices count as one): the {@link Regulation} of the university, within the limits of
+ * D.M. 1648 and 1649 of 2023. The tolerance around the 60 CFU of a year is the university's too. The final exam is asked by
+ * the law (D.M. 270/2004, art. 10 and 11), so no regulation leaves it out.
  */
 public final class CurriculumRules {
 
-    public static final int YEAR_CFU = 60;
-    public static final int YEAR_TOLERANCE = 6;
+    private static final int YEAR_CFU = Regulation.YEAR_CFU;
 
     private final DegreeCourse degreeCourse;
     private final Map<CourseId, Course> courses;
     private final Map<CourseId, Set<CourseId>> prerequisites;
+    private final Regulation regulation;
 
     /**
      * @param courses       at least those of the composition
      * @param prerequisites the direct ones, by course
+     * @param regulation    in force when the curriculum is published
      */
-    public CurriculumRules(DegreeCourse degreeCourse, Map<CourseId, Course> courses, Map<CourseId, Set<CourseId>> prerequisites) {
+    public CurriculumRules(
+        DegreeCourse degreeCourse, Map<CourseId, Course> courses, Map<CourseId, Set<CourseId>> prerequisites, Regulation regulation
+    ) {
         this.degreeCourse = degreeCourse;
         this.courses = Map.copyOf(courses);
         this.prerequisites = Map.copyOf(prerequisites);
+        this.regulation = regulation;
     }
 
     public List<RuleCheck> check(Composition composition) {
@@ -49,15 +54,16 @@ public final class CurriculumRules {
         List<ElectiveSlot> free = composition.slots().stream().filter(slot -> slot.options().isEmpty()).toList();
         int duration = degreeCourse.getDuration();
         int total = duration * YEAR_CFU;
+        int tolerance = regulation.yearCfuTolerance();
 
         List<RuleCheck> checks = new ArrayList<>();
         checks.add(RuleCheck.number(Rule.TOTAL_CFU, null,
             composition.courses().stream().mapToInt(planned -> course(planned.courseId()).getCfu()).sum() + cfu(composition.slots()), total, total));
         for (int year = 1; year <= duration; year++)
-            checks.add(RuleCheck.number(Rule.YEAR_CFU, year, cfuOfYear(composition, year), YEAR_CFU - YEAR_TOLERANCE, YEAR_CFU + YEAR_TOLERANCE));
-        checks.add(RuleCheck.number(Rule.INTERNSHIP, null, count(composition, CourseActivity.INTERNSHIP), 1, 1));
+            checks.add(RuleCheck.number(Rule.YEAR_CFU, year, cfuOfYear(composition, year), YEAR_CFU - tolerance, YEAR_CFU + tolerance));
+        checks.add(RuleCheck.number(Rule.INTERNSHIP, null, count(composition, CourseActivity.INTERNSHIP), regulation.internshipRequired() ? 1 : 0, 1));
         checks.add(RuleCheck.number(Rule.FINAL_EXAM, null, count(composition, CourseActivity.FINAL_EXAM), 1, 1));
-        checks.add(RuleCheck.number(Rule.FREE_CHOICE_CFU, null, cfu(free), isBachelor() ? 12 : 8, null));
+        checks.add(RuleCheck.number(Rule.FREE_CHOICE_CFU, null, cfu(free), regulation.freeChoiceCfu(degreeCourse.getGraduationClass()), null));
         checks.add(RuleCheck.courses(Rule.PREREQUISITES, beforeTheirPrerequisites(composition)));
         if (!groups.isEmpty()) {
             checks.add(RuleCheck.courses(Rule.GROUP_COURSES, unsuitable(groups)));
@@ -66,11 +72,9 @@ public final class CurriculumRules {
             checks.add(RuleCheck.number(Rule.GROUP_SIZE, null, fillable(groups), groups.size(), null));
         }
         checks.add(RuleCheck.number(Rule.EXAMS, null,
-            count(composition, CourseActivity.TAUGHT) + groups.size() + (free.isEmpty() ? 0 : 1), null, isBachelor() ? 20 : 12));
+            count(composition, CourseActivity.TAUGHT) + groups.size() + (free.isEmpty() ? 0 : 1), null, regulation.maxExams(degreeCourse.getGraduationClass())));
         return List.copyOf(checks);
     }
-
-    private boolean isBachelor() { return degreeCourse.getGraduationClass() == DegreeType.BACHELOR; }
 
     private Course course(CourseId id) { return courses.get(id); }
 

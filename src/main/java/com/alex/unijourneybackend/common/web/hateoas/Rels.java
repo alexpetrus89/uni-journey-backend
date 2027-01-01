@@ -131,6 +131,9 @@ public final class Rels {
     /** Professor rejects it. POST /teaching/degree-changes/{id}/rejection or /teaching/credit-recognitions/{id}/rejection, body {"reasons": "..."}. */
     public static final String REJECT = "reject";
 
+    /** Admin: a regulation for an academic year still to begin. POST /regulations, body RegulationRequest. */
+    public static final String ADD_REGULATION = "add-regulation";
+
     /** Admin: award the degree of the student's current career. POST /students/{id}/graduation, body GraduationRequest. */
     public static final String GRADUATE = "graduate";
 

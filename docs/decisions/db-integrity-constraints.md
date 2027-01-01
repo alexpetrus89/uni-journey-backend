@@ -19,7 +19,8 @@ repeats only the **stable integrity invariants**: rules whose violation would le
 corrupt data and that are not expected to change. A database violation is a bug, not a user error.
 
 Rule of thumb: *could this rule change next academic year?* If so, it stays in the domain only
-(e.g. "a pending module lapses on 31 August").
+(e.g. how long a passed module counts). Since V42 such rules are data, in `academic.regulations`: the
+database checks only the limits of the law, which no university may loosen.
 
 Use the weakest tool that expresses the invariant:
 

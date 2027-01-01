@@ -16,9 +16,10 @@ import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
 
 /**
  * A module of an integrated course passed by a student (grade accepted). It is not a booklet entry:
- * the course is recorded in the booklet once every module is passed in the same academic year
- * ({@link IntegratedExamProgress}); then the result points to that entry. A result still pending
- * when its academic year ends has lapsed: the module must be taken again.
+ * the course is recorded in the booklet once every module is passed while the others still count
+ * ({@link IntegratedExamProgress}); then the result points to that entry. How long it counts is decided when it is
+ * accepted, by the regulation of the student: by default only in the academic year of the exam. A result still pending
+ * after that has lapsed: the module must be taken again.
  */
 public final class ModuleResult {
 
@@ -32,11 +33,12 @@ public final class ModuleResult {
     private final boolean withHonors;
     private final LocalDate date;
     private final AcademicYear academicYear;
+    private final AcademicYear validThrough;
     private ExaminationId examinationId;   // the booklet entry of the whole course, null while pending
 
     private ModuleResult(
         UUID id, Register register, CourseId courseId, CourseModuleId moduleId, String moduleNameSnapshot,
-        int cfu, int grade, boolean withHonors, LocalDate date, AcademicYear academicYear, ExaminationId examinationId
+        int cfu, int grade, boolean withHonors, LocalDate date, AcademicYear academicYear, AcademicYear validThrough, ExaminationId examinationId
     ) {
         this.id = Objects.requireNonNull(id, "id must not be null");
         this.register = Objects.requireNonNull(register, "register must not be null");
@@ -48,24 +50,33 @@ public final class ModuleResult {
         this.withHonors = withHonors;
         this.date = Objects.requireNonNull(date, "date must not be null");
         this.academicYear = Objects.requireNonNull(academicYear, "academicYear must not be null");
+        this.validThrough = Objects.requireNonNull(validThrough, "validThrough must not be null");
+        Guard.isTrue(!validThrough.isBefore(academicYear), "A module counts at least in the year in which it is passed");
         this.examinationId = examinationId;
     }
 
     /** A module passed on {@code date}: it counts in the academic year of that date. */
     public static ModuleResult of(Course course, CourseModuleId moduleId, Register register, int grade, boolean withHonors, LocalDate date) {
+        return of(course, moduleId, register, grade, withHonors, date, AcademicYear.of(date));
+    }
+
+    /** @param validThrough the last academic year in which it counts */
+    public static ModuleResult of(
+        Course course, CourseModuleId moduleId, Register register, int grade, boolean withHonors, LocalDate date, AcademicYear validThrough
+    ) {
         Objects.requireNonNull(course, "course must not be null");
         CourseModule module = course.requireModule(Objects.requireNonNull(moduleId, "moduleId must not be null"));
         Guard.isTrue(grade >= Examination.MIN_GRADE && grade <= Examination.MAX_GRADE, "Grade must be between 18 and 30");
         Guard.isTrue(!withHonors || grade == Examination.MAX_GRADE, "Honors can only be awarded with the maximum grade");
         return new ModuleResult(UUID.randomUUID(), register, course.getId(), module.id(), module.name(), module.cfu(),
-            grade, withHonors, date, AcademicYear.of(date), null);
+            grade, withHonors, date, AcademicYear.of(date), validThrough, null);
     }
 
     public static ModuleResult restore(
         UUID id, Register register, CourseId courseId, CourseModuleId moduleId, String moduleNameSnapshot,
-        int cfu, int grade, boolean withHonors, LocalDate date, AcademicYear academicYear, ExaminationId examinationId
+        int cfu, int grade, boolean withHonors, LocalDate date, AcademicYear academicYear, AcademicYear validThrough, ExaminationId examinationId
     ) {
-        return new ModuleResult(id, register, courseId, moduleId, moduleNameSnapshot, cfu, grade, withHonors, date, academicYear, examinationId);
+        return new ModuleResult(id, register, courseId, moduleId, moduleNameSnapshot, cfu, grade, withHonors, date, academicYear, validThrough, examinationId);
     }
 
     // ----- rules
@@ -78,13 +89,13 @@ public final class ModuleResult {
     }
 
     /** Counts towards the course in that academic year. */
-    public boolean isValidIn(AcademicYear year) { return !isRecorded() && academicYear.equals(year); }
+    public boolean isValidIn(AcademicYear year) { return !isRecorded() && !year.isBefore(academicYear) && !validThrough.isBefore(year); }
 
-    /** Pending past the end of its academic year: no longer valid. */
-    public boolean hasLapsed(LocalDate today) { return !isRecorded() && academicYear.isBefore(AcademicYear.of(today)); }
+    /** Pending past the last year in which it counts. */
+    public boolean hasLapsed(LocalDate today) { return !isRecorded() && validThrough.isBefore(AcademicYear.of(today)); }
 
     /** Last day on which the other modules can be passed for this result to count. */
-    public LocalDate validUntil() { return academicYear.lastDay(); }
+    public LocalDate validUntil() { return validThrough.lastDay(); }
 
     void recordIn(ExaminationId examination) {
         if (isRecorded()) throw new StateConflictException("This module result is already recorded in the booklet.");
@@ -101,6 +112,7 @@ public final class ModuleResult {
     public boolean isWithHonors() { return withHonors; }
     public LocalDate getDate() { return date; }
     public AcademicYear getAcademicYear() { return academicYear; }
+    public AcademicYear getValidThrough() { return validThrough; }
     public ExaminationId getExaminationId() { return examinationId; }
 
     @Override public boolean equals(Object o) { return this == o || (o instanceof ModuleResult r && id.equals(r.id)); }

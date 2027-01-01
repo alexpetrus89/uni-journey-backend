@@ -23,6 +23,8 @@ import com.alex.unijourneybackend.modules.curriculum.domain.model.RuleCheck.Rule
 import com.alex.unijourneybackend.modules.curriculum.domain.service.CurriculumRules;
 import com.alex.unijourneybackend.modules.degree_course.domain.enums.DegreeType;
 import com.alex.unijourneybackend.modules.degree_course.domain.model.DegreeCourse;
+import com.alex.unijourneybackend.modules.regulation.RegulationFixtures;
+import com.alex.unijourneybackend.modules.regulation.domain.model.Regulation;
 
 /** A master of 120 CFU: 60 in the first year, 60 in the second with internship, thesis and two free choices. */
 class CurriculumRulesTest {
@@ -30,6 +32,7 @@ class CurriculumRulesTest {
     private final DegreeCourse degree = new DegreeCourse("MASTER", DegreeType.MASTER, 2);
     private final Map<CourseId, Course> catalogue = new HashMap<>();
     private final Map<CourseId, Set<CourseId>> prerequisites = new HashMap<>();
+    private Regulation regulation = RegulationFixtures.initial();
     private final List<PlannedCourse> courses = new ArrayList<>();
     private final List<ElectiveSlot> slots = new ArrayList<>(List.of(free(2, 6), free(2, 6)));
 
@@ -141,8 +144,19 @@ class CurriculumRulesTest {
         });
     }
 
+    /** The same curriculum under two regulations. */
+    @Test
+    void theThresholdsAreThoseOfTheRegulation() {
+        regulation = RegulationFixtures.another(2027);
+
+        assertThat(one(Rule.FREE_CHOICE_CFU)).isEqualTo(RuleCheck.number(Rule.FREE_CHOICE_CFU, null, 12, 12, null));
+        assertThat(one(Rule.EXAMS).max()).isEqualTo(11);
+        assertThat(one(Rule.INTERNSHIP)).isEqualTo(RuleCheck.number(Rule.INTERNSHIP, null, 1, 0, 1));
+        assertThat(check()).filteredOn(check -> check.rule() == Rule.YEAR_CFU).allMatch(check -> check.min() == 48 && check.max() == 72);
+    }
+
     private List<RuleCheck> check() {
-        return new CurriculumRules(degree, catalogue, prerequisites).check(new Composition(courses, slots));
+        return new CurriculumRules(degree, catalogue, prerequisites, regulation).check(new Composition(courses, slots));
     }
 
     private List<Rule> broken() {

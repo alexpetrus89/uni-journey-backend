@@ -43,7 +43,8 @@ Two more of `java/csrf-unprotected-request-type` came on 2026-12-30 with `Curric
 too. The path CodeQL shows goes through the links of the answer: `linkTo(methodOn(Controller.class).createDraft(...))` looks like a call of
 the method that writes, but `methodOn` returns a proxy that only records which method was named, to build its address. Expect the same for
 every new GET whose answer links to an action, and read the path before dismissing it.
-The two of `InstitutionSettingsController` (`get`, `notices`, 2026-12-31) are of this kind.
+The two of `InstitutionSettingsController` (`get`, `notices`, 2026-12-31) are of this kind, and so is
+the one of `RegulationController` (`list`, 2027-01-01).
 
 **An image (Trivy, `-Only images`).** The scan compares the packages in each image of the local stack with the
 published vulnerabilities. An image never changes, what is known about it does, so CI repeats the scan every

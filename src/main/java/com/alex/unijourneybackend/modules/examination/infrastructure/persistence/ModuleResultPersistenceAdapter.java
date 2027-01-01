@@ -60,6 +60,7 @@ public class ModuleResultPersistenceAdapter implements ModuleResultRepositoryPor
                 entity.setWithHonors(result.isWithHonors());
                 entity.setDate(result.getDate());
                 entity.setAcademicYear(result.getAcademicYear().startYear());
+                entity.setValidThrough(result.getValidThrough().startYear());
                 entity.setExaminationId(result.getExaminationId() == null ? null : result.getExaminationId().id());
                 repository.save(entity);
             }
@@ -79,6 +80,7 @@ public class ModuleResultPersistenceAdapter implements ModuleResultRepositoryPor
             e.isWithHonors(),
             e.getDate(),
             new AcademicYear(e.getAcademicYear()),
+            new AcademicYear(e.getValidThrough() == null ? e.getAcademicYear() : e.getValidThrough()),
             e.getExaminationId() == null ? null : new ExaminationId(e.getExaminationId())
         );
     }

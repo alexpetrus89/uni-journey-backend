@@ -45,6 +45,7 @@
                     "/api/v1/auth/blocked-ips/**",
                     "/api/v1/courses/**",
                     "/api/v1/institution-settings/**",
+                    "/api/v1/regulations/**",
                     "/api/v1/prerequisites/**",
                     "/api/v1/students/**",
                     "/api/v1/professors/**",
