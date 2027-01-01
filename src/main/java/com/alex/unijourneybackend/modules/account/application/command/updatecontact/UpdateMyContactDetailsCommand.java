@@ -24,7 +24,7 @@ public record UpdateMyContactDetailsCommand(
     String street,
 
     @NotBlank(message = "ZIP code is required")
-    @Pattern(regexp = "\\d{5}", message = "ZIP code must be a 5-digit number")
+    @Pattern(regexp = Address.POSTCODE_REGEX, message = Address.POSTCODE_MESSAGE)
     String zipCode,
 
     @NotBlank(message = "City is required")

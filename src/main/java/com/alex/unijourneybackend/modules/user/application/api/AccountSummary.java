@@ -37,7 +37,7 @@ public record AccountSummary(
             user.getLastName(),
             user.getDob(),
             user.getAge(),
-            user.getTaxCode().value(),
+            user.getPersonalId().value(),
             user.getPhoneNumber() == null ? null : user.getPhoneNumber().value(),
             user.getAddress().street(),
             user.getAddress().city(),

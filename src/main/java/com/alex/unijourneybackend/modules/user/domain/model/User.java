@@ -30,7 +30,7 @@ import com.alex.unijourneybackend.modules.user.domain.port.PasswordEncoderPort;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.Address;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.PhoneNumber;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
-import com.alex.unijourneybackend.modules.user.domain.valueobject.TaxCode;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.PersonalId;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 
 /**
@@ -51,7 +51,7 @@ public class User implements HasDomainEvents {
     private String firstName;
     private String lastName;
     private LocalDate dob;
-    private TaxCode taxCode;
+    private PersonalId personalId;
     private PhoneNumber phoneNumber;
     private final Set<RoleType> roles;
     private Address address;
@@ -67,7 +67,7 @@ public class User implements HasDomainEvents {
         String firstName,
         String lastName,
         LocalDate dob,
-        TaxCode taxCode,
+        PersonalId personalId,
         RoleType role,
         Address address
     ) {
@@ -78,7 +78,7 @@ public class User implements HasDomainEvents {
         this.firstName = validateText(firstName, "firstName", NAME_MAX_LENGTH);
         this.lastName = validateText(lastName, "lastName", NAME_MAX_LENGTH);
         this.dob = Objects.requireNonNull(dob, "dob must not be null");
-        this.taxCode = Objects.requireNonNull(taxCode, "taxCode must not be null");
+        this.personalId = Objects.requireNonNull(personalId, "personalId must not be null");
         this.roles = EnumSet.of(Objects.requireNonNull(role, "role must not be null"));
         this.address = Objects.requireNonNull(address, "address must not be null");
         this.credentials = Credentials.createNew();
@@ -94,7 +94,7 @@ public class User implements HasDomainEvents {
         this.firstName = s.firstName();
         this.lastName = s.lastName();
         this.dob = s.dob();
-        this.taxCode = s.taxCode();
+        this.personalId = s.personalId();
         this.phoneNumber = s.phoneNumber();
         this.roles = s.roles() == null || s.roles().isEmpty()
             ? EnumSet.noneOf(RoleType.class)
@@ -115,7 +115,7 @@ public class User implements HasDomainEvents {
             firstName,
             lastName,
             dob,
-            taxCode,
+            personalId,
             phoneNumber,
             Set.copyOf(roles),
             address,
@@ -208,7 +208,7 @@ public class User implements HasDomainEvents {
     public String getFirstName() { return firstName; }
     public String getLastName() { return lastName; }
     public LocalDate getDob() { return dob; }
-    public TaxCode getTaxCode() { return taxCode; }
+    public PersonalId getPersonalId() { return personalId; }
     public PhoneNumber getPhoneNumber() { return phoneNumber; }
     /** The roles of the account (unmodifiable). */
     public Set<RoleType> getRoles() { return Collections.unmodifiableSet(roles); }
@@ -237,7 +237,7 @@ public class User implements HasDomainEvents {
         this.dob = Objects.requireNonNull(dob, "dob must not be null");
         validateAdult();
     }
-    public void changeTaxCode(TaxCode taxCode) { this.taxCode = Objects.requireNonNull(taxCode, "taxCode must not be null"); }
+    public void changePersonalId(PersonalId personalId) { this.personalId = Objects.requireNonNull(personalId, "personalId must not be null"); }
     public void changeAddress(Address a) { this.address = Objects.requireNonNull(a, "address must not be null"); }
     public void changePhone(PhoneNumber phoneNumber) { this.phoneNumber = Objects.requireNonNull(phoneNumber, "phone must not be null"); }
 

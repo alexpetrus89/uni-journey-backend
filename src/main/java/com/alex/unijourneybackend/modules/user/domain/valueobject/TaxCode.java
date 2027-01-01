@@ -2,7 +2,8 @@ package com.alex.unijourneybackend.modules.user.domain.valueobject;
 
 import com.alex.unijourneybackend.common.domain.guard.Guard;
 
-public record TaxCode(String value) {
+/** The Italian tax code (codice fiscale). */
+public record TaxCode(String value) implements PersonalId {
 
     public static final int LENGTH = 16;
 

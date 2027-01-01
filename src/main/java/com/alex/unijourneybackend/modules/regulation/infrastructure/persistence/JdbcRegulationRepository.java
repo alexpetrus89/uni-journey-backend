@@ -38,6 +38,8 @@ public class JdbcRegulationRepository implements RegulationRepositoryPort {
             row.getInt("master_free_choice_cfu"),
             row.getInt("bachelor_max_exams"),
             row.getInt("master_max_exams"),
+            row.getInt("single_cycle_free_choice_cfu"),
+            row.getInt("single_cycle_max_exams"),
             row.getBoolean("internship_required"),
             row.getInt("module_validity_years")),
         row.getLong("version"));
@@ -59,10 +61,10 @@ public class JdbcRegulationRepository implements RegulationRepositoryPort {
         return DataAccessGuard.call(SAVE_ERROR, () -> jdbc.update("""
             INSERT INTO academic.regulations (first_year, first_semester_end, second_semester_end, second_year_entry_cfu, third_year_entry_cfu,
                 year_cfu_tolerance, bachelor_free_choice_cfu, master_free_choice_cfu, bachelor_max_exams, master_max_exams,
-                internship_required, module_validity_years)
+                single_cycle_free_choice_cfu, single_cycle_max_exams, internship_required, module_validity_years)
             VALUES (:firstYear, :firstSemesterEnd, :secondSemesterEnd, :secondYearEntryCfu, :thirdYearEntryCfu,
                 :yearCfuTolerance, :bachelorFreeChoiceCfu, :masterFreeChoiceCfu, :bachelorMaxExams, :masterMaxExams,
-                :internshipRequired, :moduleValidityYears)
+                :singleCycleFreeChoiceCfu, :singleCycleMaxExams, :internshipRequired, :moduleValidityYears)
             ON CONFLICT (first_year) DO NOTHING
             """, parameters(regulation))) == 1;
     }
@@ -76,6 +78,7 @@ public class JdbcRegulationRepository implements RegulationRepositoryPort {
                 second_year_entry_cfu = :secondYearEntryCfu, third_year_entry_cfu = :thirdYearEntryCfu, year_cfu_tolerance = :yearCfuTolerance,
                 bachelor_free_choice_cfu = :bachelorFreeChoiceCfu, master_free_choice_cfu = :masterFreeChoiceCfu,
                 bachelor_max_exams = :bachelorMaxExams, master_max_exams = :masterMaxExams,
+                single_cycle_free_choice_cfu = :singleCycleFreeChoiceCfu, single_cycle_max_exams = :singleCycleMaxExams,
                 internship_required = :internshipRequired, module_validity_years = :moduleValidityYears, version = version + 1
             WHERE first_year = :firstYear AND version = :version
             """, parameters(regulation).addValue("version", version)));
@@ -101,6 +104,8 @@ public class JdbcRegulationRepository implements RegulationRepositoryPort {
             .addValue("masterFreeChoiceCfu", regulation.masterFreeChoiceCfu())
             .addValue("bachelorMaxExams", regulation.bachelorMaxExams())
             .addValue("masterMaxExams", regulation.masterMaxExams())
+            .addValue("singleCycleFreeChoiceCfu", regulation.singleCycleFreeChoiceCfu())
+            .addValue("singleCycleMaxExams", regulation.singleCycleMaxExams())
             .addValue("internshipRequired", regulation.internshipRequired())
             .addValue("moduleValidityYears", regulation.moduleValidityYears());
     }

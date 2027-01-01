@@ -37,7 +37,7 @@ class RegulationControllerTest {
     private static final String PATH = "/api/v1/regulations";
     private static final String ANOTHER = """
         {"firstYear": 2028, "firstSemesterEnd": "12-18", "secondSemesterEnd": "05-28", "secondYearEntryCfu": 30, "thirdYearEntryCfu": 75,
-         "yearCfuTolerance": 12, "bachelorFreeChoiceCfu": 18, "masterFreeChoiceCfu": 12, "bachelorMaxExams": 18, "masterMaxExams": 11,
+         "yearCfuTolerance": 12, "bachelorFreeChoiceCfu": 18, "masterFreeChoiceCfu": 12, "bachelorMaxExams": 18, "masterMaxExams": 11, "singleCycleFreeChoiceCfu": 10, "singleCycleMaxExams": 28,
          "internshipRequired": false, "moduleValidityYears": 2, "version": 4}""";
 
     private final CommandBus commandBus = mock(CommandBus.class);

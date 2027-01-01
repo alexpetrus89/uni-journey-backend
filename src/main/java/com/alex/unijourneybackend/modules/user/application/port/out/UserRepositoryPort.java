@@ -9,7 +9,7 @@ import com.alex.unijourneybackend.common.domain.pagination.PageQuery;
 import com.alex.unijourneybackend.common.domain.pagination.PageResult;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
-import com.alex.unijourneybackend.modules.user.domain.valueobject.TaxCode;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.PersonalId;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 public interface UserRepositoryPort {
 
@@ -68,12 +68,12 @@ public interface UserRepositoryPort {
 
     /**
      * Check if a user with the given tax code exists
-     * @param taxCode
+     * @param personalId
      * @return
      */
-    boolean existsByTaxCode(TaxCode taxCode);
+    boolean existsByPersonalId(PersonalId personalId);
 
-    Optional<User> findByTaxCode(TaxCode taxCode);
+    Optional<User> findByPersonalId(PersonalId personalId);
 
 
     /**

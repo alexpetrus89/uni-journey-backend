@@ -6,6 +6,9 @@ import java.util.List;
 import com.alex.unijourneybackend.modules.document.domain.enums.DocumentType;
 import com.alex.unijourneybackend.modules.document.domain.model.GradeSummary;
 import com.alex.unijourneybackend.modules.examination.application.readmodel.BookletEntryView;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.ForeignDocument;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.PersonalId;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.TaxCode;
 
 /**
  * Everything a document of a career shows, collected once and handed to the renderer.
@@ -28,7 +31,24 @@ public record CareerDocument(
     }
 
     /** The person the document is about. */
-    public record Holder(String firstName, String lastName, String taxCode, LocalDate dateOfBirth) {}
+    public record Holder(String firstName, String lastName, String taxCode, LocalDate dateOfBirth) {
+
+        /** {@code TAX_CODE} or the kind of foreign document: the messages have a name for each. */
+        public String idKind() {
+            return switch (PersonalId.parse(taxCode)) {
+                case TaxCode _ -> "TAX_CODE";
+                case ForeignDocument document -> document.kind().name();
+            };
+        }
+
+        /** As printed: a document with its country, without which the number says nothing. */
+        public String idText() {
+            return switch (PersonalId.parse(taxCode)) {
+                case TaxCode code -> code.value();
+                case ForeignDocument document -> document.number() + " (" + document.country() + ")";
+            };
+        }
+    }
 
     /**
      * The career: degree course, state, year of course in the academic year of issue (past the

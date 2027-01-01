@@ -30,7 +30,8 @@ public class EnrollInDegreeCourseHandler implements CommandHandler<EnrollInDegre
             accounts.requireByUsername(command.username()).id(),
             command.degreeCourseName(),
             command.curriculum(),
-            command.ordering());
+            command.ordering(),
+            command.externalDegree());
         return assembler.view(career, career);
     }
 }

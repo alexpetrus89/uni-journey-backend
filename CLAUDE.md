@@ -352,6 +352,14 @@ still to begin changes (`STATE_CONFLICT`), which is why a career needs no column
 A new rule: a column with a default, the record, the request, the model, and its line in the frontend's `RULES`. The month the academic year begins in (`app.academic-year.first-month`, 9 by default) is chosen
 once for an installation: every stored academic year was counted with it. Tests: `RegulationFixtures`.
 
+People and degrees from elsewhere (V43): a person is identified by a `PersonalId` (sealed: `TaxCode` or `ForeignDocument`), one text in the API (`taxCode`: `PASSPORT FR 12AB34567`); with
+a document `auth.users.tax_code` holds a placeholder (`PersonalIdEmbeddable`), so never read that column as a tax code: join the `document_*` ones. Postcodes abroad go in `postal_code`, `zip_code` is then
+`00000`; five digits are asked only of `Address.ITALY`. A third type of degree course, `SINGLE_CYCLE` (five years, level 2, from school; `DegreeType.isSecondLevel`), has its limits in the regulation; the version before V43
+cannot read it, so the first one is written in a later release. A master asks for a bachelor of this university, a single-cycle one, or an `ExternalDegree` declared at the enrollment (`externalDegree` in every
+request that creates a career; `EXTERNAL_DEGREE_REQUIRED`), which the STUDENTS panel verifies or rejects (`/api/v1/students/external-degrees`, `DegreeDeclarations`; the student corrects it at `/api/v1/student/external-degree`).
+Until then `ConditionalEnrollments` stops bookings (`EXTERNAL_DEGREE_NOT_VERIFIED`), `AppealAudience` and graduation: it is one more condition of the exam access. The grade scales are in `GradeScale` (common) only; a grade
+of another scale is a text, never converted. Seeded case: `sanne.devries@unijourney.test` (V1029).
+
 ### Persistence & config
 
 - Schema: Flyway is the only source of truth. `db/migration/` holds schema migrations (all

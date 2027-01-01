@@ -62,6 +62,18 @@ class MailComposerTest {
         assertThat(email.text().contains("Create your account")).isNotEqualTo(hasAccount);
     }
 
+    @ParameterizedTest
+    @CsvSource({ "true,You can now book your exams", "false,could not verify" })
+    void externalDegreeDecided(boolean verified, String sentence) {
+        RenderedEmail email = composer.compose("external-degree-decided", Map.of("firstName", "Sanne", "degree", "BSc Arts & Crafts",
+            "verified", verified, "reasons", verified ? "" : "Unknown to the university", "link", "https://uni.example/user_student/careers"));
+
+        assertComplete(email);
+        assertThat(email.text()).startsWith("Hello Sanne,").contains(sentence).contains("https://uni.example/user_student/careers");
+        assertThat(email.html()).contains("BSc Arts &amp; Crafts").contains(sentence);
+        assertThat(email.text().contains("Unknown to the university")).isNotEqualTo(verified);
+    }
+
     @Test
     void passwordReset() {
         RenderedEmail email = composer.compose("password-reset", Map.of("link", "https://uni.example/reset-password#token=t", "minutes", 30));

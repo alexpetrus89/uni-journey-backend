@@ -27,6 +27,7 @@ import com.alex.unijourneybackend.modules.examination_appeal.domain.exception.Ex
 import com.alex.unijourneybackend.modules.examination_appeal.domain.exception.PrerequisitesMissingException;
 import com.alex.unijourneybackend.modules.examination_appeal.domain.model.ExaminationAppeal;
 import com.alex.unijourneybackend.modules.professor.application.port.out.ProfessorRepositoryPort;
+import com.alex.unijourneybackend.modules.student.application.api.ConditionalEnrollments;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 
@@ -43,6 +44,7 @@ public class BookAppealHandler
     private final CourseRepositoryPort coursePort;
     private final ExamAccess access;
     private final MissingPrerequisites prerequisites;
+    private final ConditionalEnrollments conditional;
     private final ProfessorRepositoryPort professorPort;
     private final ModuleResultRepositoryPort moduleResultPort;
 
@@ -57,10 +59,12 @@ public class BookAppealHandler
         ModuleResultRepositoryPort moduleResultPort,
         CourseRepositoryPort coursePort,
         ExamAccess access,
-        MissingPrerequisites prerequisites
+        MissingPrerequisites prerequisites,
+        ConditionalEnrollments conditional
     ) {
         super(publisher);
         this.prerequisites = prerequisites;
+        this.conditional = conditional;
         this.coursePort = coursePort;
         this.access = access;
         this.moduleResultPort = moduleResultPort;
@@ -80,6 +84,7 @@ public class BookAppealHandler
         Student student = studentPort.findByUsername(Objects.requireNonNull(command.username(), "username must not be null"))
             .orElseThrow(() -> new NoSuchElementException("Student with username '%s' not found.".formatted(command.username())));
         student.assertActive();   // a closed career books nothing
+        conditional.requireVerified(student.getId());   // nor one entered with a degree nobody has verified
         studentPort.requireOpen(student.getRegister());   // nor one that is being closed now: a change of degree course cancels the bookings it finds
 
 

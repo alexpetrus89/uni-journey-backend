@@ -9,6 +9,7 @@ import java.util.Set;
 import com.alex.unijourneybackend.modules.audit.application.readmodel.AuditEntryView;
 import com.alex.unijourneybackend.modules.credit_recognition.application.api.CreditRecognitionHistory;
 import com.alex.unijourneybackend.modules.degree_change.application.api.DegreeChangeHistory;
+import com.alex.unijourneybackend.modules.student.application.api.ExternalDegreeView;
 
 /** Everything held about one account, as downloaded by its owner. */
 public record PersonalDataExport(
@@ -18,6 +19,7 @@ public record PersonalDataExport(
     Student student,
     List<DegreeChangeHistory.Entry> degreeChanges,
     List<CreditRecognitionHistory.Entry> creditRecognitions,
+    ExternalDegreeView externalDegree,
     Professor professor,
     List<Notification> notifications,
     List<AuditEntryView> activity

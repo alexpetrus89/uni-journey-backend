@@ -6,6 +6,7 @@ import com.alex.unijourneybackend.common.application.audit.AuditTarget;
 import com.alex.unijourneybackend.common.application.audit.Audited;
 import com.alex.unijourneybackend.common.application.bus.command.Command;
 import com.alex.unijourneybackend.modules.account.application.readmodel.AccountView;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.ExternalDegree;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 
@@ -22,7 +23,8 @@ public record AddAccountProfileCommand(
     @NotNull RoleType role,
     String degreeCourseName,
     String curriculum,
-    String ordering
+    String ordering,
+    ExternalDegree externalDegree
 ) implements Command<AccountView>, Audited {
 
     @Override

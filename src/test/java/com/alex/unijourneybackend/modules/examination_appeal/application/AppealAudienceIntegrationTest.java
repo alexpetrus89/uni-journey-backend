@@ -36,6 +36,7 @@ import com.alex.unijourneybackend.modules.examination_appeal.infrastructure.pers
 import com.alex.unijourneybackend.modules.examination_appeal.infrastructure.persistence.ExaminationAppealPersistenceMapper;
 import com.alex.unijourneybackend.modules.regulation.application.service.RegulationAdministration;
 import com.alex.unijourneybackend.modules.regulation.infrastructure.persistence.JdbcRegulationRepository;
+import com.alex.unijourneybackend.modules.student.application.api.ConditionalEnrollments;
 import com.alex.unijourneybackend.modules.student.infrastructure.persistence.StudentPersistenceAdapter;
 import com.alex.unijourneybackend.modules.student.infrastructure.persistence.StudentTypeMapper;
 import com.alex.unijourneybackend.modules.student.infrastructure.persistence.StudyPlanPersistenceMapper;
@@ -66,6 +67,7 @@ class AppealAudienceIntegrationTest {
     @TestConfiguration
     static class Config {
         @Bean Clock clock() { return Clock.systemDefaultZone(); }
+        @Bean ConditionalEnrollments conditional() { return mock(ConditionalEnrollments.class); }
         @Bean AccountDirectory accounts() { return mock(AccountDirectory.class); }
     }
 

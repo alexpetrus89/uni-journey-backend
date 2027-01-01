@@ -8,7 +8,7 @@
 <main th:with="dateShort=#{date.short}">
   <p class="statement" th:text="#{degree.intro(
       ${holder.firstName() + ' ' + holder.lastName()},
-      ${holder.taxCode()},
+      ${#messages.msg('holder.id.' + holder.idKind()) + ' ' + holder.idText()},
       ${#temporals.format(holder.dateOfBirth(), dateShort)},
       ${career.register()},
       ${#temporals.format(career.graduatedOn(), #messages.msg('date.pattern'))})}">Statement</p>

@@ -159,7 +159,7 @@ class UserRolesTest {
     void anActiveAccountWithoutRolesIsCorrupted() {
         UserSnapshot s = account(RoleType.STUDENT).snapshot();
         UserSnapshot withoutRoles = new UserSnapshot(s.id(), s.username(), s.firstName(), s.lastName(), s.dob(),
-            s.taxCode(), s.phoneNumber(), Set.of(), s.address(), s.credentials(), false);
+            s.personalId(), s.phoneNumber(), Set.of(), s.address(), s.credentials(), false);
 
         assertThatThrownBy(() -> new User(withoutRoles)).isInstanceOf(InvalidDomainStateException.class);
     }

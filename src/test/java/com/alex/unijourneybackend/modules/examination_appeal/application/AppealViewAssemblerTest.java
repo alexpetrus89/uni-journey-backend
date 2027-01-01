@@ -36,6 +36,7 @@ import com.alex.unijourneybackend.modules.examination_appeal.domain.model.Examin
 import com.alex.unijourneybackend.modules.professor.application.port.out.ProfessorRepositoryPort;
 import com.alex.unijourneybackend.modules.professor.domain.model.Professor;
 import com.alex.unijourneybackend.modules.professor.domain.valueobject.ProfessorCode;
+import com.alex.unijourneybackend.modules.student.application.api.ConditionalEnrollments;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
 import com.alex.unijourneybackend.modules.user.application.api.AccountDirectory;
@@ -82,8 +83,10 @@ class AppealViewAssemblerTest {
         when(accounts.findAllById(anyCollection())).thenReturn(Map.of());
         when(accounts.findAllById(List.of(professorAccount))).thenReturn(Map.of(professorAccount, professor));
 
-        assembler = new AppealViewAssembler(courses, degreeCourses, professors, students, accounts, new ExamAccess(RegulationFixtures.directory(RegulationFixtures.initial())), prerequisites);
+        assembler = new AppealViewAssembler(courses, degreeCourses, professors, students, accounts, new ExamAccess(RegulationFixtures.directory(RegulationFixtures.initial())), prerequisites, conditional);
     }
+
+    private final ConditionalEnrollments conditional = mock(ConditionalEnrollments.class);
 
     private static Student student(LocalDate enrolledOn) {
         return new Student(UserId.newId(), STUDENT, DegreeCourseId.newId(), new StudyPlan("ORD270", Set.of(COURSE_ID)), enrolledOn);

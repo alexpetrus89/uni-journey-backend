@@ -19,8 +19,9 @@ import com.alex.unijourneybackend.modules.user.application.port.out.FailedLoginO
 import com.alex.unijourneybackend.modules.user.application.port.out.UserRepositoryPort;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
-import com.alex.unijourneybackend.modules.user.domain.valueobject.TaxCode;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.PersonalId;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
+import com.alex.unijourneybackend.modules.user.infrastructure.persistence.embeddable.PersonalIdEmbeddable;
 import com.alex.unijourneybackend.modules.user.infrastructure.persistence.embeddable.UserIdEmbeddable;
 
 import jakarta.persistence.EntityManager;
@@ -185,13 +186,13 @@ public class UserPersistenceAdapter implements UserRepositoryPort {
     }
 
     @Override
-    public boolean existsByTaxCode(TaxCode taxCode) {
-        return DataAccessGuard.call(TAX_CODE_CHECK_ERROR, () -> repository.existsByTaxCode_Value(taxCode.value()));
+    public boolean existsByPersonalId(PersonalId personalId) {
+        return DataAccessGuard.call(TAX_CODE_CHECK_ERROR, () -> repository.existsByPersonalId_TaxCode(PersonalIdEmbeddable.of(personalId).taxCode()));
     }
 
     @Override
-    public Optional<User> findByTaxCode(TaxCode taxCode) {
-        return DataAccessGuard.call(TAX_CODE_CHECK_ERROR, () -> repository.findByTaxCode_Value(taxCode.value()).map(this::toDomain));
+    public Optional<User> findByPersonalId(PersonalId personalId) {
+        return DataAccessGuard.call(TAX_CODE_CHECK_ERROR, () -> repository.findByPersonalId_TaxCode(PersonalIdEmbeddable.of(personalId).taxCode()).map(this::toDomain));
     }
 
 

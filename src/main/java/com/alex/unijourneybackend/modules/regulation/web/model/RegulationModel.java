@@ -36,6 +36,8 @@ public class RegulationModel extends RepresentationModel<RegulationModel> {
     public int getMasterFreeChoiceCfu() { return regulation.masterFreeChoiceCfu(); }
     public int getBachelorMaxExams() { return regulation.bachelorMaxExams(); }
     public int getMasterMaxExams() { return regulation.masterMaxExams(); }
+    public int getSingleCycleFreeChoiceCfu() { return regulation.singleCycleFreeChoiceCfu(); }
+    public int getSingleCycleMaxExams() { return regulation.singleCycleMaxExams(); }
     public int getModuleValidityYears() { return regulation.moduleValidityYears(); }
     public boolean isInternshipRequired() { return regulation.internshipRequired(); }
 

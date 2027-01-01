@@ -31,6 +31,7 @@ import com.alex.unijourneybackend.common.application.bus.command.CommandBus;
 import com.alex.unijourneybackend.common.application.port.out.EmailMessage;
 import com.alex.unijourneybackend.common.application.port.out.EmailSenderPort;
 import com.alex.unijourneybackend.common.application.token.OneTimeTokens;
+import com.alex.unijourneybackend.common.domain.exception.DomainValidationException;
 import com.alex.unijourneybackend.common.domain.exception.InvalidInvitationException;
 import com.alex.unijourneybackend.modules.professor.application.api.ProfessorInvitations;
 import com.alex.unijourneybackend.modules.registration.application.InvalidActivationLinkException;
@@ -41,6 +42,7 @@ import com.alex.unijourneybackend.modules.registration.application.command.reque
 import com.alex.unijourneybackend.modules.registration.application.port.out.PendingRegistrationRepositoryPort;
 import com.alex.unijourneybackend.modules.registration.domain.model.PendingRegistration;
 import com.alex.unijourneybackend.modules.registration.domain.model.RegistrationData;
+import com.alex.unijourneybackend.modules.student.application.api.StudentProfiles;
 import com.alex.unijourneybackend.modules.user.application.api.AccountDirectory;
 import com.alex.unijourneybackend.modules.user.application.api.AccountSummary;
 import com.alex.unijourneybackend.modules.user.application.readmodel.RegistrationResult;
@@ -57,12 +59,13 @@ class RegistrationHandlersTest {
     private final PendingRegistrationRepositoryPort port = mock(PendingRegistrationRepositoryPort.class);
     private final AccountDirectory accounts = mock(AccountDirectory.class);
     private final ProfessorInvitations invitations = mock(ProfessorInvitations.class);
+    private final StudentProfiles students = mock(StudentProfiles.class);
     private final EmailSenderPort email = mock(EmailSenderPort.class);
-    private final RequestRegistrationHandler request = new RequestRegistrationHandler(port, accounts, invitations, email, CLOCK, BASE_URL, "/activate-account");
+    private final RequestRegistrationHandler request = new RequestRegistrationHandler(port, accounts, invitations, students, email, CLOCK, BASE_URL, "/activate-account");
 
     private static final RegistrationData DATA = new RegistrationData("mario.rossi@example.com", "Mario", "Rossi",
         LocalDate.of(1980, 5, 15), "RSSMRA80E15H501Z", "Via Roma 1", "Milano", "IT", "20121", "+39021234567",
-        RoleType.STUDENT, "INGEGNERIA INFORMATICA", "Automazione", "ORD270", null);
+        RoleType.STUDENT, "INGEGNERIA INFORMATICA", "Automazione", "ORD270", null, null);
 
     @Test
     void aNewPersonGetsTheActivationLinkAndOnlyTheTokenHashIsStored(CapturedOutput output) {
@@ -111,6 +114,19 @@ class RegistrationHandlersTest {
         assertThat(sent.getValue().to()).isEqualTo("real.mario@example.com");
         assertThat(sent.getValue().template()).isEqualTo("registration-tax-code-in-use");
         verify(port, never()).save(any());
+    }
+
+    /** What could only fail when the link is opened is refused when it is asked for. */
+    @Test
+    void anImpossibleRequestIsRefusedBeforeLookingAtTheAccounts() {
+        RegistrationData postcode = new RegistrationData(DATA.username(), "Mario", "Rossi", DATA.dob(), DATA.taxCode(), "Via Roma 1", "Milano", "IT",
+            "SW1A 1AA", DATA.phone(), RoleType.STUDENT, DATA.degreeCourse(), null, "ORD270", null, null);
+        assertThatThrownBy(() -> request.handle(new RequestRegistrationCommand(postcode))).isInstanceOf(DomainValidationException.class);
+
+        doThrow(new DomainValidationException("declare it")).when(students).requireEntry(DATA.degreeCourse(), null);
+        assertThatThrownBy(() -> request.handle(new RequestRegistrationCommand(DATA))).isInstanceOf(DomainValidationException.class);
+
+        verifyNoInteractions(accounts, email, port);
     }
 
     @Test
@@ -175,7 +191,7 @@ class RegistrationHandlersTest {
 
     private static RegistrationData professor() {
         return new RegistrationData(DATA.username(), DATA.firstName(), DATA.lastName(), DATA.dob(), DATA.taxCode(), DATA.street(),
-            DATA.city(), DATA.country(), DATA.zip(), DATA.phone(), RoleType.PROFESSOR, null, null, null, "ABCD-EFGH-JKMN");
+            DATA.city(), DATA.country(), DATA.zip(), DATA.phone(), RoleType.PROFESSOR, null, null, null, "ABCD-EFGH-JKMN", null);
     }
 
     private static PendingRegistration pending(Instant expiresAt) {

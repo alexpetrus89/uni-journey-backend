@@ -108,12 +108,12 @@ public final class Rels {
     /** Student careers (bachelor, then master). GET /student/careers, admin: GET /students/{id}/careers. */
     public static final String CAREERS = "careers";
 
-    /** Student starts a new career (a master after the bachelor). POST /student/careers, body EnrollRequest. */
+    /** Student starts a new career (after a degree, or after leaving one). POST /student/careers, body EnrollRequest. */
     public static final String ENROLL = "enroll";
 
     /** Student writes a request to change degree course. POST /student/degree-changes, body DegreeChangeForm. */
     public static final String REQUEST_CHANGE = "request-change";
-    /** Student changes a draft, an administrator the profile of the university or a notice. PUT, body as the one read. */
+    /** Student changes a draft, an administrator the profile of the university or a notice; a student the degree of another university. PUT, body as the one read. */
     public static final String EDIT = "edit";
     /** Student submits a draft. POST, no body. */
     public static final String SUBMIT = "submit";
@@ -126,9 +126,10 @@ public final class Rels {
     /**
      * Professor accepts it, with the exams that are recognised. POST /teaching/degree-changes/{id}/acceptance, body AcceptanceRequest;
      * for the credits already earned, /teaching/credit-recognitions/{id}/recognition, body RecognizeCreditsRequest.
+     * An administrator verifies a degree of another university: POST /students/{id}/external-degree/verification, body {"version": n}.
      */
     public static final String APPROVE = "approve";
-    /** Professor rejects it. POST /teaching/degree-changes/{id}/rejection or /teaching/credit-recognitions/{id}/rejection, body {"reasons": "..."}. */
+    /** Professor rejects it. POST /teaching/degree-changes/{id}/rejection or /teaching/credit-recognitions/{id}/rejection, body {"reasons": "..."}; administrator: /students/{id}/external-degree/rejection, with the version too. */
     public static final String REJECT = "reject";
 
     /** Admin: a regulation for an academic year still to begin. POST /regulations, body RegulationRequest. */

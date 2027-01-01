@@ -51,7 +51,7 @@ public interface UserJpaRepository
      * @param value
      * @return an optional user
      */
-    Optional<UserJpaEntity> findByTaxCode_Value(String value);
+    Optional<UserJpaEntity> findByPersonalId_TaxCode(String value);
 
 
     /**
@@ -97,7 +97,7 @@ public interface UserJpaRepository
      * @param taxCode the tax code to check
      * @return true if the user exists, false otherwise
      */
-    boolean existsByTaxCode_Value(String taxCode);
+    boolean existsByPersonalId_TaxCode(String taxCode);
 
 
     /**
@@ -115,7 +115,7 @@ public interface UserJpaRepository
      * @param id the id to exclude
      * @return true if the user exists, false otherwise
      */
-    boolean existsByTaxCode_ValueAndIdNot(String value, UserIdEmbeddable id);
+    boolean existsByPersonalId_TaxCodeAndIdNot(String value, UserIdEmbeddable id);
 
 
 }

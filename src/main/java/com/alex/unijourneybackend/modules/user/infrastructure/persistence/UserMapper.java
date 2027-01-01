@@ -12,12 +12,12 @@ import com.alex.unijourneybackend.modules.user.domain.model.UserSnapshot;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.AccountState;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.Address;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.PhoneNumber;
-import com.alex.unijourneybackend.modules.user.domain.valueobject.TaxCode;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.PersonalId;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 import com.alex.unijourneybackend.modules.user.infrastructure.persistence.embeddable.AccountStateEmbeddable;
 import com.alex.unijourneybackend.modules.user.infrastructure.persistence.embeddable.AddressEmbeddable;
 import com.alex.unijourneybackend.modules.user.infrastructure.persistence.embeddable.PhoneNumberEmbeddable;
-import com.alex.unijourneybackend.modules.user.infrastructure.persistence.embeddable.TaxCodeEmbeddable;
+import com.alex.unijourneybackend.modules.user.infrastructure.persistence.embeddable.PersonalIdEmbeddable;
 import com.alex.unijourneybackend.modules.user.infrastructure.persistence.embeddable.UserIdEmbeddable;
 
 @Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.ERROR)
@@ -52,20 +52,20 @@ public abstract class UserMapper {
         return new UserIdEmbeddable(id.id());
     }
 
-    protected TaxCode toDomain(TaxCodeEmbeddable e) {
-        return new TaxCode(e.value());
+    protected PersonalId toDomain(PersonalIdEmbeddable e) {
+        return e.toDomain();
     }
 
-    protected TaxCodeEmbeddable toJpa(TaxCode taxCode) {
-        return new TaxCodeEmbeddable(taxCode.value());
+    protected PersonalIdEmbeddable toJpa(PersonalId personalId) {
+        return PersonalIdEmbeddable.of(personalId);
     }
 
     protected Address toDomain(AddressEmbeddable e) {
-        return new Address(e.street(), e.city(), e.country(), e.zipCode());
+        return e.toDomain();
     }
 
     protected AddressEmbeddable toJpa(Address a) {
-        return new AddressEmbeddable(a.street(), a.city(), a.country(), a.zipCode());
+        return AddressEmbeddable.of(a);
     }
 
     protected AccountState toDomain(AccountStateEmbeddable e) {

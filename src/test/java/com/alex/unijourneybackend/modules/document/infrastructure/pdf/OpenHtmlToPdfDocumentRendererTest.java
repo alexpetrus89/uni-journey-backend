@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
+import com.alex.unijourneybackend.modules.document.application.readmodel.CareerDocument;
 import com.alex.unijourneybackend.modules.document.domain.enums.DocumentType;
 import com.alex.unijourneybackend.modules.institution.InstitutionFixtures;
 import com.alex.unijourneybackend.modules.institution.application.api.InstitutionLogo;
@@ -83,6 +84,18 @@ class OpenHtmlToPdfDocumentRendererTest {
         String text = text(renderer.render(DocumentFixtures.document(DocumentType.DEGREE_CERTIFICATE, true), Locale.ENGLISH));
 
         assertThat(text).contains("DEGREE CERTIFICATE", "Bachelor's Degree", "110/110 cum laude", "15 July 2026", "Presidential Decree");
+    }
+
+    @Test
+    void namesTheDocumentOfWhoHasNoTaxCode() throws IOException {
+        CareerDocument document = DocumentFixtures.document(DocumentType.ENROLLMENT_CERTIFICATE, false);
+        CareerDocument foreign = new CareerDocument(document.type(), document.documentId(), document.issuedOn(),
+            new CareerDocument.Holder("Sanne", "de Vries", "NATIONAL_ID NL NX4K7P2R1", document.holder().dateOfBirth()),
+            document.career(), document.exams(), document.grades());
+
+        assertThat(text(renderer.render(foreign, Locale.ITALIAN))).contains("Sanne de Vries, documento d'identità NX4K7P2R1 (NL), data di nascita")
+            .doesNotContain("codice fiscale");
+        assertThat(text(renderer.render(document, Locale.ITALIAN))).contains("codice fiscale RNLGLI98A41H501X");
     }
 
     @Test

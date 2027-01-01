@@ -15,6 +15,7 @@ import com.alex.unijourneybackend.modules.user.domain.valueobject.PhoneNumber;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
 import com.alex.unijourneybackend.modules.user.web.validation.StudentDataRequired;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -68,7 +69,7 @@ public record RegistrationRequest(
     String country,
 
     @NotBlank(message = "Zip code is mandatory")
-    @Pattern(regexp = "\\d{5}", message = "ZIP code must be 5 digits")
+    @Pattern(regexp = Address.POSTCODE_REGEX, message = Address.POSTCODE_MESSAGE)
     String zip,
 
     @NotBlank(message = "Phone number is mandatory")
@@ -89,7 +90,11 @@ public record RegistrationRequest(
     // L'obbligo e' imposto da RegisterInvitedProfessorCommand, non qui: lo stesso DTO serve anche
     // all'admin che crea un professore da POST /api/v1/professors, senza invito.
     @Size(max = 32, message = "Invitation code is too long")
-    String invitationCode
+    String invitationCode,
+
+    // Students of a master's degree course only: the bachelor's degree of another university.
+    @Valid
+    ExternalDegreeRequest externalDegree
 ) implements PasswordCarrier {
 
     @Override public String getPassword() { return password; }

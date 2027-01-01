@@ -16,7 +16,6 @@ import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
 import com.alex.unijourneybackend.modules.credit_recognition.domain.model.PassedExam;
 import com.alex.unijourneybackend.modules.credit_recognition.domain.model.PlanCourse;
 import com.alex.unijourneybackend.modules.degree_course.application.port.out.DegreeCourseRepositoryPort;
-import com.alex.unijourneybackend.modules.degree_course.domain.enums.DegreeType;
 import com.alex.unijourneybackend.modules.student.application.api.ElectivePlaces;
 import com.alex.unijourneybackend.modules.student.application.port.out.PassedCoursesPort;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
@@ -90,7 +89,7 @@ class EarnedCredits {
     }
 
     private boolean isMaster(Student career) {
-        return degreeCourses.findById(career.getDegreeCourseId()).filter(course -> course.getGraduationClass() == DegreeType.MASTER).isPresent();
+        return degreeCourses.findById(career.getDegreeCourseId()).filter(course -> course.getGraduationClass().isSecondLevel()).isPresent();
     }
 
     private static PlanCourse planned(Course course, int year) {

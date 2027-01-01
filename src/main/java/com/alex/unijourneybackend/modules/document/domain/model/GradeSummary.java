@@ -1,5 +1,7 @@
 package com.alex.unijourneybackend.modules.document.domain.model;
 
+import com.alex.unijourneybackend.common.domain.grade.GradeScale;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Collection;
@@ -19,14 +21,12 @@ public record GradeSummary(
     BigDecimal graduationBase
 ) {
 
-    public static final int MAX_GRADE = 30;
-    private static final int MAX_FINAL_GRADE = 110;
     private static final int SCALE = 2;
 
     /** A passed exam: grade out of 30 and CFU of the course (null if unknown). */
     public record Grade(int value, Integer cfu) {
         public Grade {
-            if (value < 18 || value > MAX_GRADE) throw new IllegalArgumentException("grade must be between 18 and 30");
+            GradeScale.EXAM.requirePassing(value, false);
             if (cfu != null && cfu <= 0) throw new IllegalArgumentException("cfu must be positive");
         }
     }
@@ -41,8 +41,8 @@ public record GradeSummary(
         BigDecimal arithmetic = count == 0 ? null : divide(sum, count);
         BigDecimal weighted = cfu == 0 ? null : divide(weightedSum, cfu);
         BigDecimal base = cfu == 0 ? null
-            : BigDecimal.valueOf((long) weightedSum * MAX_FINAL_GRADE)
-                .divide(BigDecimal.valueOf((long) cfu * MAX_GRADE), SCALE, RoundingMode.HALF_UP);
+            : BigDecimal.valueOf((long) weightedSum * GradeScale.DEGREE.max())
+                .divide(BigDecimal.valueOf((long) cfu * GradeScale.EXAM.max()), SCALE, RoundingMode.HALF_UP);
         return new GradeSummary(count, cfu, arithmetic, weighted, base);
     }
 

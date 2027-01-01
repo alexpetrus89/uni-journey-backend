@@ -32,9 +32,19 @@ class RegulationTest {
     }
 
     @Test
-    void onlyABachelorHasThresholdsForTheYear() {
+    void whoStartsFromASchoolDiplomaHasThresholdsForTheYear() {
+        assertThat(initial.entryCfu(DegreeType.SINGLE_CYCLE)).containsEntry(2, 18).containsEntry(3, 42);
         assertThat(initial.entryCfu(DegreeType.BACHELOR)).containsEntry(2, 18).containsEntry(3, 42);
         assertThat(initial.entryCfu(DegreeType.MASTER)).isEmpty();
+    }
+
+    @Test
+    void aFiveYearDegreeCourseHasItsOwnLimits() {
+        assertThat(initial.maxExams(DegreeType.SINGLE_CYCLE)).isEqualTo(30);
+        assertThat(next.maxExams(DegreeType.SINGLE_CYCLE)).isEqualTo(28);
+        assertThat(next.freeChoiceCfu(DegreeType.SINGLE_CYCLE)).isEqualTo(10);
+        assertThatThrownBy(() -> new Regulation(new AcademicYear(2028), MonthDay.of(1, 8), MonthDay.of(6, 11),
+            18, 42, 6, 12, 8, 20, 12, 8, 31, true, 1)).isInstanceOf(DomainValidationException.class);
     }
 
     /** The limits of the law are not for the university to loosen. */
@@ -51,13 +61,13 @@ class RegulationTest {
     })
     void whatIsOutOfTheLimitsIsRefused(int second, int third, int tolerance, int freeBachelor, int freeMaster, int examsBachelor, int examsMaster, int validity) {
         assertThatThrownBy(() -> new Regulation(new AcademicYear(2028), MonthDay.of(1, 8), MonthDay.of(6, 11),
-            second, third, tolerance, freeBachelor, freeMaster, examsBachelor, examsMaster, true, validity)).isInstanceOf(DomainValidationException.class);
+            second, third, tolerance, freeBachelor, freeMaster, examsBachelor, examsMaster, 8, 30, true, validity)).isInstanceOf(DomainValidationException.class);
     }
 
     @Test
     void theFirstSemesterEndsBeforeTheSecond() {
         assertThatThrownBy(() -> new Regulation(new AcademicYear(2028), MonthDay.of(6, 11), MonthDay.of(1, 8),
-            18, 42, 6, 12, 8, 20, 12, true, 1)).hasMessageContaining("before");
+            18, 42, 6, 12, 8, 20, 12, 8, 30, true, 1)).hasMessageContaining("before");
     }
 
     @Test

@@ -12,6 +12,7 @@ import com.alex.unijourneybackend.common.validation.annotation.ValidTaxCode;
 import com.alex.unijourneybackend.modules.admin.domain.model.AdminPermission;
 import com.alex.unijourneybackend.modules.user.application.readmodel.RegistrationResult;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.Address;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.PhoneNumber;
 
 import jakarta.validation.constraints.Email;
@@ -58,7 +59,7 @@ public record RegisterAdminCommand(
     String country,
 
     @NotBlank(message = "ZIP code is required")
-    @Pattern(regexp = "\\d{5}", message = "ZIP code must be 5 digits")
+    @Pattern(regexp = Address.POSTCODE_REGEX, message = Address.POSTCODE_MESSAGE)
     String zip,
 
     @NotBlank(message = "Phone number is required")

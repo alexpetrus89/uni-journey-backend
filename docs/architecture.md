@@ -105,6 +105,7 @@ as are most columns: the migrations in `src/main/resources/db/migration` are the
 erDiagram
   users ||--o{ students : "has careers"
   users ||--o| professors : "may teach"
+  users ||--o| external_degrees : "declares"
   degree_courses |o--o{ students : "enrols"
   students ||--|| study_plans : "follows"
   study_plans }o--o{ courses : "lists"
@@ -144,6 +145,19 @@ erDiagram
   examinations |o--o{ module_results : "made of"
   users {
     uuid id PK
+    varchar tax_code UK "a placeholder when there is a document"
+    varchar document_kind "PASSPORT, NATIONAL_ID"
+    varchar document_country
+    varchar document_number
+  }
+  external_degrees {
+    uuid account_id PK, FK
+    varchar university
+    varchar title
+    date awarded_on
+    varchar grade "as written there"
+    varchar status "DECLARED, VERIFIED, REJECTED"
+    bigint version
   }
   students {
     uuid id PK "the career"
@@ -285,6 +299,11 @@ erDiagram
 - What a university decides about its teaching is a **regulation** (`regulations`): last days of the lectures, limits of a curriculum, thresholds. A
   row has a first academic year and no last one, so two can neither overlap nor leave a gap, and it no longer changes once it has begun. Hence no career
   refers to a regulation: the year of enrollment always leads to the same one. The limits of the law are checked by the domain and by the database.
+- A person is identified by an Italian tax code or by a **document of another country** (kind, country, number: a number alone is unique only within who
+  issued it). `PersonalId` is one type with one text, `PASSPORT FR 12AB34567`, which is what the API carries in `taxCode`. `tax_code` stays mandatory
+  and unique: with a document it holds a placeholder made from its hash, which the version before this one can still read.
+- A **degree of another university** (`external_degrees`) belongs to the person and not to a career. Declaring one lets a student into a master at
+  once; the administration verifies it later, and answers only on the version it has read. Its grade is a text: scales differ, and nothing is computed with it.
 - A row of `students` is a **career**: one person may have several, each with its own register number and study plan.
   `TRANSFERRED` closes a career left for another degree course. The next one may start from a later year (`entry_year`), and its booklet says
   which exams were recognised and from what (`recognized_from`).
@@ -345,6 +364,9 @@ The **prerequisites** of the exam must be in the booklet too (`course_prerequisi
 student's plan is not asked for. A new prerequisite does not touch the bookings already made. The prerequisites of a degree course are a directed graph
 and must stay **without cycles**, or some exams could never be taken: `PrerequisiteGraph` refuses the edge that closes one, holding a
 lock on the degree course, because two administrators adding opposite edges at once would each see a correct graph.
+
+A student who entered a master with a degree of **another university** books nothing until the administration has verified it (`ConditionalEnrollments`),
+nor can graduate. The enrollment is valid meanwhile: the lectures do not wait for an office to answer.
 
 The states are not a column: they follow from the date, the booking and two flags of the outcome (`graded`, and `accepted`,
 which means closed by the student, whichever way). Being derived, they cannot contradict the data.

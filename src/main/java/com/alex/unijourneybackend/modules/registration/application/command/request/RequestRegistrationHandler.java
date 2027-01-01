@@ -19,8 +19,11 @@ import com.alex.unijourneybackend.modules.registration.application.port.out.Pend
 import com.alex.unijourneybackend.modules.registration.domain.model.PendingRegistration;
 import com.alex.unijourneybackend.modules.registration.domain.model.RegistrationData;
 import com.alex.unijourneybackend.modules.professor.application.api.ProfessorInvitations;
+import com.alex.unijourneybackend.modules.student.application.api.StudentProfiles;
 import com.alex.unijourneybackend.modules.user.application.api.AccountDirectory;
 import com.alex.unijourneybackend.modules.user.application.api.AccountSummary;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.Address;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.PersonalId;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
 
 /**
@@ -51,6 +54,7 @@ public class RequestRegistrationHandler implements CommandHandler<RequestRegistr
     private final PendingRegistrationRepositoryPort port;
     private final AccountDirectory accounts;
     private final ProfessorInvitations invitations;
+    private final StudentProfiles students;
     private final EmailSenderPort email;
     private final Clock clock;
     private final String frontendBaseUrl;
@@ -60,6 +64,7 @@ public class RequestRegistrationHandler implements CommandHandler<RequestRegistr
         PendingRegistrationRepositoryPort port,
         AccountDirectory accounts,
         ProfessorInvitations invitations,
+        StudentProfiles students,
         EmailSenderPort email,
         Clock clock,
         @Value("${app.frontend.base-url}") String frontendBaseUrl,
@@ -68,6 +73,7 @@ public class RequestRegistrationHandler implements CommandHandler<RequestRegistr
         this.port = port;
         this.accounts = accounts;
         this.invitations = invitations;
+        this.students = students;
         this.email = email;
         this.clock = clock;
         this.frontendBaseUrl = frontendBaseUrl;
@@ -78,8 +84,12 @@ public class RequestRegistrationHandler implements CommandHandler<RequestRegistr
     @Transactional
     public Void handle(RequestRegistrationCommand command) {
         RegistrationData data = Objects.requireNonNull(command.data(), "data must not be null");
+        // refused now, not when the e-mail link is opened; it says nothing about who is registered
+        PersonalId.parse(data.taxCode());
+        new Address(data.street(), data.city(), data.country(), data.zip());
         if (data.role() == RoleType.PROFESSOR)
             invitations.requireRedeemable(data.invitationCode(), data.username());
+        if (data.role() == RoleType.STUDENT) students.requireEntry(data.degreeCourse(), data.externalDegree());
 
         if (accounts.findByUsername(data.username()).isPresent()) {
             log.info("Registration request for an e-mail that already has an account");

@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.Locale;
 import java.util.Objects;
 
+import com.alex.unijourneybackend.modules.user.domain.valueobject.ExternalDegree;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
 
 /**
@@ -25,7 +26,8 @@ public record RegistrationData(
     String degreeCourse,
     String curriculum,
     String ordering,
-    String invitationCode
+    String invitationCode,
+    ExternalDegree externalDegree
 ) {
 
     public RegistrationData {

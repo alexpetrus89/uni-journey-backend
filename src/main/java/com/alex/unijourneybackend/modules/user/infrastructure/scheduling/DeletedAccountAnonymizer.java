@@ -75,6 +75,7 @@ public class DeletedAccountAnonymizer {
         jdbc.update("DELETE FROM auth.second_factors WHERE account_id IN (:ids)", params);   // recovery codes, passkeys: cascade
         jdbc.update("DELETE FROM academic.degree_change_requests WHERE account_id IN (:ids)", params);   // free texts and files
         jdbc.update("DELETE FROM academic.credit_recognitions WHERE account_id IN (:ids)", params);   // what the professor wrote
+        jdbc.update("DELETE FROM people.external_degrees WHERE account_id IN (:ids)", params);
         jdbc.update("""
             UPDATE auth.credentials
             SET password = '!', enabled = false, locked = true, failed_login_attempts = 0, last_failed_login = NULL
@@ -84,6 +85,7 @@ public class DeletedAccountAnonymizer {
             UPDATE auth.users
             SET username   = 'deleted-' || left(id::text, 8) || :domain,
                 tax_code   = 'ANON' || upper(left(replace(id::text, '-', ''), 12)),
+                document_kind = NULL, document_country = NULL, document_number = NULL,
                 first_name = 'Deleted',
                 last_name  = 'Account',
                 dob        = DATE '1900-01-01',
@@ -91,6 +93,7 @@ public class DeletedAccountAnonymizer {
                 city       = '-',
                 country    = '-',
                 zip_code   = '00000',
+                postal_code = NULL,
                 phone      = NULL,
                 version    = version + 1
             WHERE id IN (:ids)

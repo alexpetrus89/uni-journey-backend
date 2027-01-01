@@ -24,6 +24,7 @@ import com.alex.unijourneybackend.modules.registration.web.dto.PublicRegistratio
 import com.alex.unijourneybackend.modules.student.web.mapper.StudentRegistrationMapper;
 import com.alex.unijourneybackend.modules.user.application.readmodel.RegistrationResult;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
+import com.alex.unijourneybackend.modules.user.web.dto.request.ExternalDegreeRequest;
 import com.alex.unijourneybackend.modules.user.web.dto.request.RegistrationRequest;
 
 import jakarta.validation.Valid;
@@ -94,7 +95,8 @@ public class RegistrationController {
             request.role() == RoleType.STUDENT ? request.degreeCourse().trim() : null,
             request.role() == RoleType.STUDENT && !isBlank(request.curriculum()) ? request.curriculum().trim() : null,
             request.role() == RoleType.STUDENT ? request.ordering().trim() : null,
-            request.role() == RoleType.PROFESSOR ? request.invitationCode().trim() : null)));
+            request.role() == RoleType.PROFESSOR ? request.invitationCode().trim() : null,
+            request.role() == RoleType.STUDENT ? ExternalDegreeRequest.toDomain(request.externalDegree()) : null)));
 
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(Map.of("message", REQUESTED_MESSAGE));
     }
@@ -119,7 +121,8 @@ public class RegistrationController {
             data.degreeCourse(),
             data.curriculum(),
             data.ordering(),
-            data.invitationCode());
+            data.invitationCode(),
+            ExternalDegreeRequest.of(data.externalDegree()));
 
         Command<RegistrationResult> command = switch (data.role()) {
             case STUDENT -> students.toCommand(registration);

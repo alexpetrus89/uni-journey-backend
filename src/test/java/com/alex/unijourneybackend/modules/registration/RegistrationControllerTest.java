@@ -133,6 +133,6 @@ class RegistrationControllerTest {
     private static RegistrationData data(RoleType role, String invitationCode) {
         return new RegistrationData("mario.rossi@example.com", "Mario", "Rossi", LocalDate.of(1980, 5, 15),
             "RSSMRA80E15H501Z", "Via Roma 1", "Milano", "IT", "20121", "+39021234567", role,
-            role == RoleType.STUDENT ? "INGEGNERIA INFORMATICA" : null, role == RoleType.STUDENT ? "Automazione" : null, role == RoleType.STUDENT ? "ORD270" : null, invitationCode);
+            role == RoleType.STUDENT ? "INGEGNERIA INFORMATICA" : null, role == RoleType.STUDENT ? "Automazione" : null, role == RoleType.STUDENT ? "ORD270" : null, invitationCode, null);
     }
 }

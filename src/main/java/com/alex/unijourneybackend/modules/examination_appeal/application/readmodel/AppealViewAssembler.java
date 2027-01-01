@@ -24,6 +24,7 @@ import com.alex.unijourneybackend.modules.examination_appeal.domain.model.Examin
 import com.alex.unijourneybackend.modules.professor.application.port.out.ProfessorRepositoryPort;
 import com.alex.unijourneybackend.modules.professor.domain.model.Professor;
 import com.alex.unijourneybackend.modules.professor.domain.valueobject.ProfessorCode;
+import com.alex.unijourneybackend.modules.student.application.api.ConditionalEnrollments;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 import com.alex.unijourneybackend.modules.user.application.api.AccountDirectory;
@@ -45,6 +46,7 @@ public class AppealViewAssembler {
     private final AccountDirectory accounts;
     private final ExamAccess access;
     private final MissingPrerequisites prerequisites;
+    private final ConditionalEnrollments conditional;
 
     public AppealViewAssembler(
         CourseRepositoryPort coursePort,
@@ -53,9 +55,11 @@ public class AppealViewAssembler {
         StudentRepositoryPort studentPort,
         AccountDirectory accounts,
         ExamAccess access,
-        MissingPrerequisites prerequisites
+        MissingPrerequisites prerequisites,
+        ConditionalEnrollments conditional
     ) {
         this.prerequisites = prerequisites;
+        this.conditional = conditional;
         this.access = access;
         this.accounts = accounts;
         this.coursePort = coursePort;
@@ -64,11 +68,12 @@ public class AppealViewAssembler {
         this.studentPort = studentPort;
     }
 
-    /** Appeals as seen by a student: book / cancel-booking according to access, prerequisites, dates and bookings. */
+    /** Appeals as seen by a student: book / cancel-booking according to the enrollment, access, prerequisites, dates and bookings. */
     public List<AppealView> forStudent(Collection<ExaminationAppeal> appeals, Student student, LocalDate today) {
         Objects.requireNonNull(student, "student must not be null");
         Lookups lookups = new Lookups(appeals);
         Map<CourseId, List<String>> waitingFor = prerequisites.of(student, lookups.courses.keySet());
+        boolean verified = !conditional.isConditional(student.getId());
         return appeals
             .stream()
             .map(a -> {
@@ -77,7 +82,7 @@ public class AppealViewAssembler {
                 // a booking made before the prerequisite was introduced stays
                 List<String> missing = a.isBookedBy(student.getRegister()) ? List.of() : waitingFor.getOrDefault(a.getCourseId(), List.of());
                 return build(a, lookups, open ? null : opensOn, missing, List.of(),
-                    studentActions(a, student.getRegister(), open && missing.isEmpty(), today));
+                    studentActions(a, student.getRegister(), verified && open && missing.isEmpty(), today));
             })
             .toList();
     }

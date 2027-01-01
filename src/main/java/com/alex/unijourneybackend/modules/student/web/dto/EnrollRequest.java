@@ -1,5 +1,8 @@
 package com.alex.unijourneybackend.modules.student.web.dto;
 
+import com.alex.unijourneybackend.modules.user.web.dto.request.ExternalDegreeRequest;
+
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
@@ -15,6 +18,10 @@ public record EnrollRequest(
 
     @NotBlank(message = "ordering is required")
     @Size(max = 255, message = "ordering must be at most {max} characters")
-    String ordering
+    String ordering,
+
+    // a master's degree course asks who holds no bachelor's degree of this university for that of another one
+    @Valid
+    ExternalDegreeRequest externalDegree
 
 ) {}

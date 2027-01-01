@@ -5,6 +5,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 import com.alex.unijourneybackend.common.domain.exception.StateConflictException;
+import com.alex.unijourneybackend.common.domain.grade.GradeScale;
 import com.alex.unijourneybackend.common.domain.guard.Guard;
 import com.alex.unijourneybackend.common.domain.time.AcademicYear;
 import com.alex.unijourneybackend.modules.course.domain.model.Course;
@@ -66,8 +67,7 @@ public final class ModuleResult {
     ) {
         Objects.requireNonNull(course, "course must not be null");
         CourseModule module = course.requireModule(Objects.requireNonNull(moduleId, "moduleId must not be null"));
-        Guard.isTrue(grade >= Examination.MIN_GRADE && grade <= Examination.MAX_GRADE, "Grade must be between 18 and 30");
-        Guard.isTrue(!withHonors || grade == Examination.MAX_GRADE, "Honors can only be awarded with the maximum grade");
+        GradeScale.EXAM.requirePassing(grade, withHonors);
         return new ModuleResult(UUID.randomUUID(), register, course.getId(), module.id(), module.name(), module.cfu(),
             grade, withHonors, date, AcademicYear.of(date), validThrough, null);
     }
