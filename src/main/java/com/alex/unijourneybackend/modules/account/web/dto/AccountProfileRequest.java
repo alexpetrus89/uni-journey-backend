@@ -1,5 +1,8 @@
 package com.alex.unijourneybackend.modules.account.web.dto;
 
+import com.alex.unijourneybackend.modules.user.web.dto.request.ExternalDegreeRequest;
+
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 
 /**
@@ -15,5 +18,8 @@ public record AccountProfileRequest(
     String curriculum,
 
     @Size(max = 255, message = "ordering must be at most {max} characters")
-    String ordering
+    String ordering,
+
+    @Valid
+    ExternalDegreeRequest externalDegree
 ) {}

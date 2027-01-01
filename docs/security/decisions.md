@@ -78,11 +78,12 @@ Which role opens which address: `src/main/resources/path/paths-by-role-mappings.
 | Data | Student | Professor | Administrator |
 |---|---|---|---|
 | Own address and phone | reads, changes | reads, changes | reads, changes |
-| Own name, birth date, tax code, e-mail | reads | reads | reads |
+| Own name, birth date, tax code or document, e-mail | reads | reads | reads |
 | Others' personal data | nothing | name and register of who booked their appeals | with the panel for it |
 | Grades | own: reads, accepts or refuses | own appeals: records | reads |
 | Study plan | own: reads, swaps free courses | nothing | reads |
 | Requests to change degree course, attachments | own: writes, submits, withdraws, confirms once accepted | with the duty for the destination: reads those submitted, with the exams passed; accepts or rejects, never their own | gives the duty |
+| Degree of another university | own: declares, corrects until it is verified | nothing | reads, verifies or rejects, with the panel of the students |
 | Curricula | reads those offered | with the duty for the degree course: writes, publishes, withdraws | gives the duty |
 | Profile of the university, notices | reads | reads | changes, with the panel for it |
 | Regulations | follows them | follows them | writes those still to begin, with the panel for it |
@@ -94,7 +95,7 @@ Which role opens which address: `src/main/resources/path/paths-by-role-mappings.
 | Level | Which | What it needs |
 |---|---|---|
 | **Secret** | passwords, keys, codes, sessions, second factors | hashed, or encrypted with a key kept elsewhere; never in a log, in an address or in an answer |
-| **Personal** | name, tax code, address, phone, birth date, career, grades | TLS everywhere; masked in the logs; `no-store` in the browser; copies that leave the machine encrypted; two years after the account is closed they are removed (exam records stay, by law) |
+| **Personal** | name, tax code, number of a foreign document, address, phone, birth date, degree of another university, career, grades | TLS everywhere; masked in the logs; `no-store` in the browser; copies that leave the machine encrypted; two years after the account is closed they are removed (exam records stay, by law) |
 | **Public** | degree courses, courses, password rules, profile and notices of the university | integrity only: may be cached |
 
 ## Keys and algorithms (11.1)
@@ -151,7 +152,7 @@ Nobody using the application can make it call an address of their choice.
 | Record | What | Kept | Who reads |
 |---|---|---|---|
 | Audit trail (`audit.audit_event`) | sign-ins, every command, refused ones too: who, what, when, from where | 5 years, never less than one | administrators with the panel; each person their own |
-| Backend log (files, then Loki) | errors, 401 and 403, with the request's id; addresses and tax codes masked | files 30 days, Loki 3 days | administrators, Grafana |
+| Backend log (files, then Loki) | errors, 401 and 403, with the request's id; addresses, tax codes and documents masked | files 30 days, Loki 3 days | administrators, Grafana |
 | nginx access log | method, path without query, status, address | Loki 3 days | administrators, Grafana |
 | Vault audit | every request, secrets as HMAC | Loki 3 days | administrators, Grafana |
 | Metrics (Prometheus) | numbers, no personal data | 35 days, 4 GB at most | administrators, Grafana |

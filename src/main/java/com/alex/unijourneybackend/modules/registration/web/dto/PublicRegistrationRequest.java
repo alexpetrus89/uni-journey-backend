@@ -9,7 +9,9 @@ import com.alex.unijourneybackend.modules.user.domain.model.User;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.Address;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.PhoneNumber;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
+import com.alex.unijourneybackend.modules.user.web.dto.request.ExternalDegreeRequest;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -55,7 +57,7 @@ public record PublicRegistrationRequest(
     String country,
 
     @NotBlank(message = "Zip code is mandatory")
-    @Pattern(regexp = "\\d{5}", message = "ZIP code must be 5 digits")
+    @Pattern(regexp = Address.POSTCODE_REGEX, message = Address.POSTCODE_MESSAGE)
     String zip,
 
     @NotBlank(message = "Phone number is mandatory")
@@ -79,5 +81,9 @@ public record PublicRegistrationRequest(
 
     // Professors only: the one-time code issued by an administrator.
     @Size(max = 32, message = "Invitation code is too long")
-    String invitationCode
+    String invitationCode,
+
+    // Students of a master's degree course only: the bachelor's degree they hold.
+    @Valid
+    ExternalDegreeRequest externalDegree
 ) {}

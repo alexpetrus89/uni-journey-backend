@@ -101,8 +101,8 @@ class AccountControllerTest {
         mvc.perform(post("/api/v1/accounts/{id}/profiles/ADMIN", ID).principal(ADMIN))
             .andExpect(status().isCreated());
 
-        verify(commandBus).dispatch(new AddAccountProfileCommand("admin@example.com", ID, RoleType.PROFESSOR, null, null, null));
-        verify(commandBus).dispatch(new AddAccountProfileCommand("admin@example.com", ID, RoleType.ADMIN, null, null, null));
+        verify(commandBus).dispatch(new AddAccountProfileCommand("admin@example.com", ID, RoleType.PROFESSOR, null, null, null, null));
+        verify(commandBus).dispatch(new AddAccountProfileCommand("admin@example.com", ID, RoleType.ADMIN, null, null, null, null));
     }
 
     @Test
@@ -113,7 +113,7 @@ class AccountControllerTest {
             .andExpect(status().isCreated());
 
         verify(commandBus).dispatch(new AddAccountProfileCommand(
-            "admin@example.com", ID, RoleType.STUDENT, "INGEGNERIA INFORMATICA", "Automazione", "ORD270"));
+            "admin@example.com", ID, RoleType.STUDENT, "INGEGNERIA INFORMATICA", "Automazione", "ORD270", null));
     }
 
     @Test

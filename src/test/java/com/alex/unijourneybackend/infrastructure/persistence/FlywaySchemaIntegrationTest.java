@@ -266,19 +266,22 @@ class FlywaySchemaIntegrationTest {
 
     @Test
     void accountsDeletedLongAgoLoseTheirPersonalData() {
-        Object id = em.createNativeQuery("select id from auth.users order by username limit 1").getSingleResult();
+        Object id = em.createNativeQuery("select id from auth.users where document_number is not null").getSingleResult();
         em.createNativeQuery("update auth.users set deleted = true, updated_at = now() - interval '3 years' where id = :id")
             .setParameter("id", id).executeUpdate();
 
         int anonymized = new DeletedAccountAnonymizer(new NamedParameterJdbcTemplate(dataSource), Duration.ofDays(730)).anonymize();
 
         assertThat(anonymized).isEqualTo(1);
-        Object[] row = (Object[]) em.createNativeQuery("select username, first_name, tax_code, phone from auth.users where id = :id")
+        Object[] row = (Object[]) em.createNativeQuery("select username, first_name, tax_code, phone, document_number, postal_code from auth.users where id = :id")
             .setParameter("id", id).getSingleResult();
         assertThat((String) row[0]).startsWith("deleted-").endsWith("@anonymized.invalid");
         assertThat(row[1]).isEqualTo("Deleted");
         assertThat((String) row[2]).startsWith("ANON");
         assertThat(row[3]).isNull();
+        assertThat(row[4]).isNull();
+        assertThat(row[5]).isNull();
+        assertThat(count("people.external_degrees")).isZero();
         // a second run finds nothing left to do
         assertThat(new DeletedAccountAnonymizer(new NamedParameterJdbcTemplate(dataSource), Duration.ofDays(730)).anonymize()).isZero();
     }

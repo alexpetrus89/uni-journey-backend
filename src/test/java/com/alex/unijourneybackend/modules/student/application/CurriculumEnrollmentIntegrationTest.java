@@ -55,12 +55,14 @@ import com.alex.unijourneybackend.modules.student.application.query.getelectives
 import com.alex.unijourneybackend.modules.student.application.readmodel.CareerViewAssembler;
 import com.alex.unijourneybackend.modules.student.application.readmodel.StudyPlanView;
 import com.alex.unijourneybackend.modules.student.application.readmodel.StudyPlanViewAssembler;
+import com.alex.unijourneybackend.modules.student.application.service.DegreeDeclarations;
 import com.alex.unijourneybackend.modules.student.application.service.ElectiveCourses;
 import com.alex.unijourneybackend.modules.student.application.service.StudentProfileService;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 import com.alex.unijourneybackend.modules.student.domain.model.StudyPlan;
 import com.alex.unijourneybackend.modules.student.domain.service.RegisterGenerator;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
+import com.alex.unijourneybackend.modules.student.infrastructure.persistence.JdbcDegreeDeclarationRepository;
 import com.alex.unijourneybackend.modules.student.infrastructure.persistence.StudentPersistenceAdapter;
 import com.alex.unijourneybackend.modules.student.infrastructure.persistence.StudentTypeMapper;
 import com.alex.unijourneybackend.modules.student.infrastructure.persistence.StudyPlanPersistenceMapper;
@@ -84,7 +86,7 @@ import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @Import({ StudentProfileService.class, StudentFactory.class, StudentPersistenceAdapter.class, StudentTypeMapper.class, StudyPlanPersistenceMapper.class,
-    CareerViewAssembler.class, StudyPlanViewAssembler.class, ElectiveCourses.class, ChooseElectiveHandler.class, GetElectivesHandler.class,
+    CareerViewAssembler.class, JdbcDegreeDeclarationRepository.class, StudyPlanViewAssembler.class, ElectiveCourses.class, ChooseElectiveHandler.class, GetElectivesHandler.class,
     CurriculumCatalogService.class, JdbcCurriculumRepository.class, GetCurriculaHandler.class, CoursePersistenceAdapter.class,
     CoursePersistenceMapper.class, DegreeCoursePersistenceAdapter.class, DegreeCoursePersistenceMapper.class })
 class CurriculumEnrollmentIntegrationTest {
@@ -105,6 +107,7 @@ class CurriculumEnrollmentIntegrationTest {
         Clock clock() { return Clock.systemDefaultZone(); }
     }
 
+    @MockitoBean private DegreeDeclarations declarations;
     @MockitoBean private EnrollmentPort enrollments;
     @MockitoBean private AccountDirectory accounts;
     @MockitoBean private AccountManagement accountManagement;
@@ -132,10 +135,10 @@ class CurriculumEnrollmentIntegrationTest {
 
     @Test
     void thePlanOfANewStudentIsACopyOfTheCurriculum() {
-        assertThatThrownBy(() -> profiles.enroll(NEWCOMER, "INGEGNERIA INFORMATICA MAGISTRALE", "Automazione", "ORD270"))
+        assertThatThrownBy(() -> profiles.enroll(NEWCOMER, "INGEGNERIA INFORMATICA MAGISTRALE", "Automazione", "ORD270", null))
             .isInstanceOf(NoSuchElementException.class);
 
-        profiles.enroll(NEWCOMER, "INGEGNERIA INFORMATICA MAGISTRALE", "Cybersecurity and Cloud", "ORD270");
+        profiles.enroll(NEWCOMER, "INGEGNERIA INFORMATICA MAGISTRALE", "Cybersecurity and Cloud", "ORD270", null);
         StudyPlan plan = students.findById(NEWCOMER).orElseThrow().getStudyPlan();
 
         assertThat(plan.getCurriculum()).contains("Cybersecurity and Cloud");
@@ -147,7 +150,7 @@ class CurriculumEnrollmentIntegrationTest {
 
         // the profile removed and added again starts over, with the first curriculum when none is named
         students.delete(students.findById(NEWCOMER).orElseThrow());
-        profiles.enroll(NEWCOMER, "INGEGNERIA GESTIONALE MAGISTRALE", null, "ORD270");
+        profiles.enroll(NEWCOMER, "INGEGNERIA GESTIONALE MAGISTRALE", null, "ORD270", null);
         StudyPlan again = students.findById(NEWCOMER).orElseThrow().getStudyPlan();
         assertThat(again.getCurriculum()).contains("Gestione delle operations");
         assertThat(again.getSlots()).hasSize(7);

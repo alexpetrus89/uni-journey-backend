@@ -78,12 +78,14 @@ import com.alex.unijourneybackend.modules.professor_duty.domain.model.Duty;
 import com.alex.unijourneybackend.modules.student.application.factory.StudentFactory;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.application.readmodel.CareerViewAssembler;
+import com.alex.unijourneybackend.modules.student.application.service.DegreeDeclarations;
 import com.alex.unijourneybackend.modules.student.application.service.ElectiveCourses;
 import com.alex.unijourneybackend.modules.student.application.service.ElectivePlacesService;
 import com.alex.unijourneybackend.modules.student.application.service.StudentProfileService;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
 import com.alex.unijourneybackend.modules.student.infrastructure.generator.RegisterGeneratorImpl;
+import com.alex.unijourneybackend.modules.student.infrastructure.persistence.JdbcDegreeDeclarationRepository;
 import com.alex.unijourneybackend.modules.student.infrastructure.persistence.StudentPersistenceAdapter;
 import com.alex.unijourneybackend.modules.student.infrastructure.persistence.StudentTypeMapper;
 import com.alex.unijourneybackend.modules.student.infrastructure.persistence.StudyPlanPersistenceMapper;
@@ -109,7 +111,7 @@ import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
     ExaminationOutcomePersistenceAdapter.class, ExaminationOutcomePersistenceMapper.class, CoursePersistenceAdapter.class,
     CoursePersistenceMapper.class, ExaminationPersistenceAdapter.class, ExaminationPersistenceMapper.class, ModuleResultPersistenceAdapter.class, StudentPersistenceAdapter.class,
     StudentTypeMapper.class, StudyPlanPersistenceMapper.class, DegreeCoursePersistenceAdapter.class, DegreeCoursePersistenceMapper.class,
-    CareerViewAssembler.class, CurriculumCatalogService.class, JdbcCurriculumRepository.class })
+    CareerViewAssembler.class, JdbcDegreeDeclarationRepository.class, CurriculumCatalogService.class, JdbcCurriculumRepository.class })
 @ComponentScan(basePackageClasses = CreditRecognitionDesk.class, useDefaultFilters = false,
     includeFilters = @ComponentScan.Filter(type = FilterType.REGEX, pattern = ".*EarnedCredits"))
 class CreditRecognitionIntegrationTest {
@@ -141,6 +143,7 @@ class CreditRecognitionIntegrationTest {
     @Autowired private ExaminationRepositoryPort booklet;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private EntityManager entityManager;
+    @MockitoBean private DegreeDeclarations declarations;
     @MockitoBean private AccountDirectory accounts;
     @MockitoBean private AccountManagement management;
     @MockitoBean private ProfessorDuties duties;
@@ -371,7 +374,7 @@ class CreditRecognitionIntegrationTest {
     }
 
     private Student enroll(String degreeCourse, String curriculum) {
-        Student career = profiles.enrollInNewCareer(MARTA, degreeCourse, curriculum, "ORD270");
+        Student career = profiles.enrollInNewCareer(MARTA, degreeCourse, curriculum, "ORD270", null);
         entityManager.flush();
         entityManager.clear();
         return career;

@@ -35,6 +35,7 @@ import com.alex.unijourneybackend.modules.account.web.model.AccountModel;
 import com.alex.unijourneybackend.modules.account.web.model.LockedAccountModel;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
+import com.alex.unijourneybackend.modules.user.web.dto.request.ExternalDegreeRequest;
 
 import jakarta.validation.Valid;
 
@@ -82,7 +83,8 @@ public class AccountController {
             nameOf(principal), id, parse(role),
             body == null ? null : body.degreeCourseName(),
             body == null ? null : body.curriculum(),
-            body == null ? null : body.ordering()));
+            body == null ? null : body.ordering(),
+            body == null ? null : ExternalDegreeRequest.toDomain(body.externalDegree())));
         AccountModel model = toModel(view);
         return ResponseEntity.created(model.getRequiredLink("self").toUri()).body(model);
     }

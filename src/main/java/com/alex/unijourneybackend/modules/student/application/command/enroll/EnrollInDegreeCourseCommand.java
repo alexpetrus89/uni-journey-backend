@@ -6,6 +6,7 @@ import com.alex.unijourneybackend.common.application.audit.AuditTarget;
 import com.alex.unijourneybackend.common.application.audit.Audited;
 import com.alex.unijourneybackend.common.application.bus.command.Command;
 import com.alex.unijourneybackend.modules.student.application.readmodel.CareerView;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.ExternalDegree;
 
 import jakarta.validation.constraints.NotBlank;
 
@@ -22,7 +23,10 @@ public record EnrollInDegreeCourseCommand(
     // null: the first curriculum of the degree course, if it has any
     String curriculum,
     @NotBlank(message = "ordering is required")
-    String ordering
+    String ordering,
+
+    // the bachelor's degree of another university, for a master; null: none
+    ExternalDegree externalDegree
 ) implements Command<CareerView>, Audited {
 
     @Override

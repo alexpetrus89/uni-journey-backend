@@ -29,7 +29,7 @@ class UserContactDetailsTest {
         assertThat(user.getAddress()).isEqualTo(new Address("Via Po 2", "Torino", "IT", "10121"));
         assertThat(user.getPhoneNumber().value()).isEqualTo("+390111234567");
         assertThat(user.getFirstName()).isEqualTo("Mario");
-        assertThat(user.getTaxCode().value()).isEqualTo("RSSMRA80E15H501Z");
+        assertThat(user.getPersonalId().value()).isEqualTo("RSSMRA80E15H501Z");
         assertThat(user.getDob()).isEqualTo(LocalDate.of(1980, 5, 15));
     }
 

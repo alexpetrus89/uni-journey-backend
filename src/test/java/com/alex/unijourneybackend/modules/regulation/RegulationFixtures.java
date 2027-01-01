@@ -15,12 +15,12 @@ public final class RegulationFixtures {
     public static Regulation initial() { return initialFrom(2000); }
 
     public static Regulation initialFrom(int year) {
-        return new Regulation(new AcademicYear(year), MonthDay.of(1, 8), MonthDay.of(6, 11), 18, 42, 6, 12, 8, 20, 12, true, 1);
+        return new Regulation(new AcademicYear(year), MonthDay.of(1, 8), MonthDay.of(6, 11), 18, 42, 6, 12, 8, 20, 12, 8, 30, true, 1);
     }
 
     /** Another university, or the same one some years later: every threshold differs. */
     public static Regulation another(int year) {
-        return new Regulation(new AcademicYear(year), MonthDay.of(12, 18), MonthDay.of(5, 28), 30, 75, 12, 18, 12, 18, 11, false, 2);
+        return new Regulation(new AcademicYear(year), MonthDay.of(12, 18), MonthDay.of(5, 28), 30, 75, 12, 18, 12, 18, 11, 10, 28, false, 2);
     }
 
     public static RegulationDirectory directory(Regulation... regulations) {

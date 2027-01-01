@@ -16,6 +16,7 @@ import com.alex.unijourneybackend.modules.examination.application.port.out.Exami
 import com.alex.unijourneybackend.modules.examination.application.port.out.ModuleResultRepositoryPort;
 import com.alex.unijourneybackend.modules.examination_appeal.application.port.out.ExaminationAppealRepositoryPort;
 import com.alex.unijourneybackend.modules.examination_appeal.domain.model.ExaminationAppeal;
+import com.alex.unijourneybackend.modules.student.application.api.ConditionalEnrollments;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort.PlannedCourse;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
@@ -23,7 +24,7 @@ import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 
 /**
  * The students an appeal is for: those who could book it now. Same rules as the booking (active
- * career, course in the study plan and open to the student, prerequisites passed, not passed yet), asked for all the students at once.
+ * career, course in the study plan and open to the student, prerequisites passed, not passed yet, enrollment not conditional), asked for all the students at once.
  */
 @Component
 public class AppealAudience {
@@ -35,6 +36,7 @@ public class AppealAudience {
     private final CourseRepositoryPort courses;
     private final ExamAccess access;
     private final MissingPrerequisites prerequisites;
+    private final ConditionalEnrollments conditional;
     private final Clock clock;
 
     public AppealAudience(
@@ -45,11 +47,13 @@ public class AppealAudience {
         CourseRepositoryPort courses,
         ExamAccess access,
         MissingPrerequisites prerequisites,
+        ConditionalEnrollments conditional,
         Clock clock
     ) {
         this.courses = courses;
         this.access = access;
         this.prerequisites = prerequisites;
+        this.conditional = conditional;
         this.appeals = appeals;
         this.students = students;
         this.examinations = examinations;
@@ -72,9 +76,11 @@ public class AppealAudience {
         Set<Register> passed = examinations.findRegistersByCourseId(appeal.getCourseId());
         Set<Register> modulePassed = appeal.isForModule() ? passedModule(appeal) : Set.of();
         Set<Register> waiting = prerequisites.studentsWaitingFor(appeal.getCourseId());
+        Set<UserId> unverified = conditional.all();
         return students.findActiveByStudyPlanCourse(appeal.getCourseId()).stream()
             .filter(student -> !appeal.getDate().isBefore(
                 access.opensOn(student.yearsCountedFrom(), student.placement(), course, appeal.getModuleId())))
+            .filter(student -> !unverified.contains(student.accountId()))
             .filter(student -> !waiting.contains(student.register()))
             .filter(student -> !passed.contains(student.register()))
             .filter(student -> !modulePassed.contains(student.register()))

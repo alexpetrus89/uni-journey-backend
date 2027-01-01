@@ -3,6 +3,7 @@ package com.alex.unijourneybackend.modules.student.application.service;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Optional;
@@ -18,6 +19,7 @@ import com.alex.unijourneybackend.modules.course.application.port.out.CourseRepo
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
 import com.alex.unijourneybackend.modules.curriculum.application.api.CurriculumCatalog;
 import com.alex.unijourneybackend.modules.degree_course.application.port.out.DegreeCourseRepositoryPort;
+import com.alex.unijourneybackend.modules.degree_course.domain.enums.DegreeType;
 import com.alex.unijourneybackend.modules.degree_course.domain.model.DegreeCourse;
 import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.DegreeCourseId;
 import com.alex.unijourneybackend.modules.professor.application.port.out.ProfessorRepositoryPort;
@@ -29,6 +31,7 @@ import com.alex.unijourneybackend.modules.student.application.factory.StudentFac
 import com.alex.unijourneybackend.modules.student.application.port.out.EnrollmentPort;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.application.readmodel.CareerViewAssembler;
+import com.alex.unijourneybackend.modules.student.domain.exception.ExternalDegreeRequiredException;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 import com.alex.unijourneybackend.modules.student.domain.model.StudyPlan;
 import com.alex.unijourneybackend.modules.student.domain.service.CareerEnrollmentPolicy;
@@ -38,6 +41,7 @@ import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
 import com.alex.unijourneybackend.modules.user.application.api.AccountManagement;
 import com.alex.unijourneybackend.modules.user.application.api.AccountManagement.RoleRevocation;
 import com.alex.unijourneybackend.modules.user.domain.model.User;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.ExternalDegree;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 
@@ -60,6 +64,7 @@ public class StudentProfileService implements StudentProfiles, CareerTransfers {
     private final AccountManagement accounts;
     private final CareerViewAssembler careers;
     private final EnrollmentPort enrollments;
+    private final DegreeDeclarations declarations;
     private final Clock clock;
 
     public StudentProfileService(
@@ -73,6 +78,7 @@ public class StudentProfileService implements StudentProfiles, CareerTransfers {
         AccountManagement accounts,
         CareerViewAssembler careers,
         EnrollmentPort enrollments,
+        DegreeDeclarations declarations,
         Clock clock
     ) {
         this.port = port;
@@ -85,18 +91,19 @@ public class StudentProfileService implements StudentProfiles, CareerTransfers {
         this.accounts = accounts;
         this.careers = careers;
         this.enrollments = enrollments;
+        this.declarations = declarations;
         this.clock = clock;
     }
 
     @Override
     @Transactional
-    public User addProfile(UserId accountId, String degreeCourseName, String curriculum, String ordering) {
+    public User addProfile(UserId accountId, String degreeCourseName, String curriculum, String ordering, ExternalDegree declared) {
         Objects.requireNonNull(accountId, "accountId must not be null");
         if (port.findById(accountId).isPresent())
             throw new ProfileExistsException(RoleType.STUDENT.name());
 
         User account = accounts.grantRole(accountId, RoleType.STUDENT);
-        enroll(accountId, degreeCourseName, curriculum, ordering);
+        enroll(accountId, degreeCourseName, curriculum, ordering, declared, true);
         return account;
     }
 
@@ -104,18 +111,32 @@ public class StudentProfileService implements StudentProfiles, CareerTransfers {
      * Creates the student profile of {@code accountId} (whose STUDENT role is already granted):
      * register, degree course and the initial study plan ({@link #initialPlan}).
      * A profile removed earlier is revived with its register.
+     *
+     * @param declared the bachelor's degree of another university, for a master. {@link #requireEntry} asked for it when the
+     *                 registration was requested: null here is a request accepted before that rule, which is honoured
      */
     @Transactional
-    public Student enroll(UserId accountId, String degreeCourseName, String curriculum, String ordering) {
-        DegreeCourse degreeCourse = degreeCoursePort
-            .findByName(Objects.requireNonNull(degreeCourseName, "Degree course cannot be null"))
-            .orElseThrow(() -> new NoSuchElementException("Degree course '%s' not found.".formatted(degreeCourseName)));
+    public Student enroll(UserId accountId, String degreeCourseName, String curriculum, String ordering, ExternalDegree declared) {
+        return enroll(accountId, degreeCourseName, curriculum, ordering, declared, declared != null);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public void requireEntry(String degreeCourseName, ExternalDegree declared) {
+        if (declared == null && degreeCoursePort.findByName(degreeCourseName).filter(course -> course.getGraduationClass() == DegreeType.MASTER).isPresent())
+            throw new ExternalDegreeRequiredException();
+    }
+
+    private Student enroll(UserId accountId, String degreeCourseName, String curriculum, String ordering, ExternalDegree declared, boolean checkEntry) {
+        DegreeCourse degreeCourse = require(degreeCourseName);
         DegreeCourseId degreeCourseId = Objects.requireNonNull(degreeCourse.getId(), "Degree course id cannot be null");
         StudyPlan plan = initialPlan(degreeCourseId, curriculum, ordering);
 
         checkConflictOfInterest(accountId, plan.getCourseIds());
 
         boolean again = port.restoreRemoved(accountId);
+        Map<Student, DegreeType> past = careers.degreeTypes(port.findCareers(accountId));
+        if (checkEntry) declarations.admit(accountId, degreeCourse.getGraduationClass(), CareerEnrollmentPolicy.degreesHeld(past), declared);
         if (again) {
             Student student = port.findById(accountId)
                 .orElseThrow(() -> new IllegalStateException("Restored student profile not found: " + accountId));
@@ -125,7 +146,7 @@ public class StudentProfileService implements StudentProfiles, CareerTransfers {
                 return student;
             }
             // the restored careers are all closed: the new enrollment is a new career
-            CareerEnrollmentPolicy.check(careers.degreeTypes(port.findCareers(accountId)), degreeCourseId, degreeCourse.getGraduationClass());
+            CareerEnrollmentPolicy.check(past, degreeCourseId, degreeCourse.getGraduationClass());
         }
 
         Student student = factory.create(accountId, degreeCourseId, plan, generateUniqueRegister());
@@ -135,20 +156,20 @@ public class StudentProfileService implements StudentProfiles, CareerTransfers {
     }
 
     /**
-     * A new career of an existing student (a master degree after the bachelor): new register,
+     * A new career of an existing student (a master degree after the bachelor, or a five-year one): new register,
      * study plan and booklet; the previous careers stay as they are.
      */
     @Transactional
-    public Student enrollInNewCareer(UserId accountId, String degreeCourseName, String curriculum, String ordering) {
+    public Student enrollInNewCareer(UserId accountId, String degreeCourseName, String curriculum, String ordering, ExternalDegree declared) {
         Objects.requireNonNull(accountId, "accountId must not be null");
         List<Student> existing = port.findCareers(accountId);
         if (existing.isEmpty())
             throw new StateConflictException("The account has no student profile.");
-        DegreeCourse degreeCourse = degreeCoursePort
-            .findByName(Objects.requireNonNull(degreeCourseName, "Degree course cannot be null"))
-            .orElseThrow(() -> new NoSuchElementException("Degree course '%s' not found.".formatted(degreeCourseName)));
+        DegreeCourse degreeCourse = require(degreeCourseName);
         DegreeCourseId degreeCourseId = Objects.requireNonNull(degreeCourse.getId(), "Degree course id cannot be null");
-        CareerEnrollmentPolicy.check(careers.degreeTypes(existing), degreeCourseId, degreeCourse.getGraduationClass());
+        Map<Student, DegreeType> past = careers.degreeTypes(existing);
+        CareerEnrollmentPolicy.check(past, degreeCourseId, degreeCourse.getGraduationClass());
+        declarations.admit(accountId, degreeCourse.getGraduationClass(), CareerEnrollmentPolicy.degreesHeld(past), declared);
 
         StudyPlan plan = initialPlan(degreeCourseId, curriculum, ordering);
         checkConflictOfInterest(accountId, plan.getCourseIds());
@@ -223,6 +244,11 @@ public class StudentProfileService implements StudentProfiles, CareerTransfers {
             degreeCoursePort.findById(Objects.requireNonNull(student.getDegreeCourseId()))
                 .map(degree -> Objects.requireNonNull(degree).getName())
                 .orElse(null)));
+    }
+
+    private DegreeCourse require(String degreeCourseName) {
+        return degreeCoursePort.findByName(Objects.requireNonNull(degreeCourseName, "Degree course cannot be null"))
+            .orElseThrow(() -> new NoSuchElementException("Degree course '%s' not found.".formatted(degreeCourseName)));
     }
 
     private Student require(UserId accountId) {

@@ -61,7 +61,7 @@ public record StaffAccountRequest(
     String country,
 
     @NotBlank(message = "Zip code is mandatory")
-    @Pattern(regexp = "\\d{5}", message = "ZIP code must be 5 digits")
+    @Pattern(regexp = Address.POSTCODE_REGEX, message = Address.POSTCODE_MESSAGE)
     String zip,
 
     @NotBlank(message = "Phone number is mandatory")

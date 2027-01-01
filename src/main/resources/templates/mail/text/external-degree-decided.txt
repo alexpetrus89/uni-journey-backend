@@ -1,0 +1,11 @@
+[(#{mail.greeting(${firstName})})]
+
+[# th:if="${verified}"][(#{mail.external-degree-decided.verified(${degree})})][/][# th:unless="${verified}"][(#{mail.external-degree-decided.rejected(${degree})})]
+
+[(${reasons})]
+
+[(#{mail.external-degree-decided.correct})][/]
+
+[(${link})]
+
+[# th:insert="~{text/footer}" /]

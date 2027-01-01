@@ -108,7 +108,7 @@
 <!--/* Personal and career data, as a two-column table. */-->
 <table class="data" th:fragment="holder">
   <tr><th scope="row" class="label" th:text="#{holder.name}">Name</th><td th:text="${holder.firstName() + ' ' + holder.lastName()}">Name</td></tr>
-  <tr><th scope="row" class="label" th:text="#{holder.taxCode}">Tax code</th><td th:text="${holder.taxCode()}">Tax code</td></tr>
+  <tr><th scope="row" class="label" th:text="#{${'holder.' + holder.idKind()}}">Tax code</th><td th:text="${holder.idText()}">Tax code</td></tr>
   <tr><th scope="row" class="label" th:text="#{holder.dob}">Date of birth</th><td th:text="${#temporals.format(holder.dateOfBirth(), #messages.msg('date.short'))}">dob</td></tr>
   <tr><th scope="row" class="label" th:text="#{career.register}">Register</th><td th:text="${career.register()}">Register</td></tr>
   <tr><th scope="row" class="label" th:text="#{career.degreeCourse}">Degree course</th>

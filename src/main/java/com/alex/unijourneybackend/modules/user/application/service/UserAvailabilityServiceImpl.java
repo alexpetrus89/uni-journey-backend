@@ -6,7 +6,7 @@ import org.springframework.stereotype.Service;
 
 import com.alex.unijourneybackend.modules.user.application.port.in.UserAvailabilityService;
 import com.alex.unijourneybackend.modules.user.application.port.out.UserRepositoryPort;
-import com.alex.unijourneybackend.modules.user.domain.valueobject.TaxCode;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.PersonalId;
 
 @Service
 public class UserAvailabilityServiceImpl implements UserAvailabilityService {
@@ -26,7 +26,7 @@ public class UserAvailabilityServiceImpl implements UserAvailabilityService {
     @Override
     public boolean isTaxCodeTaken(String taxCode) {
         Objects.requireNonNull(taxCode, "Tax code cannot be null");
-        return port.existsByTaxCode(new TaxCode(taxCode));
+        return PersonalId.tryParse(taxCode).filter(port::existsByPersonalId).isPresent();
     }
 
 

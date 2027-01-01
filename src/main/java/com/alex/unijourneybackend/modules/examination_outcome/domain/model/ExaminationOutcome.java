@@ -4,8 +4,8 @@ import java.util.Objects;
 
 import com.alex.unijourneybackend.common.domain.exception.ResourceOwnershipException;
 import com.alex.unijourneybackend.common.domain.exception.StateConflictException;
+import com.alex.unijourneybackend.common.domain.grade.GradeScale;
 import com.alex.unijourneybackend.common.domain.guard.Guard;
-import com.alex.unijourneybackend.modules.examination.domain.model.Examination;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
 
 public final class ExaminationOutcome {
@@ -75,9 +75,8 @@ public final class ExaminationOutcome {
     /** Il professore registra il risultato: presenza, voto e lode vanno sempre insieme. */
     public void recordResult(boolean present, int grade, boolean withHonors) {
         if (resolved) throw new StateConflictException(ALREADY_RESOLVED);
-        Guard.isTrue(grade >= 0 && grade <= Examination.MAX_GRADE, "Grade must be between 0 and 30");
+        GradeScale.EXAM.requireGrade(grade, withHonors);
         Guard.isTrue(present || (grade == 0 && !withHonors), "An absent student cannot have a grade");
-        Guard.isTrue(!withHonors || grade == Examination.MAX_GRADE, "Honors can only be awarded with the maximum grade");
         this.present = present;
         this.grade = grade;
         this.withHonors = withHonors;
@@ -93,7 +92,7 @@ public final class ExaminationOutcome {
     }
 
     // ----- regole
-    public boolean isPassing() { return present && grade >= Examination.MIN_GRADE; }
+    public boolean isPassing() { return present && GradeScale.EXAM.isPassing(grade); }
 
     /** The student can still close it (accept, refuse or acknowledge). */
     public boolean isAwaitingDecision() { return graded && !resolved; }
@@ -112,7 +111,7 @@ public final class ExaminationOutcome {
     public void assertCanBeAccepted() {
         assertGraded();
         if (resolved) throw new StateConflictException(ALREADY_RESOLVED);
-        if (!isPassing()) throw new StateConflictException("Only a passing grade (>= 18) can be accepted.");
+        if (!isPassing()) throw new StateConflictException("Only a passing grade (>= " + GradeScale.EXAM.min() + ") can be accepted.");
     }
 
     private void assertGraded() {

@@ -148,7 +148,7 @@ class AccountProfilesTest {
         AddAccountProfileHandler add = new AddAccountProfileHandler(administration, students, professors, admins, assembler);
         RemoveAccountProfileHandler remove = new RemoveAccountProfileHandler(administration, students, professors, admins, assembler);
 
-        assertThatThrownBy(() -> add.handle(new AddAccountProfileCommand(ADMIN, ADMIN_ID, RoleType.PROFESSOR, null, null, null)))
+        assertThatThrownBy(() -> add.handle(new AddAccountProfileCommand(ADMIN, ADMIN_ID, RoleType.PROFESSOR, null, null, null, null)))
             .isInstanceOf(SelfActionForbiddenException.class);
         assertThatThrownBy(() -> remove.handle(new RemoveAccountProfileCommand(ADMIN, ADMIN_ID, RoleType.STUDENT)))
             .isInstanceOf(SelfActionForbiddenException.class);
@@ -163,21 +163,21 @@ class AccountProfilesTest {
         when(accounts.requireById(TARGET)).thenReturn(summary(TARGET, "x@example.com", RoleType.STUDENT));
         AddAccountProfileHandler add = new AddAccountProfileHandler(administration, students, professors, admins, assembler);
 
-        add.handle(new AddAccountProfileCommand(ADMIN, TARGET, RoleType.PROFESSOR, null, null, null));
-        add.handle(new AddAccountProfileCommand(ADMIN, TARGET, RoleType.ADMIN, null, null, null));
-        add.handle(new AddAccountProfileCommand(ADMIN, TARGET, RoleType.STUDENT, "INGEGNERIA", "Automazione", null));
+        add.handle(new AddAccountProfileCommand(ADMIN, TARGET, RoleType.PROFESSOR, null, null, null, null));
+        add.handle(new AddAccountProfileCommand(ADMIN, TARGET, RoleType.ADMIN, null, null, null, null));
+        add.handle(new AddAccountProfileCommand(ADMIN, TARGET, RoleType.STUDENT, "INGEGNERIA", "Automazione", null, null));
 
         verify(professors).addProfile(TARGET);
         verify(admins).addProfile(TARGET);
-        verify(students).addProfile(TARGET, "INGEGNERIA", "Automazione", "ORD270");
+        verify(students).addProfile(TARGET, "INGEGNERIA", "Automazione", "ORD270", null);
     }
 
     @Test
     void aStudentProfileNeedsADegreeCourse() {
         AddAccountProfileHandler add = new AddAccountProfileHandler(administration, students, professors, admins, assembler);
 
-        assertThatThrownBy(() -> add.handle(new AddAccountProfileCommand(ADMIN, TARGET, RoleType.STUDENT, " ", null, null)))
+        assertThatThrownBy(() -> add.handle(new AddAccountProfileCommand(ADMIN, TARGET, RoleType.STUDENT, " ", null, null, null)))
             .isInstanceOf(DomainValidationException.class);
-        verify(students, never()).addProfile(any(), any(), any(), any());
+        verify(students, never()).addProfile(any(), any(), any(), any(), any());
     }
 }

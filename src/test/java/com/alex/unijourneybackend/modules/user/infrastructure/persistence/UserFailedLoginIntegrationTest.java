@@ -19,6 +19,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import com.alex.unijourneybackend.modules.user.application.port.out.FailedLoginOutcome;
 import com.alex.unijourneybackend.modules.user.domain.model.SignInPause;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.Address;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.PersonalId;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
 
 import jakarta.persistence.EntityManager;
@@ -75,6 +77,23 @@ class UserFailedLoginIntegrationTest {
         // over by itself: the next failure starts a longer one
         assertThat(fail(NOW.plusSeconds(60))).isEqualTo(6);
         assertThat(column("locked_until")).isEqualTo(NOW.plusSeconds(180));
+    }
+
+    /** Sanne de Vries (V1029): the seed and the application must agree on the placeholder. */
+    @Test
+    void whoHasNoTaxCodeIsFoundByTheirDocument() {
+        PersonalId passport = PersonalId.parse("passport nl NX4K7P2R1");
+
+        assertThat(adapter.existsByPersonalId(passport)).isTrue();
+        assertThat(adapter.existsByPersonalId(PersonalId.parse("PASSPORT BE NX4K7P2R1"))).isFalse();
+        assertThat(adapter.findByPersonalId(passport)).hasValueSatisfying(user -> {
+            assertThat(user.getPersonalId()).isEqualTo(passport);
+            assertThat(user.getAddress().zipCode()).isEqualTo("3511 AW");
+            user.updateContactDetails(new Address("Via Amendola 126", "Bari", "IT", "70126"), user.getPhoneNumber());
+            adapter.save(user);
+        });
+        em.clear();
+        assertThat(adapter.findByPersonalId(passport)).hasValueSatisfying(user -> assertThat(user.getAddress().zipCode()).isEqualTo("70126"));
     }
 
     @Test

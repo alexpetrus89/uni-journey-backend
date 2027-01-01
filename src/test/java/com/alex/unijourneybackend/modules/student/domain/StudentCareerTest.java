@@ -111,19 +111,28 @@ class StudentCareerTest {
     }
 
     @Test
-    void aMasterNeedsACompletedBachelorAndNothingActive() {
+    void aNewCareerNeedsNothingActiveAndIsOfTheSecondLevel() {
         Student activeBachelor = career(BACHELOR);
         Student completedBachelor = graduated(BACHELOR);
 
-        assertThat(CareerEnrollmentPolicy.canEnrollInMaster(Map.of(activeBachelor, DegreeType.BACHELOR))).isFalse();
-        assertThat(CareerEnrollmentPolicy.canEnrollInMaster(Map.of(completedBachelor, DegreeType.BACHELOR))).isTrue();
-        assertThat(CareerEnrollmentPolicy.canEnrollInMaster(Map.of(graduated(MASTER), DegreeType.MASTER))).isFalse();
+        assertThat(CareerEnrollmentPolicy.canEnroll(Map.of(activeBachelor, DegreeType.BACHELOR))).isFalse();
+        assertThat(CareerEnrollmentPolicy.canEnroll(Map.of(completedBachelor, DegreeType.BACHELOR))).isTrue();
+        assertThat(CareerEnrollmentPolicy.canEnroll(Map.of(graduated(MASTER), DegreeType.MASTER))).isTrue();
 
         assertThatThrownBy(() -> CareerEnrollmentPolicy.check(Map.of(activeBachelor, DegreeType.BACHELOR), MASTER, DegreeType.MASTER))
             .isInstanceOf(StateConflictException.class).hasMessageContaining("already enrolled");
         assertThatThrownBy(() -> CareerEnrollmentPolicy.check(Map.of(completedBachelor, DegreeType.BACHELOR), DegreeCourseId.newId(), DegreeType.BACHELOR))
             .isInstanceOf(StateConflictException.class).hasMessageContaining("master");
         CareerEnrollmentPolicy.check(Map.of(completedBachelor, DegreeType.BACHELOR), MASTER, DegreeType.MASTER);
+    }
+
+    @Test
+    void whatOpensAMasterIsABachelorOrAFiveYearDegree() {
+        assertThat(CareerEnrollmentPolicy.opensMaster(Set.of(DegreeType.BACHELOR))).isTrue();
+        assertThat(CareerEnrollmentPolicy.opensMaster(Set.of(DegreeType.SINGLE_CYCLE))).isTrue();
+        assertThat(CareerEnrollmentPolicy.opensMaster(Set.of(DegreeType.MASTER))).isFalse();
+        // a five-year degree course is entered with a school diploma, after any career
+        CareerEnrollmentPolicy.check(Map.of(graduated(MASTER), DegreeType.MASTER), DegreeCourseId.newId(), DegreeType.SINGLE_CYCLE);
     }
 
     @Test
@@ -148,7 +157,7 @@ class StudentCareerTest {
 
     @Test
     void aBachelorLeftDoesNotOpenAMasterAndAMasterLeftCanBeTakenAgain() {
-        assertThat(CareerEnrollmentPolicy.canEnrollInMaster(Map.of(transferred(BACHELOR), DegreeType.BACHELOR))).isFalse();
+        assertThat(CareerEnrollmentPolicy.degreesHeld(Map.of(transferred(BACHELOR), DegreeType.BACHELOR))).isEmpty();
         CareerEnrollmentPolicy.check(
             Map.of(graduated(BACHELOR), DegreeType.BACHELOR, transferred(MASTER), DegreeType.MASTER), MASTER, DegreeType.MASTER);
     }

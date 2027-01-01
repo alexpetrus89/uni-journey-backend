@@ -3,6 +3,7 @@ package com.alex.unijourneybackend.modules.examination_appeal.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -43,6 +44,8 @@ import com.alex.unijourneybackend.modules.examination_appeal.domain.model.Examin
 import com.alex.unijourneybackend.modules.professor.application.port.out.ProfessorRepositoryPort;
 import com.alex.unijourneybackend.modules.professor.domain.valueobject.ProfessorCode;
 import com.alex.unijourneybackend.modules.regulation.RegulationFixtures;
+import com.alex.unijourneybackend.modules.student.application.api.ConditionalEnrollments;
+import com.alex.unijourneybackend.modules.student.domain.exception.ExternalDegreeNotVerifiedException;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 import com.alex.unijourneybackend.modules.student.domain.model.StudyPlan;
@@ -60,6 +63,7 @@ class BookAppealHandlerTest {
     private static final LocalDate TODAY = LocalDate.of(2026, 12, 30);
 
     private final ExaminationAppealRepositoryPort appeals = mock(ExaminationAppealRepositoryPort.class);
+    private final ConditionalEnrollments conditional = mock(ConditionalEnrollments.class);
     private final StudentRepositoryPort students = mock(StudentRepositoryPort.class);
     private final CourseRepositoryPort courses = mock(CourseRepositoryPort.class);
     private final AppealViewAssembler assembler = mock(AppealViewAssembler.class);
@@ -78,7 +82,18 @@ class BookAppealHandlerTest {
         when(assembler.forStudent(any(ExaminationAppeal.class), any(), any())).thenReturn(view);
         handler = new BookAppealHandler(appeals, mock(ExaminationRepositoryPort.class), students, assembler,
             Clock.fixed(TODAY.atStartOfDay().toInstant(ZoneOffset.UTC), ZoneOffset.UTC), mock(DomainEventPublisher.class),
-            professors, moduleResults, courses, new ExamAccess(RegulationFixtures.directory(RegulationFixtures.initial())), prerequisites);
+            professors, moduleResults, courses, new ExamAccess(RegulationFixtures.directory(RegulationFixtures.initial())), prerequisites, conditional);
+    }
+
+    @Test
+    void aConditionalEnrollmentBooksNothing() {
+        Course course = course(1, 1);
+        ExaminationAppeal appeal = appeal(course, null, LocalDate.of(2027, 1, 20));
+        enrolled(course, Map.of());
+        doThrow(new ExternalDegreeNotVerifiedException()).when(conditional).requireVerified(any());
+
+        assertThatThrownBy(() -> handler.handle(new BookAppealCommand(USERNAME, 1L))).isInstanceOf(ExternalDegreeNotVerifiedException.class);
+        assertThat(appeal.hasBookings()).isFalse();
     }
 
     @Test

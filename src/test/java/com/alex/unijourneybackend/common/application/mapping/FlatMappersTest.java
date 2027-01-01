@@ -39,6 +39,7 @@ import com.alex.unijourneybackend.modules.student.web.mapper.StudentRegistration
 import com.alex.unijourneybackend.modules.user.application.api.AccountSummary;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
+import com.alex.unijourneybackend.modules.user.web.dto.request.ExternalDegreeRequest;
 import com.alex.unijourneybackend.modules.user.web.dto.request.RegistrationRequest;
 import com.alex.unijourneybackend.modules.user.web.dto.request.StaffAccountRequest;
 
@@ -53,7 +54,8 @@ class FlatMappersTest {
 
     private static final RegistrationRequest REQUEST = new RegistrationRequest(
         "user@example.com", "pw-1", "pw-2", "First", "Last", DOB, "TAXCODE", "Street", "City",
-        "IT", "00100", "+39000", RoleType.STUDENT, "DEGREE", "CURRICULUM", "ORD270", "INVITE");
+        "IT", "00100", "+39000", RoleType.STUDENT, "DEGREE", "CURRICULUM", "ORD270", "INVITE",
+        new ExternalDegreeRequest("Université de Lyon", "Licence", "FR", DOB, "14/20"));
 
     private static final StaffAccountRequest STAFF_REQUEST = new StaffAccountRequest(
         "user@example.com", "First", "Last", DOB, "TAXCODE", "Street", "City", "IT", "00100", "+39000");

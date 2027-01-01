@@ -9,6 +9,7 @@ import java.time.LocalDate;
 import java.util.Objects;
 import java.util.Optional;
 
+import com.alex.unijourneybackend.common.domain.grade.GradeScale;
 import com.alex.unijourneybackend.common.domain.guard.Guard;
 import com.alex.unijourneybackend.modules.course.domain.model.Course;
 import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
@@ -17,8 +18,6 @@ import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
 
 public final class Examination {
 
-    public static final int MIN_GRADE = 18;
-    public static final int MAX_GRADE = 30;
     public static final int COURSE_NAME_SNAPSHOT_MAX_LENGTH = 255;
     public static final int RECOGNIZED_FROM_MAX_LENGTH = 1000;
 
@@ -138,8 +137,7 @@ public final class Examination {
     }
 
     private static void validateGrade(int grade, boolean withHonors) {
-        Guard.isTrue(grade >= MIN_GRADE && grade <= MAX_GRADE, "Grade must be between 18 and 30");
-        Guard.isTrue(!withHonors || grade == MAX_GRADE, "Honors can only be awarded with the maximum grade");
+        GradeScale.EXAM.requirePassing(grade, withHonors);
     }
 
     public ExaminationId getId() { return id; }

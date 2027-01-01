@@ -12,7 +12,7 @@ import com.alex.unijourneybackend.modules.user.domain.model.User;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
 import com.alex.unijourneybackend.modules.user.infrastructure.persistence.embeddable.AddressEmbeddable;
 import com.alex.unijourneybackend.modules.user.infrastructure.persistence.embeddable.PhoneNumberEmbeddable;
-import com.alex.unijourneybackend.modules.user.infrastructure.persistence.embeddable.TaxCodeEmbeddable;
+import com.alex.unijourneybackend.modules.user.infrastructure.persistence.embeddable.PersonalIdEmbeddable;
 import com.alex.unijourneybackend.modules.user.infrastructure.persistence.embeddable.UserIdEmbeddable;
 
 import jakarta.persistence.CascadeType;
@@ -65,7 +65,7 @@ public class UserJpaEntity extends SoftDeletableJpaEntity {
     private LocalDate dob;
 
     @Embedded
-    private TaxCodeEmbeddable taxCode;
+    private PersonalIdEmbeddable personalId;
 
     @Embedded
     private PhoneNumberEmbeddable phoneNumber;   // le colonne sono dichiarate nell'embeddable
@@ -128,8 +128,8 @@ public class UserJpaEntity extends SoftDeletableJpaEntity {
     public LocalDate getDob() { return dob; }
     public void setDob(LocalDate dob) { this.dob = dob; }
 
-    public TaxCodeEmbeddable getTaxCode() { return taxCode; }
-    public void setTaxCode(TaxCodeEmbeddable taxCode) { this.taxCode = taxCode; }
+    public PersonalIdEmbeddable getPersonalId() { return personalId; }
+    public void setPersonalId(PersonalIdEmbeddable personalId) { this.personalId = personalId; }
 
     public PhoneNumberEmbeddable getPhoneNumber() { return phoneNumber; }
     public void setPhoneNumber(PhoneNumberEmbeddable phoneNumber) { this.phoneNumber = phoneNumber; }

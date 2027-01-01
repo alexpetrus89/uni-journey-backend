@@ -22,7 +22,7 @@ class StudentDataRequiredValidatorTest {
     private static RegistrationRequest request(RoleType role, String degreeCourse, String ordering) {
         return new RegistrationRequest("mario@example.com", "Secret#2026", "Secret#2026", "Mario", "Rossi",
             LocalDate.of(2000, 1, 1), "RSSMRA00A01H501U", "Via Roma 1", "Roma", "IT", "00100",
-            "+393331234567", role, degreeCourse, null, ordering, null);
+            "+393331234567", role, degreeCourse, null, ordering, null, null);
     }
 
     @Test

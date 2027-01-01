@@ -70,6 +70,11 @@ class MaskingMessageConverterTest {
         }
     }
 
+    @Test
+    void foreignDocumentsAreMaskedToo() {
+        assertThat(LogText.sanitize("taken: PASSPORT NL NX4K7P2R1, NATIONAL_ID DE L01X00T47.")).isEqualTo("taken: [document], [document].");
+    }
+
     /** The production logback-spring.xml is not used by tests (logback-test.xml is): parse it here. */
     @Test
     void theProductionLogbackConfigurationLoadsWithoutErrors() throws Exception {

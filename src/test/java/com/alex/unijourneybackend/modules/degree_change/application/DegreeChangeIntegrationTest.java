@@ -93,6 +93,7 @@ import com.alex.unijourneybackend.modules.degree_course.infrastructure.persisten
 import com.alex.unijourneybackend.modules.degree_course.infrastructure.persistence.DegreeCoursePersistenceMapper;
 import com.alex.unijourneybackend.modules.professor_duty.application.api.ProfessorDuties;
 import com.alex.unijourneybackend.modules.professor_duty.domain.model.Duty;
+import com.alex.unijourneybackend.modules.student.application.service.DegreeDeclarations;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
 import com.alex.unijourneybackend.modules.student.infrastructure.persistence.StudentPersistenceAdapter;
 import com.alex.unijourneybackend.modules.student.infrastructure.persistence.StudentTypeMapper;
@@ -143,6 +144,7 @@ class DegreeChangeIntegrationTest {
     @Autowired private DegreeChangeRepositoryPort repository;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private EntityManager entityManager;
+    @MockitoBean private DegreeDeclarations declarations;
     @MockitoBean private AccountDirectory accounts;
     @MockitoBean private ProfessorDuties duties;
     @MockitoBean private DomainEventPublisher events;

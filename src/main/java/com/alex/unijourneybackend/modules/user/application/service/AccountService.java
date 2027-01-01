@@ -27,7 +27,7 @@ import com.alex.unijourneybackend.modules.user.domain.port.PasswordEncoderPort;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.Address;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.PhoneNumber;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.RoleType;
-import com.alex.unijourneybackend.modules.user.domain.valueobject.TaxCode;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.PersonalId;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.UserId;
 
 /**
@@ -98,10 +98,7 @@ public class AccountService implements AccountDirectory, AccountManagement {
     @Override
     @Transactional(readOnly = true)
     public Optional<AccountSummary> findByTaxCode(String taxCode) {
-        if (taxCode == null) return Optional.empty();
-        String normalized = taxCode.trim().toUpperCase(java.util.Locale.ROOT);
-        if (!normalized.matches("\\w{" + TaxCode.LENGTH + "}")) return Optional.empty();
-        return port.findByTaxCode(new TaxCode(normalized)).map(AccountSummary::of);
+        return PersonalId.tryParse(taxCode).flatMap(port::findByPersonalId).map(AccountSummary::of);
     }
 
     @Override
@@ -109,11 +106,7 @@ public class AccountService implements AccountDirectory, AccountManagement {
     public boolean existsByUsernameOrTaxCode(String username, String taxCode) {
         boolean usernameTaken = username != null && !username.isBlank() && port.existsByUsername(username.trim());
         // a malformed tax code cannot belong to an account (the request validation reports it)
-        if (usernameTaken || taxCode == null) {
-            return usernameTaken;
-        }
-        String trimmedTaxCode = taxCode.trim();
-        return trimmedTaxCode.matches("\\w{" + TaxCode.LENGTH + "}") && port.existsByTaxCode(new TaxCode(trimmedTaxCode));
+        return usernameTaken || PersonalId.tryParse(taxCode).filter(port::existsByPersonalId).isPresent();
     }
 
     // =========================
@@ -128,7 +121,7 @@ public class AccountService implements AccountDirectory, AccountManagement {
             data.firstName(),
             data.lastName(),
             data.dob(),
-            new TaxCode(data.taxCode()),
+            PersonalId.parse(data.taxCode()),
             role,
             new Address(data.street(), data.city(), data.country(), data.zip()));
         user.changePhone(new PhoneNumber(data.phone()));

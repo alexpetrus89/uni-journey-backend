@@ -24,12 +24,13 @@ import com.alex.unijourneybackend.modules.student.application.readmodel.CareerVi
 import com.alex.unijourneybackend.modules.student.application.readmodel.CareersView;
 import com.alex.unijourneybackend.modules.student.web.dto.EnrollRequest;
 import com.alex.unijourneybackend.modules.student.web.model.CareerModel;
+import com.alex.unijourneybackend.modules.user.web.dto.request.ExternalDegreeRequest;
 
 import jakarta.validation.Valid;
 
 /**
  * The logged-in student's careers (HAL): bachelor, master, ... newest first. {@code enroll} is
- * there when a master degree can be started.
+ * there when a new career can be started.
  */
 @RestController
 @RequestMapping("/api/v1/student/careers")
@@ -57,7 +58,8 @@ public class MyCareersController {
 
     @PostMapping
     public ResponseEntity<CareerModel> enroll(@Valid @RequestBody EnrollRequest request, Principal principal) {
-        CareerView career = commandBus.dispatch(new EnrollInDegreeCourseCommand(principal.getName(), request.degreeCourseName(), request.curriculum(), request.ordering()));
+        CareerView career = commandBus.dispatch(new EnrollInDegreeCourseCommand(principal.getName(), request.degreeCourseName(), request.curriculum(), request.ordering(),
+            ExternalDegreeRequest.toDomain(request.externalDegree())));
         CareerModel model = new CareerModel(career, true);
         model.add(linkTo(methodOn(MyCareersController.class).getMyCareers(null)).withRel(Rels.CAREERS));
         return ResponseEntity.status(HttpStatus.CREATED).body(model);

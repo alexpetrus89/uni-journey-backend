@@ -57,7 +57,8 @@ public class RegisterStudentHandler
             command.zip(),
             command.phone()), RoleType.STUDENT);
 
-        Student student = profiles.enroll(account.getId(), command.degreeCourse(), command.curriculum(), command.ordering());
+        Student student = profiles.enroll(account.getId(), command.degreeCourse(), command.curriculum(), command.ordering(),
+            command.externalDegree());
         Objects.requireNonNull(student, "Created student cannot be null");
         publishPendingDomainEvents(account);
         return buildRegistrationResponse(account, RoleType.STUDENT, student.getRegister().value());

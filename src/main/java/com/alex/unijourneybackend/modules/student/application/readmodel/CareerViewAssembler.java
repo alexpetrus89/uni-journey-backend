@@ -16,6 +16,7 @@ import com.alex.unijourneybackend.modules.course.domain.valueobject.CourseId;
 import com.alex.unijourneybackend.modules.degree_course.application.port.out.DegreeCourseRepositoryPort;
 import com.alex.unijourneybackend.modules.degree_course.domain.enums.DegreeType;
 import com.alex.unijourneybackend.modules.degree_course.domain.model.DegreeCourse;
+import com.alex.unijourneybackend.modules.student.application.port.out.DegreeDeclarationRepositoryPort;
 import com.alex.unijourneybackend.modules.student.application.port.out.PassedCoursesPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 import com.alex.unijourneybackend.modules.student.domain.service.CareerEnrollmentPolicy;
@@ -27,18 +28,21 @@ public class CareerViewAssembler {
     private final DegreeCourseRepositoryPort degreeCoursePort;
     private final CourseRepositoryPort coursePort;
     private final PassedCoursesPort passedCourses;
+    private final DegreeDeclarationRepositoryPort declarations;
 
-    public CareerViewAssembler(DegreeCourseRepositoryPort degreeCoursePort, CourseRepositoryPort coursePort, PassedCoursesPort passedCourses) {
+    public CareerViewAssembler(DegreeCourseRepositoryPort degreeCoursePort, CourseRepositoryPort coursePort, PassedCoursesPort passedCourses,
+                               DegreeDeclarationRepositoryPort declarations) {
+        this.declarations = declarations;
         this.degreeCoursePort = degreeCoursePort;
         this.coursePort = coursePort;
         this.passedCourses = passedCourses;
     }
 
-    /** All the careers of a student (newest first) and whether a master can be started. */
+    /** All the careers of a student (newest first) and whether a new one can be started. */
     public CareersView all(List<Student> careers, Student current) {
         Map<Student, DegreeType> types = degreeTypes(careers);
         List<CareerView> views = careers.stream().map(career -> view(career, current)).toList();
-        Set<CareerAction> actions = !careers.isEmpty() && CareerEnrollmentPolicy.canEnrollInMaster(types)
+        Set<CareerAction> actions = !careers.isEmpty() && CareerEnrollmentPolicy.canEnroll(types)
             ? EnumSet.of(CareerAction.ENROLL)
             : EnumSet.noneOf(CareerAction.class);
         return new CareersView(views, actions);
@@ -78,7 +82,7 @@ public class CareerViewAssembler {
 
     /** The administrator's actions on the current career of a student. */
     public Set<CareerAction> adminActions(Student current) {
-        return current.canGraduate(passedCourses.passedCourseIds(current.getRegister()))
+        return current.canGraduate(passedCourses.passedCourseIds(current.getRegister())) && !declarations.isConditionallyEnrolled(current.getId())
             ? EnumSet.of(CareerAction.GRADUATE)
             : EnumSet.noneOf(CareerAction.class);
     }

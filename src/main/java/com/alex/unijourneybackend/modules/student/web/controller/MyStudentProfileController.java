@@ -13,6 +13,7 @@ import com.alex.unijourneybackend.common.application.bus.command.CommandBus;
 import com.alex.unijourneybackend.modules.student.application.command.addprofile.AddMyStudentProfileCommand;
 import com.alex.unijourneybackend.modules.student.web.dto.AddStudentProfileRequest;
 import com.alex.unijourneybackend.modules.user.application.readmodel.AccountRolesView;
+import com.alex.unijourneybackend.modules.user.web.dto.request.ExternalDegreeRequest;
 
 import jakarta.validation.Valid;
 
@@ -32,7 +33,8 @@ public class MyStudentProfileController {
 
     @PostMapping
     public ResponseEntity<AccountRolesView> addStudentProfile(@Valid @RequestBody AddStudentProfileRequest request, Principal principal) {
-        AccountRolesView roles = commandBus.dispatch(new AddMyStudentProfileCommand(principal.getName(), request.degreeCourseName(), request.curriculum(), request.ordering()));
+        AccountRolesView roles = commandBus.dispatch(new AddMyStudentProfileCommand(principal.getName(), request.degreeCourseName(), request.curriculum(), request.ordering(),
+            ExternalDegreeRequest.toDomain(request.externalDegree())));
         return ResponseEntity.status(HttpStatus.CREATED).body(roles);
     }
 

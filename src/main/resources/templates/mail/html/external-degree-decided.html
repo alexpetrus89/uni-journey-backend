@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{html/layout :: layout(~{::main})}">
+<head>
+  <title th:text="#{mail.external-degree-decided.subject}">Your degree</title>
+</head>
+<body>
+<main>
+  <p th:text="#{mail.greeting(${firstName})}">Hello,</p>
+  <p th:if="${verified}" th:text="#{mail.external-degree-decided.verified(${degree})}">verified</p>
+  <th:block th:unless="${verified}">
+    <p th:text="#{mail.external-degree-decided.rejected(${degree})}">rejected</p>
+    <p th:text="${reasons}">reasons</p>
+    <p th:text="#{mail.external-degree-decided.correct}">correct</p>
+  </th:block>
+  <th:block th:replace="~{html/layout :: button(${link}, #{mail.external-degree-decided.button})}" />
+</main>
+</body>
+</html>

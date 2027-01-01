@@ -12,6 +12,8 @@ import com.alex.unijourneybackend.common.validation.annotation.ValidCountry;
 import com.alex.unijourneybackend.common.validation.annotation.ValidTaxCode;
 import com.alex.unijourneybackend.modules.password_policy.application.validation.ValidPassword;
 import com.alex.unijourneybackend.modules.user.application.readmodel.RegistrationResult;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.Address;
+import com.alex.unijourneybackend.modules.user.domain.valueobject.ExternalDegree;
 import com.alex.unijourneybackend.modules.user.domain.valueobject.PhoneNumber;
 
 import jakarta.validation.constraints.Email;
@@ -59,7 +61,7 @@ public record RegisterStudentCommand(
     String country,
 
     @NotBlank(message = "ZIP code is required")
-    @Pattern(regexp = "\\d{5}", message = "ZIP code must be 5 digits")
+    @Pattern(regexp = Address.POSTCODE_REGEX, message = Address.POSTCODE_MESSAGE)
     String zip,
 
     @NotBlank(message = "Phone number is required")
@@ -73,7 +75,10 @@ public record RegisterStudentCommand(
     String curriculum,
 
     @NotBlank(message = "ordering is required")
-    String ordering
+    String ordering,
+
+    // the bachelor's degree of another university, for a master; null: none
+    ExternalDegree externalDegree
 ) implements Command<RegistrationResult>, PasswordCarrier, Audited {
 
     @Override

@@ -15,6 +15,8 @@ public enum ErrorCode {
     INVALID_INVITATION(ErrorCategory.VALIDATION, "Invalid or expired invitation code"),
     /** A file of a kind, size, name or number a request does not accept. */
     ATTACHMENT_REJECTED(ErrorCategory.VALIDATION, "Attachment not accepted"),
+    /** Enrolling in a master's degree course without a bachelor's degree, of this university or declared. */
+    EXTERNAL_DEGREE_REQUIRED(ErrorCategory.VALIDATION, "Bachelor's degree required"),
 
     // 422
     BUSINESS_RULE_VIOLATION(ErrorCategory.BUSINESS_RULE, "Business rule violated"),
@@ -67,6 +69,8 @@ public enum ErrorCode {
     EXAM_NOT_OPEN(ErrorCategory.CONFLICT, "Exam not open to this student yet"),
     /** Booking an exam before passing its prerequisites. */
     PREREQUISITES_MISSING(ErrorCategory.CONFLICT, "Prerequisites not passed yet"),
+    /** Booking an exam, or awarding a degree, before the administration has verified the degree declared at the enrollment. */
+    EXTERNAL_DEGREE_NOT_VERIFIED(ErrorCategory.CONFLICT, "Declared degree not verified yet"),
     CURRICULUM_NAME_TAKEN(ErrorCategory.CONFLICT, "Curriculum name already used"),
     /** A degree course that has curricula must keep offering one. */
     LAST_CURRICULUM(ErrorCategory.CONFLICT, "The last curriculum offered cannot be withdrawn"),

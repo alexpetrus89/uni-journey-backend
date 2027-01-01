@@ -58,6 +58,7 @@
                     "/api/v1/student/credit-recognitions",
                     "/api/v1/student/degree-changes",
                     "/api/v1/student/degree-changes/**",
+                    "/api/v1/student/external-degree",
                     "/api/v1/study-plan/**",
                     "/api/v1/examination/booklet",
                     "/api/v1/examination/booklet/partials",

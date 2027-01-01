@@ -8,7 +8,7 @@
 <main th:with="dateShort=#{date.short}, courseKind=#{${'degree.course.' + (career.degreeType() ?: 'UNKNOWN')}}">
   <p class="statement" th:text="#{transcript.intro(
       ${holder.firstName() + ' ' + holder.lastName()},
-      ${holder.taxCode()},
+      ${#messages.msg('holder.id.' + holder.idKind()) + ' ' + holder.idText()},
       ${#temporals.format(holder.dateOfBirth(), dateShort)},
       ${career.register()},
       ${courseKind},
