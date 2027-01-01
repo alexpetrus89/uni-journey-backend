@@ -85,9 +85,9 @@
   4.4.4: {level: 2, met: "It opens with the HTTPS session and ends with it", proof: [LiveConnectionGuardTest]}
 
 "5 Files":
-  5.1.1: {level: 2, met: "Kinds, extensions, sizes and number of the attachments, and what happens to a file", proof: [docs/security/decisions.md]}
-  5.2.1: {level: 1, met: "6 MB on the address of the attachments, 1 MB on the others; 5 MB a file, five files", proof: [EdgeAccessLogIntegrationTest.onlyAttachmentsMayBeLarge, DegreeChangeRequestTest.aFileIsAtMostFiveMegabytes]}
-  5.2.2: {level: 1, met: "The first bytes decide the kind, and the extension must agree", proof: [DegreeChangeRequestTest.whatIsNotWhatItSaysIsRefused]}
+  5.1.1: {level: 2, met: "Kinds, sizes and number of the attachments and of the logo, and what happens to a file", proof: [docs/security/decisions.md]}
+  5.2.1: {level: 1, met: "6 MB on the address of the attachments, 1 MB on the others; 5 MB a file, five files; 256 KB and 1024 pixels a side for the logo", proof: [EdgeAccessLogIntegrationTest.onlyAttachmentsMayBeLarge, DegreeChangeRequestTest.aFileIsAtMostFiveMegabytes, InstitutionTest.aLogoTooLargeIsRefusedBeforeItIsOpened]}
+  5.2.2: {level: 1, met: "The first bytes decide the kind, and the extension must agree; the logo is opened", proof: [InstitutionTest.whatIsNotAPngOrJpgImageIsRefused, DegreeChangeRequestTest.whatIsNotWhatItSaysIsRefused]}
   5.2.3: {level: 2, none: "No compressed file is accepted, and none is opened"}
   5.3.1: {level: 1, met: "Uploads are rows of the database, never files under an address", proof: [src/main/resources/db/migration/V36__degree_change_requests.sql]}
   5.3.2: {level: 1, met: "No path is built from input; PDFs are made in memory, attachments are in the database", proof: [src/main/java/com/alex/unijourneybackend/modules/document/web/controller/CareerDocumentController.java]}

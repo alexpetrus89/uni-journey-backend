@@ -12,6 +12,8 @@ public enum AdminPermission {
     PROFESSORS,
     /** Which exams come before which others, in each degree course. */
     PREREQUISITES,
+    /** Name, logo, contacts, colour and language of the university, and the notices on its pages. */
+    INSTITUTION,
     /** New students and professors, professor invitations. */
     ACCOUNT_CREATION,
     /** Accounts: detail, locked accounts, unlock, password, profiles (not the ADMIN one). */

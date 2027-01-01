@@ -25,6 +25,8 @@ import org.springframework.data.redis.serializer.StringRedisSerializer;
 
 import com.alex.unijourneybackend.modules.degree_course.application.query.catalog.DegreeCourseCatalog;
 import com.alex.unijourneybackend.modules.degree_course.application.query.catalog.GetDegreeCourseCatalogHandler;
+import com.alex.unijourneybackend.modules.institution.application.api.InstitutionProfile;
+import com.alex.unijourneybackend.modules.institution.application.service.InstitutionAdministration;
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.PropertyAccessor;
@@ -81,6 +83,13 @@ public class UniJourneyRedisCacheConfig implements CachingConfigurer {
             .put(GetDegreeCourseCatalogHandler.CACHE_NAME, defaultConfig
             .entryTtl(Objects.requireNonNull(Duration.ofMinutes(30)))
             .serializeValuesWith(RedisSerializationContext.SerializationPair.fromSerializer(new JacksonJsonRedisSerializer<>(DegreeCourseCatalog.class))));
+
+        // Profile of the university: evicted when it changes. The short life covers a read that started before the change and
+        // was stored after it.
+        cacheConfigs
+            .put(InstitutionAdministration.CACHE_NAME, defaultConfig
+            .entryTtl(Objects.requireNonNull(Duration.ofMinutes(5)))
+            .serializeValuesWith(RedisSerializationContext.SerializationPair.fromSerializer(new JacksonJsonRedisSerializer<>(InstitutionProfile.class))));
 
         // Clearing a cache walks its keys with SCAN: KEYS blocks Redis and the ACL forbids it.
         RedisCacheWriter writer = RedisCacheWriter.nonLockingRedisCacheWriter(

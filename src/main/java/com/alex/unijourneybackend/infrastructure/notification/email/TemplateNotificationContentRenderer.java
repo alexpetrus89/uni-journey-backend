@@ -1,6 +1,7 @@
 package com.alex.unijourneybackend.infrastructure.notification.email;
 
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -38,8 +39,9 @@ public class TemplateNotificationContentRenderer implements NotificationContentR
 
     @Override
     public RenderedNotification render(NotificationContent content) {
-        String text = messages.getMessage(PREFIX + content.key() + ".text", content.args().toArray(), MailComposer.LOCALE);
-        String subject = subject(content.key());
+        Locale locale = composer.locale();
+        String text = messages.getMessage(PREFIX + content.key() + ".text", content.args().toArray(), locale);
+        String subject = subject(content.key(), locale);
 
         Map<String, Object> model = new HashMap<>();
         model.put("subject", subject);
@@ -50,11 +52,11 @@ public class TemplateNotificationContentRenderer implements NotificationContentR
         return new RenderedNotification(subject, text, email.text(), email.html());
     }
 
-    private String subject(String key) {
+    private String subject(String key, Locale locale) {
         String current = key;
         while (true) {
             try {
-                return messages.getMessage(PREFIX + current + ".subject", null, MailComposer.LOCALE);
+                return messages.getMessage(PREFIX + current + ".subject", null, locale);
             } catch (NoSuchMessageException ex) {
                 int dot = current.lastIndexOf('.');
                 if (dot < 0) throw ex;

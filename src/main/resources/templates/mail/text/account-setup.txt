@@ -6,5 +6,4 @@
 
 [(#{mail.account-setup.expiry(${hours})})]
 
---
-[(#{mail.footer})]
+[# th:insert="~{text/footer}" /]

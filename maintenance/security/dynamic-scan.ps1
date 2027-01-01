@@ -177,6 +177,14 @@ try {
         docker compose -f $composeFile exec -T postgres psql -q -v ON_ERROR_STOP=1 -U postgres -d uni_journey
     Assert-LastExitCode "The credits already earned in front of the professor"
 
+    # the university of the seed has neither a logo nor notices: an image of one pixel, and a notice to read
+    "update academic.institution set logo = decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==', 'base64'),
+       logo_type = 'image/png', logo_version = 'scan';
+     insert into academic.institution_notices (id, level, text_it, text_en, starts_on, ends_on)
+     values (gen_random_uuid(), 'INFO', 'scan', 'scan', current_date, current_date + 1)" |
+        docker compose -f $composeFile exec -T postgres psql -q -v ON_ERROR_STOP=1 -U postgres -d uni_journey
+    Assert-LastExitCode "The logo and the notice of the university"
+
     $roles = [ordered]@{
         student   = @{
             Username = "brant.bjork@unijourney.test"

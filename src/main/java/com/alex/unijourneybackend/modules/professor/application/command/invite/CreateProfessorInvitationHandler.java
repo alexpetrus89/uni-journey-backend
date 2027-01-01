@@ -3,8 +3,6 @@ package com.alex.unijourneybackend.modules.professor.application.command.invite;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
-import java.util.Locale;
 import java.util.Map;
 
 import org.slf4j.Logger;
@@ -37,9 +35,6 @@ public class CreateProfessorInvitationHandler
     /** Frontend pages that read the code from {@code #invitation=}: the browser never sends a fragment to a server. */
     static final String REGISTRATION_URL = "/registration#invitation=";
     static final String ADD_PROFILE_URL = "/account/professor-invitation#invitation=";
-
-    private static final DateTimeFormatter EXPIRY =
-        DateTimeFormatter.ofPattern("d MMMM uuuu, HH:mm 'UTC'", Locale.ENGLISH).withZone(ZoneOffset.UTC);
 
     private static final Logger log = LoggerFactory.getLogger(CreateProfessorInvitationHandler.class);
 
@@ -79,7 +74,7 @@ public class CreateProfessorInvitationHandler
             "code", code,
             "link", frontendBaseUrl + (hasAccount ? ADD_PROFILE_URL : REGISTRATION_URL) + code,
             "hasAccount", hasAccount,
-            "expiry", EXPIRY.format(invitation.expiresAt()))));
+            "expiry", invitation.expiresAt().atOffset(ZoneOffset.UTC))));
         log.info("Professor invitation {} issued by {} for {}, expires {}",
             invitation.id(), invitation.issuedBy(), invitation.email(), invitation.expiresAt());
 

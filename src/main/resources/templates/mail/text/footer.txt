@@ -1,0 +1,3 @@
+--
+[(#{mail.footer})]
+[(${institution.nameIn(#locale)})][# th:if="${institution.address() != null}"] - [(${institution.address()})][/][# th:if="${institution.phone() != null}"] - [(${institution.phone()})][/][# th:if="${institution.email() != null}"] - [(${institution.email()})][/]

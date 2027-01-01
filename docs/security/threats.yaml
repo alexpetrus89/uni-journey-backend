@@ -400,6 +400,17 @@ threats:
     controls: Passwords are chosen by the holder only, through a link; nobody acts on their own account
     proof: [AccountSecurityHandlersTest, AccountProfilesTest.anAdminCannotChangeTheirOwnAccount, UnknownPasswordTest]
     asvs: [6.4.6]
+  - id: ADMIN-T2
+    flow: administration
+    stride: T
+    threat: The profile of the university or a notice, which every page shows, carries a script, a false link or a harmful image
+    response: mitigate
+    risk: [6, 2]
+    controls: >-
+      A panel of its own, and every change audited. Texts are shown as text; the colour is six hexadecimal digits, the website https only; the
+      logo is a PNG or JPG that was opened, never an SVG. False contacts written on purpose are found in the audit trail, not prevented
+    proof: [InstitutionTest, AdminAreaAuthorizationManagerTest, InstitutionAdministrationIntegrationTest]
+    asvs: [5.2.2, 1.2.1]
   - id: ADMIN-R1
     flow: administration
     stride: R

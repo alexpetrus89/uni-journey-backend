@@ -8,5 +8,4 @@
 
 [(#{mail.registration-already-registered.ignore})]
 
---
-[(#{mail.footer})]
+[# th:insert="~{text/footer}" /]

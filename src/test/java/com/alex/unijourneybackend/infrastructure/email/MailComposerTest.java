@@ -2,6 +2,7 @@ package com.alex.unijourneybackend.infrastructure.email;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.OffsetDateTime;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -50,7 +51,7 @@ class MailComposerTest {
     void professorInvitation(boolean hasAccount, String sentence) {
         RenderedEmail email = composer.compose("professor-invitation", Map.of("code", "ABCD-EFGH-JKMN",
             "link", "https://uni.example/registration#invitation=ABCD-EFGH-JKMN", "hasAccount", hasAccount,
-            "expiry", "4 January 2027, 14:05 UTC"));
+            "expiry", OffsetDateTime.parse("2027-01-04T14:05Z")));
 
         assertThat(email.subject()).isEqualTo("You are invited to UniJourney as a professor");
         assertComplete(email);

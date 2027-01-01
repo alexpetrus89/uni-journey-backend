@@ -248,6 +248,21 @@ erDiagram
     uuid module_result_id UK, FK "null: the whole exam"
     uuid course_id UK, FK "of the new plan"
   }
+  institution {
+    boolean only_row PK "always true: one row"
+    varchar name
+    varchar color
+    varchar language "of the e-mails"
+    bytea logo
+    bigint version
+  }
+  institution_notices {
+    uuid id PK
+    varchar text_it
+    varchar text_en
+    date starts_on
+    date ends_on
+  }
   module_results {
     uuid id PK
     varchar register "no foreign key"
@@ -256,6 +271,9 @@ erDiagram
   }
 ```
 
+- One installation serves one university: its **profile** (`institution`) is a table with a single row, and nothing refers to it. An identifier of
+  the university in every table would hold the same value everywhere. Name, colour, logo, contacts and language reach the pages, the e-mails and
+  the documents from there (`InstitutionDirectory`), so another university is another installation of the same program, not another program.
 - A row of `students` is a **career**: one person may have several, each with its own register number and study plan.
   `TRANSFERRED` closes a career left for another degree course. The next one may start from a later year (`entry_year`), and its booklet says
   which exams were recognised and from what (`recognized_from`).

@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Optional;
 
@@ -61,7 +62,7 @@ class ProfessorInvitationIssueTest {
             .containsEntry("code", view.code())
             .containsEntry("link", "https://uni.example" + page + "#invitation=" + view.code())
             .containsEntry("hasAccount", hasAccount)
-            .containsEntry("expiry", "4 January 2027, 14:05 UTC");
+            .containsEntry("expiry", OffsetDateTime.parse("2027-01-04T14:05Z"));
         assertThat(invitations.byHash).hasSize(1).doesNotContainKey(view.code());
         assertThat(output.getAll()).contains("issued by").doesNotContain(view.code());
     }

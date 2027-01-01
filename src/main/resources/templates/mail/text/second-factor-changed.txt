@@ -4,5 +4,4 @@
 
 [(#{mail.second-factor-changed.warning})]
 
---
-[(#{mail.footer})]
+[# th:insert="~{text/footer}" /]

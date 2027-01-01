@@ -11,7 +11,7 @@
   <p th:unless="${hasAccount}" th:text="#{mail.professor-invitation.new-account}">new account</p>
   <p><span th:text="#{mail.professor-invitation.code}">code</span> <strong th:text="${code}">XXXX-XXXX-XXXX</strong></p>
   <th:block th:replace="~{html/layout :: button(${link}, #{mail.professor-invitation.button})}" />
-  <p th:text="#{mail.professor-invitation.expiry(${expiry})}">expiry</p>
+  <p th:text="#{mail.professor-invitation.expiry(${#temporals.format(expiry, #messages.msg('mail.professor-invitation.expiry-format'), #locale)})}">expiry</p>
 </main>
 </body>
 </html>
