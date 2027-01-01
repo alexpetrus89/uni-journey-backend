@@ -45,6 +45,8 @@ import com.alex.unijourneybackend.modules.examination_outcome.application.port.o
 import com.alex.unijourneybackend.modules.examination_outcome.application.readmodel.GradeAcceptanceView;
 import com.alex.unijourneybackend.modules.examination_outcome.domain.model.ExaminationOutcome;
 import com.alex.unijourneybackend.modules.professor.domain.valueobject.ProfessorCode;
+import com.alex.unijourneybackend.modules.regulation.RegulationFixtures;
+import com.alex.unijourneybackend.modules.regulation.domain.model.Regulation;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 import com.alex.unijourneybackend.modules.student.domain.model.StudyPlan;
@@ -73,6 +75,7 @@ class AcceptModuleGradeTest {
     private final ModuleResultRepositoryPort moduleResults = mock(ModuleResultRepositoryPort.class);
     private final List<ModuleResult> stored = new ArrayList<>();
     private AcceptGradeHandler handler;
+    private Regulation regulation = RegulationFixtures.initial();
 
     @BeforeEach
     @SuppressWarnings("unchecked")
@@ -99,7 +102,7 @@ class AcceptModuleGradeTest {
         DegreeCourseRepositoryPort degreeCourses = mock(DegreeCourseRepositoryPort.class);
         handler = new AcceptGradeHandler(examinations, outcomes, appeals, courses, students,
             new BookletEntryViewAssembler(courses, degreeCourses), mock(DomainEventPublisher.class), accounts,
-            moduleResults, Clock.fixed(Instant.parse("2027-07-01T10:00:00Z"), ZoneOffset.UTC));
+            moduleResults, year -> Regulation.inForceIn(year, List.of(regulation)), Clock.fixed(Instant.parse("2027-07-01T10:00:00Z"), ZoneOffset.UTC));
     }
 
     private long outcomeFor(long appealId, CourseModule module, LocalDate day, int grade) {
@@ -148,5 +151,15 @@ class AcceptModuleGradeTest {
         assertThat(next.isRecorded()).isFalse();
         assertThat(next.partial().missingModules()).extracting(m -> m.name()).containsExactly("tecnologia meccanica");
         verify(examinations, never()).save(any());
+    }
+
+    /** As above, under a regulation that lets a module count for two academic years. */
+    @Test
+    void theRegulationMayLetAModuleCountForTwoYears() {
+        regulation = RegulationFixtures.another(2000);
+        GradeAcceptanceView first = handler.handle(new AcceptGradeCommand(USERNAME, outcomeFor(1, mechanics, LocalDate.of(2026, 6, 20), 28)));
+        assertThat(first.partial().validUntil()).isEqualTo(LocalDate.of(2027, 8, 31));
+
+        assertThat(handler.handle(new AcceptGradeCommand(USERNAME, outcomeFor(2, materials, FIRST_DAY, 25))).isRecorded()).isTrue();
     }
 }

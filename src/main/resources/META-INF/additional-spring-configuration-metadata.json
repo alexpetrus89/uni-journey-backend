@@ -198,19 +198,9 @@
       "description": "A description for 'app.websocket.session-check'"
     },
     {
-      "name": "app.exams.first-semester-lectures-end",
-      "type": "java.lang.String",
-      "description": "A description for 'app.exams.first-semester-lectures-end'"
-    },
-    {
-      "name": "app.exams.second-semester-lectures-end",
-      "type": "java.lang.String",
-      "description": "A description for 'app.exams.second-semester-lectures-end'"
-    },
-    {
-      "name": "app.exams.second-semester-lectures-end",
-      "type": "java.lang.String",
-      "description": "A description for 'app.exams.second-semester-lectures-end'"
+      "name": "app.academic-year.first-month",
+      "type": "java.lang.Integer",
+      "description": "Month in which the academic year begins, chosen before the first enrollment."
     }
   ],
   "hints": [{

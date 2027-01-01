@@ -118,7 +118,7 @@ Each business capability lives under `src/main/java/com/alex/unijourneybackend/m
 (`user`, `admin`, `professor`, `student` (incl. the study plan, part of the Student aggregate),
 `mfa` (second factor of the administrators), `registration`, `account` (admin management of accounts and their profiles), `auth`, `password`
 (reset flow), `password_policy`, `degree_course`, `course`,
-`curriculum` (study plans to copy at the enrollment), `institution` (the university this installation serves, notices), `professor_duty` (duties entrusted to a professor), `degree_change` (requests to change degree course), `credit_recognition` (exams of a career that count in another; credits already earned of a second master), `prerequisite` (which exams come before which others), `examination` (booklet), `examination_appeal`, `examination_outcome`, `notification`, `audit`
+`curriculum` (study plans to copy at the enrollment), `institution` (the university this installation serves, notices), `regulation` (the university's rules, by academic year), `professor_duty` (duties entrusted to a professor), `degree_change` (requests to change degree course), `credit_recognition` (exams of a career that count in another; credits already earned of a second master), `prerequisite` (which exams come before which others), `examination` (booklet), `examination_appeal`, `examination_outcome`, `notification`, `audit`
 (append-only audit trail of commands and sign-ins), `privacy` (personal data export), `document` (PDF
 booklet, transcript and certificates of a career: Thymeleaf `templates/documents` + openhtmltopdf)). Every module
 follows the same four-layer split:
@@ -280,7 +280,7 @@ by the booklet module); a bachelor graduate starts a master with `POST /student/
 `enrolled_on` directly. `examinations.recognized_from` names the exams of a previous career an entry comes from (null: passed in this one).
 
 Exam access (V30): a student sits an exam only on a day after the lectures of its semester, in the year the course has in
-the study plan, counted from the academic year of enrollment, or before for who started from a later year (`LectureCalendar`; last days in `app.exams.*`). `ExamAccess` is the one place that
+the study plan, counted from the academic year of enrollment, or before for who started from a later year (`LectureCalendar`; last days from the regulation in force in the year of those lectures). `ExamAccess` is the one place that
 says it, used by the booking (`EXAM_NOT_OPEN`), the list of appeals (`opensOn`, no `book` link) and `AppealAudience`: a new condition goes in all
 three, as `MissingPrerequisites` does. `courses.semester` / `course_modules.semester`: a module without its own follows the course, null = second. A new seeded student needs
 an `enrolled_on` that makes those exams possible.
@@ -332,9 +332,9 @@ Integrated courses (V21): a `Course` may hold `CourseModule`s (>= 2, CFU adding 
 with its own professor (the course's professor is the coordinator). Their appeals are per module
 (`examination_appeals.module_id`, `ExaminationAppeal.ofModule`); an accepted module grade becomes a
 `ModuleResult` (`academic.module_results`, booklet module), not a booklet entry.
-`IntegratedExamProgress` records the course once every module is passed in the same academic year
-(`common/domain/time/AcademicYear`, 1 September - 31 August): CFU-weighted grade rounded half up,
-honours only if every module has them. A module still pending after 31 August has lapsed.
+`IntegratedExamProgress` records the course once an academic year (`common/domain/time/AcademicYear`) finds every module still
+valid: CFU-weighted grade rounded half up, honours only if every module has them. A module counts through `module_results.valid_through`,
+written once when its grade is accepted, by the regulation of the student's year of enrollment (null: the year of the exam only); then it has lapsed.
 `GET /examination/booklet/partials` lists the courses in progress. Dev seed V1015 rebuilds four
 degree courses on the Politecnico di Bari 2025/26 plans (one curriculum each, the first of V1023).
 
@@ -343,6 +343,14 @@ table refers to it. Its name, contacts, colour, logo and language are asked to `
 the name of the application, not of the university. Public `GET /api/v1/institution`, `/institution/logo`, `/institution/notices` (those of today); admin `/api/v1/institution-settings`.
 The profile is cached (`institution`, 5 minutes, evicted by a change). The colour must reach 4.5:1 with white (`BrandColor`); the logo is a PNG or JPG opened when it arrives (`Logo`),
 never an SVG. The frontend makes its palette from the colour (`brand-palette.ts`). A previous version cannot read a new `AdminPermission`: no seed grants one in the release that adds it.
+
+Regulations (V42, module `regulation`, panel and permission `REGULATIONS`, `/api/v1/regulations`): the rules each university decides (last days of the lectures, CFU that suggest a
+later year, tolerance on a year's CFU, free choices, most exams, internship, years a module counts) are rows of `academic.regulations`, each valid from `first_year` until the
+next one begins; V42 writes those the code had. Never a threshold in the code: ask `RegulationDirectory` (`inForceIn` a year, `inForceOn` a day), and decide whose year counts: of the enrollment
+(modules), of the lectures (exam access), of today (curricula published, degree changes evaluated). What must outlive a change is written where it is decided. Only a regulation
+still to begin changes (`STATE_CONFLICT`), which is why a career needs no column for its own. The limits of the law are constants of `Regulation` and CHECKs; the final exam is not a setting (D.M. 270/2004).
+A new rule: a column with a default, the record, the request, the model, and its line in the frontend's `RULES`. The month the academic year begins in (`app.academic-year.first-month`, 9 by default) is chosen
+once for an installation: every stored academic year was counted with it. Tests: `RegulationFixtures`.
 
 ### Persistence & config
 

@@ -7,8 +7,8 @@ import java.util.List;
  * An integrated course the student has started: some modules passed, not yet in the booklet.
  *
  * @param academicYear the academic year the passed modules belong to (e.g. 2026/2027)
- * @param validUntil   last day to pass the missing modules (31 August of that year)
- * @param lapsed       the year is over: the passed modules no longer count and must be taken again
+ * @param validUntil   last day to pass the missing modules (end of the last academic year in which those passed all count)
+ * @param lapsed       that day is over: the passed modules no longer count and must be taken again
  */
 public record PartialExamView(
     String courseId,

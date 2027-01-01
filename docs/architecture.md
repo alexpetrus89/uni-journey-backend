@@ -263,17 +263,28 @@ erDiagram
     date starts_on
     date ends_on
   }
+  regulations {
+    integer first_year PK "holds until the next one"
+    varchar first_semester_end "MM-dd"
+    integer bachelor_max_exams "20 at most, by law"
+    integer module_validity_years
+    bigint version
+  }
   module_results {
     uuid id PK
     varchar register "no foreign key"
     integer grade "18-30"
     integer academic_year
+    integer valid_through "null: academic_year"
   }
 ```
 
 - One installation serves one university: its **profile** (`institution`) is a table with a single row, and nothing refers to it. An identifier of
   the university in every table would hold the same value everywhere. Name, colour, logo, contacts and language reach the pages, the e-mails and
   the documents from there (`InstitutionDirectory`), so another university is another installation of the same program, not another program.
+- What a university decides about its teaching is a **regulation** (`regulations`): last days of the lectures, limits of a curriculum, thresholds. A
+  row has a first academic year and no last one, so two can neither overlap nor leave a gap, and it no longer changes once it has begun. Hence no career
+  refers to a regulation: the year of enrollment always leads to the same one. The limits of the law are checked by the domain and by the database.
 - A row of `students` is a **career**: one person may have several, each with its own register number and study plan.
   `TRANSFERRED` closes a career left for another degree course. The next one may start from a later year (`entry_year`), and its booklet says
   which exams were recognised and from what (`recognized_from`).
@@ -316,8 +327,8 @@ stateDiagram-v2
   Graded --> Booklet : the student accepts (18 or more)
   Graded --> Module : the student accepts the grade of a module
   Graded --> Closed : the student refuses it, or takes note of a fail or an absence
-  Module --> Booklet : last module accepted, same academic year
-  Module --> Closed : 31 August passes
+  Module --> Booklet : last module accepted, all still valid
+  Module --> Closed : its last academic year ends
   Booklet --> [*]
   Closed --> [*]
 ```
@@ -325,7 +336,10 @@ stateDiagram-v2
 A student can book only the appeals held **after the lectures of the course's semester**, in the year the course has in the study plan
 (`LectureCalendar`): so no exam of a later year, and none before its lectures are over. The date of the appeal counts, not that of the
 booking. The academic year of enrollment, that year and the semester (`courses.semester`, or the module's own) give the day; the
-last days of lectures are `app.exams.*`.
+last days of lectures are those of the regulation in force in that year, the same for every student.
+
+A passed **module** counts for the academic years that the regulation of the student's enrollment says (one, in the initial regulation). Its last year is
+written with the grade (`valid_through`): a promise made to the student, which a later regulation does not touch.
 
 The **prerequisites** of the exam must be in the booklet too (`course_prerequisites`, changed by an administrator). One that is not in the
 student's plan is not asked for. A new prerequisite does not touch the bookings already made. The prerequisites of a degree course are a directed graph

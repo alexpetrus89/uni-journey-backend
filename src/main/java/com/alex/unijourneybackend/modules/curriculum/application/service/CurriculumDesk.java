@@ -1,6 +1,7 @@
 package com.alex.unijourneybackend.modules.curriculum.application.service;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -45,6 +46,7 @@ import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.Degre
 import com.alex.unijourneybackend.modules.prerequisite.application.api.CoursePrerequisites;
 import com.alex.unijourneybackend.modules.professor_duty.application.api.ProfessorDuties;
 import com.alex.unijourneybackend.modules.professor_duty.domain.model.Duty;
+import com.alex.unijourneybackend.modules.regulation.application.api.RegulationDirectory;
 
 /**
  * Where a professor writes the curricula of a degree course. Every method asks first whether they hold the duty. What
@@ -62,6 +64,7 @@ public class CurriculumDesk {
     private final CourseRepositoryPort courses;
     private final CoursePrerequisites prerequisites;
     private final ProfessorDuties duties;
+    private final RegulationDirectory regulations;
     private final Clock clock;
 
     public CurriculumDesk(
@@ -71,6 +74,7 @@ public class CurriculumDesk {
         CourseRepositoryPort courses,
         CoursePrerequisites prerequisites,
         ProfessorDuties duties,
+        RegulationDirectory regulations,
         Clock clock
     ) {
         this.curricula = curricula;
@@ -79,6 +83,7 @@ public class CurriculumDesk {
         this.courses = courses;
         this.prerequisites = prerequisites;
         this.duties = duties;
+        this.regulations = regulations;
         this.clock = clock;
     }
 
@@ -274,7 +279,8 @@ public class CurriculumDesk {
     }
 
     private List<RuleCheck> check(CurriculumDraft draft, DegreeCourse degreeCourse) {
-        return new CurriculumRules(degreeCourse, coursesOf(degreeCourse), prerequisites.of(draft.composition().allCourseIds())).check(draft.composition());
+        return new CurriculumRules(degreeCourse, coursesOf(degreeCourse), prerequisites.of(draft.composition().allCourseIds()),
+            regulations.inForceOn(LocalDate.now(clock))).check(draft.composition());
     }
 
     private CurriculumDraftView view(CurriculumDraft draft, DegreeCourse degreeCourse) {

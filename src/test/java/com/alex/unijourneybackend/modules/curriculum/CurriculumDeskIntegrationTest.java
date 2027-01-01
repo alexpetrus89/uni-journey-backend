@@ -58,6 +58,8 @@ import com.alex.unijourneybackend.modules.prerequisite.infrastructure.persistenc
 import com.alex.unijourneybackend.modules.professor_duty.application.api.ProfessorDuties;
 import com.alex.unijourneybackend.modules.professor_duty.domain.exception.DutyNotEntrustedException;
 import com.alex.unijourneybackend.modules.professor_duty.domain.model.Duty;
+import com.alex.unijourneybackend.modules.regulation.application.service.RegulationAdministration;
+import com.alex.unijourneybackend.modules.regulation.infrastructure.persistence.JdbcRegulationRepository;
 
 /** On a real Postgres with the dev seed; each test is rolled back. Requires Docker. */
 @Testcontainers
@@ -70,7 +72,8 @@ import com.alex.unijourneybackend.modules.professor_duty.domain.model.Duty;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({ CurriculumDesk.class, CurriculumCatalogService.class, GetCurriculaHandler.class, JdbcCurriculumRepository.class,
     JdbcCurriculumDraftRepository.class, CoursePersistenceAdapter.class, CoursePersistenceMapper.class, DegreeCoursePersistenceAdapter.class,
-    DegreeCoursePersistenceMapper.class, PrerequisiteAdministration.class, JdbcPrerequisiteRepository.class, CurriculumDeskIntegrationTest.Time.class })
+    DegreeCoursePersistenceMapper.class, PrerequisiteAdministration.class, JdbcPrerequisiteRepository.class, RegulationAdministration.class, JdbcRegulationRepository.class,
+    CurriculumDeskIntegrationTest.Time.class })
 class CurriculumDeskIntegrationTest {
 
     @TestConfiguration

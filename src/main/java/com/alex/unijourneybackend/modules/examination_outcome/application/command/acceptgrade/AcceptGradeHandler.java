@@ -29,6 +29,7 @@ import com.alex.unijourneybackend.modules.examination_appeal.application.port.ou
 import com.alex.unijourneybackend.modules.examination_appeal.domain.model.ExaminationAppeal;
 import com.alex.unijourneybackend.modules.examination_outcome.application.port.out.ExaminationOutcomeRepositoryPort;
 import com.alex.unijourneybackend.modules.examination_outcome.domain.model.ExaminationOutcome;
+import com.alex.unijourneybackend.modules.regulation.application.api.RegulationDirectory;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
@@ -51,6 +52,7 @@ public class AcceptGradeHandler
     private final BookletEntryViewAssembler assembler;
     private final AccountDirectory accounts;
     private final ModuleResultRepositoryPort moduleResultPort;
+    private final RegulationDirectory regulations;
     private final Clock clock;
 
     public AcceptGradeHandler(
@@ -63,10 +65,12 @@ public class AcceptGradeHandler
         DomainEventPublisher publisher,
         AccountDirectory accounts,
         ModuleResultRepositoryPort moduleResultPort,
+        RegulationDirectory regulations,
         Clock clock
     ) {
         super(publisher);
         this.moduleResultPort = moduleResultPort;
+        this.regulations = regulations;
         this.clock = clock;
         this.accounts = accounts;
         this.examinationPort = examinationPort;
@@ -127,7 +131,7 @@ public class AcceptGradeHandler
 
     /**
      * A module of an integrated course: the grade becomes a module result of the academic year
-     * of the appeal. When it completes the course in that year, the course goes in the booklet
+     * of the appeal. When every module counts in that year, the course goes in the booklet
      * with the CFU-weighted grade of its modules.
      */
     private GradeAcceptanceView acceptModule(
@@ -141,7 +145,10 @@ public class AcceptGradeHandler
         if (IntegratedExamProgress.of(course, results).isModulePassed(appeal.getModuleId(), year))
             throw new StateConflictException("This module is already passed in the academic year " + year + ".");
 
-        ModuleResult result = ModuleResult.of(course, appeal.getModuleId(), register, outcome.getGrade(), outcome.isWithHonors(), appeal.getDate());
+        // the rules of the year in which the student began, not today's: nobody's modules lapse earlier than promised
+        AcademicYear validThrough = regulations.inForceOn(student.getYearsCountedFrom()).moduleValidThrough(year);
+        ModuleResult result = ModuleResult.of(
+            course, appeal.getModuleId(), register, outcome.getGrade(), outcome.isWithHonors(), appeal.getDate(), validThrough);
         results.add(result);
         IntegratedExamProgress progress = IntegratedExamProgress.of(course, results);
 

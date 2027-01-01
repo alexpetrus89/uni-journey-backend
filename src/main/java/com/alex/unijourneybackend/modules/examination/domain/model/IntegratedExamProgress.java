@@ -17,8 +17,8 @@ import com.alex.unijourneybackend.modules.student.domain.valueobject.Register;
 
 /**
  * Where a student stands with an integrated course: which modules are passed in an academic year.
- * The rule: the course is recorded once every module is passed <em>in the same academic year</em>
- * (the year of the first module passed); a module left pending past 31 August has lapsed.
+ * The rule: the course is recorded once every module is passed <em>and still counts in the same academic year</em>.
+ * How many years a module counts is in {@link ModuleResult}: by default one, so it lapses when its academic year ends.
  */
 public final class IntegratedExamProgress {
 

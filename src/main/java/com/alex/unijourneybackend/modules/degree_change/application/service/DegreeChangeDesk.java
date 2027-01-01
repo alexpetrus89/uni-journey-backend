@@ -1,6 +1,7 @@
 package com.alex.unijourneybackend.modules.degree_change.application.service;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -37,12 +38,12 @@ import com.alex.unijourneybackend.modules.credit_recognition.domain.model.Passed
 import com.alex.unijourneybackend.modules.credit_recognition.domain.model.PlanCourse;
 import com.alex.unijourneybackend.modules.credit_recognition.domain.model.Recognition;
 import com.alex.unijourneybackend.modules.credit_recognition.domain.service.RecognitionRules;
-import com.alex.unijourneybackend.modules.degree_change.domain.service.EntryYear;
 import com.alex.unijourneybackend.modules.degree_course.application.port.out.DegreeCourseRepositoryPort;
 import com.alex.unijourneybackend.modules.degree_course.domain.enums.DegreeType;
 import com.alex.unijourneybackend.modules.degree_course.domain.valueobject.DegreeCourseId;
 import com.alex.unijourneybackend.modules.professor_duty.application.api.ProfessorDuties;
 import com.alex.unijourneybackend.modules.professor_duty.domain.model.Duty;
+import com.alex.unijourneybackend.modules.regulation.application.api.RegulationDirectory;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
 import com.alex.unijourneybackend.modules.student.domain.model.Student;
 import com.alex.unijourneybackend.modules.user.application.api.AccountDirectory;
@@ -69,6 +70,7 @@ public class DegreeChangeDesk {
     private final CurriculumCatalog curricula;
     private final CourseRepositoryPort courses;
     private final DegreeCourseRepositoryPort degreeCourses;
+    private final RegulationDirectory regulations;
     private final DomainEventPublisher events;
     private final Clock clock;
 
@@ -82,6 +84,7 @@ public class DegreeChangeDesk {
         CurriculumCatalog curricula,
         CourseRepositoryPort courses,
         DegreeCourseRepositoryPort degreeCourses,
+        RegulationDirectory regulations,
         DomainEventPublisher events,
         Clock clock
     ) {
@@ -94,6 +97,7 @@ public class DegreeChangeDesk {
         this.curricula = curricula;
         this.courses = courses;
         this.degreeCourses = degreeCourses;
+        this.regulations = regulations;
         this.events = events;
         this.clock = clock;
     }
@@ -180,7 +184,7 @@ public class DegreeChangeDesk {
                     course.yearOfStudy(), proposed.getOrDefault(course.id(), Set.of())))
                 .toList(),
             plan.map(Plan::lastYear).orElse(1),
-            EntryYear.thresholds(levelOf(request.getForm().destination())),
+            regulations.inForceOn(LocalDate.now(clock)).entryCfu(levelOf(request.getForm().destination())),
             plan.isPresent() && isCareerOpen(request) && !isDegreeHeld(request),
             true);
     }

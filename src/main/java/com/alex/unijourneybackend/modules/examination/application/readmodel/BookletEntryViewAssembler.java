@@ -70,7 +70,7 @@ public class BookletEntryViewAssembler {
 
     /**
      * The integrated courses in progress: for each course with pending module results, the
-     * modules passed in the latest academic year that has some, and the ones still missing.
+     * modules that count this year or, if none does, in the latest academic year that has some, and the ones still missing.
      */
     public List<PartialExamView> partials(Collection<ModuleResult> moduleResults, LocalDate today) {
         Map<CourseId, List<ModuleResult>> pendingByCourse = moduleResults.stream()
@@ -82,7 +82,9 @@ public class BookletEntryViewAssembler {
             .map(entry -> {
                 Course course = lookups.course(entry.getKey());
                 if (course == null || !course.isIntegrated()) return null;   // course removed or no longer split
-                AcademicYear year = entry.getValue().stream().map(r -> r.getAcademicYear()).max(Comparator.naturalOrder()).orElseThrow();
+                AcademicYear current = AcademicYear.of(today);
+                AcademicYear year = entry.getValue().stream().anyMatch(r -> r.isValidIn(current)) ? current
+                    : entry.getValue().stream().map(r -> r.getAcademicYear()).max(Comparator.naturalOrder()).orElseThrow();
                 return partial(course, IntegratedExamProgress.of(course, entry.getValue()), year, today, lookups);
             })
             .filter(Objects::nonNull)
@@ -96,10 +98,10 @@ public class BookletEntryViewAssembler {
     }
 
     private PartialExamView partial(Course course, IntegratedExamProgress progress, AcademicYear year, LocalDate today, Lookups lookups) {
-        List<BookletEntryView.ModuleEntry> passed = course.getModules().stream()
-            .flatMap(module -> progress.validResult(module.id(), year).stream())
-            .map(BookletEntryViewAssembler::moduleEntry)
-            .toList();
+        List<ModuleResult> valid = course.getModules().stream().flatMap(module -> progress.validResult(module.id(), year).stream()).toList();
+        List<BookletEntryView.ModuleEntry> passed = valid.stream().map(BookletEntryViewAssembler::moduleEntry).toList();
+        // the first to lapse decides: after that day a module has to be taken again
+        LocalDate validUntil = valid.stream().map(r -> r.validUntil()).min(Comparator.naturalOrder()).orElse(year.lastDay());
         List<PartialExamView.MissingModule> missing = progress.missingIn(year).stream()
             .map(module -> new PartialExamView.MissingModule(module.name(), module.cfu()))
             .toList();
@@ -111,8 +113,8 @@ public class BookletEntryViewAssembler {
             passed,
             missing,
             year.toString(),
-            year.lastDay(),
-            year.isBefore(AcademicYear.of(today)));
+            validUntil,
+            validUntil.isBefore(today));
     }
 
     private BookletEntryView build(Examination x, Course course, List<ModuleResult> modules, Lookups lookups) {

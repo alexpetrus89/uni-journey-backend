@@ -21,11 +21,11 @@ public record LectureCalendar(MonthDay firstSemesterEnd, MonthDay secondSemester
         Objects.requireNonNull(firstSemesterEnd, "firstSemesterEnd must not be null");
         Objects.requireNonNull(secondSemesterEnd, "secondSemesterEnd must not be null");
         AcademicYear any = new AcademicYear(2026);
-        Guard.isTrue(dayIn(any, firstSemesterEnd).isBefore(dayIn(any, secondSemesterEnd)), "the first semester must end before the second");
+        Guard.isTrue(any.dayOf(firstSemesterEnd).isBefore(any.dayOf(secondSemesterEnd)), "the first semester must end before the second");
     }
 
     public LocalDate lecturesEnd(AcademicYear year, int semester) {
-        return dayIn(year, semester == 1 ? firstSemesterEnd : secondSemesterEnd);
+        return year.dayOf(semester == 1 ? firstSemesterEnd : secondSemesterEnd);
     }
 
     /**
@@ -36,13 +36,11 @@ public record LectureCalendar(MonthDay firstSemesterEnd, MonthDay secondSemester
      * @param semester   semester of its lectures, 1 or 2
      */
     public LocalDate examsOpenOn(LocalDate yearsCountedFrom, int yearOfPlan, int semester) {
-        AcademicYear taught = new AcademicYear(AcademicYear.of(yearsCountedFrom).startYear() + yearOfPlan - 1);
-        return lecturesEnd(taught, semester).plusDays(1);
+        return lecturesEnd(yearTaught(yearsCountedFrom, yearOfPlan), semester).plusDays(1);
     }
 
-    /** The academic year starts in one calendar year and ends in the next. */
-    private static LocalDate dayIn(AcademicYear year, MonthDay day) {
-        LocalDate inStartYear = day.atYear(year.startYear());
-        return year.contains(inStartYear) ? inStartYear : day.atYear(year.startYear() + 1);
+    /** The academic year in which a student follows the courses of that year of the plan. */
+    public static AcademicYear yearTaught(LocalDate yearsCountedFrom, int yearOfPlan) {
+        return new AcademicYear(AcademicYear.of(yearsCountedFrom).startYear() + yearOfPlan - 1);
     }
 }

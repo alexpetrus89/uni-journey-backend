@@ -46,6 +46,10 @@ public class ModuleResultJpaEntity extends VersionedJpaEntity {
     @Column(name = "academic_year", nullable = false)
     private Integer academicYear;
 
+    /** Null in the rows written before V42: the academic year above. */
+    @Column(name = "valid_through")
+    private Integer validThrough;
+
     @Column(name = "examination_id")
     private UUID examinationId;
 
@@ -72,6 +76,8 @@ public class ModuleResultJpaEntity extends VersionedJpaEntity {
     public void setDate(LocalDate date) { this.date = date; }
     public Integer getAcademicYear() { return academicYear; }
     public void setAcademicYear(Integer academicYear) { this.academicYear = academicYear; }
+    public Integer getValidThrough() { return validThrough; }
+    public void setValidThrough(Integer validThrough) { this.validThrough = validThrough; }
     public UUID getExaminationId() { return examinationId; }
     public void setExaminationId(UUID examinationId) { this.examinationId = examinationId; }
 }

@@ -85,6 +85,7 @@ Which role opens which address: `src/main/resources/path/paths-by-role-mappings.
 | Requests to change degree course, attachments | own: writes, submits, withdraws, confirms once accepted | with the duty for the destination: reads those submitted, with the exams passed; accepts or rejects, never their own | gives the duty |
 | Curricula | reads those offered | with the duty for the degree course: writes, publishes, withdraws | gives the duty |
 | Profile of the university, notices | reads | reads | changes, with the panel for it |
+| Regulations | follows them | follows them | writes those still to begin, with the panel for it |
 | Passwords and codes | changes, never reads | changes, never reads | starts a reset, never reads nor chooses |
 | Audit trail | own actions, in the data export | own actions, in the data export | reads, with the panel for it |
 

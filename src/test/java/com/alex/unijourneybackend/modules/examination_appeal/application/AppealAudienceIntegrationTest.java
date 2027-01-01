@@ -34,6 +34,8 @@ import com.alex.unijourneybackend.modules.examination.infrastructure.persistence
 import com.alex.unijourneybackend.modules.examination_appeal.application.support.AppealAudience;
 import com.alex.unijourneybackend.modules.examination_appeal.infrastructure.persistence.ExaminationAppealPersistenceAdapter;
 import com.alex.unijourneybackend.modules.examination_appeal.infrastructure.persistence.ExaminationAppealPersistenceMapper;
+import com.alex.unijourneybackend.modules.regulation.application.service.RegulationAdministration;
+import com.alex.unijourneybackend.modules.regulation.infrastructure.persistence.JdbcRegulationRepository;
 import com.alex.unijourneybackend.modules.student.infrastructure.persistence.StudentPersistenceAdapter;
 import com.alex.unijourneybackend.modules.student.infrastructure.persistence.StudentTypeMapper;
 import com.alex.unijourneybackend.modules.student.infrastructure.persistence.StudyPlanPersistenceMapper;
@@ -51,7 +53,7 @@ import jakarta.persistence.EntityManager;
     "spring.flyway.locations=classpath:db/migration,classpath:db/seed"
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({ AppealAudience.class, ExamAccess.class, MissingPrerequisites.class, PrerequisiteAdministration.class, JdbcPrerequisiteRepository.class,
+@Import({ AppealAudience.class, ExamAccess.class, RegulationAdministration.class, JdbcRegulationRepository.class, MissingPrerequisites.class, PrerequisiteAdministration.class, JdbcPrerequisiteRepository.class,
     DegreeCoursePersistenceAdapter.class, DegreeCoursePersistenceMapper.class, CoursePersistenceAdapter.class, CoursePersistenceMapper.class, ExaminationAppealPersistenceAdapter.class, ExaminationAppealPersistenceMapper.class,
     ExaminationPersistenceAdapter.class, ExaminationPersistenceMapper.class, ModuleResultPersistenceAdapter.class,
     StudentPersistenceAdapter.class, StudentTypeMapper.class, StudyPlanPersistenceMapper.class })

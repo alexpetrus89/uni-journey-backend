@@ -14,6 +14,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
@@ -49,6 +50,8 @@ import com.alex.unijourneybackend.modules.examination_outcome.application.servic
 import com.alex.unijourneybackend.modules.examination_outcome.infrastructure.persistence.ExaminationOutcomePersistenceAdapter;
 import com.alex.unijourneybackend.modules.examination_outcome.infrastructure.persistence.ExaminationOutcomePersistenceMapper;
 import com.alex.unijourneybackend.modules.professor.application.port.out.ProfessorRepositoryPort;
+import com.alex.unijourneybackend.modules.regulation.RegulationFixtures;
+import com.alex.unijourneybackend.modules.regulation.application.api.RegulationDirectory;
 import com.alex.unijourneybackend.modules.student.application.factory.StudentFactory;
 import com.alex.unijourneybackend.modules.student.application.port.out.EnrollmentPort;
 import com.alex.unijourneybackend.modules.student.application.port.out.StudentRepositoryPort;
@@ -147,6 +150,7 @@ class DegreeChangeIntegrationTest {
     @MockitoBean private AccountManagement profiles;
     @MockitoBean private CareerViewAssembler careerViews;
     @MockitoBean private EnrollmentPort enrollments;
+    @MockitoBean private RegulationDirectory regulations;
     @Autowired private DegreeChangeDesk desk;
     @Autowired private DegreeChangeMove move;
     @Autowired private StudentRepositoryPort students;
@@ -160,6 +164,7 @@ class DegreeChangeIntegrationTest {
         account(LUCA, USERNAME);
         account(PROFESSOR, EVALUATOR);
         account(new UserId(UUID.fromString("77777777-0000-4000-8000-000000000004")), STRANGER);
+        when(regulations.inForceOn(any())).thenReturn(RegulationFixtures.initial());
         gestionale = degreeCourse("INGEGNERIA GESTIONALE");
         master = degreeCourse("INGEGNERIA GESTIONALE MAGISTRALE");
         when(duties.professorsOf(any(), any())).thenReturn(List.of());
@@ -168,6 +173,16 @@ class DegreeChangeIntegrationTest {
         when(duties.professorsOf(Duty.DEGREE_CHANGES, degreeCourse("INGEGNERIA INFORMATICA E DELL'AUTOMAZIONE"))).thenReturn(List.of(PROFESSOR));
         when(duties.degreeCoursesOf(EVALUATOR, Duty.DEGREE_CHANGES)).thenReturn(List.of(gestionale));
         when(duties.isEntrusted(EVALUATOR, Duty.DEGREE_CHANGES, gestionale)).thenReturn(true);
+    }
+
+    /** The same request, with the same exams, under two regulations: the thresholds come from the one in force. */
+    @Test
+    void theRegulationInForceSaysHowManyCfuSuggestEachYear() {
+        UUID id = submitted();
+        assertThat(desk.sheet(EVALUATOR, id).entryThresholds()).isEqualTo(Map.of(2, 18, 3, 42));
+
+        when(regulations.inForceOn(any())).thenReturn(RegulationFixtures.another(2000));
+        assertThat(desk.sheet(EVALUATOR, id).entryThresholds()).isEqualTo(Map.of(2, 30, 3, 75));
     }
 
     @Test
